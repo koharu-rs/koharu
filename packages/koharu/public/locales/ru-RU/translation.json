@@ -134,6 +134,8 @@
     "pipelineStages": "Этапы конвейера",
     "providerDefault": "По умолчанию у провайдера",
     "run": "Запустить",
+    "runAll": "Запустить всё",
+    "runAllProcessing": "Обработать все страницы",
     "runProcessing": "Запустить обработку",
     "scope": "Область",
     "scopeShort": {
@@ -247,6 +249,7 @@
     "edit": "Правка",
     "exportPng": "Экспорт PNG…",
     "exportPsd": "Экспорт PSD…",
+    "exportText": "Экспорт текста…",
     "file": "Файл",
     "fit": "Вписать в окно",
     "github": "GitHub",
@@ -309,12 +312,14 @@
     "detection": "Обнаружение",
     "inpainting": "Восстановление",
     "ocr": "OCR",
+    "scene": "Сцена",
     "translation": "Перевод"
   },
   "phaseDescription": {
     "detection": "Находит текст на странице.",
     "inpainting": "Восстанавливает рисунок после удаления текста.",
     "ocr": "Считывает текст внутри каждой области.",
+    "scene": "Описывает, кто изображён, где находится и что происходит.",
     "translation": "Переводит исходный текст на целевой язык."
   },
   "providerDescriptions": {
@@ -384,6 +389,8 @@
       "modelLabel": "Модель «{{stage}}»",
       "options": {
         "bubbleThreshold": "Порог пузыря",
+        "mangaReadingOrder": "Порядок чтения манги",
+        "mangaReadingOrderDescription": "Справа налево в одной визуальной строке, затем сверху вниз.",
         "negativePrompt": "Негативный промпт",
         "panelThreshold": "Порог панели",
         "prompt": "Промпт",

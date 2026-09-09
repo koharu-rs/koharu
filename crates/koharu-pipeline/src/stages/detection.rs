@@ -49,12 +49,23 @@ const MIN_EXTREME_COLOR_PIXELS: u32 = 4;
 const MIN_MEASURED_STROKE_WIDTH: u8 = 2;
 const DIALOGUE_MASK_CONTAINMENT_THRESHOLD: f32 = 0.9;
 
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "snake_case")]
+pub enum LayoutReadingOrder {
+    /// Same visual row (vertical overlap), then right to left.
+    #[default]
+    Manga,
+    /// Top edge first; right-to-left only ties that Y.
+    Document,
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, Type)]
 #[serde(default)]
 pub struct KoharuLayoutRFDetrSeg2XLConfig {
     pub text_threshold: Option<f32>,
     pub bubble_threshold: Option<f32>,
     pub panel_threshold: Option<f32>,
+    pub reading_order: LayoutReadingOrder,
 }
 
 pub(super) struct Processor {
@@ -137,6 +148,7 @@ impl StageProcessor for Processor {
 struct Model {
     network: Arc<Mutex<KoharuLayoutRFDetrSeg2XL>>,
     thresholds: KoharuLayoutThresholds,
+    reading_order: LayoutReadingOrder,
 }
 
 impl Model {
@@ -150,6 +162,7 @@ impl Model {
         Ok(Self {
             network: Arc::new(Mutex::new(network)),
             thresholds,
+            reading_order: config.reading_order,
         })
     }
 
@@ -161,7 +174,14 @@ impl Model {
             .await?
             .ok_or_else(|| anyhow!("page {page} has no source image"))?;
         let output = self.detect(image.clone()).await?;
-        build_patch(&input, &image, output, &generation(PRODUCER, MODEL_ID)?).await
+        build_patch(
+            &input,
+            &image,
+            output,
+            &generation(PRODUCER, MODEL_ID)?,
+            self.reading_order,
+        )
+        .await
     }
 
     async fn detect(&self, image: Arc<DynamicImage>) -> Result<KoharuLayoutDetections> {
@@ -215,15 +235,24 @@ async fn build_patch(
     image: &DynamicImage,
     output: KoharuLayoutDetections,
     generation: &Generation,
+    reading_order: LayoutReadingOrder,
 ) -> Result<koharu_scene::Patch> {
     let page = input.page;
     let mut edit = input.scene.edit_as(generation.clone());
     edit.observe_subtree(page)?;
     remove_previous_regions(input, &mut edit, generation)
         .context("failed to replace the previous detection regions")?;
-    write_page(input, &mut edit, page, image, output, generation)
-        .await
-        .context("failed to write detection output")?;
+    write_page(
+        input,
+        &mut edit,
+        page,
+        image,
+        output,
+        generation,
+        reading_order,
+    )
+    .await
+    .context("failed to write detection output")?;
     finish(edit)
 }
 
@@ -263,6 +292,7 @@ async fn write_page(
     image: &DynamicImage,
     output: KoharuLayoutDetections,
     generation: &Generation,
+    reading_order: LayoutReadingOrder,
 ) -> Result<()> {
     let KoharuLayoutDetections {
         mut detections,
@@ -277,7 +307,7 @@ async fn write_page(
         detections.retain(|detection| intersects(detection.bbox, region));
     }
     non_maximum_suppression(&mut detections, 0.5);
-    sort_by_layout(&mut detections);
+    sort_by_layout(&mut detections, reading_order);
 
     let image = image.to_rgb8();
     let regions = write_regions(&input.scene, edit, page, &image, &detections, generation)
@@ -1650,8 +1680,8 @@ fn non_maximum_suppression(detections: &mut Vec<KoharuLayoutDetection>, threshol
     *detections = kept;
 }
 
-fn sort_by_layout(detections: &mut Vec<KoharuLayoutDetection>) {
-    let order = layout_order(detections);
+fn sort_by_layout(detections: &mut Vec<KoharuLayoutDetection>, reading_order: LayoutReadingOrder) {
+    let order = layout_order(detections, reading_order);
     let mut values = std::mem::take(detections)
         .into_iter()
         .map(Some)
@@ -1666,7 +1696,10 @@ fn sort_by_layout(detections: &mut Vec<KoharuLayoutDetection>) {
         .collect();
 }
 
-fn layout_order(detections: &[KoharuLayoutDetection]) -> Vec<usize> {
+fn layout_order(
+    detections: &[KoharuLayoutDetection],
+    reading_order: LayoutReadingOrder,
+) -> Vec<usize> {
     let panels = indices_with_label(detections, "panel");
     let bubbles = indices_with_label(detections, "bubble");
     let texts = indices_with_label(detections, "text");
@@ -1702,9 +1735,9 @@ fn layout_order(detections: &[KoharuLayoutDetection]) -> Vec<usize> {
             roots.push(index);
         }
     }
-    sort_spatial(detections, &mut roots);
+    sort_spatial(detections, &mut roots, reading_order);
     for siblings in &mut children {
-        sort_spatial(detections, siblings);
+        sort_spatial(detections, siblings, reading_order);
     }
 
     let mut order = Vec::with_capacity(detections.len());
@@ -1729,12 +1762,64 @@ fn append_layout_subtree(index: usize, children: &[Vec<usize>], order: &mut Vec<
     }
 }
 
-fn sort_spatial(detections: &[KoharuLayoutDetection], indices: &mut [usize]) {
-    indices.sort_by(|&left, &right| {
-        detection_order(&detections[left], &detections[right])
+fn sort_spatial(
+    detections: &[KoharuLayoutDetection],
+    indices: &mut [usize],
+    reading_order: LayoutReadingOrder,
+) {
+    match reading_order {
+        LayoutReadingOrder::Document => indices.sort_by(|&left, &right| {
+            detection_order(&detections[left], &detections[right])
+                .then_with(|| detections[right].score.total_cmp(&detections[left].score))
+                .then_with(|| left.cmp(&right))
+        }),
+        LayoutReadingOrder::Manga => sort_spatial_manga(detections, indices),
+    }
+}
+
+fn sort_spatial_manga(detections: &[KoharuLayoutDetection], indices: &mut [usize]) {
+    let mut input = indices.to_vec();
+    input.sort_by(|&left, &right| {
+        center_y(&detections[left].bbox)
+            .total_cmp(&center_y(&detections[right].bbox))
             .then_with(|| detections[right].score.total_cmp(&detections[left].score))
             .then_with(|| left.cmp(&right))
     });
+    let mut output: Vec<usize> = Vec::with_capacity(input.len());
+    for index in input {
+        let bbox = detections[index].bbox;
+        let cy = center_y(&bbox);
+        let cx = center_x(&bbox);
+        let mut insertion = None;
+        for (position, &existing) in output.iter().enumerate() {
+            let existing_bbox = detections[existing].bbox;
+            if cy > existing_bbox[3] {
+                continue;
+            }
+            if cy < existing_bbox[1] {
+                insertion = Some((position + 1).min(output.len()));
+                break;
+            }
+            if cx > center_x(&existing_bbox) {
+                insertion = Some(position);
+                break;
+            }
+        }
+        if let Some(position) = insertion {
+            output.insert(position, index);
+        } else {
+            output.push(index);
+        }
+    }
+    indices.copy_from_slice(&output);
+}
+
+fn center_x(bbox: &[f32; 4]) -> f32 {
+    (bbox[0] + bbox[2]) * 0.5
+}
+
+fn center_y(bbox: &[f32; 4]) -> f32 {
+    (bbox[1] + bbox[3]) * 0.5
 }
 
 fn best_container(
@@ -1845,10 +1930,10 @@ mod tests {
 
     use super::{
         DIALOGUE_MASK_CONTAINMENT_THRESHOLD, DetectedRegion, DetectedText, DetectionModel,
-        ImageSize, KoharuLayoutRFDetrSeg2XLConfig, MaskPixel, PageRegions, Processor, RegionOutput,
-        StageInput, StageProcessor, closed_mask_for, color_palette, generation, infer_typography,
-        layout_order, link_dialogue_regions, mask_containment, mask_for, mask_geometry,
-        non_maximum_suppression, normalize_text_color, write_region,
+        ImageSize, KoharuLayoutRFDetrSeg2XLConfig, LayoutReadingOrder, MaskPixel, PageRegions,
+        Processor, RegionOutput, StageInput, StageProcessor, closed_mask_for, color_palette,
+        generation, infer_typography, layout_order, link_dialogue_regions, mask_containment,
+        mask_for, mask_geometry, non_maximum_suppression, normalize_text_color, write_region,
     };
 
     #[test]
@@ -1858,6 +1943,7 @@ mod tests {
                 text_threshold: Some(15.0),
                 bubble_threshold: Some(f32::NAN),
                 panel_threshold: Some(0.55),
+                ..Default::default()
             }),
             koharu_ml::Device::cpu(),
         );
@@ -2482,7 +2568,7 @@ mod tests {
             detection("bubble", 0.7, [120.0, 100.0, 190.0, 160.0]),
         ];
 
-        let text_scores = layout_order(&detections)
+        let text_scores = layout_order(&detections, LayoutReadingOrder::Manga)
             .into_iter()
             .filter_map(|index| {
                 (detections[index].label == "text").then_some(detections[index].score)
@@ -2502,7 +2588,7 @@ mod tests {
             detection("text", 0.1, [20.0, 0.0, 180.0, 20.0]),
         ];
 
-        let text_scores = layout_order(&detections)
+        let text_scores = layout_order(&detections, LayoutReadingOrder::Manga)
             .into_iter()
             .filter_map(|index| {
                 (detections[index].label == "text").then_some(detections[index].score)
@@ -2510,6 +2596,40 @@ mod tests {
             .collect::<Vec<_>>();
 
         assert_eq!(text_scores, [0.1, 0.2, 0.3]);
+    }
+
+    #[test]
+    fn layout_order_reads_a_shared_row_right_to_left_even_if_the_left_box_is_higher() {
+        let detections = vec![
+            detection("text", 0.9, [0.0, 0.0, 100.0, 200.0]),
+            detection("text", 0.8, [110.0, 8.0, 210.0, 200.0]),
+        ];
+        let scores = |order: LayoutReadingOrder| {
+            layout_order(&detections, order)
+                .into_iter()
+                .map(|index| detections[index].score)
+                .collect::<Vec<_>>()
+        };
+
+        assert_eq!(scores(LayoutReadingOrder::Manga), [0.8, 0.9]);
+        assert_eq!(scores(LayoutReadingOrder::Document), [0.9, 0.8]);
+    }
+
+    #[test]
+    fn layout_order_reads_overlapping_columns_from_the_right() {
+        let detections = vec![
+            detection("text", 0.1, [0.0, 0.0, 80.0, 400.0]),
+            detection("text", 0.2, [120.0, 20.0, 200.0, 380.0]),
+        ];
+        let scores = |order: LayoutReadingOrder| {
+            layout_order(&detections, order)
+                .into_iter()
+                .map(|index| detections[index].score)
+                .collect::<Vec<_>>()
+        };
+
+        assert_eq!(scores(LayoutReadingOrder::Manga), [0.2, 0.1]);
+        assert_eq!(scores(LayoutReadingOrder::Document), [0.1, 0.2]);
     }
 
     #[test]

@@ -152,7 +152,10 @@ pub(crate) async fn process(
                     model,
                     elapsed,
                 } => {
-                    if stage != koharu_pipeline::Stage::Translation {
+                    if !matches!(
+                        stage,
+                        koharu_pipeline::Stage::Translation | koharu_pipeline::Stage::Scene
+                    ) {
                         tracing::info!(
                             target: "koharu_metrics",
                             metric = "model_run",

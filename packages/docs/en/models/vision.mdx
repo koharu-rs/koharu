@@ -10,7 +10,9 @@ Open **Settings → Pipeline** and choose a model for each stage. Models own the
 
 **Koharu Layout RF-DETR Seg 2XL** detects text, speech bubbles, and panels, and produces segmentation data for later stages.
 
-Text, bubble, and panel thresholds control how much evidence each class needs. Lower thresholds retain more uncertain regions and may increase false positives. Compare several representative pages before changing thresholds. Detection skips a page that already has text regions, so delete them to detect the page again with new thresholds.
+Text, bubble, and panel thresholds control how much evidence each class needs. Lower thresholds retain more uncertain regions and may increase false positives. Compare several representative pages before changing thresholds.
+
+**Manga reading order** is on by default. Regions that share a visual row are ordered right to left, then top to bottom. Turn it off to sort by top edge first; right-to-left is then only a tie-breaker. Detection skips a page that already has text regions, so delete them to detect the page again with new thresholds or a new reading order.
 
 ## OCR
 

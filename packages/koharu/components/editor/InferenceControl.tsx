@@ -79,6 +79,19 @@ export function InferenceControl({
         {running ? <Square className='size-3 fill-current' /> : <Play className='size-3' />}
         <span>{running ? t('inference.stop') : t('inference.run')}</span>
       </Button>
+      {!running && (
+        <Button
+          type='button'
+          size='sm'
+          variant='ghost'
+          className='rounded-lg px-2.5 text-[11px]'
+          disabled={disabled}
+          aria-label={t('inference.runAllProcessing')}
+          onClick={() => onRun('project', stages)}
+        >
+          <span>{t('inference.runAll')}</span>
+        </Button>
+      )}
     </div>
   )
 }
@@ -312,6 +325,13 @@ function RuntimeSelector({
               label={t('phase.ocr')}
               detail={t('phaseDescription.ocr')}
               selected={stages.includes('ocr')}
+              onSelect={toggleStage}
+            />
+            <SelectorOption
+              value='scene'
+              label={t('phase.scene')}
+              detail={t('phaseDescription.scene')}
+              selected={stages.includes('scene')}
               onSelect={toggleStage}
             />
             <SelectorOption

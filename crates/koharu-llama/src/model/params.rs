@@ -173,6 +173,7 @@ pub struct LlamaModelParams {
     kv_overrides: Vec<koharu_llama_sys::llama_model_kv_override>,
     buft_overrides: Vec<koharu_llama_sys::llama_model_tensor_buft_override>,
     devices: Pin<Box<[koharu_llama_sys::ggml_backend_dev_t; LLAMA_CPP_MAX_DEVICES]>>,
+    tensor_split: Pin<Box<[f32; LLAMA_CPP_MAX_DEVICES]>>,
     progress_callback: Option<Box<dyn FnMut(f32) -> bool>>,
 }
 
@@ -185,6 +186,7 @@ impl Debug for LlamaModelParams {
             .field("load_mode", &self.load_mode())
             .field("split_mode", &self.split_mode())
             .field("devices", &self.devices)
+            .field("tensor_split", &&*self.tensor_split)
             .field("kv_overrides", &"vec of kv_overrides")
             .finish()
     }
@@ -439,6 +441,23 @@ impl LlamaModelParams {
         self
     }
 
+    /// Sets per-device offload proportions. llama.cpp copies `llama_max_devices()` values,
+    /// so this owns a full buffer rather than a shorter slice.
+    ///
+    /// A non-zero split skips llama.cpp's default split-by-free-VRAM path. That path
+    /// divides by the sum of free bytes; when CUDA reports 0 free (common after another
+    /// model is already resident) the split points become NaN and `devices.at` throws
+    /// `invalid vector subscript` on MSVC.
+    #[must_use]
+    pub fn with_tensor_split(mut self, splits: &[f32]) -> Self {
+        self.tensor_split = Box::pin([0.0; LLAMA_CPP_MAX_DEVICES]);
+        for (slot, &value) in self.tensor_split.iter_mut().zip(splits) {
+            *slot = value;
+        }
+        self.params.tensor_split = (*self.tensor_split).as_ptr();
+        self
+    }
+
     /// sets `devices`
     ///
     /// The devices are specified as indices that correspond to the ggml backend device indices.
@@ -546,6 +565,7 @@ impl Default for LlamaModelParams {
                 buft: std::ptr::null_mut(),
             }],
             devices: Box::pin([std::ptr::null_mut(); 16]),
+            tensor_split: Box::pin([0.0; LLAMA_CPP_MAX_DEVICES]),
             progress_callback: None,
         }
     }

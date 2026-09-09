@@ -134,6 +134,8 @@
     "pipelineStages": "Pipeline stages",
     "providerDefault": "Provider default",
     "run": "Run",
+    "runAll": "Run all",
+    "runAllProcessing": "Run all pages",
     "runProcessing": "Run processing",
     "scope": "Scope",
     "scopeShort": {
@@ -247,6 +249,7 @@
     "edit": "Edit",
     "exportPng": "Export PNG…",
     "exportPsd": "Export PSD…",
+    "exportText": "Export Text…",
     "file": "File",
     "fit": "Fit Window",
     "github": "GitHub",
@@ -309,12 +312,14 @@
     "detection": "Detection",
     "inpainting": "Inpainting",
     "ocr": "OCR",
+    "scene": "Scene",
     "translation": "Translation"
   },
   "phaseDescription": {
     "detection": "Locate text on the page.",
     "inpainting": "Rebuild the artwork behind removed text.",
     "ocr": "Read the text inside each region.",
+    "scene": "Describe who appears, where they are, and what is happening.",
     "translation": "Convert source text to the target language."
   },
   "providerDescriptions": {
@@ -384,6 +389,8 @@
       "modelLabel": "{{stage}} model",
       "options": {
         "bubbleThreshold": "Bubble threshold",
+        "mangaReadingOrder": "Manga reading order",
+        "mangaReadingOrderDescription": "Read right to left within the same visual row, then top to bottom.",
         "negativePrompt": "Negative prompt",
         "panelThreshold": "Panel threshold",
         "prompt": "Prompt",

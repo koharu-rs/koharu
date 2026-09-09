@@ -134,6 +134,8 @@
     "pipelineStages": "Etapas do pipeline",
     "providerDefault": "Padrão do provedor",
     "run": "Executar",
+    "runAll": "Executar tudo",
+    "runAllProcessing": "Executar todas as páginas",
     "runProcessing": "Executar processamento",
     "scope": "Escopo",
     "scopeShort": {
@@ -247,6 +249,7 @@
     "edit": "Editar",
     "exportPng": "Exportar PNG…",
     "exportPsd": "Exportar PSD…",
+    "exportText": "Exportar texto…",
     "file": "Arquivo",
     "fit": "Ajustar à janela",
     "github": "GitHub",
@@ -309,12 +312,14 @@
     "detection": "Detecção",
     "inpainting": "Preenchimento",
     "ocr": "OCR",
+    "scene": "Cena",
     "translation": "Tradução"
   },
   "phaseDescription": {
     "detection": "Localiza o texto na página.",
     "inpainting": "Reconstrói a arte após remover o texto.",
     "ocr": "Lê o texto dentro de cada região.",
+    "scene": "Descreve quem aparece, onde está e o que acontece.",
     "translation": "Converte o texto original para o idioma de destino."
   },
   "providerDescriptions": {
@@ -384,6 +389,8 @@
       "modelLabel": "Modelo de {{stage}}",
       "options": {
         "bubbleThreshold": "Limite de balão",
+        "mangaReadingOrder": "Ordem de leitura de mangá",
+        "mangaReadingOrderDescription": "Lê da direita para a esquerda na mesma linha visual e depois de cima para baixo.",
         "negativePrompt": "Prompt negativo",
         "panelThreshold": "Limite de quadro",
         "prompt": "Prompt",

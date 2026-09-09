@@ -111,6 +111,7 @@ async fn built_in_component_schemas_remain_revision_one() {
         [
             schema::<Project>(),
             schema::<Page>(),
+            schema::<PageScene>(),
             schema::<RasterLayer>(),
             schema::<Geometry>(),
             schema::<Visibility>(),
@@ -129,7 +130,7 @@ async fn built_in_component_schemas_remain_revision_one() {
             schema::<crate::components::Assets>(),
             schema::<Relation>(),
         ],
-        [1; 19]
+        [1; 20]
     );
 }
 
@@ -139,6 +140,7 @@ async fn built_in_component_kinds_express_domain_ownership() {
         [
             Project::KIND,
             Page::KIND,
+            PageScene::KIND,
             EntityOrigin::KIND,
             Relation::KIND,
             Geometry::KIND,
@@ -160,6 +162,7 @@ async fn built_in_component_kinds_express_domain_ownership() {
         [
             "dev.koharu.project",
             "dev.koharu.page",
+            "dev.koharu.page.scene",
             "dev.koharu.entity.origin",
             "dev.koharu.relation",
             "dev.koharu.geometry",
@@ -636,7 +639,105 @@ async fn text_group_owns_the_canonical_text_order() {
             .unwrap()
             .map(TextLayerRef::id)
             .collect::<Vec<_>>(),
-        vec![second, first]
+            vec![second, first]
+    );
+}
+
+#[tokio::test]
+async fn source_script_dumps_every_page_in_reading_order() {
+    let mut session = Session::memory().await.unwrap();
+    let patch = session
+        .snapshot()
+        .patch(|edit| {
+            let first_page = edit.add_page(PageDraft::new("01.png", 1200.0, 1800.0), At::End)?;
+            let first_content = edit.add_text_content(first_page, At::End)?;
+            edit.set(first_content, &source("こんにちは"))?;
+            edit.add_text_layer(
+                first_page,
+                At::End,
+                first_content,
+                &TextLayout {
+                    origin: Origin::User,
+                    kind: TextLayoutKind::Paragraph,
+                },
+            )?;
+            let second_content = edit.add_text_content(first_page, At::End)?;
+            edit.set(second_content, &source("  "))?;
+            edit.add_text_layer(
+                first_page,
+                At::End,
+                second_content,
+                &TextLayout {
+                    origin: Origin::User,
+                    kind: TextLayoutKind::Paragraph,
+                },
+            )?;
+            let third_content = edit.add_text_content(first_page, At::End)?;
+            edit.set(third_content, &source("ありがとう"))?;
+            edit.add_text_layer(
+                first_page,
+                At::End,
+                third_content,
+                &TextLayout {
+                    origin: Origin::User,
+                    kind: TextLayoutKind::Paragraph,
+                },
+            )?;
+            edit.add_page(PageDraft::new("02.png", 1200.0, 1800.0), At::End)?;
+            let third_page = edit.add_page(PageDraft::new("03.png", 1200.0, 1800.0), At::End)?;
+            let later = edit.add_text_content(third_page, At::End)?;
+            edit.set(later, &source("さようなら"))?;
+            edit.add_text_layer(
+                third_page,
+                At::End,
+                later,
+                &TextLayout {
+                    origin: Origin::User,
+                    kind: TextLayoutKind::Paragraph,
+                },
+            )?;
+            Ok(())
+        })
+        .unwrap();
+    let snapshot = session.commit(patch).await.unwrap().snapshot;
+    assert_eq!(
+        snapshot.source_script().unwrap(),
+        "=== 0001 01.png ===\n\nこんにちは\n\nありがとう\n\n=== 0002 02.png ===\n\n=== 0003 03.png ===\n\nさようなら\n"
+    );
+}
+
+#[tokio::test]
+async fn source_script_includes_page_scene_before_dialogue() {
+    let mut session = Session::memory().await.unwrap();
+    let patch = session
+        .snapshot()
+        .patch(|edit| {
+            let page = edit.add_page(PageDraft::new("01.png", 1200.0, 1800.0), At::End)?;
+            edit.set(
+                page,
+                &PageScene {
+                    text: Authored::user("A girl waits at a rainy station.".to_owned()),
+                    language: Some(LanguageTag::new("en").unwrap()),
+                },
+            )?;
+            let content = edit.add_text_content(page, At::End)?;
+            edit.set(content, &source("待ってる"))?;
+            edit.add_text_layer(
+                page,
+                At::End,
+                content,
+                &TextLayout {
+                    origin: Origin::User,
+                    kind: TextLayoutKind::Paragraph,
+                },
+            )?;
+            Ok(())
+        })
+        .unwrap();
+    let snapshot = session.commit(patch).await.unwrap().snapshot;
+    assert_eq!(
+        snapshot.source_script().unwrap(),
+        "=== 0001 01.png ===\n\n[scene] A girl waits at a rainy station.\n\n待ってる\n"
     );
 }
 

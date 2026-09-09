@@ -291,6 +291,7 @@ pub enum InpaintingModel {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::LayoutReadingOrder;
 
     #[test]
     fn defaults_select_one_processor_for_each_phase() {
@@ -397,6 +398,7 @@ mod tests {
             DetectionModel::KoharuLayoutRFDetrSeg2XL(config)
                 if config.text_threshold == Some(0.25)
                     && config.bubble_threshold == Some(0.45)
+                    && config.reading_order == LayoutReadingOrder::Manga
                     && config.panel_threshold == Some(0.55)
         ));
         assert!(matches!(

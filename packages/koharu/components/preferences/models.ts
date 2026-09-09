@@ -7,7 +7,7 @@ import type {
 } from '@koharu/bridge/protocol'
 
 export type PipelineModel = DetectionModel | OcrModel | InpaintingModel
-export type ModelStage = Exclude<Stage, 'translation'>
+export type ModelStage = Exclude<Stage, 'translation' | 'scene'>
 export type ModelName = PipelineModel['model']
 
 export const modelOptions = {
@@ -31,7 +31,13 @@ export const modelNames: Record<ModelName, string> = {
 export function defaultModel(model: ModelName): PipelineModel {
   switch (model) {
     case 'koharu-layout-rfdetr-seg-2xl':
-      return { model, text_threshold: null, bubble_threshold: null, panel_threshold: null }
+      return {
+        model,
+        text_threshold: null,
+        bubble_threshold: null,
+        panel_threshold: null,
+        reading_order: 'manga',
+      }
     case 'paddleocr-vl-1.6':
     case 'manga-ocr':
     case 'baberu-ocr':
@@ -74,6 +80,7 @@ export function replaceStage(
                   text_threshold: model.text_threshold ?? null,
                   bubble_threshold: model.bubble_threshold ?? null,
                   panel_threshold: model.panel_threshold ?? null,
+                  reading_order: model.reading_order ?? 'manga',
                 }
               : (config.processor?.['koharu-layout-rfdetr-seg-2xl'] ?? null),
         },

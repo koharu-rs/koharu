@@ -118,6 +118,12 @@ export function TitleBar() {
               >
                 {t('menu.exportPsd')}
               </MenubarItem>
+              <MenubarItem
+                disabled={!project || pages.length === 0}
+                onClick={() => void call(commands.exportText).catch(() => undefined)}
+              >
+                {t('menu.exportText')}
+              </MenubarItem>
               <MenubarSeparator />
               <MenubarItem disabled={!project} onClick={closeProject}>
                 {t('menu.closeProject')}
@@ -207,17 +213,19 @@ export function TitleBar() {
                 {t('menu.processLayers')}
               </MenubarItem>
               <MenubarSeparator />
-              {(['detection', 'ocr', 'translation', 'inpainting'] as Stage[]).map((stage) => (
-                <MenubarItem
-                  key={stage}
-                  disabled={!project || pages.length === 0}
-                  onClick={() => run({ scope: 'project' }, { operation: 'through', stage })}
-                >
-                  {t('menu.runPhase', {
-                    phase: t(`phase.${stage}`),
-                  })}
-                </MenubarItem>
-              ))}
+              {(['detection', 'ocr', 'scene', 'translation', 'inpainting'] as Stage[]).map(
+                (stage) => (
+                  <MenubarItem
+                    key={stage}
+                    disabled={!project || pages.length === 0}
+                    onClick={() => run({ scope: 'project' }, { operation: 'through', stage })}
+                  >
+                    {t('menu.runPhase', {
+                      phase: t(`phase.${stage}`),
+                    })}
+                  </MenubarItem>
+                ),
+              )}
             </MenubarContent>
           </MenubarMenu>
 

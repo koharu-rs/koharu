@@ -89,6 +89,7 @@ pub fn bindings() -> tauri_specta::Builder<tauri::Cef> {
             processing::process,
             processing::stop_job,
             output::export_pages,
+            output::export_text,
             output::get_thumbnail,
             fonts::get_fonts,
             fonts::get_font_preview,

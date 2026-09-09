@@ -119,6 +119,14 @@ fn operations_expand_to_the_supported_workflows() {
     );
     assert_eq!(
         Operation::Through {
+            stage: Stage::Scene,
+        }
+        .stages()
+        .unwrap(),
+        vec![Stage::Detection, Stage::Ocr, Stage::Scene],
+    );
+    assert_eq!(
+        Operation::Through {
             stage: Stage::Inpainting,
         }
         .stages()

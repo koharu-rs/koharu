@@ -654,6 +654,7 @@ enum AgentPipelineOperation {
     Full,
     Detection,
     Ocr,
+    Scene,
     Translation,
     Inpainting,
 }
@@ -666,6 +667,9 @@ impl From<AgentPipelineOperation> for Operation {
                 stage: Stage::Detection,
             },
             AgentPipelineOperation::Ocr => Self::Only { stage: Stage::Ocr },
+            AgentPipelineOperation::Scene => Self::Only {
+                stage: Stage::Scene,
+            },
             AgentPipelineOperation::Translation => Self::Only {
                 stage: Stage::Translation,
             },

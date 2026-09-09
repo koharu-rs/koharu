@@ -6,8 +6,8 @@
 
 use crate::{
     BubbleRegion, DetectionAnalysis, EntityId, EntityOrigin, Error, Geometry, Group, OcrAnalysis,
-    Page, Project, RasterLayer, Region, RegionSpec, Relation, Result, SourceText, TextContent,
-    TextGroup, TextLayout, TextRegion, TextRole, Translation, Typography, Visibility,
+    Page, PageScene, Project, RasterLayer, Region, RegionSpec, Relation, Result, SourceText,
+    TextContent, TextGroup, TextLayout, TextRegion, TextRole, Translation, Typography, Visibility,
     component::{Component, ComponentRecord, ValidationContext, decode, key},
     components::Assets,
     state::{Components, State},
@@ -60,6 +60,7 @@ component_schema! {
     DETECTION_ANALYSIS = 15 => DetectionAnalysis,
     ASSETS = 16 => Assets,
     ENTITY_ORIGIN = 17 => EntityOrigin,
+    PAGE_SCENE = 18 => PageScene,
 }
 
 pub(crate) fn validate_components(
@@ -92,6 +93,7 @@ pub(crate) fn validate_entity(state: &State, id: EntityId) -> Result<()> {
     let has_ocr = has(OCR_ANALYSIS);
     let has_group = has(GROUP);
     let has_text_group = has(TEXT_GROUP);
+    let has_page_scene = has(PAGE_SCENE);
     let parent = state.parent_and_position(id)?.0;
     let parent_is_text_group = parent.is_some_and(|parent| {
         state.entity(parent).is_ok_and(|entity| {
@@ -116,6 +118,7 @@ pub(crate) fn validate_entity(state: &State, id: EntityId) -> Result<()> {
         )))
     } else if has_group
         && (has(PAGE)
+            || has_page_scene
             || has_content
             || has_region
             || has_geometry
@@ -178,6 +181,10 @@ pub(crate) fn validate_entity(state: &State, id: EntityId) -> Result<()> {
     } else if (has_detection || has_ocr) && !has_region {
         Err(Error::invalid(format!(
             "entity {id} has analysis results but is not a region"
+        )))
+    } else if has_page_scene && !has(PAGE) {
+        Err(Error::invalid(format!(
+            "entity {id} has a page scene but is not a page"
         )))
     } else {
         Ok(())

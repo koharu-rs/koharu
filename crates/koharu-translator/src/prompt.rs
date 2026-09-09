@@ -5,7 +5,11 @@ use indoc::indoc;
 use serde::{Deserialize, Deserializer, Serialize, de};
 use serde_json::{Value, json};
 
-use crate::{Language, TranslationContext, TranslationRequest};
+use crate::{Language, SceneRequest, TranslationContext, TranslationRequest};
+
+pub(crate) fn scene_prompts(request: &SceneRequest) -> (String, String) {
+    (scene_system_prompt(request), scene_user_prompt(request))
+}
 
 pub(crate) fn prompts(request: &TranslationRequest) -> anyhow::Result<(String, String)> {
     let input = TranslationInput {
@@ -110,6 +114,49 @@ pub(crate) fn output_schema(expected: usize) -> Value {
         "required": ["translations"],
         "additionalProperties": false
     })
+}
+
+fn scene_system_prompt(request: &SceneRequest) -> String {
+    let mut prompt = format!(
+        indoc! {"
+            You describe manga and comic pages for a translator.
+
+            Write 2 to 4 sentences in {target} about what is drawn: who is present, where they are, what they are doing, and the emotional tone.
+            Use the attached page image as the primary source.
+            OCR lines, if supplied, are hints for speaker identity and situation; do not translate them, quote them, or list them.
+            Do not mention panels, camera angles, typography, or that this is a description.
+            Return only the description. No title, labels, markdown, or alternatives.
+        "},
+        target = request.target_language,
+    )
+    .trim_end()
+    .to_owned();
+
+    if let Some(instructions) = request
+        .instructions
+        .as_deref()
+        .map(str::trim)
+        .filter(|instructions| !instructions.is_empty())
+    {
+        prompt.push_str("\n\nAdditional instructions:\n");
+        prompt.push_str(instructions);
+    }
+    prompt
+}
+
+fn scene_user_prompt(request: &SceneRequest) -> String {
+    if request.source_texts.is_empty() {
+        return "Describe this page.".to_owned();
+    }
+    let mut user = String::from("OCR hints:\n");
+    for text in &request.source_texts {
+        let text = text.trim();
+        if !text.is_empty() {
+            let _ = writeln!(user, "- {text}");
+        }
+    }
+    user.push_str("\nDescribe this page.");
+    user
 }
 
 fn translation_system_prompt(request: &TranslationRequest) -> String {
@@ -375,5 +422,21 @@ mod tests {
         let prompt = translation_system_prompt(&request);
         assert!(prompt.contains("attached original page image"));
         assert!(prompt.contains("Translate only the supplied segments"));
+    }
+
+    #[test]
+    fn scene_prompt_asks_for_a_caption_not_a_translation() {
+        let request = SceneRequest::new(
+            Language::Spanish,
+            std::sync::Arc::new(image::DynamicImage::new_rgb8(1, 1)),
+        )
+        .with_source_texts(["待ってる"])
+        .with_instructions("Name the girl Aoi.");
+        let (system, user) = scene_prompts(&request);
+        assert!(system.contains("in Spanish"));
+        assert!(system.contains("do not translate"));
+        assert!(system.contains("Name the girl Aoi."));
+        assert!(user.contains("待ってる"));
+        assert!(user.contains("Describe this page."));
     }
 }

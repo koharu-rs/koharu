@@ -8,8 +8,8 @@ use url::Url;
 
 use super::send_json;
 use crate::{
-    GenerationConfig, Model, Provider, Result, TranslationRequest, backend::encode_image,
-    display_name, prompt,
+    GenerationConfig, Model, Provider, Result, SceneRequest, TranslationRequest,
+    backend::encode_image, display_name, prompt,
 };
 
 const DEFAULT_BASE_URL: &str = "http://localhost:11434/v1";
@@ -102,6 +102,62 @@ pub(super) async fn translate(
     )?)
 }
 
+pub(super) async fn describe(
+    client: &Client,
+    config: &OpenAiCompatibleConfig,
+    model: &str,
+    generation: &GenerationConfig,
+    request: &SceneRequest,
+) -> Result<String> {
+    let api_key = koharu_secrets::get("openai-compatible")?;
+    let (system, user) = prompt::scene_prompts(request);
+    let body = DescribeRequest {
+        model,
+        messages: [
+            Message {
+                role: "system",
+                content: MessageContent::Text(system),
+            },
+            Message {
+                role: "user",
+                content: MessageContent::Parts(vec![
+                    ContentPart::Text { text: user },
+                    ContentPart::ImageUrl {
+                        image_url: ImageUrl {
+                            url: encode_image(&request.image)?.data_url(),
+                        },
+                    },
+                ]),
+            },
+        ],
+        temperature: generation.temperature,
+        top_p: generation.top_p,
+        max_tokens: generation.max_tokens,
+        frequency_penalty: generation.frequency_penalty,
+        presence_penalty: generation.presence_penalty,
+        reasoning_effort: generation
+            .reasoning
+            .map(|enabled| if enabled { "medium" } else { "none" }),
+    };
+    let http = client
+        .post(endpoint(config.base_url.as_ref(), "chat/completions"))
+        .json(&body);
+    let http = match api_key {
+        Some(api_key) => http.bearer_auth(api_key.expose_secret()),
+        None => http,
+    };
+    let response: ChatResponse = send_json("openai-compatible", http).await?;
+    let text = response
+        .choices
+        .into_iter()
+        .next()
+        .context("OpenAI-compatible backend returned no choices")?
+        .message
+        .content
+        .context("OpenAI-compatible backend returned no message content")?;
+    Ok(text.trim().to_owned())
+}
+
 pub(super) async fn models(client: &Client, config: &OpenAiCompatibleConfig) -> Result<Vec<Model>> {
     let api_key = koharu_secrets::get("openai-compatible")?;
     let request = client.get(endpoint(config.base_url.as_ref(), "models"));
@@ -150,6 +206,24 @@ struct ChatRequest<'a> {
     #[serde(skip_serializing_if = "Option::is_none")]
     reasoning_effort: Option<&'static str>,
     response_format: ResponseFormat,
+}
+
+#[derive(Serialize)]
+struct DescribeRequest<'a> {
+    model: &'a str,
+    messages: [Message; 2],
+    #[serde(skip_serializing_if = "Option::is_none")]
+    temperature: Option<f32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    top_p: Option<f32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    max_tokens: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    frequency_penalty: Option<f32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    presence_penalty: Option<f32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    reasoning_effort: Option<&'static str>,
 }
 
 #[derive(Serialize)]

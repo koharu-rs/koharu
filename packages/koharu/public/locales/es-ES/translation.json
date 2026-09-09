@@ -134,6 +134,8 @@
     "pipelineStages": "Etapas del flujo",
     "providerDefault": "Predeterminado del proveedor",
     "run": "Ejecutar",
+    "runAll": "Ejecutar todo",
+    "runAllProcessing": "Ejecutar todas las páginas",
     "runProcessing": "Ejecutar procesamiento",
     "scope": "Ámbito",
     "scopeShort": {
@@ -247,6 +249,7 @@
     "edit": "Editar",
     "exportPng": "Exportar PNG…",
     "exportPsd": "Exportar PSD…",
+    "exportText": "Exportar texto…",
     "file": "Archivo",
     "fit": "Ajustar a la ventana",
     "github": "GitHub",
@@ -309,12 +312,14 @@
     "detection": "Detección",
     "inpainting": "Relleno",
     "ocr": "OCR",
+    "scene": "Escena",
     "translation": "Traducción"
   },
   "phaseDescription": {
     "detection": "Localiza el texto en la página.",
     "inpainting": "Reconstruye el dibujo tras eliminar el texto.",
     "ocr": "Lee el texto dentro de cada región.",
+    "scene": "Describe quién aparece, dónde está y qué ocurre.",
     "translation": "Convierte el texto original al idioma de destino."
   },
   "providerDescriptions": {
@@ -384,6 +389,8 @@
       "modelLabel": "Modelo de {{stage}}",
       "options": {
         "bubbleThreshold": "Umbral de bocadillo",
+        "mangaReadingOrder": "Orden de lectura de manga",
+        "mangaReadingOrderDescription": "Lee de derecha a izquierda en la misma fila visual, luego de arriba abajo.",
         "negativePrompt": "Indicación negativa",
         "panelThreshold": "Umbral de viñeta",
         "prompt": "Indicación",

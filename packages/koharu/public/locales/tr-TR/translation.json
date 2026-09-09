@@ -134,6 +134,8 @@
     "pipelineStages": "İşlem hattı aşamaları",
     "providerDefault": "Sağlayıcı varsayılanı",
     "run": "Çalıştır",
+    "runAll": "Tümünü çalıştır",
+    "runAllProcessing": "Tüm sayfaları çalıştır",
     "runProcessing": "İşlemeyi çalıştır",
     "scope": "Kapsam",
     "scopeShort": {
@@ -247,6 +249,7 @@
     "edit": "Düzenle",
     "exportPng": "PNG Dışa Aktar…",
     "exportPsd": "PSD Dışa Aktar…",
+    "exportText": "Metni Dışa Aktar…",
     "file": "Dosya",
     "fit": "Pencereye Sığdır",
     "github": "GitHub",
@@ -309,12 +312,14 @@
     "detection": "Algılama",
     "inpainting": "Doldurma",
     "ocr": "OCR",
+    "scene": "Sahne",
     "translation": "Çeviri"
   },
   "phaseDescription": {
     "detection": "Sayfadaki metni bulur.",
     "inpainting": "Metin kaldırıldıktan sonra çizimi yeniden oluşturur.",
     "ocr": "Her bölgenin içindeki metni okur.",
+    "scene": "Kimin, nerede ve ne yaptığını tarif eder.",
     "translation": "Kaynak metni hedef dile çevirir."
   },
   "providerDescriptions": {
@@ -384,6 +389,8 @@
       "modelLabel": "{{stage}} modeli",
       "options": {
         "bubbleThreshold": "Konuşma balonu eşiği",
+        "mangaReadingOrder": "Manga okuma sırası",
+        "mangaReadingOrderDescription": "Aynı görsel satırda sağdan sola, sonra yukarıdan aşağı okur.",
         "negativePrompt": "Negatif istem",
         "panelThreshold": "Panel eşiği",
         "prompt": "İstem",

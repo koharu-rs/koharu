@@ -146,7 +146,7 @@ const fn prerequisite(stage: Stage) -> Option<Stage> {
     match stage {
         Stage::Detection => None,
         Stage::Ocr | Stage::Inpainting => Some(Stage::Detection),
-        Stage::Translation => Some(Stage::Ocr),
+        Stage::Scene | Stage::Translation => Some(Stage::Ocr),
     }
 }
 
@@ -183,8 +183,8 @@ mod tests {
 
         assert!(!scheduler.complete_stage(pages[0], Stage::Ocr));
         busy.remove(&Stage::Ocr);
-        let translation = scheduler.start_next(&busy).unwrap();
-        assert_eq!(translation, (pages[0], Stage::Translation));
+        let scene = scheduler.start_next(&busy).unwrap();
+        assert_eq!(scene, (pages[0], Stage::Scene));
         assert!(busy.contains(&Stage::Detection));
         assert!(busy.contains(&Stage::Inpainting));
     }

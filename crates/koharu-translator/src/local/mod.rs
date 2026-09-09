@@ -13,7 +13,7 @@ pub(crate) use catalog::{DEFAULT_MODEL, DEFAULT_QUANTIZATION};
 
 use crate::{
     Device, Error, GenerationConfig, Model, ModelSelection, Provider, Quantization, Result,
-    TranslationRequest, prompt,
+    SceneRequest, TranslationRequest, prompt,
 };
 
 #[derive(Debug)]
@@ -94,6 +94,43 @@ impl LocalTranslator {
         Ok(segments)
     }
 
+    pub(crate) async fn describe(
+        &self,
+        request: SceneRequest,
+        generation: GenerationConfig,
+    ) -> Result<String> {
+        if !self
+            .descriptor
+            .target_languages
+            .contains(request.target_language)
+        {
+            return Err(Error::UnsupportedLanguage {
+                provider: "local",
+                language: request.target_language,
+            });
+        }
+        if self.descriptor.projector.is_none() {
+            return Err(anyhow::anyhow!(
+                "scene description requires a local vision model such as Gemma 4 or Qwen 3.5"
+            )
+            .into());
+        }
+
+        let image = Arc::clone(&request.image);
+        let prompt = self.render_scene_prompt(
+            &request,
+            generation.reasoning.unwrap_or(false) && self.descriptor.reasoning,
+        )?;
+        let llm = Arc::clone(&self.llm);
+        let generation = self.descriptor.generation.options(generation);
+        let output = tokio::task::spawn_blocking(move || {
+            llm.inference(&Input::new(&prompt).with_image(image.as_ref()), &generation)
+        })
+        .await
+        .context("local scene description task panicked")??;
+        Ok(output.text.trim().to_owned())
+    }
+
     fn render_prompt(&self, request: &TranslationRequest, reasoning: bool) -> Result<String> {
         let (system, payload) = prompt::prompts(request)?;
         let payload = if request.image.is_some() {
@@ -111,6 +148,21 @@ impl LocalTranslator {
                 },
             )
             .context("failed to render local translation prompt")?)
+    }
+
+    fn render_scene_prompt(&self, request: &SceneRequest, reasoning: bool) -> Result<String> {
+        let (system, payload) = prompt::scene_prompts(request);
+        let payload = format!("{}\n{payload}", media_marker());
+        Ok(self
+            .llm
+            .render_chat_prompt_with_options(
+                &[ChatMessage::system(system), ChatMessage::user(payload)],
+                ChatTemplateOptions {
+                    add_generation_prompt: true,
+                    enable_thinking: reasoning,
+                },
+            )
+            .context("failed to render local scene prompt")?)
     }
 }
 

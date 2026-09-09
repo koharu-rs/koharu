@@ -63,36 +63,76 @@ impl TranslationRequest {
     }
 
     pub(crate) fn prepare_image(&mut self) -> anyhow::Result<()> {
-        let Some(image) = self.image.as_ref() else {
-            return Ok(());
-        };
-        let (width, height) = (image.width(), image.height());
-        let longest = width.max(height);
-        if longest <= MAX_IMAGE_DIMENSION {
-            return Ok(());
+        if let Some(image) = self.image.as_ref() {
+            self.image = Some(fit_image(image)?);
         }
-        let resized_width =
-            (u64::from(width) * u64::from(MAX_IMAGE_DIMENSION) / u64::from(longest)).max(1) as u32;
-        let resized_height =
-            (u64::from(height) * u64::from(MAX_IMAGE_DIMENSION) / u64::from(longest)).max(1) as u32;
-        let source = image.to_rgb8();
-        let mut resized = RgbImage::new(resized_width, resized_height);
-        Resizer::new()
-            .resize(
-                &source,
-                &mut resized,
-                &ResizeOptions::new()
-                    .resize_alg(ResizeAlg::Convolution(FilterType::Lanczos3))
-                    .use_alpha(false),
-            )
-            .context("failed to resize translation image")?;
-        self.image = Some(Arc::new(DynamicImage::ImageRgb8(resized)));
         Ok(())
     }
 
     pub(crate) fn remove_image(&mut self) {
         self.image = None;
     }
+}
+
+#[derive(Debug, Clone)]
+pub struct SceneRequest {
+    pub target_language: Language,
+    pub instructions: Option<String>,
+    pub source_texts: Vec<String>,
+    pub image: Arc<DynamicImage>,
+}
+
+impl SceneRequest {
+    #[must_use]
+    pub fn new(target_language: Language, image: Arc<DynamicImage>) -> Self {
+        Self {
+            target_language,
+            instructions: None,
+            source_texts: Vec::new(),
+            image,
+        }
+    }
+
+    #[must_use]
+    pub fn with_instructions(mut self, instructions: impl Into<String>) -> Self {
+        self.instructions = Some(instructions.into());
+        self
+    }
+
+    #[must_use]
+    pub fn with_source_texts(mut self, texts: impl IntoIterator<Item = impl Into<String>>) -> Self {
+        self.source_texts = texts.into_iter().map(Into::into).collect();
+        self
+    }
+
+    pub(crate) fn prepare_image(&mut self) -> anyhow::Result<()> {
+        self.image = fit_image(&self.image)?;
+        Ok(())
+    }
+}
+
+fn fit_image(image: &Arc<DynamicImage>) -> anyhow::Result<Arc<DynamicImage>> {
+    let (width, height) = (image.width(), image.height());
+    let longest = width.max(height);
+    if longest <= MAX_IMAGE_DIMENSION {
+        return Ok(Arc::clone(image));
+    }
+    let resized_width =
+        (u64::from(width) * u64::from(MAX_IMAGE_DIMENSION) / u64::from(longest)).max(1) as u32;
+    let resized_height =
+        (u64::from(height) * u64::from(MAX_IMAGE_DIMENSION) / u64::from(longest)).max(1) as u32;
+    let source = image.to_rgb8();
+    let mut resized = RgbImage::new(resized_width, resized_height);
+    Resizer::new()
+        .resize(
+            &source,
+            &mut resized,
+            &ResizeOptions::new()
+                .resize_alg(ResizeAlg::Convolution(FilterType::Lanczos3))
+                .use_alpha(false),
+        )
+        .context("failed to resize page image")?;
+    Ok(Arc::new(DynamicImage::ImageRgb8(resized)))
 }
 
 pub(crate) struct EncodedImage {

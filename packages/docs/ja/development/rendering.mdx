@@ -10,7 +10,8 @@ icon: 'layer-group'
 
 ```mermaid
 flowchart LR
-  detection["検出"] --> ocr["OCR"] --> translation["翻訳"]
+  detection["検出"] --> ocr["OCR"] --> scene["場面"]
+  ocr --> translation["翻訳"]
   detection --> inpainting["インペイント"]
 ```
 

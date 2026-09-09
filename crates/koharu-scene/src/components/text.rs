@@ -189,7 +189,7 @@ impl Component for Translation {
     }
 }
 
-fn validate_authored_text(value: &Authored<String>) -> Result<()> {
+pub(crate) fn validate_authored_text(value: &Authored<String>) -> Result<()> {
     if value.value.len() > 16 * 1024 * 1024 || value.value.contains('\0') {
         return Err(Error::invalid("text is too large or contains NUL"));
     }

@@ -134,6 +134,8 @@
     "pipelineStages": "파이프라인 단계",
     "providerDefault": "제공자 기본값",
     "run": "실행",
+    "runAll": "모두 실행",
+    "runAllProcessing": "모든 페이지 실행",
     "runProcessing": "처리 실행",
     "scope": "범위",
     "scopeShort": {
@@ -247,6 +249,7 @@
     "edit": "편집",
     "exportPng": "PNG 내보내기…",
     "exportPsd": "PSD 내보내기…",
+    "exportText": "텍스트 내보내기…",
     "file": "파일",
     "fit": "창에 맞춤",
     "github": "GitHub",
@@ -309,12 +312,14 @@
     "detection": "감지",
     "inpainting": "인페인팅",
     "ocr": "OCR",
+    "scene": "장면",
     "translation": "번역"
   },
   "phaseDescription": {
     "detection": "페이지의 텍스트를 찾습니다.",
     "inpainting": "텍스트를 지운 뒤 그림을 복원합니다.",
     "ocr": "각 영역 안의 텍스트를 읽습니다.",
+    "scene": "누가 어디에 있고 무엇을 하는지 설명합니다.",
     "translation": "원문을 대상 언어로 번역합니다."
   },
   "providerDescriptions": {
@@ -384,6 +389,8 @@
       "modelLabel": "{{stage}} 모델",
       "options": {
         "bubbleThreshold": "말풍선 임곗값",
+        "mangaReadingOrder": "만화 읽기 순서",
+        "mangaReadingOrderDescription": "같은 시각적 행에서는 오른쪽에서 왼쪽으로, 그다음 위에서 아래로 읽습니다.",
         "negativePrompt": "네거티브 프롬프트",
         "panelThreshold": "패널 임곗값",
         "prompt": "프롬프트",

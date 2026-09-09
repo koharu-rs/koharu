@@ -134,6 +134,8 @@
     "pipelineStages": "處理流程階段",
     "providerDefault": "提供者預設值",
     "run": "執行",
+    "runAll": "全部執行",
+    "runAllProcessing": "執行全部頁面",
     "runProcessing": "執行處理",
     "scope": "範圍",
     "scopeShort": {
@@ -247,6 +249,7 @@
     "edit": "編輯",
     "exportPng": "匯出 PNG…",
     "exportPsd": "匯出 PSD…",
+    "exportText": "匯出文字…",
     "file": "檔案",
     "fit": "適應視窗",
     "github": "GitHub",
@@ -309,12 +312,14 @@
     "detection": "偵測",
     "inpainting": "修補",
     "ocr": "OCR",
+    "scene": "場景",
     "translation": "翻譯"
   },
   "phaseDescription": {
     "detection": "找出頁面上的文字。",
     "inpainting": "重建移除文字後的畫面。",
     "ocr": "讀取每個區域中的文字。",
+    "scene": "描述畫面中的人物、地點與正在發生的事。",
     "translation": "將原文翻譯為目標語言。"
   },
   "providerDescriptions": {
@@ -384,6 +389,8 @@
       "modelLabel": "{{stage}}模型",
       "options": {
         "bubbleThreshold": "對話框閾值",
+        "mangaReadingOrder": "漫畫閱讀順序",
+        "mangaReadingOrderDescription": "同一視覺列內從右到左，然後由上而下。",
         "negativePrompt": "負面提示詞",
         "panelThreshold": "分鏡閾值",
         "prompt": "提示詞",

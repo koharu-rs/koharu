@@ -291,6 +291,18 @@ describe('greenfield editor', () => {
     await waitFor(() => expect(screen.queryByRole('status')).not.toBeInTheDocument())
   })
 
+  it('exports every page of source text as a flat file', async () => {
+    const user = userEvent.setup()
+    installProject()
+    const exportText = vi.spyOn(commands, 'exportText').mockResolvedValue(null)
+    render(<TitleBar />)
+
+    await user.click(screen.getByRole('menuitem', { name: 'File' }))
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Export Text…' }))
+
+    expect(exportText).toHaveBeenCalledTimes(1)
+  })
+
   it('opens community links through the Tauri opener plugin', async () => {
     nativeOpenUrl.mockClear()
     const user = userEvent.setup()
@@ -791,21 +803,21 @@ describe('greenfield editor', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Processing settings' }))
     fireEvent.click(screen.getByRole('button', { name: /Scope Page/ }))
     fireEvent.click(screen.getByRole('button', { name: /Entire project/ }))
-    fireEvent.click(screen.getByRole('button', { name: /Stages 4 stages/ }))
+    fireEvent.click(screen.getByRole('button', { name: /Stages 5 stages/ }))
     fireEvent.click(screen.getByRole('button', { name: /Translation/ }))
     fireEvent.click(screen.getByRole('button', { name: /Inpainting/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Run processing' }))
     await waitFor(() =>
       expect(run).toHaveBeenLastCalledWith(
         { scope: 'project' },
-        { operation: 'stages', stages: ['detection', 'ocr'] },
+        { operation: 'stages', stages: ['detection', 'ocr', 'scene'] },
       ),
     )
 
     fireEvent.click(screen.getByRole('button', { name: 'Processing settings' }))
     fireEvent.click(screen.getByRole('button', { name: /Scope Project/ }))
     fireEvent.click(screen.getByRole('button', { name: /Selected pages/ }))
-    fireEvent.click(screen.getByRole('button', { name: /Stages 2 stages/ }))
+    fireEvent.click(screen.getByRole('button', { name: /Stages 3 stages/ }))
     fireEvent.click(screen.getByRole('button', { name: /Translation/ }))
     fireEvent.click(screen.getByRole('button', { name: /Inpainting/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Run processing' }))
@@ -830,6 +842,11 @@ describe('greenfield editor', () => {
       ),
     )
 
+    fireEvent.click(screen.getByRole('button', { name: 'Run all pages' }))
+    await waitFor(() =>
+      expect(run).toHaveBeenLastCalledWith({ scope: 'project' }, { operation: 'full' }),
+    )
+
     const selector = screen.getByRole('button', { name: 'Processing settings' })
     const runButton = screen.getByRole('button', { name: 'Run processing' })
     expect(selector).toHaveClass('h-7')
@@ -838,7 +855,7 @@ describe('greenfield editor', () => {
     await waitFor(() => expect(commands.getTranslationModels).toHaveBeenCalled())
     expect(screen.getByRole('button', { name: /Model Gemma 4 E2B Instruct/ })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Scope Page/ })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Stages 4 stages/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Stages 5 stages/ })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Output English/ })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
     expect(useKoharuStore.getState().settingsOpen).toBe(true)
@@ -921,7 +938,7 @@ describe('greenfield editor', () => {
     await user.click(screen.getByRole('button', { name: 'Processing settings' }))
     await user.click(screen.getByRole('button', { name: /Scope Page/ }))
     await user.click(screen.getByRole('button', { name: /Entire project/ }))
-    await user.click(screen.getByRole('button', { name: /Stages 4 stages/ }))
+    await user.click(screen.getByRole('button', { name: /Stages 5 stages/ }))
     await user.click(screen.getByRole('button', { name: /Translation/ }))
     await user.click(screen.getByRole('button', { name: /Inpainting/ }))
     await user.click(screen.getByRole('button', { name: 'Back' }))
@@ -935,7 +952,7 @@ describe('greenfield editor', () => {
     await user.click(screen.getByRole('button', { name: 'Processing settings' }))
 
     expect(screen.getByRole('button', { name: /Scope Project/ })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Stages 2 stages/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Stages 3 stages/ })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Output Japanese/ })).toBeInTheDocument()
   })
 
@@ -1119,6 +1136,19 @@ describe('greenfield editor', () => {
         expect.objectContaining({
           processor: expect.objectContaining({
             'koharu-layout-rfdetr-seg-2xl': expect.objectContaining({ text_threshold: 0.42 }),
+          }),
+        }),
+        preferences.providers,
+        preferences.typesetting,
+      ),
+    )
+    save.mockClear()
+    await user.click(screen.getByRole('switch', { name: 'Manga reading order' }))
+    await waitFor(() =>
+      expect(save).toHaveBeenCalledWith(
+        expect.objectContaining({
+          processor: expect.objectContaining({
+            'koharu-layout-rfdetr-seg-2xl': expect.objectContaining({ reading_order: 'document' }),
           }),
         }),
         preferences.providers,

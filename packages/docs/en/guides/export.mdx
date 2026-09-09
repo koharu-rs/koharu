@@ -1,10 +1,12 @@
 ---
-title: 'Export PNG and PSD'
-description: 'Export selected pages as flattened images or layered documents.'
+title: 'Export PNG, PSD, and text'
+description: 'Export selected pages as flattened images or layered documents, or dump every page of source text to one file.'
 icon: 'file-export'
 ---
 
-Review the page composite before choosing **File → Export PNG** or **File → Export PSD**.
+Review the page composite before choosing **File → Export PNG** or **File → Export PSD**. To dump OCR from an imported folder, choose **File → Export Text**.
+
+## PNG and PSD
 
 <Steps>
   <Step title="Select the pages">
@@ -38,6 +40,28 @@ Review the page composite before choosing **File → Export PNG** or **File → 
   history, or renderer behavior as native Photoshop concepts. Keep the `.khrproj` directory as your
   editable source and backup.
 </Note>
+
+## Source text
+
+**File → Export Text** writes one UTF-8 `.txt` file for the entire project, in page order. Each page starts with a numbered heading. A `[scene]` caption, when present, comes next. Recognized source strings follow in reading order. Empty recognition is omitted; a page with no text still appears as a heading.
+
+Run detection, OCR, and Scene first. Scene uses the configured vision translator (Gemma 4 or Qwen 3.5 locally, or an OpenAI-compatible vision server) and writes the caption in the translation target language. The dump uses source text, not translations, and does not render artwork.
+
+```text
+=== 0001 01.png ===
+
+[scene] Two classmates talk under an umbrella.
+
+こんにちは
+
+ありがとう
+
+=== 0002 02.png ===
+
+=== 0003 03.png ===
+
+さようなら
+```
 
 ## Check consistency
 

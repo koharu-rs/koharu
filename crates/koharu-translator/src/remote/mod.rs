@@ -33,7 +33,7 @@ pub use openrouter::OpenRouterConfig;
 
 use crate::{
     Error, GenerationConfig, Model, ModelSelection, Provider, ProvidersConfig, Result,
-    TranslationRequest,
+    SceneRequest, TranslationRequest,
 };
 
 pub(crate) async fn translate(
@@ -101,6 +101,41 @@ pub(crate) async fn translate(
         }
         Provider::Caiyun => caiyun::translate(client, &providers.caiyun, request).await,
         Provider::Local => unreachable!("local translation has its own backend"),
+    }
+}
+
+pub(crate) async fn describe(
+    client: &Client,
+    providers: &ProvidersConfig,
+    selection: &ModelSelection,
+    generation: &GenerationConfig,
+    request: &SceneRequest,
+) -> Result<String> {
+    let model = || {
+        selection
+            .model
+            .as_deref()
+            .with_context(|| format!("{} requires a selected model", selection.provider))
+    };
+    match selection.provider {
+        Provider::OpenAiCompatible => {
+            openai_compatible::describe(
+                client,
+                &providers.openai_compatible,
+                model()?,
+                generation,
+                request,
+            )
+            .await
+        }
+        Provider::LmStudio => {
+            lm_studio::describe(client, &providers.lm_studio, model()?, generation, request).await
+        }
+        Provider::Local => unreachable!("local scene description has its own backend"),
+        provider => Err(anyhow::anyhow!(
+            "{provider} cannot describe page scenes; use a local Gemma 4 or Qwen 3.5 vision model, or an OpenAI-compatible vision server"
+        )
+        .into()),
     }
 }
 

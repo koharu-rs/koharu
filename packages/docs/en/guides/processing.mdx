@@ -1,6 +1,6 @@
 ---
 title: 'Process pages'
-description: 'Run detection, OCR, translation, and inpainting at the scope your edit needs.'
+description: 'Run detection, OCR, scene description, translation, and inpainting at the scope your edit needs.'
 icon: 'play'
 ---
 
@@ -20,15 +20,16 @@ The processing selector above the canvas controls the page scope and stages. Sta
 
 ## Choose stages
 
-Select any non-empty set of stages, then choose **Run**. Selected stages follow this dependency order:
+Select any non-empty set of stages, then choose **Run** for the selected scope or **Run all** to process every page in project order. Selected stages follow this dependency order:
 
 ```mermaid
 flowchart LR
-  detection["Detection"] --> ocr["OCR"] --> translation["Translation"]
+  detection["Detection"] --> ocr["OCR"] --> scene["Scene"]
+  ocr --> translation["Translation"]
   detection --> inpainting["Inpainting"]
 ```
 
-Detection creates regions and removal masks. OCR reads those regions. Translation writes target text. Inpainting reconstructs artwork under the lettering.
+Detection creates regions and removal masks. OCR reads those regions. Scene writes a short visual caption of the page. Translation writes target text. Inpainting reconstructs artwork under the lettering.
 
 <Note>
   Omitted prerequisites are not added automatically. Include detection or OCR when a later stage
@@ -36,7 +37,7 @@ Detection creates regions and removal masks. OCR reads those regions. Translatio
   translation.
 </Note>
 
-The **Process** menu also offers **Process Project**, **Process Selected Pages**, and **Run Detection**, **Run OCR**, **Run Translation**, and **Run Inpainting**. A **Run** item runs every stage up to the named one and always covers the entire project, regardless of the scope selector.
+The **Process** menu also offers **Process Project**, **Process Selected Pages**, and **Run Detection**, **Run OCR**, **Run Scene**, **Run Translation**, and **Run Inpainting**. A **Run** item runs every stage up to the named one and always covers the entire project, regardless of the scope selector.
 
 ## Follow progress and stop work
 
@@ -48,9 +49,9 @@ Stages with no applicable input complete without inference, although the model i
 
 <Warning>
   Rerunning a stage does not discard your edits. Detection skips any page that already has a text
-  region, so delete the existing regions to detect a page again. OCR and translation replace
-  generated text but keep source text and translations you edited. Inpainting skips a page that
-  already has a cleanup layer unless you paint a new **Remove** mask.
+  region, so delete the existing regions to detect a page again. OCR, scene, and translation replace
+  generated text but keep source text, scene captions, and translations you edited. Inpainting skips
+  a page that already has a cleanup layer unless you paint a new **Remove** mask.
 </Warning>
 
 Continue with [text review](/en/guides/review) or [cleanup](/en/guides/cleanup).

@@ -1,6 +1,6 @@
 use std::str::FromStr;
 
-use revision::revisioned;
+use revision::{DeserializeRevisioned, Revisioned, SerializeRevisioned, revisioned};
 use serde::{Deserialize, Serialize};
 use specta::Type;
 
@@ -10,7 +10,7 @@ use crate::{
     id::validate_namespaced,
 };
 
-use super::{LanguageTag, Origin};
+use super::{Authored, LanguageTag, Origin, text::validate_authored_text};
 
 #[revisioned(revision = 1)]
 #[derive(Clone, Debug, Default, Eq, PartialEq, Serialize, Deserialize, Type)]
@@ -91,6 +91,64 @@ impl From<PageDraft> for Page {
             width: value.width,
             height: value.height,
         }
+    }
+}
+
+/// Visual caption of a page: who is present, where they are, and what happens.
+///
+/// Owned by the page entity. Translation still lives on text content; this
+/// does not replace or translate dialogue.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Type)]
+pub struct PageScene {
+    pub text: Authored<String>,
+    pub language: Option<LanguageTag>,
+}
+
+impl Revisioned for PageScene {
+    fn revision() -> u16 {
+        1
+    }
+}
+
+impl SerializeRevisioned for PageScene {
+    fn serialize_revisioned<W: std::io::Write>(
+        &self,
+        writer: &mut W,
+    ) -> std::result::Result<(), revision::Error> {
+        self.text.serialize_revisioned(writer)?;
+        self.language.serialize_revisioned(writer)
+    }
+}
+
+impl DeserializeRevisioned for PageScene {
+    fn deserialize_revisioned<R: std::io::Read>(
+        reader: &mut R,
+    ) -> std::result::Result<Self, revision::Error> {
+        Ok(Self {
+            text: Authored::deserialize_revisioned(reader)?,
+            language: Option::deserialize_revisioned(reader)?,
+        })
+    }
+}
+
+impl Component for PageScene {
+    const KIND: &'static str = "dev.koharu.page.scene";
+
+    fn validate(&self, _context: &ValidationContext<'_>) -> Result<()> {
+        validate_authored_text(&self.text)?;
+        if let Some(language) = &self.language {
+            language.validate()?;
+        }
+        Ok(())
+    }
+
+    fn origin(&self) -> Option<&Origin> {
+        Some(&self.text.origin)
+    }
+
+    fn set_origin(&mut self, origin: Origin) -> bool {
+        self.text.origin = origin;
+        true
     }
 }
 

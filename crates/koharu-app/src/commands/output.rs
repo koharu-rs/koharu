@@ -162,6 +162,43 @@ pub(crate) async fn export_pages(
     Ok(())
 }
 
+#[tracing::instrument(
+    target = "koharu_metrics",
+    name = "export_text",
+    skip_all,
+    fields(origin = "user"),
+)]
+#[tauri::command]
+#[specta::specta]
+pub(crate) async fn export_text(
+    window: WebviewWindow<Cef>,
+    project: State<'_, CurrentProject>,
+) -> std::result::Result<(), Error> {
+    let (name, script) = {
+        let project = project.project.lock().await;
+        let project = project.as_ref().context("no project is open")?;
+        let snapshot = project.snapshot();
+        if snapshot.pages().len() == 0 {
+            return Err(anyhow::anyhow!("there are no pages to export").into());
+        }
+        (project.name.clone(), snapshot.source_script()?)
+    };
+    let Some(file) = rfd::AsyncFileDialog::new()
+        .set_parent(&window)
+        .set_file_name(&format!("{name}.txt"))
+        .add_filter("Text", &["txt"])
+        .save_file()
+        .await
+    else {
+        return Ok(());
+    };
+    tokio::fs::write(file.path(), script)
+        .await
+        .with_context(|| format!("failed to write {}", file.path().display()))?;
+    tracing::info!(target: "koharu_metrics", metric = "text_exported");
+    Ok(())
+}
+
 #[tauri::command]
 #[specta::specta]
 pub(crate) async fn get_thumbnail(

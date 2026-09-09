@@ -32,7 +32,13 @@ export type InspectorSection = 'copy' | 'type' | 'layers'
 export type ShortcutAction = CanvasTool | 'fit'
 export type Shortcuts = Record<ShortcutAction, string>
 export type PipelineScope = 'page' | 'selected-pages' | 'project'
-export const pipelineStages: readonly Stage[] = ['detection', 'ocr', 'translation', 'inpainting']
+export const pipelineStages: readonly Stage[] = [
+  'detection',
+  'ocr',
+  'scene',
+  'translation',
+  'inpainting',
+]
 
 interface KoharuStore {
   initialized: boolean
@@ -102,7 +108,7 @@ export const useKoharuStore = create<KoharuStore>()((set) => ({
   brush: { diameter: 48, color: '#111111' },
   inspector: 'copy',
   processingScope: 'page',
-  processingStages: [...pipelineStages],
+  processingStages: ['detection', 'ocr', 'scene'],
   settingsOpen: false,
   shortcuts: defaultShortcuts,
   selectPages: (selectedPages) => set({ selectedPages: [...new Set(selectedPages)] }),

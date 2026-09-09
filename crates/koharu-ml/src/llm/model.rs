@@ -618,7 +618,8 @@ fn model_params(
     if gpu_layers > 0 {
         params = params
             .with_devices(&[device.index])
-            .context("failed to select llama.cpp accelerator")?;
+            .context("failed to select llama.cpp accelerator")?
+            .with_tensor_split(&[1.0]);
     }
     Ok(params)
 }

@@ -16,7 +16,7 @@ use koharu_ml::Device;
 use error::{Error, Result};
 use local::LocalTranslator;
 
-pub use backend::{TranslationContext, TranslationRequest};
+pub use backend::{SceneRequest, TranslationContext, TranslationRequest};
 pub use language::Language;
 pub use model::{GenerationConfig, Model, ModelSelection, Quantization};
 pub(crate) use model::{ModelGeneration, QuantizationDefinition, display_name};
@@ -156,6 +156,48 @@ impl Translator {
         }
         tracing::Span::current().record("outcome", "completed");
         Ok((provider_id, translated))
+    }
+
+    #[tracing::instrument(
+        target = "koharu_metrics",
+        name = "model_run",
+        skip_all,
+        fields(
+            stage = "scene",
+            provider = %selection.provider,
+            model = selection.model.as_deref().unwrap_or("provider_default"),
+            target_language = request.target_language.tag(),
+            outcome = tracing::field::Empty,
+        ),
+    )]
+    pub async fn describe(
+        &self,
+        selection: &ModelSelection,
+        generation: GenerationConfig,
+        mut request: SceneRequest,
+    ) -> anyhow::Result<(&'static str, String)> {
+        let provider = selection.provider;
+        let provider_id: &'static str = provider.into();
+        let generation = generation.for_model(selection);
+        if !Self::supports_vision(selection, &generation) {
+            return Err(Error::Other(anyhow::anyhow!(
+                "scene description requires a vision-capable model with vision enabled"
+            ))
+            .into());
+        }
+        request.prepare_image()?;
+
+        let description = if provider == Provider::Local {
+            self.local(selection)
+                .await?
+                .describe(request, generation)
+                .await?
+        } else {
+            let providers = self.providers.read()?.clone();
+            remote::describe(&self.client, &providers, selection, &generation, &request).await?
+        };
+        tracing::Span::current().record("outcome", "completed");
+        Ok((provider_id, description))
     }
 
     #[tracing::instrument(skip_all)]

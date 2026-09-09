@@ -134,6 +134,8 @@
     "pipelineStages": "处理流程阶段",
     "providerDefault": "提供商默认值",
     "run": "运行",
+    "runAll": "全部运行",
+    "runAllProcessing": "运行全部页面",
     "runProcessing": "运行处理",
     "scope": "范围",
     "scopeShort": {
@@ -247,6 +249,7 @@
     "edit": "编辑",
     "exportPng": "导出 PNG…",
     "exportPsd": "导出 PSD…",
+    "exportText": "导出文本…",
     "file": "文件",
     "fit": "适应窗口",
     "github": "GitHub",
@@ -309,12 +312,14 @@
     "detection": "检测",
     "inpainting": "修补",
     "ocr": "OCR",
+    "scene": "场景",
     "translation": "翻译"
   },
   "phaseDescription": {
     "detection": "定位页面上的文本。",
     "inpainting": "重建移除文字后的画面。",
     "ocr": "读取每个区域中的文本。",
+    "scene": "描述画面中的人物、地点和正在发生的事。",
     "translation": "将原文翻译为目标语言。"
   },
   "providerDescriptions": {
@@ -384,6 +389,8 @@
       "modelLabel": "{{stage}}模型",
       "options": {
         "bubbleThreshold": "气泡阈值",
+        "mangaReadingOrder": "漫画阅读顺序",
+        "mangaReadingOrderDescription": "同一视觉行内从右到左，然后从上到下。",
         "negativePrompt": "负面提示词",
         "panelThreshold": "分镜阈值",
         "prompt": "提示词",

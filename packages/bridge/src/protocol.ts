@@ -56,6 +56,7 @@ export const commands = {
 	process: (scope: Scope, operation: Operation) => __TAURI_INVOKE<JobId>("process", { scope, operation }),
 	stopJob: (job: JobId) => __TAURI_INVOKE<null>("stop_job", { job }),
 	exportPages: (pages: EntityId[], format: ExportFormat) => __TAURI_INVOKE<null>("export_pages", { pages, format }),
+	exportText: () => __TAURI_INVOKE<null>("export_text"),
 	getThumbnail: (page: EntityId) => __TAURI_INVOKE<ThumbnailBytes>("get_thumbnail", { page }),
 	getFonts: () => __TAURI_INVOKE<FontFamily[]>("get_fonts"),
 	getFontPreview: (familyName: string) => __TAURI_INVOKE<FontPreviewBytes>("get_font_preview", { familyName }),
@@ -285,12 +286,15 @@ export type KoharuLayoutRFDetrSeg2XLConfig = {
 	text_threshold?: number | null,
 	bubble_threshold?: number | null,
 	panel_threshold?: number | null,
+	reading_order?: LayoutReadingOrder,
 };
 
 export type LanguageChoice = {
 	tag: string,
 	name: string,
 };
+
+export type LayoutReadingOrder = "manga" | "document";
 
 export type Layer = { type: "group"; id: EntityId; parent: EntityId | null; visibility: LayerVisibility; name: string; role: GroupRole | null } | { type: "text"; id: EntityId; parent: EntityId | null; geometry: Geometry | null; visibility: LayerVisibility; content: TextContent; typography: Typography | null; layout: TextLayoutKind; automatic_region: EntityId | null } | { type: "raster"; id: EntityId; parent: EntityId | null; visibility: LayerVisibility; image: string | null; name: string; kind: RasterLayerKind } | { type: "image"; id: EntityId; parent: EntityId | null; geometry: Geometry; visibility: LayerVisibility; image: string } | { type: "artwork"; id: EntityId; parent: EntityId | null; geometry: Geometry; visibility: LayerVisibility; image: string };
 
@@ -359,6 +363,11 @@ export type Page = {
 };
 
 export type PageImportSource = "files" | "folder";
+
+export type PageScene = {
+	text: string,
+	language: string | null,
+};
 
 export type PageSelection = {
 	project: ProjectInfo,
@@ -467,7 +476,7 @@ export type SourceText = {
 	language: string | null,
 };
 
-export type Stage = "detection" | "ocr" | "translation" | "inpainting";
+export type Stage = "detection" | "ocr" | "scene" | "translation" | "inpainting";
 
 export type StartupState = {
 	preferences: Preferences,

@@ -1,6 +1,7 @@
 mod detection;
 mod inpainting;
 mod ocr;
+mod scene;
 mod translation;
 
 use std::{collections::BTreeSet, sync::Arc};
@@ -9,7 +10,7 @@ use anyhow::Result;
 use async_trait::async_trait;
 use koharu_scene::{Edit, EntityId, Generation, Patch, ProducerId, Snapshot};
 
-pub use detection::KoharuLayoutRFDetrSeg2XLConfig;
+pub use detection::{KoharuLayoutRFDetrSeg2XLConfig, LayoutReadingOrder};
 pub use inpainting::{Flux2KleinConfig, RoremMixedConfig};
 
 use crate::{Bounds, ImageCache, InpaintingMask, PipelineConfig, Stage};
@@ -72,6 +73,7 @@ trait StageProcessor: Send + Sync {
 pub(crate) struct Stages {
     detection: detection::Processor,
     ocr: ocr::Processor,
+    scene: scene::Processor,
     translation: translation::Processor,
     inpainting: inpainting::Processor,
 }
@@ -85,6 +87,7 @@ impl Stages {
         Ok(Self {
             detection: detection::Processor::new(config.detection()?, device.clone()),
             ocr: ocr::Processor::new(config.ocr.clone(), device.clone()),
+            scene: scene::Processor::new(config.translation.clone(), translator.clone()),
             translation: translation::Processor::new(config.translation.clone(), translator),
             inpainting: inpainting::Processor::new(config.inpainting()?, device.clone())?,
         })
@@ -94,6 +97,7 @@ impl Stages {
         match stage {
             Stage::Detection => &self.detection,
             Stage::Ocr => &self.ocr,
+            Stage::Scene => &self.scene,
             Stage::Translation => &self.translation,
             Stage::Inpainting => &self.inpainting,
         }
@@ -165,6 +169,7 @@ mod tests {
             [
                 "koharu-layout-rfdetr-seg-2xl",
                 "paddleocr-vl-1.6",
+                "local",
                 "local",
                 "lama",
             ]

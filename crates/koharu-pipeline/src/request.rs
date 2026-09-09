@@ -41,6 +41,9 @@ impl Operation {
             } => vec![Stage::Detection],
             Self::Through { stage: Stage::Ocr } => vec![Stage::Detection, Stage::Ocr],
             Self::Through {
+                stage: Stage::Scene,
+            } => vec![Stage::Detection, Stage::Ocr, Stage::Scene],
+            Self::Through {
                 stage: Stage::Translation,
             } => {
                 vec![Stage::Detection, Stage::Ocr, Stage::Translation]

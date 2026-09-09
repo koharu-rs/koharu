@@ -1,9 +1,9 @@
 //! Resolved document views and intent-level edits over the generic scene kernel.
 
 use crate::{
-    At, DetectionAnalysis, Edit, EntityId, Geometry, Group, OcrAnalysis, Origin, PageRef, Presents,
-    Region, RegionSpec, Result, Snapshot, SourceText, TextContent, TextGroup, TextLayout, TextRole,
-    Translation, Typography, Visibility,
+    At, DetectionAnalysis, Edit, EntityId, Geometry, Group, OcrAnalysis, Origin, PageRef,
+    PageScene, Presents, Region, RegionSpec, Result, Snapshot, SourceText, TextContent, TextGroup,
+    TextLayout, TextRole, Translation, Typography, Visibility,
 };
 
 #[derive(Copy, Clone)]
@@ -205,6 +205,53 @@ impl Snapshot {
                 snapshot: self,
                 id: entity.id(),
             }))
+    }
+
+    /// Concatenates source text from every page in project order.
+    ///
+    /// A page scene caption, when present, appears under the heading before
+    /// dialogue. Layer order follows the page text group. Empty recognition is
+    /// omitted; pages without text still appear as headings so a folder import
+    /// stays complete in the dump.
+    pub fn source_script(&self) -> Result<String> {
+        let mut script = String::new();
+        for (index, page) in self.pages().enumerate() {
+            if !script.is_empty() {
+                script.push('\n');
+            }
+            let label = page.page()?.label;
+            let label = label.trim();
+            if label.is_empty() {
+                script.push_str(&format!("=== {:04} ===\n", index + 1));
+            } else {
+                script.push_str(&format!("=== {:04} {label} ===\n", index + 1));
+            }
+            if let Some(scene) = self.component::<PageScene>(page.id())? {
+                let scene = scene.text.value.trim();
+                if !scene.is_empty() {
+                    script.push('\n');
+                    script.push_str("[scene] ");
+                    script.push_str(scene);
+                    script.push('\n');
+                }
+            }
+            let Some(group) = page.text_group()? else {
+                continue;
+            };
+            for layer in group.text_layers()? {
+                let Some(source) = layer.content()?.source()? else {
+                    continue;
+                };
+                let text = source.text.value.trim();
+                if text.is_empty() {
+                    continue;
+                }
+                script.push('\n');
+                script.push_str(text);
+                script.push('\n');
+            }
+        }
+        Ok(script)
     }
 }
 

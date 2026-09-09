@@ -134,6 +134,8 @@
     "pipelineStages": "パイプラインの工程",
     "providerDefault": "プロバイダーの既定値",
     "run": "実行",
+    "runAll": "すべて実行",
+    "runAllProcessing": "全ページを実行",
     "runProcessing": "処理を実行",
     "scope": "範囲",
     "scopeShort": {
@@ -247,6 +249,7 @@
     "edit": "編集",
     "exportPng": "PNGを書き出す…",
     "exportPsd": "PSDを書き出す…",
+    "exportText": "テキストを書き出す…",
     "file": "ファイル",
     "fit": "ウィンドウに合わせる",
     "github": "GitHub",
@@ -309,12 +312,14 @@
     "detection": "検出",
     "inpainting": "インペイント",
     "ocr": "OCR",
+    "scene": "場面",
     "translation": "翻訳"
   },
   "phaseDescription": {
     "detection": "ページ上のテキストを見つけます。",
     "inpainting": "文字を消した部分の絵を復元します。",
     "ocr": "各領域内の原文を読み取ります。",
+    "scene": "誰がどこで何をしているかを説明します。",
     "translation": "原文を対象言語に翻訳します。"
   },
   "providerDescriptions": {
@@ -384,6 +389,8 @@
       "modelLabel": "{{stage}}モデル",
       "options": {
         "bubbleThreshold": "吹き出ししきい値",
+        "mangaReadingOrder": "マンガの読み順",
+        "mangaReadingOrderDescription": "同じ視覚的な行では右から左へ、その後上から下へ読みます。",
         "negativePrompt": "ネガティブプロンプト",
         "panelThreshold": "コマしきい値",
         "prompt": "プロンプト",
