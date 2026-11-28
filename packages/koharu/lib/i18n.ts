@@ -13,6 +13,7 @@ import '@formatjs/intl-displaynames/locale-data/ko.js'
 import '@formatjs/intl-displaynames/locale-data/pt.js'
 import '@formatjs/intl-displaynames/locale-data/ru.js'
 import '@formatjs/intl-displaynames/locale-data/tr.js'
+import '@formatjs/intl-displaynames/locale-data/vi.js'
 import '@formatjs/intl-displaynames/locale-data/zh.js'
 import '@formatjs/intl-displaynames/locale-data/zh-Hant.js'
 import i18n, { type Resource } from 'i18next'
@@ -28,6 +29,7 @@ import koKR from '@/public/locales/ko-KR/translation.json'
 import ptBR from '@/public/locales/pt-BR/translation.json'
 import ruRU from '@/public/locales/ru-RU/translation.json'
 import trTR from '@/public/locales/tr-TR/translation.json'
+import vi from '@/public/locales/vi/translation.json'
 import wuu from '@/public/locales/wuu/translation.json'
 import zhCN from '@/public/locales/zh-CN/translation.json'
 import zhTW from '@/public/locales/zh-TW/translation.json'
@@ -42,6 +44,7 @@ export const resources = {
   'tr-TR': { translation: trTR },
   'ko-KR': { translation: koKR },
   'pt-BR': { translation: ptBR },
+  vi: { translation: vi },
   wuu: { translation: wuu },
   'fr-FR': { translation: frFR },
   ar: { translation: ar },
