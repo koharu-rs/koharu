@@ -3,6 +3,7 @@
 use std::{collections::BTreeSet, sync::Arc};
 
 use koharu_pipeline::{Area, Event, Inpainter, PipelineConfig, RunId, Stage, Target};
+use koharu_scene::LayerId;
 use tauri::State;
 
 use super::Result;
@@ -43,6 +44,22 @@ pub async fn fill(
         BTreeSet::from([Stage::Inpaint]),
         Some(config),
     )?))
+}
+
+/// Makes the area the marquee and the lasso marked a text block, for text
+/// detection missed, as the text block tool makes one over a box, in one
+/// undo step. Answers the block, which the interface then runs the
+/// pipeline's later stages on, or `None` while no area is marked. The area is
+/// dropped.
+#[tauri::command]
+#[specta::specta]
+pub async fn add_text_from_area(app: State<'_, Arc<App>>) -> Result<Option<LayerId>> {
+    let Some((block, edit)) = app.screen.text_from_area().await?? else {
+        return Ok(None);
+    };
+    let editing = Arc::clone(&app);
+    tokio::task::spawn_blocking(move || editing.edit(edit)).await??;
+    Ok(Some(block))
 }
 
 /// Stops every run, running and queued; what they finished stays.

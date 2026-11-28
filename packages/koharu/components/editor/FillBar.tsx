@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Choice } from '@/components/controls/Choice'
+import { AddTextButton } from '@/components/editor/AddTextButton'
 import { ContextBar } from '@/components/editor/ContextBar'
 import { inpainters } from '@/lib/models'
 import { send, usePreferences, useSavePreferences } from '@/lib/queries'
@@ -72,6 +73,7 @@ export function FillBar() {
         <Sparkles />
         {t('fill.generate')}
       </Button>
+      <AddTextButton />
       <Tooltip>
         <TooltipTrigger
           render={

@@ -804,6 +804,73 @@ fn a_drawn_box_adds_a_text_block_where_it_lies() {
     }
 }
 
+/// The marked area made a text block goes where a box drawn with the text
+/// block tool goes, its source's frame the area's bounds and its mask the
+/// area as marked; the area is dropped, so a second press adds nothing.
+#[test]
+fn a_marked_area_becomes_a_text_block_where_it_lies_masked_by_the_area() {
+    let Some(mut fixture) = unscaled_of(
+        (200, 200),
+        vec![
+            json!({"op": "add_layer", "id": "$panel", "page": "$page", "index": 0, "layer": {
+                "kind": "panel", "outline": "M0 0 H100 V200 H0 Z",
+            }}),
+            json!({"op": "add_layer", "page": "$page", "parent": "$panel", "index": 0, "layer": {
+                "kind": "balloon", "outline": "M10 10 H90 V90 H10 Z",
+            }}),
+        ],
+    ) else {
+        return;
+    };
+    let panel = layers(&fixture)[0];
+    let balloon = fixture
+        .session
+        .lock()
+        .project()
+        .layer(panel)
+        .expect("a panel")
+        .children[0]
+        .id;
+    fixture.canvas.set_tool(Tool::Marquee);
+    assert!(gesture(&mut fixture.canvas, (20.0, 20.0), (60.0, 60.0)).is_empty());
+    let mut effects = fixture
+        .canvas
+        .input(down((50.0, 50.0), Modifiers::ALT))
+        .expect("input");
+    effects.extend(fixture.canvas.input(drag(1, (70.0, 70.0))).expect("input"));
+    effects.extend(fixture.canvas.input(up(1, (70.0, 70.0))).expect("input"));
+    assert!(effects.is_empty(), "{effects:?}");
+
+    let (id, edit) = fixture
+        .canvas
+        .text_from_area()
+        .expect("the step")
+        .expect("a block");
+    assert_eq!(apply(&mut fixture, vec![Effect::Edit(edit)]), ["add_text"]);
+    assert_eq!(fixture.canvas.area_bounds(), None);
+    assert!(fixture.canvas.text_from_area().expect("no step").is_none());
+
+    let session = fixture.session.lock();
+    let project = session.project();
+    let parent = project
+        .parent(id)
+        .expect("a parent")
+        .1
+        .map(|layer| layer.id);
+    assert_eq!(parent, Some(balloon));
+    let blocks = project.blocks(fixture.page).expect("blocks");
+    let (_, block) = blocks
+        .iter()
+        .find(|(found, _)| *found == id)
+        .expect("a block");
+    let bounds = Rect::new(20.0, 20.0, 60.0, 60.0);
+    assert_eq!(block.source.bounds(), Some(bounds));
+    let rect = koharu_scene::Rect::covering(bounds, 200, 200).expect("a box");
+    let mask = session.pixels(block.mask.id, rect).expect("a mask");
+    let at = |x: i32, y: i32| mask[((y - rect.y) * rect.width as i32 + (x - rect.x)) as usize];
+    assert_eq!((at(25, 25), at(55, 55)), (255, 0));
+}
+
 #[test]
 fn the_marquee_marks_an_area_shift_adds_to_alt_takes_from_and_a_click_drops() {
     let Some(mut fixture) = unscaled_of((100, 100), Vec::new()) else {

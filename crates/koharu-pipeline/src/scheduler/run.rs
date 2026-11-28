@@ -80,9 +80,6 @@ impl Plan {
                 )
             }
             Target::Blocks(blocks) => {
-                if stages.contains(&Stage::Detect) {
-                    return Err(Error::invalid("detection doesn't run on blocks"));
-                }
                 let mut held = BTreeMap::<PageId, Vec<LayerId>>::new();
                 for &block in blocks {
                     let page = match project.layer(block).map(|layer| &layer.content) {
@@ -236,10 +233,11 @@ mod tests {
         let (_dir, session, page, block) = project()?;
         let project = session.project();
         let blocks = Target::Blocks(vec![block]);
-        assert!(Plan::new(&project, &blocks, &stages(&[Stage::Detect])).is_err());
-        let found = Plan::new(&project, &blocks, &stages(&[Stage::Recognize]))?;
-        assert_eq!(found.pages.len(), 1);
-        assert_eq!(found.pages[0].0, page);
+        for stage in [Stage::Detect, Stage::Recognize] {
+            let found = Plan::new(&project, &blocks, &stages(&[stage]))?;
+            assert_eq!(found.pages.len(), 1);
+            assert_eq!(found.pages[0].0, page);
+        }
 
         let area = Target::Area {
             page,

@@ -356,6 +356,26 @@ impl Canvas {
         Some((self.snapshot.as_ref()?.page().id, rect, mask))
     }
 
+    /// The step making the area a text block, for text detection missed, as
+    /// the text block tool makes one over a box: its source's frame is the
+    /// area's bounds and its mask the area. Answers the block with it, for
+    /// the host to apply and run the pipeline on, or `None` while there's no
+    /// area. The area is dropped, as Photoshop drops a selection a command
+    /// used, so a second press adds no second block.
+    pub fn text_from_area(&mut self) -> anyhow::Result<Option<(LayerId, koharu_scene::Edit)>> {
+        let Some((_, rect, pixels)) = self.area() else {
+            return Ok(None);
+        };
+        let cx = self.context().context("no page is shown")?;
+        let middle = Point::new(
+            f64::from(rect.x) + f64::from(rect.width) / 2.0,
+            f64::from(rect.y) + f64::from(rect.height) / 2.0,
+        );
+        let added = tools::block::add(&cx, rect, pixels, middle)?;
+        self.deselect();
+        Ok(Some(added))
+    }
+
     /// Drops the area, as Photoshop's Deselect does.
     pub fn deselect(&mut self) {
         if self.area.take().is_some() {

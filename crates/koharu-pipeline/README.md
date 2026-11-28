@@ -22,7 +22,7 @@ only.
 | Target | Stages | For |
 |---|---|---|
 | the project, or some pages | any of detect, recognize, inpaint, and translate | one click; detection again with new thresholds |
-| some blocks | recognize, inpaint, and translate | reading a block you drew; translating again after fixing a line |
+| some blocks | detect, recognize, inpaint, and translate | measuring and reading a block you drew; translating again after fixing a line |
 | a painted area | inpaint, with an optional prompt, onto a raster or a clean-up it names, or a new raster | the remove brush, as Photoshop's Content-Aware Fill [Photoshop Content-Aware Fill] and Generative Fill [Photoshop Generative Fill] fill a selection |
 
 - **A run starts fresh.** It runs every stage it's given on everything it
@@ -35,9 +35,13 @@ only.
   locked or in a locked layer, and detection leaves a locked layer with the
   panels and balloons holding it, and adds no second block over a block it
   leaves.
-- **A request that can't run fails at once**: no stages, detection on blocks, a
-  stage other than inpainting on an area, or a page or block the project
-  doesn't hold.
+- **A request that can't run fails at once**: no stages, a stage other than
+  inpainting on an area, or a page or block the project doesn't hold.
+- **Detection on blocks measures them**: it finds nothing new and leaves the
+  page's other layers, but gives each block what it gives a block it adds,
+  its source's frame, direction, size, fill, and outline from the glyphs in
+  its mask, and its font reading, for a block it didn't find, such as one
+  added over text it missed.
 - **What a run told** is kept in order as it's told, the last event saying how
   it ended, so a caller that looks late still sees everything, as ComfyUI keeps
   a prompt's history [ComfyUI routes].

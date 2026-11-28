@@ -36,9 +36,9 @@ const MARGINS: [f32; 5] = [0.0, 0.03, 0.07, 0.12, 0.2];
 /// Each lettering's crops, by its index, for reading its font, a sound
 /// effect's as well as a text's: its box with each of the `MARGINS` more on
 /// each side.
-pub(super) fn crops(layout: &Layout, page: &RgbImage) -> Vec<(usize, RgbImage)> {
+pub(super) fn crops(letterings: &[Lettering], page: &RgbImage) -> Vec<(usize, RgbImage)> {
     let mut crops = Vec::new();
-    for (at, lettering) in layout.lettering.iter().enumerate() {
+    for (at, lettering) in letterings.iter().enumerate() {
         let [x0, y0, x1, y1] = lettering.bbox;
         for margin in MARGINS {
             let (across, down) = ((x1 - x0) * margin, (y1 - y0) * margin);
@@ -194,7 +194,7 @@ impl Adding<'_> {
 
 /// The kernels as a block keeps them: to three places, without those under
 /// a hundredth, which no choice of lettering reads.
-fn rounded(kernels: &Kernels) -> BTreeMap<Kernel, f64> {
+pub(super) fn rounded(kernels: &Kernels) -> BTreeMap<Kernel, f64> {
     kernels
         .iter()
         .filter(|(_, probability)| **probability >= 0.01)
@@ -204,7 +204,7 @@ fn rounded(kernels: &Kernels) -> BTreeMap<Kernel, f64> {
 
 /// A lettering's glyph stroke over its em size, which compares its weight
 /// with another's at any size.
-fn stroke(typography: &Typography) -> Option<f64> {
+pub(super) fn stroke(typography: &Typography) -> Option<f64> {
     let width = typography.stroke_width?;
     (typography.size > 0.0).then(|| thousandths(f64::from(width / typography.size)))
 }
@@ -282,7 +282,7 @@ fn grown(
 /// A block whose source is the lettering: its box turned back by its tilt,
 /// and the turn, in its direction, at its size, its ink as its fill and its
 /// outline as its stroke.
-fn block(lettering: &Lettering, typography: Option<&Typography>) -> Value {
+pub(super) fn block(lettering: &Lettering, typography: Option<&Typography>) -> Value {
     let [x0, y0, x1, y1] = lettering.bbox;
     let (vertical, tilt) = typography.map_or((y1 - y0 > x1 - x0, 0.0), |found| {
         (found.vertical, found.tilt)

@@ -299,6 +299,23 @@ impl Screen {
         receiver
     }
 
+    /// The step making the canvas's area a text block, with the block; the
+    /// area is dropped. `None` while there's no area.
+    pub fn text_from_area(
+        &self,
+    ) -> oneshot::Receiver<Result<Option<(LayerId, koharu_scene::Edit)>>> {
+        let (sender, receiver) = oneshot::channel();
+        self.change(move |main| {
+            let added = main
+                .canvas
+                .as_mut()
+                .map_or(Ok(None), Canvas::text_from_area);
+            // The command waiting for it may be gone.
+            let _ = sender.send(added);
+        });
+        receiver
+    }
+
     /// Drops the canvas's area.
     pub fn deselect(&self) {
         self.change(|main| {
