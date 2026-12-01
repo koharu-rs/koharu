@@ -3,6 +3,10 @@
 @import 'shadcn/tailwind.css';
 
 @custom-variant dark (&:is(.dark *));
+/* Plain :hover, not Tailwind's `(hover: hover)` media query: the page gets only the mouse events
+   the desktop forwards, while Chromium answers that query from the system's input devices and
+   reports no hover on some Windows and Linux machines with a mouse. */
+@custom-variant hover (&:hover);
 @source '../../../koharu/**/*.{ts,tsx}';
 @source '../**/*.{ts,tsx}';
 
