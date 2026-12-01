@@ -5,7 +5,7 @@
   ],
   "scripts": {
     "tauri": "cargo tauri",
-    "postinstall": "cargo install tauri-cli --git https://github.com/mayocream/tauri --rev 67bbfdf1696ad85db5be6931c9c66f45e22a736c --locked",
+    "postinstall": "cargo install tauri-cli --git https://github.com/mayocream/tauri --rev 6a2224d274af18e65ce40ac06ed27718c137e430 --locked",
     "predev": "kill-port 3000",
     "dev": "cargo tauri dev",
     "build": "cargo tauri build --no-bundle",
