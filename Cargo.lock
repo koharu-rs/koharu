@@ -5880,7 +5880,7 @@ dependencies = [
  "windows",
  "winit-common",
  "x11rb 0.14.0",
- "zip 9.8.2",
+ "zip 9.9.0",
 ]
 
 [[package]]
@@ -6151,7 +6151,7 @@ dependencies = [
  "tokio",
  "tokio-stream",
  "tracing",
- "zip 9.8.2",
+ "zip 9.9.0",
 ]
 
 [[package]]
@@ -14488,9 +14488,9 @@ dependencies = [
 
 [[package]]
 name = "zip"
-version = "9.8.2"
+version = "9.9.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2d8dbe089cf6b0448b78f5fc50139ab5aaa40d08ac07cdc1baf2c13add35fcce"
+checksum = "07db37dec4a7c468df4723fba4cadb4822d1d0f10dbea367100b6a6881b2a9c9"
 dependencies = [
  "aes 0.9.4",
  "bzip2",
@@ -14504,7 +14504,7 @@ dependencies = [
  "libc",
  "lzma-rust2",
  "memchr",
- "nix 0.31.3",
+ "nix 0.30.1",
  "pbkdf2 0.13.0",
  "ppmd-rust",
  "sha1",
