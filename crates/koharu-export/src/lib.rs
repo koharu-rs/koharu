@@ -133,12 +133,16 @@ fn opaque(image: RgbaImage) -> DynamicImage {
     }
 }
 
+/// Held by the export that's writing. Another is refused, not kept waiting,
+/// so two never write the same file, and none starts after its caller left.
+static EXPORTING: Mutex<()> = Mutex::new(());
+
 /// Writes the project's pages to `destination`, a folder for images and PSDs,
 /// made if it isn't there, or the file itself for a CBZ or a PDF: `pages`
 /// alone, or every page when it's `None`, in the project's order. A page the
-/// project doesn't have fails it before anything is written. Answers the
-/// names of the files written. Each page is rendered in turn, so call it off
-/// the UI thread.
+/// project doesn't have fails it before anything is written, and so does
+/// another export still writing. Answers the names of the files written. Each
+/// page is rendered in turn, so call it off the UI thread.
 pub fn export(
     session: &Mutex<Session>,
     renderer: &Renderer,
@@ -154,6 +158,9 @@ pub fn export(
         }
         project.pages().map(|page| page.id).collect()
     };
+    let _exporting = EXPORTING
+        .try_lock()
+        .context("another export is still writing")?;
     let digits = order.len().to_string().len().max(3);
     // A page keeps its number in the project whichever pages go with it, so
     // one exported again replaces its own file.

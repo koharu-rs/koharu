@@ -10,6 +10,9 @@ use koharu_scene::{Created, Edit, PageId, Session};
 use parking_lot::Mutex;
 use serde_json::json;
 
+/// One export writes at a time, and the tests run side by side.
+static ONE: Mutex<()> = Mutex::new(());
+
 /// A project of blank pages 10 pixels high, as wide as each of `widths`, in
 /// that order; none without a GPU, which every export draws on.
 fn project(widths: &[u32]) -> Option<(tempfile::TempDir, Mutex<Session>, Vec<PageId>)> {
@@ -39,6 +42,7 @@ fn project(widths: &[u32]) -> Option<(tempfile::TempDir, Mutex<Session>, Vec<Pag
 
 #[test]
 fn chosen_pages_keep_their_numbers_in_the_project() {
+    let _one = ONE.lock();
     let Some((dir, session, pages)) = project(&[10, 20, 30]) else {
         return;
     };
@@ -58,6 +62,7 @@ fn chosen_pages_keep_their_numbers_in_the_project() {
 
 #[test]
 fn a_cbz_holds_the_chosen_pages_under_their_numbers() {
+    let _one = ONE.lock();
     let Some((dir, session, pages)) = project(&[10, 20, 30]) else {
         return;
     };
@@ -91,6 +96,7 @@ fn a_cbz_holds_the_chosen_pages_under_their_numbers() {
 /// The files before the page that failed stay, so the failure names them.
 #[test]
 fn a_failure_tells_which_files_were_written_before_it() {
+    let _one = ONE.lock();
     // A PSD holds at most 30,000 pixels on a side.
     let Some((dir, session, _)) = project(&[10, 30_001]) else {
         return;

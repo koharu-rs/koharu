@@ -29,3 +29,5 @@ An export is the same whoever asks for it: the editor's menu and the agent's
   asked for in.
 - **A failure** on one page of a folder of files leaves the files before it,
   and names them.
+- **One at a time.** An export asked for while another writes is refused, not
+  kept waiting, so two never write the same file.

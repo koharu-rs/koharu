@@ -38,10 +38,6 @@ const WAIT: Duration = Duration::from_secs(30);
 /// The longer side of what `view_page` shows, as translation's sight is.
 const SIGHT: u32 = 1280;
 
-/// Held by the export that's writing: a dropped call's export writes on, and
-/// the call after it would write the same files with it.
-static EXPORTING: Mutex<()> = Mutex::new(());
-
 /// What the tools work on: one open project, with the pipeline that runs its
 /// stages and the renderer that draws its pages.
 #[derive(Clone)]
@@ -471,7 +467,6 @@ impl Tool for Export {
             if pages.as_ref().map_or_else(all, Vec::len) == 0 {
                 return Err(failed("there are no pages to export"));
             }
-            let _exporting = EXPORTING.lock();
             koharu_export::export(
                 &tools.session,
                 &tools.renderer,

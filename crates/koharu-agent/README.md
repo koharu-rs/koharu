@@ -54,7 +54,7 @@ can't. The scene and the pipeline know nothing of tools.
 - **An export goes where it's told**, to an absolute path, since an agent has
   no file dialog to pick one in: a folder, made if it isn't there, or the CBZ
   or PDF file. One that names a page the project doesn't have is refused
-  before anything is written, and one export writes at a time.
+  before anything is written, and so is one asked for while another writes.
 - **Errors reach the model word for word**, because the message is what lets it
   correct itself.
 - **No project, no call.** A tool finds the open project when it runs, not when
