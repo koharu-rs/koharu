@@ -151,8 +151,8 @@ struct ViewArgs {
 #[serde(deny_unknown_fields)]
 struct ExportArgs {
     /// Where the pages go on this machine, as an absolute path: the folder
-    /// images or PSDs are written into, made if it isn't there, or the
-    /// `.cbz` or `.pdf` file itself.
+    /// images or PSDs are written into, made if it isn't there, or the CBZ or
+    /// PDF file itself.
     destination: PathBuf,
     /// The pages to export, which go out in the project's order whatever
     /// theirs; every page when left out.
@@ -466,14 +466,6 @@ impl Tool for Export {
         tokio::task::spawn_blocking(move || {
             if !destination.is_absolute() {
                 return Err(failed("the destination isn't an absolute path"));
-            }
-            // So a model's CBZ or PDF replaces no file of another kind.
-            if let Some(extension) = format.extension()
-                && !destination
-                    .extension()
-                    .is_some_and(|its| its.eq_ignore_ascii_case(extension))
-            {
-                return Err(failed(format!("the destination isn't a .{extension} file")));
             }
             let all = || tools.session.lock().project().pages().count();
             if pages.as_ref().map_or_else(all, Vec::len) == 0 {
@@ -840,10 +832,6 @@ mod tests {
             (
                 json!({"destination": "out", "format": png}),
                 "the destination isn't an absolute path",
-            ),
-            (
-                json!({"destination": folder.join("pages.zip"), "format": "pdf"}),
-                "the destination isn't a .pdf file",
             ),
             (
                 json!({"destination": folder, "pages": [], "format": png}),

@@ -52,10 +52,9 @@ can't. The scene and the pipeline know nothing of tools.
 - **The scan alone** shows what a block's source says after its clean-up covers
   it, as the canvas shows it to the user.
 - **An export goes where it's told**, to an absolute path, since an agent has
-  no file dialog to pick one in: a folder, made if it isn't there, or a `.cbz`
-  or `.pdf` file, so a CBZ or PDF replaces no file of another kind. One that
-  names a page the project doesn't have is refused before anything is written,
-  and one export writes at a time.
+  no file dialog to pick one in: a folder, made if it isn't there, or the CBZ
+  or PDF file. One that names a page the project doesn't have is refused
+  before anything is written, and one export writes at a time.
 - **Errors reach the model word for word**, because the message is what lets it
   correct itself.
 - **No project, no call.** A tool finds the open project when it runs, not when
