@@ -5,6 +5,7 @@ import { CircleAlert, Download, LoaderCircle, Square, X } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { cldrLocales } from '@/lib/i18n'
 import { send, usePages } from '@/lib/queries'
 import { useKoharuStore, type Job } from '@/lib/store'
 import { commands, type Transfer } from '@koharu/ipc/protocol'
@@ -179,12 +180,11 @@ function DownloadRate({ completed, total }: { completed: number; total: number }
 
   const left = total > completed && rate.speed > 0 ? (total - completed) / rate.speed : null
   const shown = rate.stalled ? null : left !== null && rate.turn === 1 ? 'left' : 'amount'
-  const amount = bytes(completed, i18n.language)
+  const locale = cldrLocales[i18n.language] ?? i18n.language
+  const amount = bytes(completed, locale)
   // Hours and minutes, minutes, or under a minute and a half seconds, as the language writes them.
   const unit = (value: number, unit: string) =>
-    new Intl.NumberFormat(i18n.language, { style: 'unit', unit, unitDisplay: 'short' }).format(
-      value,
-    )
+    new Intl.NumberFormat(locale, { style: 'unit', unit, unitDisplay: 'short' }).format(value)
   const minutes = Math.round((left ?? 0) / 60)
   const time =
     left === null
@@ -207,7 +207,7 @@ function DownloadRate({ completed, total }: { completed: number; total: number }
           {total > 0
             ? t('activity.downloaded', {
                 completed: amount,
-                total: bytes(total, i18n.language),
+                total: bytes(total, locale),
               })
             : amount}
         </span>
@@ -218,7 +218,7 @@ function DownloadRate({ completed, total }: { completed: number; total: number }
       <span className='ml-auto shrink-0'>
         {rate.stalled
           ? t('activity.waitingForConnection')
-          : rate.speed > 0 && bytes(rate.speed, i18n.language, '-per-second')}
+          : rate.speed > 0 && bytes(rate.speed, locale, '-per-second')}
       </span>
     </div>
   )
