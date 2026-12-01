@@ -8,15 +8,19 @@
   "activity": {
     "dismiss": "Kapat",
     "downloadFailed": "İndirme başarısız oldu.",
+    "downloaded": "{{completed}} / {{total}}",
     "downloadingFiles": "{{count}} dosya indiriliyor",
     "downloadingFiles_one": "{{count}} dosya indiriliyor",
     "downloadingFiles_other": "{{count}} dosya indiriliyor",
+    "downloadingPackages": "Çalışma zamanı paketleri indiriliyor",
     "loadingPages": "Sayfalar yükleniyor: {{loaded}} / {{total}}",
     "modelDownload": "Model indirme",
     "processing": "İşleniyor",
     "processingFailed": "İşleme başarısız oldu.",
     "stop": "Durdur",
-    "title": "Etkinlik"
+    "timeLeft": "yaklaşık {{time}} kaldı",
+    "title": "Etkinlik",
+    "waitingForConnection": "Bağlantı bekleniyor…"
   },
   "agent": {
     "cancel": "İptal",

@@ -8,15 +8,19 @@
   "activity": {
     "dismiss": "Đóng thông báo",
     "downloadFailed": "Tải xuống thất bại.",
+    "downloaded": "{{completed}}/{{total}}",
     "downloadingFiles": "Đang tải {{count}} tệp",
     "downloadingFiles_one": "Đang tải {{count}} tệp",
     "downloadingFiles_other": "Đang tải {{count}} tệp",
+    "downloadingPackages": "Đang tải các gói runtime",
     "loadingPages": "Đã tải {{loaded}}/{{total}} trang",
     "modelDownload": "Tải mô hình",
     "processing": "Đang xử lý",
     "processingFailed": "Xử lý thất bại.",
     "stop": "Dừng",
-    "title": "Hoạt động"
+    "timeLeft": "còn khoảng {{time}}",
+    "title": "Hoạt động",
+    "waitingForConnection": "Đang chờ kết nối…"
   },
   "agent": {
     "cancel": "Hủy",
