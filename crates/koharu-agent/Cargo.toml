@@ -19,6 +19,7 @@ futures = { workspace = true }
 image = { workspace = true }
 indoc = { workspace = true }
 koharu-config = { workspace = true }
+koharu-export = { workspace = true }
 koharu-llm = { workspace = true }
 koharu-pipeline = { workspace = true }
 koharu-renderer = { workspace = true }

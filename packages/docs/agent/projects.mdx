@@ -33,17 +33,20 @@ Reading the project's layers is enough for many text edits. Ask for visual inspe
 | `wait`        | Waits up to 30 seconds for a run to end and reports what it has done so far                    |
 | `stop`        | Stops every pipeline run                                                                       |
 | `view_page`   | Shows a page as the editor draws it, or its scan alone, whole or a part of it enlarged         |
+| `export`      | Writes every page, or some, as PNG, JPEG, WebP, PSD, CBZ, or PDF where you say                 |
+
+To export, give the Agent the destination as a full path: a folder for PNG, JPEG, WebP, and PSD, or a `.cbz` or `.pdf` file. It writes the files [File → Export Project](/guides/export) writes, under the same names, and replaces existing files with those names.
 
 <Note>
-  The tools do not import or export files, manage provider credentials, or work outside the open
-  project.
+  The tools do not import files or manage provider credentials. Apart from the files `export`
+  writes, they do not work outside the open project.
 </Note>
 
 ## Edits, cancellation, and history
 
 Agent changes use the same edits as the editor, so they redraw the canvas as they happen and each is an undo step. Pipeline runs the Agent starts appear in the activity center like any other run.
 
-One request runs at a time, with no limit on its model calls. **Cancel** stops the Agent, and an edit already being applied finishes whole. A pipeline run the Agent started keeps going; stop it from the activity center. The conversation continues across requests and ends when you change the Agent's model or close the project.
+One request runs at a time, with no limit on its model calls. **Cancel** stops the Agent, and an edit already being applied finishes whole, as does an export already being written. A pipeline run the Agent started keeps going; stop it from the activity center. The conversation continues across requests and ends when you change the Agent's model or close the project.
 
 <Steps>
   <Step title='Inspect the changed pages'>Review source text, translations, and the canvas.</Step>

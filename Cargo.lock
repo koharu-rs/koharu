@@ -5720,6 +5720,7 @@ dependencies = [
  "image",
  "indoc",
  "koharu-config",
+ "koharu-export",
  "koharu-llm",
  "koharu-pipeline",
  "koharu-renderer",
@@ -5825,15 +5826,14 @@ dependencies = [
  "koharu-agent",
  "koharu-canvas",
  "koharu-config",
+ "koharu-export",
  "koharu-extensions",
  "koharu-llm",
  "koharu-pipeline",
- "koharu-psd",
  "koharu-renderer",
  "koharu-runtime",
  "koharu-scene",
  "koharu-sentry",
- "krilla",
  "kurbo",
  "objc2 0.6.5",
  "objc2-app-kit 0.3.2",
@@ -5889,6 +5889,27 @@ version = "0.102.2"
 dependencies = [
  "koharu-bindgen",
  "libloading 0.9.1",
+]
+
+[[package]]
+name = "koharu-export"
+version = "0.102.2"
+dependencies = [
+ "anyhow",
+ "fs-err",
+ "image",
+ "koharu-psd",
+ "koharu-renderer",
+ "koharu-scene",
+ "krilla",
+ "parking_lot 0.13.0",
+ "schemars 1.2.3",
+ "serde",
+ "serde_json",
+ "specta",
+ "tempfile",
+ "webp",
+ "zip 9.8.2",
 ]
 
 [[package]]
@@ -6064,6 +6085,7 @@ dependencies = [
  "koharu-scene",
  "kurbo",
  "photocraft-psd",
+ "schemars 1.2.3",
  "serde",
  "serde_json",
  "specta",

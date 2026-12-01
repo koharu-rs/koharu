@@ -21,6 +21,7 @@ use hayro::{
     vello_cpu::{Pixels, color::palette::css::WHITE, peniko::ImageAlphaType},
 };
 use image::{ExtendedColorType, ImageEncoder as _, ImageFormat, codecs::png::PngEncoder};
+use koharu_export::PDF_SCALE;
 use koharu_scene::{Edit, Hash, Op};
 use rars::ArchiveReader;
 use rayon::prelude::*;
@@ -44,11 +45,6 @@ pub enum ImportSource {
 const EXTENSIONS: [&str; 9] = [
     "png", "jpg", "jpeg", "webp", "zip", "cbz", "rar", "cbr", "pdf",
 ];
-
-/// PDF points to pixels at 300 DPI, which keeps fine lettering and line art.
-/// An A4 page is about 33 MiB of RGBA at this scale; each thread renders one
-/// page at a time, so its buffer goes before the thread's next.
-pub(super) const PDF_SCALE: f32 = 300.0 / 72.0;
 
 /// The files an OS leaves in a folder it archives, which aren't pages:
 /// macOS's resource forks and Finder settings, and Windows's thumbnail cache
@@ -238,7 +234,9 @@ fn extract_rar(path: &Path) -> anyhow::Result<Vec<Vec<u8>>> {
 }
 
 /// A PDF's pages, each rendered with hayro, in parallel. hayro's cache isn't
-/// thread-safe, so each thread keeps its own.
+/// thread-safe, so each thread keeps its own. An A4 page is about 33 MiB of
+/// RGBA at `PDF_SCALE`; each thread renders one page at a time, so its buffer
+/// goes before the thread's next.
 fn render_pdf(path: &Path) -> anyhow::Result<Vec<Vec<u8>>> {
     let pdf = Pdf::new(fs_err::read(path)?)
         .map_err(|error| anyhow::anyhow!("failed to parse {}: {error:?}", path.display()))?;
