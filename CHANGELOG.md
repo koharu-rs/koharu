@@ -1,3 +1,9 @@
+## [0.103.1](https://github.com/koharu-rs/koharu/compare/0.103.0..0.103.1) - 2026-12-01
+
+### 🐛 Bug Fixes
+
+- *(build)* Install the tauri CLI whose AppImage AppRun is 0755, which appimagetool now requires - ([57dc415](https://github.com/koharu-rs/koharu/commit/57dc415c5b61a19682dc1533bd74c31a6ff214bb))
+
 ## [0.103.0](https://github.com/koharu-rs/koharu/compare/0.102.2..0.103.0) - 2026-12-01
 
 ### ⛰️  Features
