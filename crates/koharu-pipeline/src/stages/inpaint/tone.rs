@@ -46,8 +46,18 @@ type Field = ImageBuffer<Luma<f32>, Vec<f32>>;
 /// Luminance levels in the drawing mapped to the original's.
 type Curve = [f32; 256];
 
-/// `edited` with its colours matched to `original` outside `mask`.
-pub(super) fn matched(original: &RgbImage, edited: &RgbImage, mask: &GrayImage) -> RgbImage {
+/// `edited` with its colours matched to `original` outside `mask`, and under
+/// it as well where `beneath`, a run that asked the model to keep the window
+/// but for its lettering, as the clean-up's prompt does: there what the mask
+/// covers but the lettering is the original's too, and a fill that redrew a
+/// background lighter than the original's comes back to it. A run with a
+/// prompt of its own asks for something new there, which keeps its tone.
+pub(super) fn matched(
+    original: &RgbImage,
+    edited: &RgbImage,
+    mask: &GrayImage,
+    beneath: bool,
+) -> RgbImage {
     let near = dilate(mask, Norm::LInf, CLEAR);
     let away: Vec<bool> = near.pixels().map(|pixel| pixel.0[0] == 0).collect();
     if !away.contains(&true) {
@@ -74,13 +84,17 @@ pub(super) fn matched(original: &RgbImage, edited: &RgbImage, mask: &GrayImage) 
     // stays within a drifted tone. A pixel compared alone took a screentone's
     // white dots for kept and its black ones for changed, and carried a
     // lighter tone into the mask than the screentone around it.
+    let compared: Vec<bool> = away.iter().map(|&away| away || beneath).collect();
     let difference: Vec<f32> = (0..away.len())
-        .map(|at| match away[at] {
+        .map(|at| match compared[at] {
             true => target[at] - f32::from(lightness[at]),
             false => 0.0,
         })
         .collect();
-    let presence: Vec<f32> = away.iter().map(|&away| f32::from(u8::from(away))).collect();
+    let presence: Vec<f32> = compared
+        .iter()
+        .map(|&compared| f32::from(u8::from(compared)))
+        .collect();
     let (fine, coarse) = (
         smoothed(width, height, &difference, &presence, FINE),
         smoothed(width, height, &difference, &presence, COARSE),
@@ -95,19 +109,11 @@ pub(super) fn matched(original: &RgbImage, edited: &RgbImage, mask: &GrayImage) 
         ])
     });
     let redrawn = dilate(&redrawn, Norm::LInf, AROUND);
-    let tonal: Vec<bool> = away
+    let tonal: Vec<bool> = compared
         .iter()
         .zip(redrawn.pixels())
-        .map(|(&away, redrawn)| away && redrawn.0[0] == 0)
+        .map(|(&compared, redrawn)| compared && redrawn.0[0] == 0)
         .collect();
-    let weight = blurred(
-        width,
-        height,
-        tonal
-            .iter()
-            .map(|&tonal| f32::from(u8::from(tonal)))
-            .collect(),
-    );
     // The curve and the local differences explain each other's leftovers, so
     // each is fitted in turn on what the other leaves: a shift every pixel at
     // a level shares goes into the curve, and one that differs across the
@@ -116,50 +122,70 @@ pub(super) fn matched(original: &RgbImage, edited: &RgbImage, mask: &GrayImage) 
     // fitted so far; past both it changed what's there, as where it erased
     // lettering the mask left out or redrew a gradient, which at levels few
     // kept pixels hold outnumbered them and bent the curve.
-    let mut shift = vec![0.0; away.len()];
+    // Each pixel's colour apart from its luminance, blue and red less it.
+    let chroma = |channels: &[Vec<f32>; 3], at: usize| {
+        let level = level(channels, at);
+        [channels[2][at] - level, channels[0][at] - level]
+    };
+    let tints: Vec<[f32; 2]> = (0..away.len()).map(|at| chroma(&drawn, at)).collect();
+    let mut global: [Vec<f32>; 3] = drawn.clone();
     let mut local: [Vec<f32>; 3] = std::array::from_fn(|_| vec![0.0; away.len()]);
     for _ in 0..ROUNDS {
         let kept: Vec<bool> = (0..away.len())
             .map(|at| {
                 let (mut as_drawn, mut as_fitted) = (true, true);
                 for channel in 0..3 {
-                    let off = source[channel][at] - drawn[channel][at];
-                    as_drawn &= off.abs() <= DRIFT;
-                    as_fitted &= (off - shift[at] - local[channel][at]).abs() <= DRIFT;
+                    let original = source[channel][at];
+                    as_drawn &= (original - drawn[channel][at]).abs() <= DRIFT;
+                    as_fitted &=
+                        (original - global[channel][at] - local[channel][at]).abs() <= DRIFT;
                 }
                 away[at] && (as_drawn || as_fitted)
             })
             .collect();
-        let curve = curve(
+        let held = || {
             kept.iter()
                 .enumerate()
                 .filter(|(_, kept)| **kept)
-                .map(|(at, _)| (lightness[at], target[at] - level(&local, at))),
-        );
-        // Every channel of a pixel moves as its luminance does, as Curves in
-        // Luminosity mode moves them, so a grey pixel stays grey.
-        shift = lightness
-            .iter()
-            .map(|&lightness| curve[usize::from(lightness)] - f32::from(lightness))
-            .collect();
+                .map(|(at, _)| at)
+        };
+        let curve = curve(held().map(|at| (lightness[at], target[at] - level(&local, at))));
+        let tint = tint(held().map(|at| {
+            let [blue, red] = chroma(&local, at);
+            let [original_blue, original_red] = chroma(&source, at);
+            (tints[at], [original_blue - blue, original_red - red])
+        }));
+        // The luminance through the curve, so every channel of a pixel moves
+        // as its luminance does, as Curves in Luminosity mode moves them, and
+        // the colour through the tint's map.
+        global = {
+            let mut channels: [Vec<f32>; 3] = std::array::from_fn(|_| vec![0.0; away.len()]);
+            for at in 0..away.len() {
+                let lightness = lightness[at];
+                let level =
+                    level(&drawn, at) + curve[usize::from(lightness)] - f32::from(lightness);
+                let [blue, red] =
+                    tint.map(|row| row[0] * tints[at][0] + row[1] * tints[at][1] + row[2]);
+                let (red, blue) = (level + red, level + blue);
+                let green = (level - 0.299 * red - 0.114 * blue) / 0.587;
+                [channels[0][at], channels[1][at], channels[2][at]] = [red, green, blue];
+            }
+            channels
+        };
         local = std::array::from_fn(|channel| {
-            let differences = (0..away.len())
+            let differences: Vec<f32> = (0..away.len())
                 .map(|at| match tonal[at] {
-                    true => source[channel][at] - drawn[channel][at] - shift[at],
+                    true => source[channel][at] - global[channel][at],
                     false => 0.0,
                 })
                 .collect();
-            blurred(width, height, differences)
-                .iter()
-                .zip(&weight)
-                .map(|(spread, weight)| spread / weight.max(1e-3))
-                .collect()
+            spread(width, height, &differences, &tonal)
         });
     }
     let pixels = (0..away.len())
         .flat_map(|at| {
-            let (drawn, shift, local) = (&drawn, &shift, &local);
-            (0..3).map(move |channel| byte(drawn[channel][at] + shift[at] + local[channel][at]))
+            let (global, local) = (&global, &local);
+            (0..3).map(move |channel| byte(global[channel][at] + local[channel][at]))
         })
         .collect();
     RgbImage::from_raw(width, height, pixels).expect("three channels a pixel")
@@ -232,29 +258,109 @@ fn curve(pairs: impl Iterator<Item = (u8, f32)>) -> Curve {
     curve
 }
 
-/// `values`, a `width` by `height` field, blurred by `SPREAD`, worked at a
-/// quarter of its size, which the blur leaves nothing finer than.
-fn blurred(width: u32, height: u32, values: Vec<f32>) -> Vec<f32> {
+/// The map taking a drawn colour, its blue and red less its luminance, to
+/// the original's, `[blue, red]` each as `[from blue, from red, offset]`, by
+/// least squares on `pairs`, pulled toward leaving colours as they are by as
+/// much as half a level of noise in every pixel: pixels with too little
+/// colour to judge leave it alone, and a grey page whose drawing strayed a
+/// level or two into colour comes back grey.
+fn tint(pairs: impl Iterator<Item = ([f32; 2], [f32; 2])>) -> [[f32; 3]; 2] {
+    let mut normal = [[0.0f64; 3]; 3];
+    let mut targets = [[0.0f64; 3]; 2];
+    let mut count = 0.0;
+    for (drawn, original) in pairs {
+        let input = [f64::from(drawn[0]), f64::from(drawn[1]), 1.0];
+        for row in 0..3 {
+            for column in 0..3 {
+                normal[row][column] += input[row] * input[column];
+            }
+            for (target, original) in targets.iter_mut().zip(original) {
+                target[row] += input[row] * f64::from(original);
+            }
+        }
+        count += 1.0;
+    }
+    let pull = 0.25 * count;
+    for row in 0..2 {
+        normal[row][row] += pull;
+        targets[row][row] += pull;
+    }
+    normal[2][2] += 1e-9;
+    let determinant = |m: [[f64; 3]; 3]| {
+        m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1])
+            - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0])
+            + m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0])
+    };
+    let whole = determinant(normal);
+    targets.map(|target| {
+        std::array::from_fn(|column| {
+            let mut swapped = normal;
+            for row in 0..3 {
+                swapped[row][column] = target[row];
+            }
+            (determinant(swapped) / whole) as f32
+        })
+    })
+}
+
+/// `values` where `presence` holds them, a `width` by `height` field, averaged
+/// over a Gaussian of `SPREAD` and carried smoothly across where few pixels
+/// hold it, worked at a quarter of its size, which the blur leaves nothing
+/// finer than. Divided by the blurred presence held to a floor, the average
+/// stayed whole to the Gaussian's reach and fell away within a few pixels
+/// there, an edge across a large fill.
+fn spread(width: u32, height: u32, values: &[f32], presence: &[bool]) -> Vec<f32> {
     let (width, height) = (width as usize, height as usize);
     let (across, down) = (width.div_ceil(4), height.div_ceil(4));
-    let mut small = vec![0.0f32; across * down];
-    let mut counts = vec![0.0f32; across * down];
-    for (y, row) in values.chunks_exact(width).enumerate() {
-        let cells = &mut small[y / 4 * across..][..across];
-        let tallies = &mut counts[y / 4 * across..][..across];
-        for (x, value) in row.iter().enumerate() {
-            cells[x / 4] += value;
-            tallies[x / 4] += 1.0;
+    let (mut sums, mut weights, mut counts) = (
+        vec![0.0f32; across * down],
+        vec![0.0f32; across * down],
+        vec![0.0f32; across * down],
+    );
+    for (y, (row, held)) in values
+        .chunks_exact(width)
+        .zip(presence.chunks_exact(width))
+        .enumerate()
+    {
+        let cells = y / 4 * across;
+        for (x, (value, held)) in row.iter().zip(held).enumerate() {
+            if *held {
+                sums[cells + x / 4] += value;
+                weights[cells + x / 4] += 1.0;
+            }
+            counts[cells + x / 4] += 1.0;
         }
     }
-    for (cell, count) in small.iter_mut().zip(&counts) {
-        *cell /= count;
-    }
-    let small = imageops::blur(
-        &Field::from_raw(across as u32, down as u32, small).expect("a value a cell"),
-        SPREAD / 4.0,
-    )
-    .into_raw();
+    let blur = |values: Vec<f32>| {
+        imageops::blur(
+            &Field::from_raw(across as u32, down as u32, values).expect("a value a cell"),
+            SPREAD / 4.0,
+        )
+        .into_raw()
+    };
+    let shares: Vec<f32> = weights
+        .iter()
+        .zip(&counts)
+        .map(|(weight, count)| weight / count)
+        .collect();
+    let (sums, shares) = (
+        blur(
+            sums.iter()
+                .zip(&counts)
+                .map(|(sum, count)| sum / count)
+                .collect(),
+        ),
+        blur(shares),
+    );
+    let means: Vec<f32> = sums
+        .iter()
+        .zip(&shares)
+        .map(|(sum, share)| if *share > 0.0 { sum / share } else { 0.0 })
+        .collect();
+    // A cell a quarter held by kept pixels is held whole; less, and the cells
+    // around carry it.
+    let held: Vec<f32> = shares.iter().map(|share| 4.0 * share).collect();
+    let small = filled(across, down, &means, &held);
     // Each pixel's two cells and its weight between them, along each axis.
     let between = |length: usize, cells: usize| -> Vec<(usize, usize, f32)> {
         (0..length)
@@ -299,6 +405,65 @@ fn smoothed(width: u32, height: u32, values: &[f32], presence: &[f32], sigma: f3
         .collect()
 }
 
+/// `values` where `weights` hold them, carried smoothly across the rest:
+/// weighted means pulled down a pyramid of halvings, then pushed back up
+/// wherever a level holds too little, as pull-push interpolation fills a
+/// sparse field.
+fn filled(width: usize, height: usize, values: &[f32], weights: &[f32]) -> Vec<f32> {
+    let mut levels = vec![(
+        width,
+        height,
+        values
+            .iter()
+            .zip(weights)
+            .map(|(value, weight)| value * weight)
+            .collect::<Vec<f32>>(),
+        weights.to_vec(),
+    )];
+    while let Some((width, height, sums, weights)) =
+        levels.last().filter(|level| level.0 > 1 || level.1 > 1)
+    {
+        let (across, down) = (width.div_ceil(2), height.div_ceil(2));
+        let (mut coarse_sums, mut coarse_weights) =
+            (vec![0.0; across * down], vec![0.0; across * down]);
+        for y in 0..*height {
+            for x in 0..*width {
+                let (at, cell) = (y * width + x, y / 2 * across + x / 2);
+                coarse_sums[cell] += sums[at];
+                coarse_weights[cell] += weights[at];
+            }
+        }
+        levels.push((across, down, coarse_sums, coarse_weights));
+    }
+    let mean = |sum: f32, weight: f32| if weight > 0.0 { sum / weight } else { 0.0 };
+    let (_, _, sums, weights) = levels.pop().expect("the first level is there");
+    let mut coarser: (usize, usize, Vec<f32>) = (1, 1, vec![mean(sums[0], weights[0])]);
+    while let Some((width, height, sums, weights)) = levels.pop() {
+        let (across, down, values) = &coarser;
+        let at = |x: f32, y: f32| {
+            let x = x.clamp(0.0, (across - 1) as f32);
+            let y = y.clamp(0.0, (down - 1) as f32);
+            let (x0, y0) = (x.floor() as usize, y.floor() as usize);
+            let (x1, y1) = ((x0 + 1).min(across - 1), (y0 + 1).min(down - 1));
+            let (fx, fy) = (x - x0 as f32, y - y0 as f32);
+            let top = values[y0 * across + x0] * (1.0 - fx) + values[y0 * across + x1] * fx;
+            let bottom = values[y1 * across + x0] * (1.0 - fx) + values[y1 * across + x1] * fx;
+            top * (1.0 - fy) + bottom * fy
+        };
+        let finer = (0..height)
+            .flat_map(|y| (0..width).map(move |x| (x, y)))
+            .map(|(x, y)| {
+                let index = y * width + x;
+                let held = weights[index].min(1.0);
+                let below = at((x as f32 + 0.5) / 2.0 - 0.5, (y as f32 + 0.5) / 2.0 - 0.5);
+                held * mean(sums[index], weights[index]) + (1.0 - held) * below
+            })
+            .collect();
+        coarser = (width, height, finer);
+    }
+    coarser.2
+}
+
 fn byte(value: f32) -> u8 {
     value.round().clamp(0.0, 255.0) as u8
 }
@@ -336,7 +501,7 @@ mod tests {
                 },
             ])
         });
-        let matched = matched(&original, &edited, &mask);
+        let matched = matched(&original, &edited, &mask, false);
         for x in [32, 224] {
             let got = matched.get_pixel(x, 32).0;
             assert!(
@@ -362,7 +527,7 @@ mod tests {
                 0
             }])
         });
-        let matched = matched(&original, &edited, &mask);
+        let matched = matched(&original, &edited, &mask, false);
         for (x, y) in [(32, 32), (5, 5)] {
             let (got, want) = (matched.get_pixel(x, y).0, original.get_pixel(x, y).0);
             for channel in 0..3 {
@@ -395,7 +560,9 @@ mod tests {
                 0
             }])
         });
-        let got = matched(&original, &edited, &mask).get_pixel(84, 48).0;
+        let got = matched(&original, &edited, &mask, false)
+            .get_pixel(84, 48)
+            .0;
         assert!(got.iter().all(|got| got.abs_diff(250) <= 2), "{got:?}");
     }
 
@@ -426,7 +593,13 @@ mod tests {
                 },
             )
         });
-        let got = matched(&original, &edited, &mask).get_pixel(200, 150).0;
-        assert!(got.iter().all(|&channel| channel == got[0]), "{got:?}");
+        let got = matched(&original, &edited, &mask, false)
+            .get_pixel(200, 150)
+            .0;
+        let (low, high) = (got.iter().min(), got.iter().max());
+        assert!(
+            high.zip(low).is_some_and(|(high, low)| high - low <= 2),
+            "{got:?}"
+        );
     }
 }

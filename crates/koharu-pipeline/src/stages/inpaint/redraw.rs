@@ -16,11 +16,13 @@ use super::{
 use crate::stages::Stopped;
 
 /// `work` with each window the model redraws pasted under its own letterings'
-/// masks, and an edit model's windows kept whole.
+/// masks, and an edit model's windows kept whole. `beneath` is whether
+/// `prompt` asks to keep the window but for its lettering.
 pub(super) fn windows(
     mut work: Work,
     inpainter: &dyn Inpaint,
     prompt: &str,
+    beneath: bool,
     cancel: &CancellationToken,
 ) -> Result<Work> {
     let (width, height) = work.image.dimensions();
@@ -61,7 +63,7 @@ pub(super) fn windows(
         let redrawn = if kept {
             drawn
         } else {
-            tone::matched(&crop, &align::aligned(&crop, &drawn, &cut), &cut)
+            tone::matched(&crop, &align::aligned(&crop, &drawn, &cut), &cut, beneath)
         };
         paste(&mut work.image, (x, y), &own, &redrawn);
         if inpainter.generative() {
