@@ -114,19 +114,31 @@ async fn fetch_ranges(
         .map(|(start, end)| {
             let completed = Arc::clone(&completed);
             async move {
-                (|| fetch_range(client, url, destination, total, start, end))
-                    .retry(BACKOFF)
-                    .when(retryable)
-                    .notify(|error, delay| {
-                        tracing::warn!(start, end, ?delay, "retrying a range of {url}: {error:#}");
-                    })
-                    .await?;
-                let length = end - start + 1;
-                activity.progress(
-                    completed.fetch_add(length, Ordering::Relaxed) + length,
-                    total,
-                );
-                Ok::<(), anyhow::Error>(())
+                (|| async {
+                    // A retry fetches the range from its start again, so a try
+                    // that fails takes back the bytes it counted.
+                    let mut counted = 0;
+                    let fetched =
+                        fetch_range(client, url, destination, total, start, end, |written| {
+                            let length = written - counted;
+                            counted = written;
+                            activity.progress(
+                                completed.fetch_add(length, Ordering::Relaxed) + length,
+                                total,
+                            );
+                        })
+                        .await;
+                    if fetched.is_err() {
+                        completed.fetch_sub(counted, Ordering::Relaxed);
+                    }
+                    fetched
+                })
+                .retry(BACKOFF)
+                .when(retryable)
+                .notify(|error, delay| {
+                    tracing::warn!(start, end, ?delay, "retrying a range of {url}: {error:#}");
+                })
+                .await
             }
         })
         .buffer_unordered(connections())
@@ -134,6 +146,8 @@ async fn fetch_ranges(
         .await
 }
 
+/// Fetches the bytes `start..=end`, passing how many of them it has written
+/// so far to `written` after each chunk.
 async fn fetch_range(
     client: &Client,
     url: &str,
@@ -141,6 +155,7 @@ async fn fetch_range(
     total: u64,
     start: u64,
     end: u64,
+    written: impl FnMut(u64),
 ) -> Result<()> {
     let response = client
         .get(url)
@@ -160,7 +175,7 @@ async fn fetch_range(
     let mut file = OpenOptions::new().write(true).open(destination).await?;
     file.seek(std::io::SeekFrom::Start(start)).await?;
     let mut file = BufWriter::with_capacity(WRITE_BUFFER_SIZE, file);
-    let received = write(response, &mut file, |_| {}).await?;
+    let received = write(response, &mut file, written).await?;
     ensure!(
         received == end - start + 1,
         "a range ended after {received} bytes"
