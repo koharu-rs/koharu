@@ -1,3 +1,35 @@
+## [0.105.0](https://github.com/koharu-rs/koharu/compare/0.104.0..0.105.0) - 2026-12-02
+
+### ⛰️  Features
+
+- *(ui)* Copy an error toast's message - ([cec7c76](https://github.com/koharu-rs/koharu/commit/cec7c7662b60ae4d2128143965c748bc0d1a1449))
+
+### 🐛 Bug Fixes
+
+- *(diffusion)* Load stable-diffusion.cpp master-1171 - ([b64a7e4](https://github.com/koharu-rs/koharu/commit/b64a7e45a8f1ab814c2e3b5641d7a2555b4fcbc6))
+- *(diffusion)* Show what stable-diffusion.cpp logged when a generation fails - ([a885677](https://github.com/koharu-rs/koharu/commit/a88567761ab9ee253c864bab8698f2a170dc3943))
+- *(llama)* Load llama.cpp b12914 - ([e37b6fc](https://github.com/koharu-rs/koharu/commit/e37b6fc2c40478501a97c78257a4bb6d4b3c7253))
+- *(ui)* Wrap long tooltip labels and show tooltips only while their trigger is hovered ([#1649](https://github.com/koharu-rs/koharu/issues/1649)) - ([25d7376](https://github.com/koharu-rs/koharu/commit/25d73765b966548598d23a582a34eb61cdcbbc49))
+- *(ui)* Wrap long unbroken words in toast messages - ([abe71ea](https://github.com/koharu-rs/koharu/commit/abe71eaba803f6a48b00ec6d0388f65918fa9c97))
+
+### 🚜 Refactor
+
+- *(diffusion)* Set sd.cpp's options by chained setters and generate on a shared model - ([ec32728](https://github.com/koharu-rs/koharu/commit/ec327281ef7aea3db4d9f12e038fe602835a1b50))
+
+### ⚡ Performance
+
+- *(diffusion)* Run FLUX.3 Klein's and Qwen-Image's denoisers in INT8 - ([b3256e1](https://github.com/koharu-rs/koharu/commit/b3256e16a1352a5c50e77c7920c93e756e5cfa60))
+- *(llm)* Draft local replies with a model's multi-token-prediction layers - ([801bdfe](https://github.com/koharu-rs/koharu/commit/801bdfeda28d67932417807098fac57ac800ca15))
+
+### ⚙️ Miscellaneous Tasks
+
+- *(llm)* Let the prompt example set the sampling temperature - ([32a8cfb](https://github.com/koharu-rs/koharu/commit/32a8cfb973a00fa84c2eb32919bca3a22c86db8d))
+- *(llm)* Add a CLI example that prompts a model - ([ed4335d](https://github.com/koharu-rs/koharu/commit/ed4335dbd31e2ebf2a8414afa23343440d347fc7))
+
+## New Contributors ❤️
+
+* @aneek0 made their first contribution in [#1649](https://github.com/koharu-rs/koharu/pull/1649)
+
 ## [0.104.0](https://github.com/koharu-rs/koharu/compare/0.103.1..0.104.0) - 2026-12-02
 
 ### ⛰️  Features
