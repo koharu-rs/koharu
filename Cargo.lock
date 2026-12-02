@@ -5966,6 +5966,7 @@ dependencies = [
  "backon",
  "base64 0.23.1",
  "bytes",
+ "clap",
  "fs-err",
  "futures",
  "http 1.5.0",
@@ -5991,6 +5992,7 @@ dependencies = [
  "tokio",
  "toml 1.2.3+spec-1.1.0",
  "tracing",
+ "tracing-subscriber",
  "url",
 ]
 
