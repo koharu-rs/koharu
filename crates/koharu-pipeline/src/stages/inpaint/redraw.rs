@@ -8,11 +8,21 @@ use koharu_scene::Rect;
 use tokio_util::sync::CancellationToken;
 
 use super::{
-    Work, inside,
+    Work, composite, inside,
     model::Inpaint,
     windows::{self, Window},
 };
 use crate::stages::Stopped;
+
+/// Pixels either way the contour is searched for the window's shift.
+const SEARCH: i32 = 4;
+
+/// Below this relative drop in seam energy a shift is noise, and is refused.
+const MIN_GAIN: f64 = 0.10;
+
+/// Width of the blend across the mask's contour, in pixels. Above ~2 px thin
+/// line art starts to wash out.
+const FEATHER: f32 = 1.5;
 
 /// `work` with each window the model redraws pasted under its own letterings'
 /// masks, and an edit model's windows kept whole.
@@ -69,11 +79,38 @@ fn own(work: &Work, window: &Window, cut: &GrayImage) -> GrayImage {
     })
 }
 
-/// `redrawn` laid on `image` at `at` where `mask` is set.
+/// `redrawn` laid on `image` at `at` where `mask` is set, once it has been
+/// moved to where the artwork around the mask says it belongs, and through a
+/// feathered mask rather than a binary cut.
+///
+/// A window that is already aligned measures no gain, so it is laid down
+/// exactly as it came back and its page is unchanged.
 fn paste(image: &mut RgbImage, (x, y): (u32, u32), mask: &GrayImage, redrawn: &RgbImage) {
-    for (cx, cy, pixel) in mask.enumerate_pixels() {
-        if pixel.0[0] != 0 {
-            image.put_pixel(x + cx, y + cy, *redrawn.get_pixel(cx, cy));
+    let (width, height) = mask.dimensions();
+    if redrawn.dimensions() != (width, height) {
+        // The model answered at another size; lay it down as it came.
+        for (cx, cy, pixel) in mask.enumerate_pixels() {
+            if pixel.0[0] != 0 {
+                image.put_pixel(x + cx, y + cy, *redrawn.get_pixel(cx, cy));
+            }
         }
+        return;
+    }
+    let base = imageops::crop_imm(image, x, y, width, height).to_image();
+    let patch = match composite::register_shift(&base, redrawn, mask, SEARCH, MIN_GAIN) {
+        Some((dx, dy, gain)) => {
+            tracing::debug!(
+                dx = f64::from(dx),
+                dy = f64::from(dy),
+                gain,
+                "inpaint: registering the redrawn window"
+            );
+            composite::shift_rgb(redrawn, dx, dy)
+        }
+        None => redrawn.clone(),
+    };
+    let blended = composite::feather(&base, &patch, mask, FEATHER);
+    for (cx, cy, pixel) in blended.enumerate_pixels() {
+        image.put_pixel(x + cx, y + cy, *pixel);
     }
 }
