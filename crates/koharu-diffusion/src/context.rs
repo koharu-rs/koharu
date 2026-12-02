@@ -39,8 +39,10 @@ struct Raw {
     stopped: AtomicBool,
 }
 
-// Generating takes the model whole, and a canceller only sets sd.cpp's
-// atomic cancel flag, so the context may be shared between threads.
+// sd.cpp runs one call at a time on a context, refusing another as busy
+// (`ContextOperation` takes its execution mutex with `try_to_lock`), and a
+// canceller only sets its atomic cancel flag, so the context may be shared
+// between threads.
 unsafe impl Send for Raw {}
 unsafe impl Sync for Raw {}
 
@@ -65,18 +67,16 @@ impl Context {
         Canceller(Arc::clone(&self.context))
     }
 
-    pub fn new(params: &ContextParams) -> Result<Self, LoadError> {
+    /// The model `params` names, its weights loaded.
+    pub fn load(params: &ContextParams) -> Result<Self, LoadError> {
         LOG.call_once(|| unsafe { sys::sd_set_log_callback(Some(log), ptr::null_mut()) });
         let options = Options::context().ok_or(LoadError::NullResult)?;
-        options.set("model_path", params.model)?;
-        options.set("diffusion_model_path", params.diffusion_model)?;
-        options.set("vae_path", params.vae)?;
-        options.set("clip_l_path", params.clip_l)?;
-        options.set("clip_g_path", params.clip_g)?;
-        options.set("llm_path", params.llm)?;
-        options.set("llm_vision_path", params.llm_vision)?;
+        options.set("diffusion_model_path", params.diffusion_model.as_path())?;
+        options.set("vae_path", params.vae.as_deref())?;
+        options.set("llm_path", params.llm.as_deref())?;
+        options.set("llm_vision_path", params.llm_vision.as_deref())?;
         options.set("vae_format", params.vae_format)?;
-        options.set("backend", params.device)?;
+        options.set("backend", params.device.as_deref())?;
         options.set("enable_mmap", params.mmap)?;
         // Weights load now, so a model that doesn't fit fails here rather
         // than partway through a page.
@@ -88,7 +88,7 @@ impl Context {
             unsafe { sys::sd_ctx_create(options.as_ptr(), &mut context) }
         };
         if status != sys::SD_STATUS_OK {
-            return Err(StatusError::from(status).into());
+            return Err(StatusError::last(status).into());
         }
         let context = Self {
             context: Arc::new(Raw {
@@ -102,31 +102,29 @@ impl Context {
         Ok(context)
     }
 
-    /// The images generated, RGB or RGBA as the model makes them.
-    pub fn generate_image(
-        &mut self,
-        params: &ImageParams,
-    ) -> Result<Vec<DynamicImage>, GenerateError> {
+    /// The images generated, RGB or RGBA as the model makes them. sd.cpp
+    /// runs one generation at a time on a model, and fails another started
+    /// meanwhile as busy.
+    pub fn generate(&self, params: &ImageParams) -> Result<Vec<DynamicImage>, GenerateError> {
         self.context.stopped.store(false, Ordering::Relaxed);
         let options = Options::image().ok_or(GenerateError::NullResult)?;
-        options.set("prompt", params.prompt)?;
-        options.set("negative_prompt", params.negative_prompt)?;
-        options.set("width", params.width)?;
-        options.set("height", params.height)?;
-        options.set("init_image", params.init)?;
-        options.set("mask_image", params.mask)?;
-        options.set("ref_images", params.references)?;
-        options.set("ref_image_args", params.reference_args)?;
+        options.set("prompt", params.prompt.as_str())?;
+        options.set("negative_prompt", params.negative_prompt.as_str())?;
+        options.set("width", params.size.map(|(width, _)| width))?;
+        options.set("height", params.size.map(|(_, height)| height))?;
+        options.set("ref_images", params.references.as_slice())?;
+        // sd.cpp's reference image arguments, `key=value` pairs.
+        let reference_args = params
+            .resize_before_vae
+            .map(|resize| format!("resize_before_vae={}", u8::from(resize)));
+        options.set("ref_image_args", reference_args.as_deref())?;
         options.set("sample.guidance.txt_cfg", params.cfg)?;
-        options.set("sample.scheduler", params.scheduler)?;
         options.set("sample.flow_shift", params.flow_shift)?;
         options.set("sample.method", params.sample_method)?;
         options.set("sample.steps", params.steps)?;
-        options.set("sample.sigmas", params.sigmas)?;
-        options.set("strength", params.strength)?;
+        options.set("sample.sigmas", params.sigmas.as_slice())?;
         options.set("seed", params.seed)?;
         options.set("batch_count", params.count)?;
-        options.set("cache.mode", params.cache)?;
         options.set("vae_tiling.enabled", params.vae_tile.map(|_| true))?;
         options.set("vae_tiling.tile_size_w", params.vae_tile)?;
         options.set("vae_tiling.tile_size_h", params.vae_tile)?;
@@ -140,7 +138,7 @@ impl Context {
             sys::sd_generate_image(self.context.pointer.as_ptr(), options.as_ptr(), &mut result)
         } {
             sys::SD_STATUS_OK => {}
-            status => return Err(StatusError::from(status).into()),
+            status => return Err(StatusError::last(status).into()),
         }
         Generated(NonNull::new(result).ok_or(GenerateError::NullResult)?).images()
     }

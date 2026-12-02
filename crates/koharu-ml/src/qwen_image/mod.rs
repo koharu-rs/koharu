@@ -93,7 +93,7 @@ pub struct QwenImage {
 impl QwenImage {
     /// What stops a generation under way, from another thread.
     pub fn canceller(&self) -> Canceller {
-        self.model.canceller.clone()
+        self.model.canceller()
     }
 
     /// Loads the model once for generation and editing, its weights placed by
@@ -178,20 +178,18 @@ impl QwenImage {
             .collect::<Result<Vec<RgbImage>>>()?;
         let negative_prompt = options.negative_prompt.as_deref();
         let guided = options.true_cfg_scale > 1.0 && negative_prompt.is_some();
-        self.model.forward(&ImageParams {
-            prompt,
-            negative_prompt: negative_prompt.unwrap_or_default(),
-            width: Some(width),
-            height: Some(height),
-            references: &references,
-            cfg: Some(if guided { options.true_cfg_scale } else { 1.0 }),
-            sample_method: Some(SampleMethod::Euler),
-            steps: Some(STEPS as u32),
-            sigmas: &SIGMAS,
-            seed: Some(options.seed),
-            count: Some(options.num_images_per_prompt),
-            ..ImageParams::default()
-        })
+        self.model.forward(
+            ImageParams::new(prompt)
+                .negative_prompt(negative_prompt.unwrap_or_default())
+                .size(width, height)
+                .references(references)
+                .cfg(if guided { options.true_cfg_scale } else { 1.0 })
+                .sample_method(SampleMethod::Euler)
+                .steps(STEPS as u32)
+                .sigmas(&SIGMAS)
+                .seed(options.seed)
+                .count(options.num_images_per_prompt),
+        )
     }
 }
 

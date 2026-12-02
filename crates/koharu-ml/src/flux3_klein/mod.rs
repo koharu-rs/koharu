@@ -66,7 +66,7 @@ pub struct Flux3Klein {
 impl Flux3Klein {
     /// What stops a generation under way, from another thread.
     pub fn canceller(&self) -> Canceller {
-        self.model.canceller.clone()
+        self.model.canceller()
     }
 
     /// Loads the model once for generation and editing, its weights
@@ -132,20 +132,18 @@ impl Flux3Klein {
         let width = (width / 16) * 16;
         ensure!(width > 0 && height > 0);
 
-        let images = self.model.forward(&ImageParams {
-            prompt,
-            width: Some(width),
-            height: Some(height),
-            references: &references,
-            reference_args: Some("resize_before_vae=0"),
-            cfg: Some(1.0),
-            flow_shift: Some(FLOW_SHIFT),
-            sample_method: Some(SampleMethod::Euler),
-            steps: Some(u32::try_from(options.num_inference_steps)?),
-            seed: Some(options.seed),
-            count: Some(u32::try_from(options.num_images_per_prompt)?),
-            ..ImageParams::default()
-        })?;
+        let images = self.model.forward(
+            ImageParams::new(prompt)
+                .size(width, height)
+                .references(references)
+                .resize_before_vae(false)
+                .cfg(1.0)
+                .flow_shift(FLOW_SHIFT)
+                .sample_method(SampleMethod::Euler)
+                .steps(u32::try_from(options.num_inference_steps)?)
+                .seed(options.seed)
+                .count(u32::try_from(options.num_images_per_prompt)?),
+        )?;
         // Upstream crops back only when the size is the padded reference's.
         Ok(match region {
             Some((left, top, right, bottom))
