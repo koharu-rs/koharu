@@ -101,6 +101,7 @@ Translation can use a local language model or a remote API.
 #### Translation Models
 
 - Index-Translate: [index-translate-2b](https://huggingface.co/IndexTeam/Index-Translate-2B-GGUF), [index-translate-9b](https://huggingface.co/IndexTeam/Index-Translate-9B-GGUF), [index-translate-35b-a3b-preview](https://huggingface.co/IndexTeam/Index-Translate-35B-A3B-preview-GGUF)
+- Hy-MT3: [hy-mt3-1.8b](https://huggingface.co/tencent/Hy-MT3-1.8B-GGUF), [hy-mt3-7b](https://huggingface.co/tencent/Hy-MT3-7B-GGUF), [hy-mt3-30b-a3b](https://huggingface.co/tencent/Hy-MT3-30B-A3B-GGUF)
 
 #### General-Purpose Local Models
 
