@@ -60,6 +60,8 @@
     "back": "返回",
     "cancel": "取消",
     "clearSearch": "清除搜尋",
+    "copied": "已複製",
+    "copy": "複製",
     "loading": "正在載入…"
   },
   "errors": {

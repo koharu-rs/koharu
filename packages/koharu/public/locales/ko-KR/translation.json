@@ -60,6 +60,8 @@
     "back": "뒤로",
     "cancel": "취소",
     "clearSearch": "검색 지우기",
+    "copied": "복사됨",
+    "copy": "복사",
     "loading": "불러오는 중…"
   },
   "errors": {

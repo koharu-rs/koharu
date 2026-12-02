@@ -60,6 +60,8 @@
     "back": "رجوع",
     "cancel": "إلغاء",
     "clearSearch": "مسح البحث",
+    "copied": "تم النسخ",
+    "copy": "نسخ",
     "loading": "جارٍ التحميل…"
   },
   "errors": {

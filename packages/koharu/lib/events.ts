@@ -12,6 +12,7 @@ import {
   projectKey,
   queryClient,
   refresh,
+  showError,
   thumbnailKey,
   type ProjectView,
 } from './queries'
@@ -68,12 +69,7 @@ export function hear(active: () => boolean): Promise<void> {
 /** An extension's chapter loading into the open project went further, or failed. */
 function receiveChapter(loading: Loading): void {
   useKoharuStore.setState({ loading })
-  if (loading.error)
-    toast.add({
-      type: 'error',
-      title: i18n.t('reader.loadFailed'),
-      description: loading.error,
-    })
+  if (loading.error) showError(i18n.t('reader.loadFailed'), loading.error)
 }
 
 /** Another project opened, or the open one closed: its selection and its conversation start empty,

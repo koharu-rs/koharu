@@ -60,6 +60,8 @@
     "back": "Retour",
     "cancel": "Annuler",
     "clearSearch": "Effacer la recherche",
+    "copied": "Copié",
+    "copy": "Copier",
     "loading": "Chargement…"
   },
   "errors": {
