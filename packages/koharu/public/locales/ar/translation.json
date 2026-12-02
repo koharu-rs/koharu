@@ -12,7 +12,6 @@
     "downloadingFiles": "جارٍ تنزيل {{count}} من الملفات",
     "downloadingFiles_one": "جارٍ تنزيل {{count}} ملف",
     "downloadingFiles_other": "جارٍ تنزيل {{count}} من الملفات",
-    "downloadingPackages": "جارٍ تنزيل حزم التشغيل",
     "loadingPages": "جارٍ تحميل الصفحات: {{loaded}} من {{total}}",
     "modelDownload": "تنزيل النموذج",
     "processing": "قيد المعالجة",

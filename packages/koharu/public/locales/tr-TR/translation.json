@@ -12,7 +12,6 @@
     "downloadingFiles": "{{count}} dosya indiriliyor",
     "downloadingFiles_one": "{{count}} dosya indiriliyor",
     "downloadingFiles_other": "{{count}} dosya indiriliyor",
-    "downloadingPackages": "Çalışma zamanı paketleri indiriliyor",
     "loadingPages": "Sayfalar yükleniyor: {{loaded}} / {{total}}",
     "modelDownload": "Model indirme",
     "processing": "İşleniyor",

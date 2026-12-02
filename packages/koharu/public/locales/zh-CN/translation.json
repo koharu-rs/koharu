@@ -12,7 +12,6 @@
     "downloadingFiles": "正在下载 {{count}} 个文件",
     "downloadingFiles_one": "正在下载 {{count}} 个文件",
     "downloadingFiles_other": "正在下载 {{count}} 个文件",
-    "downloadingPackages": "正在下载运行时包",
     "loadingPages": "正在加载页面：{{loaded}} / {{total}}",
     "modelDownload": "模型下载",
     "processing": "正在处理",

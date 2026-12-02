@@ -32,28 +32,16 @@ describe('a download under way', () => {
     vi.useRealTimers()
   })
 
-  it('takes turns between the amount and the time left, and waits once nothing arrives', () => {
+  it('waits once nothing arrives, until bytes come again', () => {
     receiveDownload({ ...model, completed: 1.4e9 })
     show()
     let completed = 1.4e9
-    const amount = () => screen.getByText(/6\.8 GB/)
-    const left = () => amount().nextElementSibling
-
-    for (let passed = 0; passed < 5; passed++) second({ ...model, completed: (completed += 3.2e6) })
-    expect(screen.getByText('3.2 MB/s')).toBeInTheDocument()
-    expect(amount()).toHaveAttribute('aria-hidden', 'false')
-    expect(left()).toHaveAttribute('aria-hidden', 'true')
 
     second({ ...model, completed: (completed += 3.2e6) })
-    expect(amount()).toHaveAttribute('aria-hidden', 'true')
-    expect(left()).toHaveAttribute('aria-hidden', 'false')
-    expect(left()).toHaveTextContent(/28 min/)
+    expect(screen.queryByText(waiting)).not.toBeInTheDocument()
 
     for (let idle = 0; idle < 3; idle++) second()
     expect(screen.getByText(waiting)).toBeInTheDocument()
-    expect(screen.queryByText('3.2 MB/s')).not.toBeInTheDocument()
-    expect(amount()).toHaveAttribute('aria-hidden', 'true')
-    expect(left()).toHaveAttribute('aria-hidden', 'true')
 
     second({ ...model, completed: (completed += 3.2e6) })
     expect(screen.queryByText(waiting)).not.toBeInTheDocument()

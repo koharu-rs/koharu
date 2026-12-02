@@ -12,7 +12,6 @@
     "downloadingFiles": "Đang tải {{count}} tệp",
     "downloadingFiles_one": "Đang tải {{count}} tệp",
     "downloadingFiles_other": "Đang tải {{count}} tệp",
-    "downloadingPackages": "Đang tải các gói runtime",
     "loadingPages": "Đã tải {{loaded}}/{{total}} trang",
     "modelDownload": "Tải mô hình",
     "processing": "Đang xử lý",

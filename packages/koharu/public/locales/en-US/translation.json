@@ -12,7 +12,6 @@
     "downloadingFiles": "Downloading {{count}} files",
     "downloadingFiles_one": "Downloading {{count}} file",
     "downloadingFiles_other": "Downloading {{count}} files",
-    "downloadingPackages": "Downloading runtime packages",
     "loadingPages": "Loading pages: {{loaded}} of {{total}}",
     "modelDownload": "Model download",
     "processing": "Processing",

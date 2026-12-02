@@ -16,10 +16,6 @@ import { cn } from '@koharu/ui/lib/utils'
 /** The bytes from which a download's row says how fast it goes: a model or a runtime package
  * reaches them, and a font or a model's small files, done in a moment, don't. */
 const MEASURED = 32e6
-/** A runtime package comes as one of the archives the desktop unpacks, which no model does. Its
- * progress arrives a whole 64 MiB range at a time, too coarse to tell a speed or a stall from, so
- * its row says what it is instead. */
-const PACKAGE = /\.(whl|tar\.gz)$/
 /** How long no bytes arrive before the row says it waits for the connection. */
 const STALLED = 3000
 /** How long the amount done and the time left each stay before the other takes its place. */
@@ -116,14 +112,8 @@ function Downloads({ downloads }: { downloads: Transfer[] }) {
       completed={known ? completed : null}
       total={total}
       footer={
-        downloads.every((download) => PACKAGE.test(download.name)) ? (
-          <p className='mt-1.5 truncate text-right text-[10px] text-muted-foreground'>
-            {t('activity.downloadingPackages')}
-          </p>
-        ) : (
-          Math.max(total, completed) >= MEASURED && (
-            <DownloadRate completed={completed} total={known ? total : 0} />
-          )
+        Math.max(total, completed) >= MEASURED && (
+          <DownloadRate completed={completed} total={known ? total : 0} />
         )
       }
     />
@@ -183,17 +173,17 @@ function DownloadRate({ completed, total }: { completed: number; total: number }
   const locale = cldrLocales[i18n.language] ?? i18n.language
   const amount = bytes(completed, locale)
   // Hours and minutes, minutes, or under a minute and a half seconds, as the language writes them.
-  const unit = (value: number, unit: string) =>
-    new Intl.NumberFormat(locale, { style: 'unit', unit, unitDisplay: 'short' }).format(value)
   const minutes = Math.round((left ?? 0) / 60)
   const time =
     left === null
       ? null
-      : minutes >= 60
-        ? `${unit(Math.floor(minutes / 60), 'hour')} ${unit(minutes % 60, 'minute')}`
-        : left >= 90
-          ? unit(minutes, 'minute')
-          : unit(Math.max(1, Math.round(left)), 'second')
+      : new Intl.DurationFormat(locale, { style: 'short' }).format(
+          minutes >= 60
+            ? { hours: Math.floor(minutes / 60), minutes: minutes % 60 }
+            : left >= 90
+              ? { minutes }
+              : { seconds: Math.max(1, Math.round(left)) },
+        )
   // One side fades out before the other fades in.
   const side = (visible: boolean) =>
     cn(

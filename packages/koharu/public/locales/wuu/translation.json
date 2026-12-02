@@ -12,7 +12,6 @@
     "downloadingFiles": "来勒下载 {{count}} 个文件",
     "downloadingFiles_one": "来勒下载 {{count}} 个文件",
     "downloadingFiles_other": "来勒下载 {{count}} 个文件",
-    "downloadingPackages": "来勒下载运行时包",
     "loadingPages": "来勒加载页面：{{loaded}} / {{total}}",
     "modelDownload": "模型下载",
     "processing": "来勒处理",

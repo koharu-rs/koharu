@@ -12,7 +12,6 @@
     "downloadingFiles": "Descargando {{count}} archivos",
     "downloadingFiles_one": "Descargando {{count}} archivos",
     "downloadingFiles_other": "Descargando {{count}} archivos",
-    "downloadingPackages": "Descargando paquetes de ejecución",
     "loadingPages": "Cargando páginas: {{loaded}} de {{total}}",
     "modelDownload": "Descarga del modelo",
     "processing": "Procesando",

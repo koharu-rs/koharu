@@ -12,7 +12,6 @@
     "downloadingFiles": "{{count}}개 파일 다운로드 중",
     "downloadingFiles_one": "{{count}}개 파일 다운로드 중",
     "downloadingFiles_other": "{{count}}개 파일 다운로드 중",
-    "downloadingPackages": "런타임 패키지 다운로드 중",
     "loadingPages": "페이지 불러오는 중: {{loaded}} / {{total}}",
     "modelDownload": "모델 다운로드",
     "processing": "처리 중",
