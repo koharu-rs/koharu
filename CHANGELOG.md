@@ -1,3 +1,11 @@
+## [0.105.2](https://github.com/koharu-rs/koharu/compare/0.105.1..0.105.2) - 2026-12-02
+
+### 🐛 Bug Fixes
+
+- *(inpaint)* Match a removal's tone under the mask and the drawing's colour, carrying local corrections across lettering - ([dae94eb](https://github.com/koharu-rs/koharu/commit/dae94eb90842ab3e5f25252d9550cd4262a8d939))
+- *(inpaint)* Match a redraw's levels on luminance and its local tone past screentone, so grey pages stay grey - ([780364e](https://github.com/koharu-rs/koharu/commit/780364e51b90dca94aa548fbe9fe5cb55e5eb0f0))
+- *(pipeline)* Make onomatopoeia and style detection opt-in, with mask dilation and the lettering thresholds under Advanced - ([6403f34](https://github.com/koharu-rs/koharu/commit/6403f34665b6371b9a96e4183e446efd573917ad))
+
 ## [0.105.1](https://github.com/koharu-rs/koharu/compare/0.105.0..0.105.1) - 2026-12-02
 
 ### 🐛 Bug Fixes
