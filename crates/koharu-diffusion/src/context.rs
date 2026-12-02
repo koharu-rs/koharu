@@ -46,7 +46,7 @@ struct Raw {
 }
 
 // sd.cpp runs one call at a time on a context, refusing another as busy
-// (`ContextOperation` takes its execution mutex with `try_to_lock`), and a
+// (`GenerationRun` takes the context's mutex with `try_to_lock`), and a
 // canceller only sets its atomic cancel flag, so the context may be shared
 // between threads.
 unsafe impl Send for Raw {}
@@ -73,7 +73,8 @@ impl Context {
         Canceller(Arc::clone(&self.context))
     }
 
-    /// The model `params` names, its weights loaded.
+    /// The model `params` names. sd.cpp reads its files' metadata now and
+    /// its weights when a generation first needs them.
     pub fn load(params: &ContextParams) -> Result<Self, LoadError> {
         LOG.call_once(|| unsafe { sys::sd_set_log_callback(Some(log), ptr::null_mut()) });
         let options = Options::context().ok_or(LoadError::NullResult)?;
@@ -84,8 +85,8 @@ impl Context {
         options.set("vae_format", params.vae_format)?;
         options.set("backend", params.device.as_deref())?;
         options.set("enable_mmap", params.mmap)?;
-        // Weights load now, so a model that doesn't fit fails here rather
-        // than partway through a page.
+        // A model's weights are read in when a generation first needs it, as
+        // far as free memory holds, rather than as each step needs them.
         options.set("eager_load", true)?;
 
         let mut context = ptr::null_mut();
@@ -119,11 +120,6 @@ impl Context {
         options.set("width", params.size.map(|(width, _)| width))?;
         options.set("height", params.size.map(|(_, height)| height))?;
         options.set("ref_images", params.references.as_slice())?;
-        // sd.cpp's reference image arguments, `key=value` pairs.
-        let reference_args = params
-            .resize_before_vae
-            .map(|resize| format!("resize_before_vae={}", u8::from(resize)));
-        options.set("ref_image_args", reference_args.as_deref())?;
         options.set("sample.guidance.txt_cfg", params.cfg)?;
         options.set("sample.flow_shift", params.flow_shift)?;
         options.set("sample.method", params.sample_method)?;
@@ -147,9 +143,10 @@ impl Context {
         let logged = LOGGED.take().unwrap_or_default();
         match status {
             sys::SD_STATUS_OK => {}
-            // sd.cpp's own reason for a generation that failed partway only
-            // points to its log (`generation_failure`), so what it logged as
-            // the call ran is the reason, such as the memory a step needed.
+            // sd.cpp's own reason for a generation that failed partway names
+            // only the step that failed, such as encoding the prompt, so what
+            // it logged as the call ran is the reason, such as the memory the
+            // step needed.
             sys::SD_STATUS_GENERATION_FAILED if !logged.is_empty() => {
                 return Err(StatusError::GenerationFailed(logged.join("; ")).into());
             }

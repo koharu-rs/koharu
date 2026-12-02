@@ -135,8 +135,11 @@ impl Flux3Klein {
         let images = self.model.forward(
             ImageParams::new(prompt)
                 .size(width, height)
+                // sd.cpp sizes each reference to the output's area, at most a
+                // megapixel (`reference_pixels`), where Black Forest Labs'
+                // pipeline keeps a lone one whole up to 4 megapixels: a window
+                // up to a megapixel goes in as it is, a bigger one downscaled.
                 .references(references)
-                .resize_before_vae(false)
                 .cfg(1.0)
                 .flow_shift(FLOW_SHIFT)
                 .sample_method(SampleMethod::Euler)

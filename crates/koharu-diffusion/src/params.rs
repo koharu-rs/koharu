@@ -84,7 +84,6 @@ pub struct ImageParams {
     pub(crate) negative_prompt: String,
     pub(crate) size: Option<(u32, u32)>,
     pub(crate) references: Vec<RgbImage>,
-    pub(crate) resize_before_vae: Option<bool>,
     pub(crate) cfg: Option<f32>,
     pub(crate) flow_shift: Option<f32>,
     pub(crate) sample_method: Option<SampleMethod>,
@@ -103,7 +102,6 @@ impl ImageParams {
             negative_prompt: String::new(),
             size: None,
             references: Vec::new(),
-            resize_before_vae: None,
             cfg: None,
             flow_shift: None,
             sample_method: None,
@@ -129,13 +127,6 @@ impl ImageParams {
     /// The images the model edits or draws from.
     pub fn references(mut self, images: Vec<RgbImage>) -> Self {
         self.references = images;
-        self
-    }
-
-    /// Whether the references are resized to the output before the VAE
-    /// encodes them; sd.cpp does by default.
-    pub fn resize_before_vae(mut self, resize: bool) -> Self {
-        self.resize_before_vae = Some(resize);
         self
     }
 
