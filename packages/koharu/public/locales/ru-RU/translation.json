@@ -8,6 +8,7 @@
   "activity": {
     "dismiss": "Закрыть",
     "downloadFailed": "Не удалось скачать.",
+    "downloaded": "{{completed}} из {{total}}",
     "downloadingFiles": "Скачивание файлов: {{count}}",
     "downloadingFiles_one": "Скачивание файлов: {{count}}",
     "downloadingFiles_other": "Скачивание файлов: {{count}}",
@@ -16,7 +17,9 @@
     "processing": "Обработка",
     "processingFailed": "Ошибка обработки.",
     "stop": "Остановить",
-    "title": "Активность"
+    "timeLeft": "осталось около {{time}}",
+    "title": "Активность",
+    "waitingForConnection": "Ожидание соединения…"
   },
   "agent": {
     "cancel": "Отмена",

@@ -8,6 +8,7 @@
   "activity": {
     "dismiss": "关闭",
     "downloadFailed": "下载失败。",
+    "downloaded": "{{completed}} / {{total}}",
     "downloadingFiles": "正在下载 {{count}} 个文件",
     "downloadingFiles_one": "正在下载 {{count}} 个文件",
     "downloadingFiles_other": "正在下载 {{count}} 个文件",
@@ -16,7 +17,9 @@
     "processing": "正在处理",
     "processingFailed": "处理失败。",
     "stop": "停止",
-    "title": "活动"
+    "timeLeft": "剩余约 {{time}}",
+    "title": "活动",
+    "waitingForConnection": "正在等待连接…"
   },
   "agent": {
     "cancel": "取消",

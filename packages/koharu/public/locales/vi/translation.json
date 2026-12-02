@@ -8,6 +8,7 @@
   "activity": {
     "dismiss": "Đóng thông báo",
     "downloadFailed": "Tải xuống thất bại.",
+    "downloaded": "{{completed}}/{{total}}",
     "downloadingFiles": "Đang tải {{count}} tệp",
     "downloadingFiles_one": "Đang tải {{count}} tệp",
     "downloadingFiles_other": "Đang tải {{count}} tệp",
@@ -16,7 +17,9 @@
     "processing": "Đang xử lý",
     "processingFailed": "Xử lý thất bại.",
     "stop": "Dừng",
-    "title": "Hoạt động"
+    "timeLeft": "còn khoảng {{time}}",
+    "title": "Hoạt động",
+    "waitingForConnection": "Đang chờ kết nối…"
   },
   "agent": {
     "cancel": "Hủy",

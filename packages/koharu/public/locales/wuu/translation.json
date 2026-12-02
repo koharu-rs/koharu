@@ -8,6 +8,7 @@
   "activity": {
     "dismiss": "关闭",
     "downloadFailed": "下载失败哉。",
+    "downloaded": "{{completed}} / {{total}}",
     "downloadingFiles": "来勒下载 {{count}} 个文件",
     "downloadingFiles_one": "来勒下载 {{count}} 个文件",
     "downloadingFiles_other": "来勒下载 {{count}} 个文件",
@@ -16,7 +17,9 @@
     "processing": "来勒处理",
     "processingFailed": "处理失败哉。",
     "stop": "停止",
-    "title": "活动"
+    "timeLeft": "还剩大约 {{time}}",
+    "title": "活动",
+    "waitingForConnection": "来勒等连接…"
   },
   "agent": {
     "cancel": "取消",

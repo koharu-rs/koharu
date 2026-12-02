@@ -8,6 +8,7 @@
   "activity": {
     "dismiss": "Kapat",
     "downloadFailed": "İndirme başarısız oldu.",
+    "downloaded": "{{completed}} / {{total}}",
     "downloadingFiles": "{{count}} dosya indiriliyor",
     "downloadingFiles_one": "{{count}} dosya indiriliyor",
     "downloadingFiles_other": "{{count}} dosya indiriliyor",
@@ -16,7 +17,9 @@
     "processing": "İşleniyor",
     "processingFailed": "İşleme başarısız oldu.",
     "stop": "Durdur",
-    "title": "Etkinlik"
+    "timeLeft": "yaklaşık {{time}} kaldı",
+    "title": "Etkinlik",
+    "waitingForConnection": "Bağlantı bekleniyor…"
   },
   "agent": {
     "cancel": "İptal",

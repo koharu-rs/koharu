@@ -8,6 +8,7 @@
   "activity": {
     "dismiss": "關閉",
     "downloadFailed": "下載失敗。",
+    "downloaded": "{{completed}} / {{total}}",
     "downloadingFiles": "正在下載 {{count}} 個檔案",
     "downloadingFiles_one": "正在下載 {{count}} 個檔案",
     "downloadingFiles_other": "正在下載 {{count}} 個檔案",
@@ -16,7 +17,9 @@
     "processing": "正在處理",
     "processingFailed": "處理失敗。",
     "stop": "停止",
-    "title": "活動"
+    "timeLeft": "剩餘約 {{time}}",
+    "title": "活動",
+    "waitingForConnection": "正在等待連線…"
   },
   "agent": {
     "cancel": "取消",

@@ -8,6 +8,7 @@
   "activity": {
     "dismiss": "닫기",
     "downloadFailed": "다운로드에 실패했습니다.",
+    "downloaded": "{{completed}} / {{total}}",
     "downloadingFiles": "{{count}}개 파일 다운로드 중",
     "downloadingFiles_one": "{{count}}개 파일 다운로드 중",
     "downloadingFiles_other": "{{count}}개 파일 다운로드 중",
@@ -16,7 +17,9 @@
     "processing": "처리 중",
     "processingFailed": "처리에 실패했습니다.",
     "stop": "중지",
-    "title": "활동"
+    "timeLeft": "약 {{time}} 남음",
+    "title": "활동",
+    "waitingForConnection": "연결을 기다리는 중…"
   },
   "agent": {
     "cancel": "취소",

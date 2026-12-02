@@ -8,6 +8,7 @@
   "activity": {
     "dismiss": "閉じる",
     "downloadFailed": "ダウンロードに失敗しました。",
+    "downloaded": "{{completed}} / {{total}}",
     "downloadingFiles": "{{count}}件のファイルをダウンロード中",
     "downloadingFiles_one": "{{count}}件のファイルをダウンロード中",
     "downloadingFiles_other": "{{count}}件のファイルをダウンロード中",
@@ -16,7 +17,9 @@
     "processing": "処理中",
     "processingFailed": "処理に失敗しました。",
     "stop": "停止",
-    "title": "アクティビティ"
+    "timeLeft": "残り約 {{time}}",
+    "title": "アクティビティ",
+    "waitingForConnection": "接続を待っています…"
   },
   "agent": {
     "cancel": "キャンセル",

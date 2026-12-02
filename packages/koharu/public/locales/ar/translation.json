@@ -8,6 +8,7 @@
   "activity": {
     "dismiss": "تجاهل",
     "downloadFailed": "فشل التنزيل.",
+    "downloaded": "{{completed}} من {{total}}",
     "downloadingFiles": "جارٍ تنزيل {{count}} من الملفات",
     "downloadingFiles_one": "جارٍ تنزيل {{count}} ملف",
     "downloadingFiles_other": "جارٍ تنزيل {{count}} من الملفات",
@@ -16,7 +17,9 @@
     "processing": "قيد المعالجة",
     "processingFailed": "فشلت المعالجة.",
     "stop": "إيقاف",
-    "title": "النشاط"
+    "timeLeft": "بقي نحو {{time}}",
+    "title": "النشاط",
+    "waitingForConnection": "في انتظار الاتصال…"
   },
   "agent": {
     "cancel": "إلغاء",

@@ -8,6 +8,7 @@
   "activity": {
     "dismiss": "Dispensar",
     "downloadFailed": "Falha no download.",
+    "downloaded": "{{completed}} de {{total}}",
     "downloadingFiles": "Baixando {{count}} arquivos",
     "downloadingFiles_one": "Baixando {{count}} arquivos",
     "downloadingFiles_other": "Baixando {{count}} arquivos",
@@ -16,7 +17,9 @@
     "processing": "Processando",
     "processingFailed": "Falha no processamento.",
     "stop": "Parar",
-    "title": "Atividade"
+    "timeLeft": "cerca de {{time}} restantes",
+    "title": "Atividade",
+    "waitingForConnection": "Aguardando a conexão…"
   },
   "agent": {
     "cancel": "Cancelar",
