@@ -1,3 +1,9 @@
+## [0.106.0](https://github.com/koharu-rs/koharu/compare/0.105.2..0.106.0) - 2026-12-02
+
+### ⛰️  Features
+
+- *(llm)* Add Hy-MT3 1.8B, 7B, and 30B A3B as translation models - ([97d2132](https://github.com/koharu-rs/koharu/commit/97d213274f93ead6add770070a5808cf19a1896a))
+
 ## [0.105.2](https://github.com/koharu-rs/koharu/compare/0.105.1..0.105.2) - 2026-12-02
 
 ### 🐛 Bug Fixes
