@@ -555,9 +555,6 @@ name = "arbitrary"
 version = "1.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3bc62ac97cc33321f50863d514c3bc38a453947a8f9e781137e47c7401020aed"
-dependencies = [
- "derive_arbitrary",
-]
 
 [[package]]
 name = "arboard"
@@ -2475,17 +2472,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9e9de72ce2ad1f90dc62fa25f0f430ef85eb4b0d8fa0be4f30373bc40a21d28e"
 dependencies = [
  "serde_core",
-]
-
-[[package]]
-name = "derive_arbitrary"
-version = "1.5.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1b034bd7d5f032402a2479444dcc6f74e36a03f31854d41680fb240ef682a1ac"
-dependencies = [
- "proc-macro2",
- "quote",
- "syn 3.0.10",
 ]
 
 [[package]]
@@ -5739,7 +5725,7 @@ dependencies = [
  "windows",
  "winit-common",
  "x11rb 0.14.0",
- "zip 9.9.0",
+ "zip",
 ]
 
 [[package]]
@@ -6012,7 +5998,7 @@ dependencies = [
  "tokio",
  "tokio-stream",
  "tracing",
- "zip 9.9.0",
+ "zip",
 ]
 
 [[package]]
@@ -10999,7 +10985,7 @@ dependencies = [
 [[package]]
 name = "tauri-plugin-log"
 version = "3.0.0-alpha.3"
-source = "git+https://github.com/tauri-apps/plugins-workspace?rev=14ed4c4f9e717929347b9c5609acaefc259a4e22#14ed4c4f9e717929347b9c5609acaefc259a4e22"
+source = "git+https://github.com/tauri-apps/plugins-workspace?rev=1069850effdbab17e13202c9762e93a6110ba52b#1069850effdbab17e13202c9762e93a6110ba52b"
 dependencies = [
  "android_logger",
  "fern",
@@ -11019,7 +11005,7 @@ dependencies = [
 [[package]]
 name = "tauri-plugin-opener"
 version = "3.0.0-alpha.3"
-source = "git+https://github.com/tauri-apps/plugins-workspace?rev=14ed4c4f9e717929347b9c5609acaefc259a4e22#14ed4c4f9e717929347b9c5609acaefc259a4e22"
+source = "git+https://github.com/tauri-apps/plugins-workspace?rev=1069850effdbab17e13202c9762e93a6110ba52b#1069850effdbab17e13202c9762e93a6110ba52b"
 dependencies = [
  "dunce",
  "glob",
@@ -11040,7 +11026,7 @@ dependencies = [
 [[package]]
 name = "tauri-plugin-process"
 version = "3.0.0-alpha.3"
-source = "git+https://github.com/tauri-apps/plugins-workspace?rev=14ed4c4f9e717929347b9c5609acaefc259a4e22#14ed4c4f9e717929347b9c5609acaefc259a4e22"
+source = "git+https://github.com/tauri-apps/plugins-workspace?rev=1069850effdbab17e13202c9762e93a6110ba52b#1069850effdbab17e13202c9762e93a6110ba52b"
 dependencies = [
  "tauri",
  "tauri-plugin",
@@ -11049,7 +11035,7 @@ dependencies = [
 [[package]]
 name = "tauri-plugin-single-instance"
 version = "3.0.0-alpha.3"
-source = "git+https://github.com/tauri-apps/plugins-workspace?rev=14ed4c4f9e717929347b9c5609acaefc259a4e22#14ed4c4f9e717929347b9c5609acaefc259a4e22"
+source = "git+https://github.com/tauri-apps/plugins-workspace?rev=1069850effdbab17e13202c9762e93a6110ba52b#1069850effdbab17e13202c9762e93a6110ba52b"
 dependencies = [
  "serde",
  "serde_json",
@@ -11064,9 +11050,9 @@ dependencies = [
 [[package]]
 name = "tauri-plugin-updater"
 version = "3.0.0-alpha.3"
-source = "git+https://github.com/tauri-apps/plugins-workspace?rev=14ed4c4f9e717929347b9c5609acaefc259a4e22#14ed4c4f9e717929347b9c5609acaefc259a4e22"
+source = "git+https://github.com/tauri-apps/plugins-workspace?rev=1069850effdbab17e13202c9762e93a6110ba52b#1069850effdbab17e13202c9762e93a6110ba52b"
 dependencies = [
- "base64 0.22.1",
+ "base64 0.23.1",
  "dirs 7.0.0",
  "flate2",
  "futures-util",
@@ -11091,13 +11077,13 @@ dependencies = [
  "tokio",
  "url",
  "windows-sys 0.61.2",
- "zip 4.6.1",
+ "zip",
 ]
 
 [[package]]
 name = "tauri-plugin-window-state"
 version = "3.0.0-alpha.3"
-source = "git+https://github.com/tauri-apps/plugins-workspace?rev=14ed4c4f9e717929347b9c5609acaefc259a4e22#14ed4c4f9e717929347b9c5609acaefc259a4e22"
+source = "git+https://github.com/tauri-apps/plugins-workspace?rev=1069850effdbab17e13202c9762e93a6110ba52b#1069850effdbab17e13202c9762e93a6110ba52b"
 dependencies = [
  "bitflags 2.13.2",
  "log",
@@ -13920,18 +13906,6 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 3.0.10",
-]
-
-[[package]]
-name = "zip"
-version = "4.6.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "caa8cd6af31c3b31c6631b8f483848b91589021b28fffe50adada48d4f4d2ed1"
-dependencies = [
- "arbitrary",
- "crc32fast",
- "indexmap 2.14.2",
- "memchr",
 ]
 
 [[package]]
