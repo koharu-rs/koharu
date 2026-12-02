@@ -114,20 +114,20 @@ async fn fetch_ranges(
         .map(|(start, end)| {
             let completed = Arc::clone(&completed);
             async move {
-                (|| {
-                    fetch_range(client, url, destination, total, start, end, |length| {
-                        activity.progress(
-                            completed.fetch_add(length, Ordering::Relaxed) + length,
-                            total,
-                        );
+                let arrived = |length| {
+                    activity.progress(
+                        completed.fetch_add(length, Ordering::Relaxed) + length,
+                        total,
+                    );
+                };
+                (|| fetch_range(client, url, destination, total, start, end, arrived))
+                    .retry(BACKOFF)
+                    .when(retryable)
+                    .notify(|error, delay| {
+                        tracing::warn!(start, end, ?delay, "retrying a range of {url}: {error:#}");
                     })
-                })
-                .retry(BACKOFF)
-                .when(retryable)
-                .notify(|error, delay| {
-                    tracing::warn!(start, end, ?delay, "retrying a range of {url}: {error:#}");
-                })
-                .await
+                    .await?;
+                Ok::<(), anyhow::Error>(())
             }
         })
         .buffer_unordered(connections())
@@ -135,8 +135,6 @@ async fn fetch_ranges(
         .await
 }
 
-/// Fetches the bytes `start..=end`, passing each chunk's length to `arrived`
-/// as it writes it.
 async fn fetch_range(
     client: &Client,
     url: &str,
