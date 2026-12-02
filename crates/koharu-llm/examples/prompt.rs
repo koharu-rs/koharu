@@ -18,6 +18,10 @@ struct Cli {
     /// The most tokens a local model holds, prompt and answer together.
     #[arg(long, default_value_t = 4096)]
     context: u32,
+
+    /// Overrides the model's own sampling temperature; 0 decodes greedily.
+    #[arg(long)]
+    temperature: Option<f64>,
 }
 
 #[tokio::main]
@@ -34,6 +38,9 @@ async fn main() -> Result<()> {
     let mut agent = AgentBuilder::new(model);
     if let Some(system) = &cli.system {
         agent = agent.preamble(system);
+    }
+    if let Some(temperature) = cli.temperature {
+        agent = agent.temperature(temperature);
     }
     let answer = agent.build().prompt(Message::user(cli.prompt)).await?;
     println!("{}", answer.output());
