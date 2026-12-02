@@ -24,6 +24,7 @@ pub struct ContextParams {
     pub(crate) vae_format: Option<VaeFormat>,
     pub(crate) device: Option<String>,
     pub(crate) mmap: bool,
+    pub(crate) int8: bool,
 }
 
 impl ContextParams {
@@ -37,6 +38,7 @@ impl ContextParams {
             vae_format: None,
             device: None,
             mmap: false,
+            int8: false,
         }
     }
 
@@ -72,6 +74,14 @@ impl ContextParams {
     /// Memory-maps the weight files instead of reading them in.
     pub fn mmap(mut self, mmap: bool) -> Self {
         self.mmap = mmap;
+        self
+    }
+
+    /// Runs the denoiser's linear layers in INT8: sd.cpp requantizes the
+    /// weights it can, with one scale per output channel, on CUDA, HIP, MUSA,
+    /// and Vulkan. Elsewhere, and for a layer it can't, they run as stored.
+    pub fn int8(mut self, int8: bool) -> Self {
+        self.int8 = int8;
         self
     }
 }

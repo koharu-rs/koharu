@@ -85,6 +85,7 @@ impl Context {
         options.set("vae_format", params.vae_format)?;
         options.set("backend", params.device.as_deref())?;
         options.set("enable_mmap", params.mmap)?;
+        options.set("linear_type", params.int8.then_some("diffusion=i8"))?;
         // A model's weights are read in when a generation first needs it, as
         // far as free memory holds, rather than as each step needs them.
         options.set("eager_load", true)?;
