@@ -1,3 +1,13 @@
+## [0.104.0](https://github.com/koharu-rs/koharu/compare/0.103.1..0.104.0) - 2026-12-02
+
+### ⛰️  Features
+
+- *(ui)* Show download speed, amount done and time left under the progress bar ([#1645](https://github.com/koharu-rs/koharu/issues/1645)) - ([c7d6fb8](https://github.com/koharu-rs/koharu/commit/c7d6fb85e38ab52e0a5438062db3a210756a7efc))
+
+### 🐛 Bug Fixes
+
+- *(llm)* Give the agent's local model its whole trained context, as far as free memory holds - ([8f83e96](https://github.com/koharu-rs/koharu/commit/8f83e96e6d359d8a7b4d430d1b35ba09463a9999))
+
 ## [0.103.1](https://github.com/koharu-rs/koharu/compare/0.103.0..0.103.1) - 2026-12-01
 
 ### 🐛 Bug Fixes
