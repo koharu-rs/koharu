@@ -61,6 +61,7 @@ its provider filtered.
 | loading | llama.cpp's fit measures free memory and shrinks the context, down to 4,096 tokens a sequence, then moves layers to system memory, leaving 1 GiB and the projector free; a projector loads only when images are asked for | llama.cpp's own fit [llama.cpp fit] |
 | prompts | the model's own chat template from its GGUF, rendered as llama.cpp renders it with its Jinja engine | |
 | decoding | one thread owns the model, and its sequences decode together | llama.cpp's parallel decoding [llama.cpp parallel] |
+| drafting | a model whose file holds multi-token-prediction layers drafts with them, three tokens at a time, when it decodes one sequence; its own picks verify the draft in one batch, keeping the drafted tokens they agree with, so the reply is the one decoding a token at a time picks, give or take how batched logits round | llama-server's MTP drafting [llama.cpp MTP] |
 | repetition | a reply that ends in one pattern over and over, for 128 tokens and four times, is cut off as at its token limit | vLLM's repetition detection, whose sizes the caller sets [vLLM repetition] |
 | sliding windows | a layer that attends to a sliding window keeps that window, not the whole context | llama.cpp's own tools, where its library keeps the whole context by default [llama.cpp SWA] |
 | reuse | a request reuses the longest prefix any sequence holds, at least 64 tokens; a recurrent model keeps a checkpoint of its state short of each prompt's end to go back to, with the same answer as decoding the whole prompt again, and one with a sliding window keeps the window there, for a prompt the window has moved past | llama-server's context checkpoints [llama.cpp checkpoints] |
@@ -94,7 +95,7 @@ Read in November 2026.
 - Hosted requests: [Gemini CLI retries], [OpenAI retries], [OpenAI data controls], [xAI Responses]
 - xAI's sign-in: [Hermes xAI], [OpenClaw xAI]
 - Context: [pi compaction]
-- llama.cpp: [llama.cpp fit], [llama.cpp parallel], [llama.cpp SWA], [llama.cpp checkpoints], [llama.cpp Gemma 4]
+- llama.cpp: [llama.cpp fit], [llama.cpp parallel], [llama.cpp MTP], [llama.cpp SWA], [llama.cpp checkpoints], [llama.cpp Gemma 4]
 - Repetition: [vLLM repetition]
 
 [rig]: https://github.com/0xPlaygrounds/rig
@@ -112,6 +113,7 @@ Read in November 2026.
 [pi compaction]: https://github.com/badlogic/pi-mono/blob/main/packages/coding-agent/docs/compaction.md
 [llama.cpp fit]: https://github.com/ggml-org/llama.cpp/blob/785322d17f2d/common/fit.h
 [llama.cpp parallel]: https://github.com/ggml-org/llama.cpp/blob/7aca0d2ea8d92b56911233b822db01f9fbb1ae50/examples/parallel/parallel.cpp#L264-L476
+[llama.cpp MTP]: https://github.com/ggml-org/llama.cpp/blob/b12914/common/speculative.cpp#L3233-L3301
 [llama.cpp SWA]: https://github.com/ggml-org/llama.cpp/pull/13194
 [llama.cpp checkpoints]: https://github.com/ggml-org/llama.cpp/pull/15293
 [vLLM repetition]: https://github.com/vllm-project/vllm/blob/85a084c38c2c714c6fbdf0bdcd195b7f0301dece/vllm/v1/core/sched/utils.py#L28-L62

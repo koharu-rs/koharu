@@ -11,14 +11,16 @@ use std::{
 
 use anyhow::{Context, Result, ensure};
 use koharu_llama::{
-    context::{LlamaContext, params::LlamaContextParams},
+    context::params::{LlamaContextParams, LlamaContextType},
+    gguf::GgufContext,
     llama_backend::LlamaBackend,
     model::{LlamaModel, params::LlamaModelParams},
     mtmd::{MtmdContext, MtmdContextParams},
+    speculative::{MtpSpeculative, MtpSpeculativeParams},
 };
 use koharu_llama_sys::GGML_LOG_LEVEL_WARN;
 
-use super::Files;
+use super::{Decoder, Files};
 use crate::local::Size;
 
 /// The free device memory a load leaves, and the least context a sequence is
@@ -53,7 +55,12 @@ fn fit(files: &Files, size: Size) -> Result<(Pin<Box<LlamaModelParams>>, u32)> {
     // Fit swaps llama.cpp's global logger while it runs.
     static FITTING: Mutex<()> = Mutex::new(());
     backend()?;
-    let mut params = Box::pin(LlamaModelParams::default().with_devices(&[files.device])?);
+    // A model's multi-token-prediction layers load with it, for its drafter.
+    let mut params = Box::pin(
+        LlamaModelParams::default()
+            .with_devices(&[files.device])?
+            .with_load_mtp(true),
+    );
     let mut context = context_params(size, None, None);
     // Fit doesn't count the projector.
     let projector = match &files.projector {
@@ -102,12 +109,19 @@ pub(super) fn projector(model: &LlamaModel, path: &Path) -> Result<MtmdContext> 
     Ok(mtmd)
 }
 
-/// The context every sequence of `size` decodes in.
+/// The context every sequence of `size` decodes in, with the drafter of its
+/// multi-token-prediction layers over it when it has them, as llama-server
+/// makes one (`common_speculative_init_result`, common/speculative.cpp at
+/// b12914): a context of the MTP type that shares the target's memory, holds
+/// as many tokens, and outputs one token a step; the target keeps as many
+/// recurrent-state snapshots as a draft holds tokens, to roll back the ones
+/// rejected (`need_n_rs_seq`, common/common.h).
 pub(super) fn context<'m>(
     model: &'m LlamaModel,
+    files: &Files,
     size: Size,
     mtmd: Option<&MtmdContext>,
-) -> Result<LlamaContext<'m>> {
+) -> Result<Decoder<'m>> {
     // An image decoded with non-causal attention must fit in one micro-batch.
     let non_causal = mtmd.is_some_and(MtmdContext::decode_use_non_causal);
     let params = context_params(
@@ -115,9 +129,50 @@ pub(super) fn context<'m>(
         Some(size.sequences * size.context),
         non_causal.then_some(batch_size(size)),
     );
-    model
-        .new_context(backend()?, params)
-        .context("couldn't create the llama.cpp context")
+    let drafts = MtpSpeculativeParams::default();
+    if !drafted(model, files, size) {
+        let target = model
+            .new_context(backend()?, params)
+            .context("couldn't create the llama.cpp context")?;
+        return Ok(Decoder::Plain(target));
+    }
+    let target = model
+        .new_context(
+            backend()?,
+            params.clone().with_n_rs_seq(drafts.n_max as u32),
+        )
+        .context("couldn't create the llama.cpp context")?;
+    let draft = params
+        .with_context_type(LlamaContextType::Mtp)
+        .with_n_rs_seq(0)
+        .with_n_outputs_max(1)
+        .with_n_outputs_max_per_seq(1);
+    // The fit sizes the target alone: llama.cpp's fit of a second model
+    // (`common_fit_extra_model`) isn't one the wrapper's callers can build.
+    // Drafting only saves time, so a draft context that doesn't fit in what
+    // the fit left decodes a token at a time.
+    let draft = match model.new_context_with_ctx_other(backend()?, draft, &target) {
+        Ok(draft) => draft,
+        Err(error) => {
+            tracing::warn!("decoding without drafting, no MTP draft context: {error}");
+            return Ok(Decoder::Plain(target));
+        }
+    };
+    let drafter = MtpSpeculative::new(target, draft, drafts)
+        .context("couldn't start drafting with the MTP layers")?;
+    Ok(Decoder::Drafted(Box::new(drafter)))
+}
+
+/// Whether the model drafts with multi-token-prediction layers: it declares
+/// them and its file holds the first one's projection, which a trunk-only
+/// file declares without (`nextn_flags` in src/llama-model.cpp at b12914),
+/// and it decodes one sequence, the drafter's only one.
+fn drafted(model: &LlamaModel, files: &Files, size: Size) -> bool {
+    let projection = format!("blk.{}.nextn.eh_proj.weight", model.n_layer());
+    size.sequences == 1
+        && model.n_layer_nextn() > 0
+        && GgufContext::from_file(&files.model)
+            .is_some_and(|gguf| gguf.find_tensor(&projection) >= 0)
 }
 
 /// The batch a context decodes in: every running sequence decodes one token per
