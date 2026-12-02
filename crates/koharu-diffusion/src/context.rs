@@ -1,4 +1,5 @@
 use std::{
+    cell::RefCell,
     ffi::{CStr, c_char, c_void},
     ptr::{self, NonNull},
     slice,
@@ -17,6 +18,11 @@ use crate::{ContextParams, GenerateError, ImageParams, LoadError, StatusError, o
 /// sd.cpp's log goes to `tracing` from the first model loaded on: sd.cpp
 /// keeps one log callback for the process.
 static LOG: Once = Once::new();
+
+thread_local! {
+    /// What sd.cpp warned of or failed on during this thread's generation.
+    static LOGGED: RefCell<Option<Vec<String>>> = const { RefCell::new(None) };
+}
 
 /// A loaded model. sd.cpp keeps its last few prompt encodings
 /// (`conditioning_cache_size`, 4 by default), so the same prompt for every
@@ -134,10 +140,19 @@ impl Context {
             return Err(StatusError::Cancelled("stopped before its turn".to_owned()).into());
         }
         let mut result = ptr::null_mut();
-        match unsafe {
+        LOGGED.set(Some(Vec::new()));
+        let status = unsafe {
             sys::sd_generate_image(self.context.pointer.as_ptr(), options.as_ptr(), &mut result)
-        } {
+        };
+        let logged = LOGGED.take().unwrap_or_default();
+        match status {
             sys::SD_STATUS_OK => {}
+            // sd.cpp's own reason for a generation that failed partway only
+            // points to its log (`generation_failure`), so what it logged as
+            // the call ran is the reason, such as the memory a step needed.
+            sys::SD_STATUS_GENERATION_FAILED if !logged.is_empty() => {
+                return Err(StatusError::GenerationFailed(logged.join("; ")).into());
+            }
             status => return Err(StatusError::last(status).into()),
         }
         Generated(NonNull::new(result).ok_or(GenerateError::NullResult)?).images()
@@ -202,6 +217,13 @@ unsafe extern "C" fn log(level: sys::sd_log_level_t, text: *const c_char, _: *mu
         }
         let text = unsafe { CStr::from_ptr(text) }.to_string_lossy();
         let text = text.trim_end();
+        if matches!(level, sys::SD_LOG_ERROR | sys::SD_LOG_WARN) {
+            LOGGED.with_borrow_mut(|logged| {
+                if let Some(logged) = logged {
+                    logged.push(text.to_owned());
+                }
+            });
+        }
         match level {
             sys::SD_LOG_ERROR => tracing::error!(target: "stable-diffusion.cpp", "{text}"),
             sys::SD_LOG_WARN => tracing::warn!(target: "stable-diffusion.cpp", "{text}"),

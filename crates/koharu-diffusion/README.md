@@ -27,7 +27,7 @@ crate adds safety, not behaviour.
 | a model | one generation at a time per context: a context can be shared between threads, and sd.cpp fails a generation started while another runs as busy | sd.cpp's `ContextOperation` [sd.cpp] |
 | images | inputs are copied into sd.cpp's tensors; outputs are copied out of its result, which sd.cpp frees, so the C runtime that made them frees them | sd.cpp's tensors and results [sd.cpp C API] |
 | logs | sd.cpp's log goes to `tracing` under `stable-diffusion.cpp` from the first model loaded, since sd.cpp keeps one log callback for the process; nothing from it unwinds into C | |
-| errors | one type for each operation, loading, generating, and setting an option, as koharu-llama has; a status sd.cpp fails a call with is its own variant, with the reason sd.cpp gives for it | sd.cpp's `sd_status_t` and `sd_get_last_error` [sd.cpp header] |
+| errors | one type for each operation, loading, generating, and setting an option, as koharu-llama has; a status sd.cpp fails a call with is its own variant, with the reason sd.cpp gives for it, or for a generation that fails partway, whose reason only points to sd.cpp's log, what sd.cpp warned of and failed on as it ran | sd.cpp's `sd_status_t` and `sd_get_last_error` [sd.cpp header] |
 
 ## Sources
 
