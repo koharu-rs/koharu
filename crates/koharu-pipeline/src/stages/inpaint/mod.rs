@@ -6,6 +6,7 @@
 //! mask, as Photoshop keeps a Generative Fill result whole under its layer
 //! mask, so painting or hiding the mask shows more of it.
 
+mod align;
 mod flat;
 mod model;
 mod read;

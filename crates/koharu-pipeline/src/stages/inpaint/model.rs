@@ -1,8 +1,9 @@
 //! The inpainters, and how each redraws a window: LaMa under the mask, the
-//! edit models all of it.
+//! edit models all of it. Each returns what it drew; the redraw fits it back
+//! to the window the same way for all of them.
 
 use anyhow::Context as _;
-use image::{DynamicImage, GrayImage, RgbImage, imageops};
+use image::{DynamicImage, GrayImage, RgbImage};
 use koharu_ml::{
     Canceller,
     flux3_klein::{self, Flux3Klein},
@@ -12,8 +13,6 @@ use koharu_ml::{
 use koharu_runtime::Device;
 use serde::{Deserialize, Serialize};
 use strum::{Display, VariantArray};
-
-use super::tone;
 
 /// The inpainters, by id in the section and by name.
 #[derive(
@@ -35,8 +34,9 @@ pub enum Inpainter {
 pub(super) type Model = Box<dyn Inpaint + Send>;
 
 pub(super) trait Inpaint {
-    /// `image` redrawn where `mask` is set, at its own size, after `prompt`,
-    /// which may be blank. An edit model redraws all of it.
+    /// `image` redrawn where `mask` is set, after `prompt`, which may be
+    /// blank, as the model drew it: an edit model on its own grid, and all of
+    /// it.
     fn inference(
         &self,
         image: &RgbImage,
@@ -84,10 +84,11 @@ impl Inpaint for Flux3Klein {
     fn inference(
         &self,
         image: &RgbImage,
-        mask: &GrayImage,
+        // An edit finds the lettering itself.
+        _: &GrayImage,
         prompt: &str,
     ) -> anyhow::Result<RgbImage> {
-        let edited = Flux3Klein::generate(
+        Flux3Klein::generate(
             self,
             &[DynamicImage::ImageRgb8(image.clone())],
             prompt,
@@ -95,8 +96,7 @@ impl Inpaint for Flux3Klein {
         )?
         .into_iter()
         .next()
-        .context("FLUX.3 Image Klein returned no image")?;
-        Ok(matched(edited, image, mask))
+        .context("FLUX.3 Image Klein returned no image")
     }
 
     fn generative(&self) -> bool {
@@ -116,7 +116,8 @@ impl Inpaint for QwenImage {
     fn inference(
         &self,
         image: &RgbImage,
-        mask: &GrayImage,
+        // An edit finds the lettering itself.
+        _: &GrayImage,
         prompt: &str,
     ) -> anyhow::Result<RgbImage> {
         let side = (f64::from(image.width()) * f64::from(image.height())).sqrt();
@@ -133,11 +134,7 @@ impl Inpaint for QwenImage {
         .into_iter()
         .next()
         .context("Qwen-Image 2.1 Turbo returned no image")?;
-        Ok(matched(
-            DynamicImage::ImageRgba8(edited).into_rgb8(),
-            image,
-            mask,
-        ))
+        Ok(DynamicImage::ImageRgba8(edited).into_rgb8())
     }
 
     fn generative(&self) -> bool {
@@ -147,18 +144,6 @@ impl Inpaint for QwenImage {
     fn canceller(&self) -> Option<Canceller> {
         Some(QwenImage::canceller(self))
     }
-}
-
-/// An edit of `window` back at its size, since the edit models draw on their
-/// own grid, and with its colours matched to the window's away from `mask`.
-fn matched(edited: RgbImage, window: &RgbImage, mask: &GrayImage) -> RgbImage {
-    let (width, height) = window.dimensions();
-    let edited = if edited.dimensions() == (width, height) {
-        edited
-    } else {
-        imageops::resize(&edited, width, height, imageops::FilterType::Lanczos3)
-    };
-    tone::matched(window, &edited, mask)
 }
 
 pub(super) async fn load(model: Inpainter, device: &'static Device) -> anyhow::Result<Model> {

@@ -8,8 +8,9 @@ use koharu_scene::Rect;
 use tokio_util::sync::CancellationToken;
 
 use super::{
-    Work, inside,
+    Work, align, inside,
     model::Inpaint,
+    tone,
     windows::{self, Window},
 };
 use crate::stages::Stopped;
@@ -40,9 +41,27 @@ pub(super) fn windows(
             continue;
         }
         let crop = imageops::crop_imm(&work.image, x, y, across, down).to_image();
-        let redrawn = {
+        let drawn = {
             let _span = tracing::info_span!("redraw", width = across, height = down).entered();
             inpainter.inference(&crop, &cut, prompt)?
+        };
+        // Every model's drawing is fitted back to the window the same way: at
+        // its size, since an edit model draws on its own grid, then moved onto
+        // the window's art and into its tones, both measured away from the
+        // mask, where the model was to leave the window as it is. A drawing
+        // that left it so, as LaMa's does, has nothing to fit.
+        let drawn = if drawn.dimensions() == (across, down) {
+            drawn
+        } else {
+            imageops::resize(&drawn, across, down, imageops::FilterType::Lanczos3)
+        };
+        let kept = drawn.enumerate_pixels().all(|(cx, cy, pixel)| {
+            cut.get_pixel(cx, cy).0[0] != 0 || crop.get_pixel(cx, cy) == pixel
+        });
+        let redrawn = if kept {
+            drawn
+        } else {
+            tone::matched(&crop, &align::aligned(&crop, &drawn, &cut), &cut)
         };
         paste(&mut work.image, (x, y), &own, &redrawn);
         if inpainter.generative() {
