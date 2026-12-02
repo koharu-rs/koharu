@@ -12,10 +12,11 @@ For scheduling, memory, and the renderer's behaviour as a user sees them, see [m
 | Target                     | Stages                                             |
 | -------------------------- | -------------------------------------------------- |
 | The project, or some pages | Any of detection, OCR, inpainting, and translation |
-| Some text blocks           | OCR, inpainting, and translation                   |
+| Some text blocks           | Detection, OCR, inpainting, and translation        |
 | A painted area             | Inpainting, with an optional prompt                |
 
-- A request that can't run fails at once: no stages, detection on blocks, a stage other than inpainting on an area, or a page or block the project doesn't hold.
+- A request that can't run fails at once: no stages, a stage other than inpainting on an area, or a page or block the project doesn't hold.
+- Detection on text blocks finds nothing new: it measures each block where it stands, its size, colours, outline, and font, as it measures the text it finds, for a block added by hand.
 - What a run reports is kept in order as it happens, the last event saying how it ended, so a caller that looks late still sees everything.
 - Each run is traced: a span from its queuing to its end, under whatever asked for it, and one for each page stage while it runs.
 - Only a stage knows its models. Each writes its result for a page as one undo step labelled with the stage's name.

@@ -1469,6 +1469,11 @@ export const commands = {
   /** Fills the area the marquee and the lasso marked with `model` after `prompt`, or the inpainter's own prompt when there's none, as Photoshop's Generative Fill does with the model its bar shows; `None` while no area is marked. The model is this run's only, in the settings' place. */
   fill: (prompt: string | null, model: Inpainter) =>
     runner('fill', (options) => invoke<RunId | null>('fill', { prompt, model }, options)),
+  /** Makes the area the marquee and the lasso marked a text block, for text detection missed, as the text block tool makes one over a box, in one undo step. Answers the block, which the interface then runs the pipeline's later stages on, or `None` while no area is marked. The area is dropped. */
+  addTextFromArea: () =>
+    runner('add_text_from_area', (options) =>
+      invoke<LayerId | null>('add_text_from_area', {}, options),
+    ),
   /** Drops the area the marquee and the lasso marked, as Photoshop's Deselect does. */
   deselect: () => runner('deselect', (options) => invoke<null>('deselect', {}, options)),
 }

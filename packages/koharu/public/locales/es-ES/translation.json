@@ -42,6 +42,10 @@
     "using": "Usando {{tool}}",
     "working": "Trabajando…"
   },
+  "area": {
+    "addText": "Añadir texto",
+    "addTextHint": "Añadir texto aquí: Koharu lee, limpia y traduce el área marcada como un texto nuevo"
+  },
   "canvas": {
     "empty": "Selecciona una página para empezar.",
     "notice": {

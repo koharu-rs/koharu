@@ -113,6 +113,7 @@ pub fn handler() -> impl Fn(Invoke<CefRuntime>) -> bool + Send + Sync + 'static 
         canvas::select,
         canvas::nudge,
         processing::fill,
+        processing::add_text_from_area,
         canvas::deselect,
         #[cfg(debug_assertions)]
         debug::capture,
@@ -197,6 +198,7 @@ pub fn bindings(types: &mut Types) -> Vec<Function> {
         canvas::select,
         canvas::nudge,
         processing::fill,
+        processing::add_text_from_area,
         canvas::deselect,
     ](types)
 }

@@ -3,6 +3,7 @@
 //! frame, tilt, and direction, and its mask.
 
 mod layers;
+mod measure;
 mod model;
 mod tree;
 
@@ -16,7 +17,7 @@ use rayon::prelude::*;
 use serde::{Deserialize, Deserializer, Serialize, de::Error as _};
 
 pub use self::model::Detector;
-use super::{Task, key};
+use super::{Key, Member, Task, key};
 use crate::{PipelineConfig, Stage};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -65,6 +66,10 @@ pub(crate) struct Detection {
 
 pub(crate) async fn detect(task: &Task, config: &PipelineConfig) -> anyhow::Result<()> {
     let member = &task.members[0];
+    // On blocks, detection measures them where they stand.
+    if member.blocks.is_some() {
+        return measure::measure(task, config).await;
+    }
     let read = member.clone();
     let scan = tokio::task::spawn_blocking(move || {
         let _span =
@@ -106,43 +111,55 @@ pub(crate) async fn detect(task: &Task, config: &PipelineConfig) -> anyhow::Resu
             .map(|lettering| lettering.typography(&pixels))
             .collect();
         let masks = layers::masks(&layout, &typography);
-        let crops = layers::crops(&layout, &pixels);
+        let crops = layers::crops(&layout.lettering, &pixels);
         (layout, typography, masks, crops)
     })
     .await?;
     let letterings = layout.lettering.len();
-    let kernels = task
-        .inference(&[member], move |models| {
-            let (_, fonts) = models.get(&key, |device| model::load(config.model, device))?;
-            let (at, crops): (Vec<usize>, Vec<_>) = crops.into_iter().unzip();
-            let _span = tracing::info_span!("fonts", crops = crops.len()).entered();
-            // Each lettering's readings, one a crop, averaged.
-            let mut sums: Vec<Option<(layers::Kernels, f32)>> = vec![None; letterings];
-            for (at, read) in at.into_iter().zip(fonts.inference(&crops)?) {
-                let (sum, count) = sums[at].get_or_insert_with(Default::default);
-                for (kernel, probability) in read {
-                    *sum.entry(kernel).or_default() += probability;
-                }
-                *count += 1.0;
-            }
-            Ok(sums
-                .into_iter()
-                .map(|sum| {
-                    sum.map(|(sum, count)| {
-                        sum.into_iter()
-                            .map(|(kernel, total)| (kernel, total / count))
-                            .collect()
-                    })
-                })
-                .collect::<Vec<_>>())
-        })
-        .await?;
+    let kernels = kernels(task, member, key, config.model, crops, letterings).await?;
     member
         .apply(Stage::Detect, move |session| {
             let project = session.project();
             ops(&project, page, &layout, &typography, &kernels, masks, &name)
         })
         .await
+}
+
+/// Each of `letterings` letterings' kernel readings, by the font model beside
+/// the detector: the readings of its `crops`, one a crop, averaged; `None`
+/// for one without a crop.
+async fn kernels(
+    task: &Task,
+    member: &Member,
+    key: Key,
+    detector: Detector,
+    crops: Vec<(usize, image::RgbImage)>,
+    letterings: usize,
+) -> anyhow::Result<Vec<Option<layers::Kernels>>> {
+    task.inference(&[member], move |models| {
+        let (_, fonts) = models.get(&key, |device| model::load(detector, device))?;
+        let (at, crops): (Vec<usize>, Vec<_>) = crops.into_iter().unzip();
+        let _span = tracing::info_span!("fonts", crops = crops.len()).entered();
+        let mut sums: Vec<Option<(layers::Kernels, f32)>> = vec![None; letterings];
+        for (at, read) in at.into_iter().zip(fonts.inference(&crops)?) {
+            let (sum, count) = sums[at].get_or_insert_with(Default::default);
+            for (kernel, probability) in read {
+                *sum.entry(kernel).or_default() += probability;
+            }
+            *count += 1.0;
+        }
+        Ok(sums
+            .into_iter()
+            .map(|sum| {
+                sum.map(|(sum, count)| {
+                    sum.into_iter()
+                        .map(|(kernel, total)| (kernel, total / count))
+                        .collect()
+                })
+            })
+            .collect())
+    })
+    .await
 }
 
 /// The ops putting the layout's parts in place of the page's, but the blocks
