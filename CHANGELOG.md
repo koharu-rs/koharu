@@ -1,3 +1,13 @@
+## [0.105.1](https://github.com/koharu-rs/koharu/compare/0.105.0..0.105.1) - 2026-12-02
+
+### 🐛 Bug Fixes
+
+- *(inpaint)* Align edit models' drawings to their window and match its levels with tone curves ([#1651](https://github.com/koharu-rs/koharu/issues/1651)) - ([8671154](https://github.com/koharu-rs/koharu/commit/8671154ae0a0467c4d5d95c10eaa0296844e7650))
+
+## New Contributors ❤️
+
+* @lanseningfeng made their first contribution in [#1651](https://github.com/koharu-rs/koharu/pull/1651)
+
 ## [0.105.0](https://github.com/koharu-rs/koharu/compare/0.104.0..0.105.0) - 2026-12-02
 
 ### ⛰️  Features
