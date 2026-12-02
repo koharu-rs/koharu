@@ -52,10 +52,10 @@ pub struct Size {
 
 impl Size {
     /// What the agent asks of a local model: one conversation at a time, of
-    /// text.
+    /// text, as long as the model was trained for and free memory holds.
     pub const AGENT: Self = Self {
         sequences: 1,
-        context: 65_536,
+        context: u32::MAX,
         images: false,
     };
 }
