@@ -433,15 +433,21 @@
     },
     "loading": "正在加载偏好设置…",
     "pipeline": {
+      "advanced": "高级",
       "description": "选择用于处理每个页面的模型和选项。",
       "model": "模型",
       "modelLabel": "{{stage}}模型",
       "options": {
-        "bubbleThreshold": "气泡阈值",
+        "dilation": "蒙版扩张",
+        "dilationDescription": "将蒙版扩展到字形之外。",
+        "dilationPixels": "像素",
+        "onomatopoeia": "拟声词",
+        "onomatopoeiaDescription": "检测拟声词，并为其创建文本块。",
         "onomatopoeiaThreshold": "拟声词阈值",
-        "panelThreshold": "分镜阈值",
         "prompt": "提示词",
         "promptDescription": "仅适用于生成式模型。",
+        "style": "书体识别",
+        "styleDescription": "沿用原文的书体。",
         "textThreshold": "文本阈值"
       },
       "stages": {

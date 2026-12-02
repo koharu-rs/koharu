@@ -433,15 +433,21 @@
     },
     "loading": "Chargement des préférences…",
     "pipeline": {
+      "advanced": "Avancé",
       "description": "Choisissez les modèles et les options utilisés pour traiter chaque page.",
       "model": "Modèle",
       "modelLabel": "Modèle de {{stage}}",
       "options": {
-        "bubbleThreshold": "Seuil des bulles",
+        "dilation": "Dilatation du masque",
+        "dilationDescription": "Étend chaque masque au-delà de ses glyphes.",
+        "dilationPixels": "Pixels",
+        "onomatopoeia": "Onomatopées",
+        "onomatopoeiaDescription": "Détecte les effets sonores et leur crée des blocs de texte.",
         "onomatopoeiaThreshold": "Seuil des onomatopées",
-        "panelThreshold": "Seuil des cases",
         "prompt": "Prompt",
         "promptDescription": "Ne s’applique qu’aux modèles génératifs.",
+        "style": "Détection du style",
+        "styleDescription": "Reprend le style de l’original.",
         "textThreshold": "Seuil du texte"
       },
       "stages": {

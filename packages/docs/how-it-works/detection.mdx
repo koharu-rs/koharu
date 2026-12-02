@@ -8,7 +8,7 @@ Detection reads the scan once and writes the page's structure: its panels, its b
 
 ## What detection finds
 
-**Koharu Layout HighRes**, an RF-DETR segmenter, finds four kinds of thing on a page: text, sound effects, balloons, and panels. Each comes with a box, a pixel mask, and a confidence. A detection below its kind's threshold is dropped; the thresholds in **Settings → Pipeline** default to the model's own. The model sometimes predicts one object twice, so a detection that mostly overlaps a more confident one of its kind, or a text nested inside another text, is dropped as a duplicate.
+**Koharu Layout HighRes**, an RF-DETR segmenter, finds four kinds of thing on a page: text, sound effects, balloons, and panels. Each comes with a box, a pixel mask, and a confidence. A detection below its kind's threshold is dropped; the text and onomatopoeia thresholds, under **Advanced** in **Settings → Pipeline**, default to the model's own, and balloons and panels always use the model's. Sound effects get blocks only with **Onomatopoeia** on there. The model sometimes predicts one object twice, so a detection that mostly overlaps a more confident one of its kind, or a text nested inside another text, is dropped as a duplicate.
 
 ## Reading order
 
@@ -30,15 +30,15 @@ See [fitting translations](/how-it-works/lettering) for how a room becomes a tra
 
 ## What each text block gets
 
-| Field     | What detection writes                                                                                                               |
-| --------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| Place     | Inside its balloon, or free in its panel or on the page                                                                             |
-| Role      | Text, or a sound effect                                                                                                             |
-| Frame     | The box around its lettering                                                                                                        |
-| Direction | Vertical when the lettering's block is longer that way at its tilt                                                                  |
-| Tilt      | The commonest direction of the block's edges, within 45°; a tilt that moves the lines' far end by less than a stroke counts as none |
-| Lettering | Its size, line width, ink colour, and outline colour                                                                                |
-| Mask      | The lettering's pixels, reaching 3 pixels past them so slivers of letter outlines are covered, but never into another text's box    |
+| Field     | What detection writes                                                                                                                                               |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Place     | Inside its balloon, or free in its panel or on the page                                                                                                             |
+| Role      | Text, or a sound effect                                                                                                                                             |
+| Frame     | The box around its lettering                                                                                                                                        |
+| Direction | Vertical when the lettering's block is longer that way at its tilt                                                                                                  |
+| Tilt      | The commonest direction of the block's edges, within 45°; a tilt that moves the lines' far end by less than a stroke counts as none                                 |
+| Lettering | Its size, line width, ink colour, and outline colour                                                                                                                |
+| Mask      | The lettering's pixels, reaching 3 pixels past them, or the **Mask dilation** you set, so slivers of letter outlines are covered, but never into another text's box |
 
 Lettering over art is often set in an outline, such as white around black. Koharu tells the outline from the ink by which tone lies all the way around what it encloses. Translation then letters in the same colours, with the outline as its stroke.
 

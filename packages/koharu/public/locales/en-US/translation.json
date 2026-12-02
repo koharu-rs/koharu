@@ -433,15 +433,21 @@
     },
     "loading": "Loading preferences…",
     "pipeline": {
+      "advanced": "Advanced",
       "description": "Choose the models and options used to process each page.",
       "model": "Model",
       "modelLabel": "{{stage}} model",
       "options": {
-        "bubbleThreshold": "Bubble threshold",
-        "onomatopoeiaThreshold": "SFX threshold",
-        "panelThreshold": "Panel threshold",
+        "dilation": "Mask dilation",
+        "dilationDescription": "Grow each mask past its glyphs.",
+        "dilationPixels": "Pixels",
+        "onomatopoeia": "Onomatopoeia",
+        "onomatopoeiaDescription": "Detect sound effects and add text blocks for them.",
+        "onomatopoeiaThreshold": "Onomatopoeia threshold",
         "prompt": "Prompt",
         "promptDescription": "Applies only to generative models.",
+        "style": "Style detection",
+        "styleDescription": "Match the source's lettering style.",
         "textThreshold": "Text threshold"
       },
       "stages": {

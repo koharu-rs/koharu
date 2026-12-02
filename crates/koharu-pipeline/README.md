@@ -52,7 +52,7 @@ more. Only a stage knows its models.
 
 | Stage | Default model | Reads | Writes |
 |---|---|---|---|
-| detect | Koharu Layout HighRes, with YuzuMarker.FontDetection | the scan | panels, balloons with outlines, and blocks in reading order, in place of the ones there; each block's source frame, tilt, direction, and mask, and the kind of face its text is lettered in |
+| detect | Koharu Layout HighRes, and YuzuMarker.FontDetection with `detector.style` | the scan | panels, balloons with outlines, and blocks in reading order, in place of the ones there; each block's source frame, tilt, direction, and mask, and with `detector.style`, the kind of face its text is lettered in |
 | recognize | Manga OCR AR | the scan inside each block's source frame, with other blocks' glyphs blanked | the source's wording and its language |
 | inpaint | LaMa | the scan, each block's mask, its balloon, and its panel; for an area, the page as drawn without its lettering | the block's clean-up under its mask; for an area, that part of the raster or the clean-up it names, whose mask opens there, or a new raster limited to it by a layer mask |
 | translate | Index-Translate 9B | the page's sources in reading order, and with vision the scan | each block's translation: wording, language, and placement |
@@ -64,7 +64,8 @@ outlined, such as in white around black, and the outline, the tone that lies
 all around what it encloses, isn't its ink: on 28 pages of four works, at most
 half of plain lettering's ink lies so around its counters.
 
-Detection also reads each text's and sound effect's face: how likely each
+With `detector.style`, detection also reads each text's and sound effect's
+face: how likely each
 kernel of CJK font is,
 such as antique, gothic, rounded, or mincho, the probabilities of
 YuzuMarker.FontDetection's 6,150 fonts summed by the kernel table published
@@ -197,7 +198,7 @@ nothing else of its font:
 
 ## 3. Inpainting
 
-A block's mask reaches 3 pixels past its glyphs, or slivers of letter outlines
+A block's mask reaches 3 pixels past its glyphs by default, or slivers of letter outlines
 stay outside it, but never into another lettering's box, where its clean-up
 would cover the neighbour's translation. A glyph two masks take in is the one's
 whose box is nearer it, and the smaller box's inside both, or it would be in
@@ -301,13 +302,17 @@ model, the target, or the instructions starts a new one.
 
 ## 6. Settings
 
-The section fails to parse when a threshold isn't between 0 and 1 or the target
-is a language CLDR doesn't name in English.
+The section fails to parse when a threshold isn't between 0 and 1, the dilation
+isn't a whole number of pixels up to 255, or the target is a language CLDR
+doesn't name in English.
 
 | Key | Default |
 |---|---|
 | `detector.model` | `koharu-layout-highres` |
-| `detector.text`, `onomatopoeia`, `bubble`, `panel` | the model's own thresholds |
+| `detector.onomatopoeia` | `false`, which keeps none, as a threshold of 1 does, since the model keeps only scores above it |
+| `detector.style` | `false`, which loads no font model and letters every text in antique |
+| `detector.dilation` | 3 pixels |
+| `detector.thresholds.text`, `onomatopoeia` | the model's own; balloons and panels always take the model's |
 | `recognizer.model` | `hayai-ocr`, or `manga-ocr-ar` or `baberu-ocr` |
 | `inpainter.model` | `lama`, or `flux3-klein` or `qwen-image` |
 | `inpainter.fill` | `flux3-klein`, or another inpainter, the one Generative Fill's bar picks and keeps, as Photoshop's Generative Fill keeps its own model [Photoshop Generative Fill] |

@@ -433,15 +433,21 @@
     },
     "loading": "Carregando preferências…",
     "pipeline": {
+      "advanced": "Avançado",
       "description": "Escolha os modelos e opções usados para processar cada página.",
       "model": "Modelo",
       "modelLabel": "Modelo de {{stage}}",
       "options": {
-        "bubbleThreshold": "Limite de balão",
+        "dilation": "Dilatação da máscara",
+        "dilationDescription": "Expande cada máscara além dos glifos.",
+        "dilationPixels": "Pixels",
+        "onomatopoeia": "Onomatopeias",
+        "onomatopoeiaDescription": "Detecta efeitos sonoros e cria blocos de texto para eles.",
         "onomatopoeiaThreshold": "Limite de onomatopeias",
-        "panelThreshold": "Limite de quadro",
         "prompt": "Prompt",
         "promptDescription": "Aplica-se apenas a modelos generativos.",
+        "style": "Detecção de estilo",
+        "styleDescription": "Usa o estilo do original.",
         "textThreshold": "Limite de texto"
       },
       "stages": {

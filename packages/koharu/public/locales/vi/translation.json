@@ -433,15 +433,21 @@
     },
     "loading": "Đang tải cài đặt…",
     "pipeline": {
+      "advanced": "Nâng cao",
       "description": "Chọn mô hình và tùy chọn cho từng bước xử lý trang.",
       "model": "Mô hình",
       "modelLabel": "Mô hình cho bước {{stage}}",
       "options": {
-        "bubbleThreshold": "Ngưỡng nhận diện bóng thoại",
-        "onomatopoeiaThreshold": "Ngưỡng nhận diện chữ hiệu ứng",
-        "panelThreshold": "Ngưỡng nhận diện khung truyện",
+        "dilation": "Giãn mặt nạ",
+        "dilationDescription": "Nới mặt nạ ra ngoài nét chữ.",
+        "dilationPixels": "Pixel",
+        "onomatopoeia": "Từ tượng thanh",
+        "onomatopoeiaDescription": "Nhận diện chữ hiệu ứng âm thanh và tạo khối chữ cho chúng.",
+        "onomatopoeiaThreshold": "Ngưỡng nhận diện từ tượng thanh",
         "prompt": "Lời nhắc",
         "promptDescription": "Chỉ áp dụng cho mô hình tạo sinh.",
+        "style": "Nhận diện kiểu chữ",
+        "styleDescription": "Theo kiểu chữ của bản gốc.",
         "textThreshold": "Ngưỡng nhận diện chữ"
       },
       "stages": {

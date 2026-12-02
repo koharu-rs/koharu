@@ -433,15 +433,21 @@
     },
     "loading": "Загрузка настроек…",
     "pipeline": {
+      "advanced": "Дополнительно",
       "description": "Выберите модели и параметры обработки каждой страницы.",
       "model": "Модель",
       "modelLabel": "Модель «{{stage}}»",
       "options": {
-        "bubbleThreshold": "Порог пузыря",
+        "dilation": "Расширение маски",
+        "dilationDescription": "Расширяет маску за глифы.",
+        "dilationPixels": "Пиксели",
+        "onomatopoeia": "Звукоподражания",
+        "onomatopoeiaDescription": "Находит звуковые эффекты и создаёт для них текстовые блоки.",
         "onomatopoeiaThreshold": "Порог звукоподражаний",
-        "panelThreshold": "Порог панели",
         "prompt": "Промпт",
         "promptDescription": "Применяется только к генеративным моделям.",
+        "style": "Определение стиля",
+        "styleDescription": "Повторяет стиль оригинала.",
         "textThreshold": "Порог текста"
       },
       "stages": {

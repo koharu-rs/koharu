@@ -433,15 +433,21 @@
     },
     "loading": "Tercihler yükleniyor…",
     "pipeline": {
+      "advanced": "Gelişmiş",
       "description": "Her sayfayı işlemek için kullanılan modelleri ve seçenekleri seçin.",
       "model": "Model",
       "modelLabel": "{{stage}} modeli",
       "options": {
-        "bubbleThreshold": "Konuşma balonu eşiği",
-        "onomatopoeiaThreshold": "Ses efekti eşiği",
-        "panelThreshold": "Panel eşiği",
+        "dilation": "Maske genişletme",
+        "dilationDescription": "Maskeyi harflerin dışına genişletir.",
+        "dilationPixels": "Piksel",
+        "onomatopoeia": "Yansıma sözcükler",
+        "onomatopoeiaDescription": "Ses efektlerini algılar ve onlar için metin blokları oluşturur.",
+        "onomatopoeiaThreshold": "Yansıma sözcük eşiği",
         "prompt": "İstem",
         "promptDescription": "Yalnızca üretken modellere uygulanır.",
+        "style": "Stil algılama",
+        "styleDescription": "Özgün metnin stilini kullanır.",
         "textThreshold": "Metin eşiği"
       },
       "stages": {

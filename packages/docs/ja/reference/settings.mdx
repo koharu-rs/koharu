@@ -11,7 +11,7 @@ description: '外観、モデル、プロバイダー、翻訳、フォント、
 
 ## パイプライン
 
-工程ごとにモデルを選びます。検出エンジン、認識エンジン、インペイントエンジン、翻訳エンジンの 4 つです。検出エンジンにはテキスト、擬音、吹き出し、コマのしきい値があり、インペイントエンジンには生成系モデルが従うプロンプト、翻訳エンジンには**ビジョン**、**推論**、対象言語、**追加の指示**があります。処理セレクターでも翻訳のモデルと対象言語を設定できます。[画像処理モデル](/ja/models/vision)と[翻訳の設定](/ja/models/translation)を参照してください。
+工程ごとにモデルを選びます。検出エンジン、認識エンジン、インペイントエンジン、翻訳エンジンの 4 つです。検出エンジンには**擬音**、**書体判定**と、**詳細設定**の中の**マスクの膨張**、テキストと擬音のしきい値があり、インペイントエンジンには生成系モデルが従うプロンプト、翻訳エンジンには**ビジョン**、**推論**、対象言語、**追加の指示**があります。処理セレクターでも翻訳のモデルと対象言語を設定できます。[画像処理モデル](/ja/models/vision)と[翻訳の設定](/ja/models/translation)を参照してください。
 
 ## プロバイダー
 
@@ -45,8 +45,20 @@ context_window = 32768
 <ResponseField name='model' type='string' default='koharu-layout-highres'>
   検出モデル。
 </ResponseField>
-<ResponseField name='text, onomatopoeia, bubble, panel' type='number'>
-  各種類の検出を残す最低の信頼度で、0 から 1 の値です。書かなければモデル自身の値です。
+<ResponseField name='onomatopoeia' type='boolean' default={false}>
+  擬音にテキストブロックを作るかどうか。
+</ResponseField>
+<ResponseField name='style' type='boolean' default={false}>
+  YuzuMarker.FontDetection
+  で各テキストの書体を読み取り、訳文をその書体で写植するかどうか。オフなら、すべてのテキストがアンチックになります。
+</ResponseField>
+<ResponseField name='dilation' type='integer'>
+  各テキストのマスクを文字の外へ広げるピクセル数で、0 から 255 の値です。書かなければ 3 です。
+</ResponseField>
+<ResponseField name='thresholds' type='table'>
+  `text` と `onomatopoeia`。各種類の検出を残す最低の信頼度で、0 から 1 の値です。例:
+  `thresholds.text =
+  0.5`。書かなければモデル自身の値で、吹き出しとコマは常にモデル自身の値を使います。
 </ResponseField>
 
 ### `[pipeline.recognizer]`
