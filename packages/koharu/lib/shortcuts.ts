@@ -9,6 +9,8 @@ export const shortcuts = {
   undo: 'mod+z',
   redo: 'mod+shift+z',
   selectAll: 'mod+a',
+  /** The clipboard's image, as a new page. */
+  paste: 'mod+v',
   /** Of the area the marquee and the lasso marked. */
   deselect: 'mod+d',
   /** Fit on Screen. */

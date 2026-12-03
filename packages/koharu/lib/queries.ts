@@ -28,6 +28,7 @@ import {
 import { toast } from '@koharu/ui/components/toast'
 
 import i18n from './i18n'
+import { useKoharuStore } from './store'
 
 export const projectKey = ['project'] as const
 export const pageKey = ['page'] as const
@@ -290,6 +291,22 @@ export function useCommand<Args extends unknown[], Result>(
 export function useImportPages() {
   const { run, busy } = useCommand(['import-pages'], commands.import, 'navigator.importing')
   return { importPages: run, importing: busy }
+}
+
+/** Adds the clipboard's image as a page and shows it, as Photoshop shows what it pastes. */
+export function usePaste() {
+  return useCommand(
+    ['import-pages'],
+    async () => {
+      const page = await commands.import('clipboard')
+      if (page === null) return
+      const { selectPages, selectLayers } = useKoharuStore.getState()
+      selectPages([page])
+      selectLayers([])
+      await commands.show(page, null)
+    },
+    'navigator.importing',
+  )
 }
 
 /** Resolves once the shown page has been read since the call: a read already under way, as a

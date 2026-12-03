@@ -479,6 +479,10 @@ export type ImportSource =
   | 'files'
   /**  Every page file directly in a folder. */
   | 'folder'
+  /**  Files and folders dropped on the window. */
+  | { paths: string[] }
+  /**  The clipboard's image; nothing when it holds none. */
+  | 'clipboard'
 
 /**  The inpainters, by id in the section and by name. */
 export type Inpainter = 'lama' | 'flux3-klein' | 'qwen-image'
@@ -1435,9 +1439,9 @@ export const commands = {
     runner('get_font_preview', (options) =>
       invoke<ArrayBuffer>('get_font_preview', { family }, options),
     ),
-  /** Picks files or a folder and adds their pages after the project's last: the files in name order, numbers by value, an archive's or a PDF's own pages in theirs. */
+  /** Adds pages after the project's last: from picked or dropped files and folders, in name order, numbers by value, and an archive's or a PDF's own pages in theirs; or from the clipboard's image. Gives back the first page added, if any. */
   import: (source: ImportSource) =>
-    runner('import', (options) => invoke<null>('import', { source }, options)),
+    runner('import', (options) => invoke<PageId | null>('import', { source }, options)),
   /** Picks where the open project's pages go, and writes them there: `pages` alone, or every page when it's `None`, in the project's order. */
   export: (pages: PageId[] | null, format: ExportFormat) =>
     runner('export', (options) => invoke<null>('export', { pages, format }, options)),

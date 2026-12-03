@@ -18,6 +18,7 @@ import {
   useCommand,
   useImportPages,
   usePage,
+  usePaste,
   usePreferences,
   useProject,
   useSavePreferences,
@@ -82,6 +83,7 @@ export function TitleBar() {
   const reading = useKoharuStore((state) => state.reading)
   const setReading = useKoharuStore((state) => state.setReading)
   const { importPages, importing } = useImportPages()
+  const paste = usePaste()
   const updateCheck = useMutation({ mutationFn: () => checkForUpdates(true) })
   // The selection keeps a page an undo or an agent took away.
   const exportable = pages.map(({ id }) => id).filter((id) => selectedPages.includes(id))
@@ -246,6 +248,11 @@ export function TitleBar() {
               >
                 {t('menu.redo')}
                 <MenubarShortcut>{shortcutLabel(shortcuts.redo)}</MenubarShortcut>
+              </MenubarItem>
+              <MenubarSeparator />
+              <MenubarItem disabled={!project || importing} onClick={() => paste.run()}>
+                {t('menu.paste')}
+                <MenubarShortcut>{shortcutLabel(shortcuts.paste)}</MenubarShortcut>
               </MenubarItem>
               <MenubarSeparator />
               <MenubarItem
