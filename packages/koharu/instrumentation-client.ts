@@ -11,7 +11,11 @@ Sentry.init({
   integrations: (defaults) => [
     ...tauriOptions.integrations(defaults),
     Sentry.replayIntegration({ maskAllText: false, maskAllInputs: false, blockAllMedia: false }),
-    Sentry.feedbackIntegration({ autoInject: false, colorScheme: 'system' }),
+    Sentry.feedbackIntegration({
+      autoInject: false,
+      colorScheme: 'system',
+      enableScreenshot: false,
+    }),
     Sentry.consoleLoggingIntegration(),
   ],
   tracesSampleRate: 1,

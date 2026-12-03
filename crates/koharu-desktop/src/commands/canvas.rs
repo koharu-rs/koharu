@@ -1,11 +1,12 @@
-//! What the interface sets on the canvas. The screen tells the camera when
-//! one of them moves it.
+//! What the interface sets on the canvas, and the window as it's composited.
+//! The screen tells the camera when one of them moves it.
 
-use std::sync::Arc;
+use std::{io::Cursor, sync::Arc};
 
+use image::ImageFormat;
 use koharu_canvas::{Brush, Colors, Rect, RubyEdit, Story, Tool, Vec2};
 use koharu_scene::{CharStyle, LayerId};
-use tauri::State;
+use tauri::{State, ipc::Response};
 
 use crate::app::App;
 
@@ -105,4 +106,21 @@ pub fn style_typing(app: State<'_, Arc<App>>, patch: CharStyle) {
 #[specta::specta]
 pub fn annotate_typing(app: State<'_, Arc<App>>, edit: RubyEdit) {
     app.screen.annotate_typing(edit);
+}
+
+/// The window as it's composited, as PNG bytes: the canvas and CEF's paint
+/// together, which a screenshot of the page alone can't show. A feedback
+/// carries it, and checks from outside take it.
+#[tauri::command]
+pub async fn capture(app: State<'_, Arc<App>>) -> Result<Response, String> {
+    let image = app
+        .screen
+        .capture()
+        .await
+        .map_err(|_| "the window closed before it drew".to_owned())?;
+    let mut png = Cursor::new(Vec::new());
+    image
+        .write_to(&mut png, ImageFormat::Png)
+        .map_err(|error| error.to_string())?;
+    Ok(Response::new(png.into_inner()))
 }

@@ -114,8 +114,7 @@ pub fn handler() -> impl Fn(Invoke<CefRuntime>) -> bool + Send + Sync + 'static 
         canvas::nudge,
         processing::fill,
         canvas::deselect,
-        #[cfg(debug_assertions)]
-        debug::capture,
+        canvas::capture,
         #[cfg(debug_assertions)]
         debug::debug_pointer,
     ];
