@@ -1,9 +1,10 @@
 //! A layer as the canvas handles it: the frame it's hit and outlined by, the
-//! handles it offers, and the resize and turn they make, all in page space.
+//! handles it offers, and the resize, turn, and skew they make, all in page
+//! space.
 
 use cursor_icon::CursorIcon;
 use koharu_scene::LayerId;
-use kurbo::{Affine, BezPath, Line, ParamCurveNearest as _, Point, Rect, Shape as _};
+use kurbo::{Affine, BezPath, Line, ParamCurveNearest as _, Point, Rect, Shape as _, Vec2};
 
 use crate::view::View;
 
@@ -44,6 +45,13 @@ impl Handle {
             Self::West => CursorIcon::WResize,
             Self::Rotate => CursorIcon::Alias,
         }
+    }
+
+    pub fn is_corner(self) -> bool {
+        matches!(
+            self,
+            Self::NorthWest | Self::NorthEast | Self::SouthEast | Self::SouthWest
+        )
     }
 
     /// Which way it moves its sides: -1 the near one, 1 the far one.
@@ -224,6 +232,52 @@ impl Control {
                 _ => self.handle_point(handle, view).distance(at) <= reach,
             }
         })
+    }
+
+    /// The side within reach of the page point `at`, anywhere along it, of
+    /// a control that turns, for a skew; where two meet, the nearer.
+    pub fn side_at(&self, at: Point, view: &View) -> Option<Handle> {
+        if self.locked || !self.rotates {
+            return None;
+        }
+        let reach = view.page_length(REACH);
+        let [nw, ne, se, sw] = self.corners();
+        [
+            (Handle::North, Line::new(nw, ne)),
+            (Handle::East, Line::new(ne, se)),
+            (Handle::South, Line::new(se, sw)),
+            (Handle::West, Line::new(sw, nw)),
+        ]
+        .into_iter()
+        .map(|(side, line)| (side, line.nearest(at, 1e-6).distance_sq))
+        .filter(|&(_, distance)| distance <= reach * reach)
+        .min_by(|a, b| a.1.total_cmp(&b.1))
+        .map(|(side, _)| side)
+    }
+
+    /// The page-space skew that drags `side` along itself as the pointer
+    /// goes from `from` to `to`, the opposite side staying, as Photoshop's
+    /// Free Transform skews from a side: only the drag's part along the
+    /// side counts. Nothing for a side that has no length.
+    pub fn skew(&self, side: Handle, from: Point, to: Point) -> Affine {
+        let inverse = self.transform.inverse();
+        let by = inverse * to - inverse * from;
+        let Rect { x0, y0, x1, y1 } = self.local;
+        // A shear about the side that stays, taking the dragged one along.
+        let (shear, stays) = match side {
+            Handle::North => (Affine::skew(by.x / (y0 - y1), 0.0), Vec2::new(0.0, y1)),
+            Handle::South => (Affine::skew(by.x / (y1 - y0), 0.0), Vec2::new(0.0, y0)),
+            Handle::West => (Affine::skew(0.0, by.y / (x0 - x1)), Vec2::new(x1, 0.0)),
+            Handle::East => (Affine::skew(0.0, by.y / (x1 - x0)), Vec2::new(x0, 0.0)),
+            _ => return Affine::IDENTITY,
+        };
+        // Nothing, exactly, for no drag: the transform and its inverse would
+        // leave a click rounding error to write.
+        let local = Affine::translate(stays) * shear * Affine::translate(-stays);
+        match local.is_finite() && local != Affine::IDENTITY {
+            true => self.transform * local * inverse,
+            false => Affine::IDENTITY,
+        }
     }
 
     /// The frame a resize from `handle` gives it with the pointer at the

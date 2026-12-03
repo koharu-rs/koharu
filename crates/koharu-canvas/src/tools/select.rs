@@ -17,17 +17,13 @@ use crate::{
     view::Sample,
 };
 
-/// A press on a handle resizes or turns its layer, and one inside a selected
-/// layer drags the selection, even one under another layer; a click selects
-/// what it hits, toggled with Shift, Ctrl, or Command, and drags the
-/// selection; one that hits nothing starts a marquee.
+/// A press on a handle resizes, turns, or skews its layer, and one inside a
+/// selected layer drags the selection, even one under another layer; a
+/// click selects what it hits, toggled with Shift, Ctrl, or Command, and
+/// drags the selection; one that hits nothing starts a marquee.
 pub(crate) fn press(cx: &Context, sample: Sample) -> Press {
     let page = sample.page;
-    if let Some((control, handle)) = handle_at(cx, page) {
-        let mode = match handle {
-            Handle::Rotate => Mode::Rotate,
-            handle => Mode::Resize(handle),
-        };
+    if let Some((control, mode)) = grip(cx, sample) {
         let transform = Transform::new(cx, mode, page, vec![control.clone()]);
         return Press::starts(Gesture::Transform(transform));
     }
@@ -59,12 +55,24 @@ pub(crate) fn press(cx: &Context, sample: Sample) -> Press {
     }
 }
 
-/// The single selected control's handle at the page point `at`.
-pub(crate) fn handle_at<'a>(cx: &Context<'a>, at: Point) -> Option<(&'a Control, Handle)> {
+/// What a press at `sample` on the single selected control's handles does,
+/// as Photoshop's Free Transform does with Ctrl (Command on macOS): a corner
+/// or a side resizes and the rotate handle turns; with Ctrl, a side, caught
+/// anywhere along it, skews.
+pub(crate) fn grip<'a>(cx: &Context<'a>, sample: Sample) -> Option<(&'a Control, Mode)> {
     let control = cx.snapshot.control(cx.selection.single()?)?;
-    control
-        .handle_at(at, cx.view)
-        .map(|handle| (control, handle))
+    let page = sample.page;
+    let handle = control.handle_at(page, cx.view);
+    let side = command(sample.modifiers)
+        .then(|| control.side_at(page, cx.view))
+        .flatten();
+    let mode = match (handle, side) {
+        (Some(Handle::Rotate), _) => Mode::Rotate,
+        (Some(corner), _) if corner.is_corner() => Mode::Resize(corner),
+        (_, Some(side)) => Mode::Skew(side),
+        (handle, None) => Mode::Resize(handle?),
+    };
+    Some((control, mode))
 }
 
 /// The layer a click at `page` would select.

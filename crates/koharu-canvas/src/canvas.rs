@@ -511,13 +511,13 @@ impl Canvas {
         {
             return Some(CursorIcon::Text);
         }
-        let handle = match (self.tool, self.pointer, self.context()) {
+        let mode = match (self.tool, self.pointer, self.context()) {
             (Tool::Select, Some(sample), Some(cx)) => {
-                tools::select::handle_at(&cx, sample.page).map(|(_, handle)| handle)
+                tools::select::grip(&cx, sample).map(|(_, mode)| mode)
             }
             _ => None,
         };
-        handle.map_or(self.tool.cursor(), |handle| Some(handle.cursor()))
+        mode.map_or(self.tool.cursor(), |mode| Some(mode.cursor()))
     }
 
     /// A pointer event in the window's physical pixels.

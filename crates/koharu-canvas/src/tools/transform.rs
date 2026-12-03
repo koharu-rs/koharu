@@ -1,6 +1,7 @@
-//! Moving, resizing, and turning selected layers: the drag, its preview, and
-//! the ops it leaves. `transform_layer` moves each kind of layer by its own
-//! values, and a text's frame resizes as the scene's own `Frame`.
+//! Moving, resizing, turning, and skewing selected layers: the drag, its
+//! preview, and the ops it leaves. `transform_layer` moves each kind of
+//! layer by its own values, and a text's frame resizes as the scene's own
+//! `Frame`.
 
 use cursor_icon::CursorIcon;
 use koharu_renderer::Frame;
@@ -27,6 +28,32 @@ pub(crate) enum Mode {
     Move,
     Resize(Handle),
     Rotate,
+    /// A side dragged along itself.
+    Skew(Handle),
+}
+
+impl Mode {
+    /// The pointer's shape while it runs, or over the handle that starts
+    /// it: a skew's runs along its side, as CSS has no skew cursor.
+    pub fn cursor(self) -> CursorIcon {
+        match self {
+            Self::Move => CursorIcon::Default,
+            Self::Resize(handle) => handle.cursor(),
+            Self::Rotate => Handle::Rotate.cursor(),
+            Self::Skew(Handle::North | Handle::South) => CursorIcon::EwResize,
+            Self::Skew(_) => CursorIcon::NsResize,
+        }
+    }
+
+    /// The history's name for the edit it leaves.
+    fn label(self) -> &'static str {
+        match self {
+            Self::Move => "move",
+            Self::Resize(_) => "resize",
+            Self::Rotate => "rotate",
+            Self::Skew(_) => "skew",
+        }
+    }
 }
 
 /// Selected layers dragged, by their body or one's handle, from `start` to
@@ -36,7 +63,7 @@ pub(crate) struct Transform {
     start: Point,
     current: Point,
     controls: Vec<Control>,
-    /// What a move or a turn lifts out of the page, made once when it
+    /// What a drag but a resize lifts out of the page, made once when it
     /// starts: the layers, the frame without them, and each one's own
     /// drawing beside the control it follows.
     lifted: Vec<LayerId>,
@@ -49,7 +76,7 @@ impl Transform {
         let frame = cx.snapshot.frame();
         let drawn: Vec<(usize, Frame)> = match mode {
             Mode::Resize(_) => Vec::new(),
-            Mode::Move | Mode::Rotate => controls
+            _ => controls
                 .iter()
                 .enumerate()
                 .filter_map(|(index, control)| {
@@ -99,53 +126,36 @@ impl Transform {
     }
 
     pub fn cursor(&self) -> CursorIcon {
-        match self.mode {
-            Mode::Move => CursorIcon::Default,
-            Mode::Resize(handle) => handle.cursor(),
-            Mode::Rotate => Handle::Rotate.cursor(),
-        }
+        self.mode.cursor()
     }
 
     /// The edit the drag leaves, if it changed anything.
     pub fn finish(self, cx: &Context) -> Vec<Effect> {
-        let (label, ops): (&str, Vec<Op>) = match self.mode {
-            Mode::Move | Mode::Rotate => {
-                let ops = self
-                    .controls
-                    .iter()
-                    .filter_map(|control| {
-                        let affine = self.turn(control);
-                        (affine != Affine::IDENTITY).then(|| transformed(control, affine))
-                    })
-                    .collect();
-                (
-                    if self.mode == Mode::Move {
-                        "move"
-                    } else {
-                        "rotate"
-                    },
-                    ops,
-                )
-            }
-            Mode::Resize(handle) => {
-                let ops = self
-                    .controls
-                    .iter()
-                    .filter_map(|control| {
-                        let local = control.resize_to(handle, self.current, MINIMUM);
-                        (local != control.local())
-                            .then(|| resized(cx.snapshot, control, local))
-                            .flatten()
-                    })
-                    .collect();
-                ("resize", ops)
-            }
+        let ops: Vec<Op> = match self.mode {
+            Mode::Resize(handle) => self
+                .controls
+                .iter()
+                .filter_map(|control| {
+                    let local = control.resize_to(handle, self.current, MINIMUM);
+                    (local != control.local())
+                        .then(|| resized(cx.snapshot, control, local))
+                        .flatten()
+                })
+                .collect(),
+            _ => self
+                .controls
+                .iter()
+                .filter_map(|control| {
+                    let by = self.by(control);
+                    (by != Affine::IDENTITY).then(|| transformed(control, by))
+                })
+                .collect(),
         };
         if ops.is_empty() {
             return Vec::new();
         }
         vec![Effect::Edit(Edit {
-            label: label.to_owned(),
+            label: self.mode.label().to_owned(),
             ops,
         })]
     }
@@ -158,7 +168,7 @@ impl Transform {
                 Mode::Resize(handle) => {
                     control.with_local(control.resize_to(handle, self.current, MINIMUM))
                 }
-                Mode::Move | Mode::Rotate => control.moved(self.turn(control)),
+                _ => control.moved(self.by(control)),
             })
             .collect()
     }
@@ -166,16 +176,18 @@ impl Transform {
     /// Each lifted layer's own drawing, where the drag takes it.
     pub fn preview(&self, overlay: &mut Overlay) -> anyhow::Result<()> {
         for (index, own) in &self.drawn {
-            overlay.frame(own, self.turn(&self.controls[*index]))?;
+            overlay.frame(own, self.by(&self.controls[*index]))?;
         }
         Ok(())
     }
 
-    /// What a move or a turn does to `control` so far, in page space.
-    fn turn(&self, control: &Control) -> Affine {
+    /// What the drag does to `control` so far, in page space; nothing for a
+    /// resize, which changes its frame instead.
+    fn by(&self, control: &Control) -> Affine {
         match self.mode {
             Mode::Move => Affine::translate(self.current - self.start),
             Mode::Rotate => control.turn(self.start, self.current),
+            Mode::Skew(side) => control.skew(side, self.start, self.current),
             Mode::Resize(_) => Affine::IDENTITY,
         }
     }
