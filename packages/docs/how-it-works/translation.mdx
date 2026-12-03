@@ -37,7 +37,7 @@ With 10 or more texts the keys take two digits, `01` to `12`, so they sort in re
 
 The history keeps each page's texts and its answer, but not its image or the model's reasoning, so it grows only by the text, and a local model reuses it from turn to turn. Near the model's context window, older pages are folded into a summary the model writes, so the conversation goes on from it. A translation-only model can't summarize, so its older pages are dropped instead.
 
-A server you connect as **OpenAI-compatible** doesn't say its context window, so set its **Context length** in **Settings → Providers**. Without it, the history grows until the server cuts the prompt off.
+A server you connect as **OpenAI-compatible** says its context window only in its model list, if at all. Set its **Context length** in **Settings → Providers** when it doesn't, or when the list's is wrong; without either, the history grows until the server cuts the prompt off.
 
 ## When a page is asked again
 

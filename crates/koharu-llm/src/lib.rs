@@ -38,7 +38,7 @@ pub async fn connect(reference: &str, size: Size) -> Result<DynModel<Completion>
         .with_context(|| format!("`{reference}` names no model: expected `vendor/model`"))?;
     match vendor {
         KOHARU => local::connect(id, size).await,
-        _ => hosted::connect(vendor, id),
+        _ => hosted::connect(vendor, id).await,
     }
 }
 

@@ -110,7 +110,8 @@ One table per provider that has a server address: `ollama`, `lmstudio`, and `ope
 </ResponseField>
 <ResponseField name='context_window' type='integer'>
   The context, in tokens, an OpenAI-compatible server runs its model with, such as llama.cpp's
-  `--ctx-size`. See [translation](/how-it-works/translation#what-the-conversation-keeps).
+  `--ctx-size`. Left out, the one the server's model list gives, if any. See
+  [translation](/how-it-works/translation#what-the-conversation-keeps).
 </ResponseField>
 
 ### `[renderer]`

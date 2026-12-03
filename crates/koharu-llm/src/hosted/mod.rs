@@ -98,10 +98,11 @@ pub struct Endpoint {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub base_url: Option<url::Url>,
     /// The context window, in tokens, an OpenAI-compatible server runs its
-    /// models with, which it doesn't say: llama.cpp's server runs every model
-    /// it serves with one `--ctx-size`, and Zed's OpenAI-compatible provider
-    /// is told each model's `max_tokens`. A conversation keeps inside it;
-    /// unset, it grows until the server cuts it off.
+    /// models with: llama.cpp's server runs every model it serves with one
+    /// `--ctx-size`, and Zed's OpenAI-compatible provider is told each model's
+    /// `max_tokens`. A conversation keeps inside it; unset, inside the one the
+    /// server's `/models` gives, and with neither, it grows until the server
+    /// cuts it off.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub context_window: Option<NonZeroU32>,
 }
@@ -136,13 +137,13 @@ fn catalog_id(vendor: &str) -> Result<ProviderId> {
     ProviderId::catalog(vendor).with_context(|| format!("rig knows no vendor `{vendor}`"))
 }
 
-pub(crate) fn connect(vendor: &str, id: &str) -> Result<DynModel<Completion>> {
+pub(crate) async fn connect(vendor: &str, id: &str) -> Result<DynModel<Completion>> {
     let base_url = base_url(vendor)?;
     match vendor {
         grok::PROVIDER_NAME => return grok::connect(id, base_url),
         lm_studio::PROVIDER_NAME => return lm_studio::connect(id, base_url),
         openai_compatible::PROVIDER_NAME => {
-            return openai_compatible::connect(id, base_url, context_window(vendor)?);
+            return openai_compatible::connect(id, base_url, context_window(vendor)?).await;
         }
         _ => {}
     }

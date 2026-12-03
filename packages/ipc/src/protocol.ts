@@ -313,10 +313,11 @@ export type Endpoint = {
   base_url?: string | null
   /**
    *  The context window, in tokens, an OpenAI-compatible server runs its
-   *  models with, which it doesn't say: llama.cpp's server runs every model
-   *  it serves with one `--ctx-size`, and Zed's OpenAI-compatible provider
-   *  is told each model's `max_tokens`. A conversation keeps inside it;
-   *  unset, it grows until the server cuts it off.
+   *  models with: llama.cpp's server runs every model it serves with one
+   *  `--ctx-size`, and Zed's OpenAI-compatible provider is told each model's
+   *  `max_tokens`. A conversation keeps inside it; unset, inside the one the
+   *  server's `/models` gives, and with neither, it grows until the server
+   *  cuts it off.
    */
   context_window?: number | null
 }
