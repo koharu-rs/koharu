@@ -78,7 +78,12 @@ Each kind is placed the way its PSD record places it [PSD spec]:
   `[[a, b, c], [d, e, f]]`, like the PSD type layer transform
   `xx, xy, yx, yy, tx, ty`, a placed smart object's transform, and Figma
   `relativeTransform` [Figma node properties]. A block's source and translation
-  each carry one too.
+  each carry one too. A text's may add a third row `[g, h, i]` for a
+  perspective, as Skia's matrix adds one to an affine [Skia matrix], dividing
+  each mapped point by `g x + h y + i`; where that isn't positive lies past the
+  horizon and draws nothing. Photoshop keeps such a map only on a smart
+  object, as its `nonAffineTransform` corners [PSD spec], never on type, so a
+  PSD writes a text in perspective as pixels.
 - Rasters and masks sit at an integer `offset`, as a PSD layer record stores
   its bounds and Krita stores each layer's `x` and `y` [Krita file]. Moving
   one changes its offset and never resamples its pixels.
@@ -88,13 +93,15 @@ Each kind is placed the way its PSD record places it [PSD spec]:
   coordinates, as PSD stores path points against the document size.
 - Groups have no placement of their own, as PSD groups have none.
 
-`transform_layer` puts one page-space affine on a layer by its kind, as
+`transform_layer` puts one page-space map on a layer by its kind, as
 Photoshop's Free Transform transforms an image, a shape, or a path by what it
 is [Photoshop transform]: a text's, an image's, or a block's translation's
 `transform` (its source's without one) is multiplied by it, and a shape's path
-or an outline is mapped through it. A raster, a mask, and a block's clean-up or
-mask take only a whole-pixel translation, since pixels never resample, and a
-group fails, having no placement to change.
+or an outline is mapped through it. Only a text takes a perspective, since only
+its glyphs draw from outlines a perspective can bend; anything else fails on
+one. A raster, a mask, and a block's clean-up or mask take only a whole-pixel
+translation, since pixels never resample, and a group fails, having no
+placement to change.
 
 ### Text
 
@@ -563,7 +570,7 @@ Read in October and November 2026.
   [YuzuMarker kernels]
 - Others: [OpenRaster], [Krita layers], [Krita file], [Krita tiles], [GIMP
   XCF], [GIMP parasites], [Blender custom properties], [C2PA actions],
-  [SemVer], [RFC 7396], [MBTiles]
+  [SemVer], [RFC 7396], [MBTiles], [Skia matrix]
 
 [PSD spec]: https://www.adobe.com/devnet-apps/photoshop/fileformatashtml/
 [Photoshop Background]: https://web.archive.org/web/20241224024227/https://helpx.adobe.com/photoshop/using/layer-basics.html
@@ -645,6 +652,7 @@ Read in October and November 2026.
 [Manga translation II]: https://wordswithoutborders.org/read/article/2009-02/manga-translation-only-poets-need-apply-part-ii/
 [OpenRaster]: https://www.openraster.org/baseline/layer-stack-spec.html
 [MBTiles]: https://github.com/mapbox/mbtiles-spec/blob/682fed797a346a41cecf123484f3f214f05b5b57/1.3/spec.md#metadata
+[Skia matrix]: https://api.skia.org/classSkMatrix.html
 [Krita layers]: https://docs.krita.org/en/reference_manual/layers_and_masks.html
 [Krita file]: https://invent.kde.org/graphics/krita/-/blob/master/plugins/impex/libkra/kis_kra_savexml_visitor.cpp
 [Krita tiles]: https://invent.kde.org/graphics/krita/-/blob/master/libs/image/tiles3/swap/kis_tile_compressor_2.cpp

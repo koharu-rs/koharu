@@ -6,8 +6,8 @@
 use std::{ops::Range, sync::Arc};
 
 use anyhow::{Context as _, Result};
-use koharu_scene::{Direction, Text};
-use kurbo::{Affine, Line, Point, Rect};
+use koharu_scene::{Direction, Projection, Text};
+use kurbo::{Line, Point, Rect};
 
 use super::{
     TextLayout, draw,
@@ -192,12 +192,12 @@ impl Lettering {
         self.layout.resolved.scale
     }
 
-    /// Draws it onto `drawing` through `transform`, its strokes under its
-    /// fills, as a render draws it.
-    pub fn draw(&self, drawing: &mut Drawing, transform: Affine) -> Result<()> {
+    /// Draws it onto `drawing` through `map`, its strokes under its fills,
+    /// as a render draws it.
+    pub fn draw(&self, drawing: &mut Drawing, map: Projection) -> Result<()> {
         match self.empty {
             true => Ok(()),
-            false => draw(drawing, &self.layout, transform, true),
+            false => draw(drawing, &self.layout, map, true),
         }
     }
 

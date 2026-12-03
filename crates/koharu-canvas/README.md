@@ -40,7 +40,7 @@ pointer hits is what the user sees.
 | Tool | Does | Cite |
 |---|---|---|
 | select | picks a layer with a click, moves the selection with a drag, picks several with a marquee, and shows what the pointer is over | |
-| transform | moves, resizes, turns, and skews the selected layers by their handles; Ctrl or Command on a side of a layer that turns, caught anywhere along it, skews the layer along that side, the opposite side staying. Each kind moves by its own values, and a text's frame resizes as the scene's frame does | the scene's per-kind transform follows Photoshop's Free Transform, where Ctrl on a side handle skews [Photoshop transform] |
+| transform | moves, resizes, turns, skews, and distorts the selected layers by their handles; Ctrl or Command on a side of a layer that turns, caught anywhere along it, skews the layer along that side, the opposite side staying. On a text's corner, Ctrl distorts it, the corner going where it's dragged alone, and Ctrl+Alt+Shift puts it in perspective, dragging the corner along the side it's dragged more along and the corner across that side the mirror way; a drag that would make the corners concave keeps the last convex shape. The text stays editable in perspective, its caret, selection, and frame mapped with it, which Photoshop and Clip Studio Paint leave to a rasterized copy. Each kind moves by its own values, and a text's frame resizes as the scene's frame does | the scene's per-kind transform follows Photoshop's Free Transform, where Ctrl on a side handle skews, Ctrl on a corner distorts, and Ctrl+Alt+Shift on a corner applies perspective, none but skew on type [Photoshop transform]; Clip Studio Paint transforms a text layer by perspective only once it's rasterized [CSP text editing] |
 | direct selection | reshapes the selected text's frame by its anchors: a press on an anchor or a segment drags what it picks, Shift adds to the picked anchors, and a marquee picks those it encloses; the text fits the new shape when the drag ends. A box becomes a path through its corners at its first edit. Delete removes the picked anchors and joins their neighbours, never leaving a ring fewer than three, so a frame stays closed | the Direct Selection tool reshapes a text's path by dragging its anchors [Photoshop text paths], picks segments and anchors by click or marquee, Shift adding [Photoshop path selection], and drags a segment [InDesign paths]; its Delete key would cut the segments at a point, where the Delete Anchor Point tool joins them [Photoshop anchor points] |
 | marquee, lasso | mark a rectangle, or a freehand shape closed as the pointer lifts, of the page's pixels as the area | the Rectangular Marquee [Photoshop marquee] and the Lasso, which closes its border on release [Photoshop lasso] |
 | text | types point text from a click and a text box over a drag, added when typing commits; a click on a text types into it at the click, as a double click with the select tool does | Photoshop's point type starts at the point you select on the canvas, and its paragraph type sits inside a bounding box [Photoshop type] |
@@ -74,7 +74,7 @@ Read in November 2026.
   paths], [Photoshop path selection], [Photoshop anchor points], [InDesign paths], [Photoshop
   inline input], [Photoshop marquee], [Photoshop lasso], [Photoshop selections], [Photoshop
   Generative Fill]
-- Clip Studio Paint: [CSP layer masks], [CSP frames], [CSP readings]
+- Clip Studio Paint: [CSP layer masks], [CSP frames], [CSP readings], [CSP text editing]
 - ABBYY: [FineReader areas]
 
 [Pointer Events]: https://www.w3.org/TR/pointerevents3/
@@ -91,6 +91,7 @@ Read in November 2026.
 [CSP layer masks]: https://help.clip-studio.com/en-us/manual_en/180_layers/Layer_masks.htm
 [CSP frames]: https://help.clip-studio.com/en-us/manual_en/540_comic/Frames_and_Panels.htm
 [CSP readings]: https://help.clip-studio.com/en-us/manual_en/480_text/Vertical_text_and_readings.htm
+[CSP text editing]: https://help.clip-studio.com/en-us/manual_en/480_text/Editing_text.htm
 [FineReader areas]: https://help.abbyy.com/en-us/finereader/16/user_guide/editareas
 [Photoshop layer masks]: https://helpx.adobe.com/photoshop/using/masking-layers.html
 [Photoshop marquee]: https://helpx.adobe.com/photoshop/desktop/make-selections/get-started-selections/make-selections-with-marquee-tools.html

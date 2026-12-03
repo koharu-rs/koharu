@@ -14,8 +14,8 @@ use serde_json::{Map, Value};
 use specta::Type;
 
 use crate::{
-    Background, Content, Created, Error, Hash, Layer, LayerId, NewLayer, PageId, Project, Rect,
-    Ref, Result, Size, Span, Text, Transform, Uuid, store::Tx,
+    Background, Content, Created, Error, Hash, Layer, LayerId, NewLayer, PageId, Project,
+    Projection, Rect, Ref, Result, Size, Span, Text, Uuid, store::Tx,
 };
 
 /// Where an op found a layer: its page and its path there. It holds only
@@ -116,12 +116,13 @@ pub enum Op {
         #[schemars(with = "Map<String, Value>")]
         patch: Value,
     },
-    /// Transform a layer by an affine in page space, by its kind, as
+    /// Transform a layer by a map in page space, by its kind, as
     /// Photoshop's Free Transform does: a text's or an image's `transform`,
     /// a block's translation or, without one, its source, a shape's `path`,
-    /// a panel's or a balloon's `outline`. A raster, a mask, and a block's
-    /// `cleanup` or `mask` only move, by whole pixels. A group fails.
-    TransformLayer { layer: Ref, transform: Transform },
+    /// a panel's or a balloon's `outline`. Only a text takes a perspective.
+    /// A raster, a mask, and a block's `cleanup` or `mask` only move, by
+    /// whole pixels. A group fails.
+    TransformLayer { layer: Ref, transform: Projection },
     /// Replace a text layer's text, or a block's translation. A block without
     /// one gets one with its source's frame, transform, direction, and style.
     /// Styling and ruby on unchanged characters are kept.

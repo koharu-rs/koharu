@@ -4,13 +4,13 @@
 use std::ops::Range;
 
 use icu_locale_core::LanguageIdentifier;
-use kurbo::{Affine, BezPath, Shape as _};
+use kurbo::{BezPath, Shape as _};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use similar::{ChangeTag, TextDiff};
 use specta::Type;
 
-use crate::{Align, Direction, Frame, Rgba, Transform};
+use crate::{Align, Direction, Frame, Projection, Rgba};
 
 /// Character values; each is also a mark key on a span, and a mark wins for
 /// its span.
@@ -506,12 +506,13 @@ pub struct Text {
     #[schemars(with = "String")]
     pub language: LanguageIdentifier,
     #[serde(default)]
-    pub transform: Transform,
+    pub transform: Projection,
 }
 
 impl Text {
-    /// Where its frame lies on the page, its transform applied; `None` for
-    /// point text.
+    /// Where its frame lies on the page, its transform applied: the box of
+    /// its corners there. `None` for point text, and for a frame that
+    /// reaches its horizon.
     #[must_use]
     pub fn bounds(&self) -> Option<kurbo::Rect> {
         let rect = match &self.frame {
@@ -519,7 +520,7 @@ impl Text {
             Frame::Box { bounds, .. } => kurbo::Rect::from(*bounds),
             Frame::Path { path, .. } => BezPath::from(path).bounding_box(),
         };
-        Some(Affine::from(self.transform).transform_rect_bbox(rect))
+        self.transform.map_rect(rect)
     }
 
     /// Its place and style without its words or their language: what a block's
@@ -544,7 +545,7 @@ impl Default for Text {
             frame: Frame::default(),
             direction: Direction::default(),
             language: und(),
-            transform: Transform::default(),
+            transform: Projection::default(),
         }
     }
 }

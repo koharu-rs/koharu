@@ -17,10 +17,10 @@ use crate::{
     view::Sample,
 };
 
-/// A press on a handle resizes, turns, or skews its layer, and one inside a
-/// selected layer drags the selection, even one under another layer; a
-/// click selects what it hits, toggled with Shift, Ctrl, or Command, and
-/// drags the selection; one that hits nothing starts a marquee.
+/// A press on a handle resizes, turns, skews, or distorts its layer, and one
+/// inside a selected layer drags the selection, even one under another
+/// layer; a click selects what it hits, toggled with Shift, Ctrl, or
+/// Command, and drags the selection; one that hits nothing starts a marquee.
 pub(crate) fn press(cx: &Context, sample: Sample) -> Press {
     let page = sample.page;
     if let Some((control, mode)) = grip(cx, sample) {
@@ -57,20 +57,23 @@ pub(crate) fn press(cx: &Context, sample: Sample) -> Press {
 
 /// What a press at `sample` on the single selected control's handles does,
 /// as Photoshop's Free Transform does with Ctrl (Command on macOS): a corner
-/// or a side resizes and the rotate handle turns; with Ctrl, a side, caught
-/// anywhere along it, skews.
+/// or a side resizes and the rotate handle turns; with Ctrl, a corner of a
+/// text distorts it, Ctrl+Alt+Shift putting it in perspective, and a side,
+/// caught anywhere along it, skews.
 pub(crate) fn grip<'a>(cx: &Context<'a>, sample: Sample) -> Option<(&'a Control, Mode)> {
     let control = cx.snapshot.control(cx.selection.single()?)?;
-    let page = sample.page;
+    let (page, modifiers) = (sample.page, sample.modifiers);
+    let command = command(modifiers);
     let handle = control.handle_at(page, cx.view);
-    let side = command(sample.modifiers)
-        .then(|| control.side_at(page, cx.view))
-        .flatten();
-    let mode = match (handle, side) {
-        (Some(Handle::Rotate), _) => Mode::Rotate,
-        (Some(corner), _) if corner.is_corner() => Mode::Resize(corner),
-        (_, Some(side)) => Mode::Skew(side),
-        (handle, None) => Mode::Resize(handle?),
+    let corner = command.then(|| control.corner_at(page, cx.view)).flatten();
+    let side = command.then(|| control.side_at(page, cx.view)).flatten();
+    let mode = match (handle, corner, side) {
+        (Some(Handle::Rotate), ..) => Mode::Rotate,
+        (_, Some(corner), _) if modifiers.alt() && modifiers.shift() => Mode::Perspective(corner),
+        (_, Some(corner), _) => Mode::Distort(corner),
+        (Some(corner), ..) if corner.is_corner() => Mode::Resize(corner),
+        (_, _, Some(side)) => Mode::Skew(side),
+        (handle, ..) => Mode::Resize(handle?),
     };
     Some((control, mode))
 }
@@ -90,7 +93,7 @@ fn drag(cx: &Context, selection: &[LayerId], page: Point) -> Gesture {
 /// Move tool nudges it: the layers a drag takes, in one edit.
 pub(crate) fn nudge(cx: &Context, by: Vec2) -> Vec<Effect> {
     let ops: Vec<Op> = movable(cx, cx.selection.ids())
-        .map(|control| transformed(control, Affine::translate(by)))
+        .map(|control| transformed(control, Affine::translate(by).into()))
         .collect();
     if ops.is_empty() {
         return Vec::new();

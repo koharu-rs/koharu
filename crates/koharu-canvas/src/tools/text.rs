@@ -1,8 +1,8 @@
 //! The text tool's draft: point text at a click, box text over a drag,
 //! which typing then fills. The text block tool drags a box with it too.
 
-use koharu_scene::{Bounds, Frame, LanguageIdentifier, RichText, Text, TextStyle, Transform};
-use kurbo::{Point, Rect};
+use koharu_scene::{Bounds, Frame, LanguageIdentifier, RichText, Text, TextStyle};
+use kurbo::{Affine, Point, Rect};
 
 use crate::{draw::overlay::Overlay, gesture::Context, view::Sample};
 
@@ -66,7 +66,7 @@ impl Draft {
             frame,
             direction: Default::default(),
             language: LanguageIdentifier::UNKNOWN,
-            transform: Transform([[1.0, 0.0, origin.x], [0.0, 1.0, origin.y]]),
+            transform: Affine::translate(origin.to_vec2()).into(),
         }
     }
 

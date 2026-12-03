@@ -1,12 +1,14 @@
-//! Moving, resizing, turning, and skewing selected layers: the drag, its
-//! preview, and the ops it leaves. `transform_layer` moves each kind of
-//! layer by its own values, and a text's frame resizes as the scene's own
-//! `Frame`.
+//! Moving, resizing, turning, skewing, and distorting selected layers: the
+//! drag, its preview, and the ops it leaves. `transform_layer` moves each
+//! kind of layer by its own values, and a text's frame resizes as the
+//! scene's own `Frame`.
 
 use cursor_icon::CursorIcon;
 use koharu_renderer::Frame;
-use koharu_scene::{Bounds, Content, Edit, Frame as TextFrame, LayerId, Op, Path, Ref, Text};
-use kurbo::{Affine, BezPath, Point, Rect};
+use koharu_scene::{
+    Bounds, Content, Edit, Frame as TextFrame, LayerId, Op, Path, Projection, Ref, Text,
+};
+use kurbo::{Affine, BezPath, Point, Rect, Vec2};
 use serde_json::{Value, json};
 
 use crate::{
@@ -30,11 +32,17 @@ pub(crate) enum Mode {
     Rotate,
     /// A side dragged along itself.
     Skew(Handle),
+    /// A corner dragged on its own.
+    Distort(Handle),
+    /// A corner dragged along a side, the side's other corner going the
+    /// mirror way.
+    Perspective(Handle),
 }
 
 impl Mode {
     /// The pointer's shape while it runs, or over the handle that starts
-    /// it: a skew's runs along its side, as CSS has no skew cursor.
+    /// it: a skew's runs along its side, and a distort's or a perspective's
+    /// moves, as CSS has no cursor of either.
     pub fn cursor(self) -> CursorIcon {
         match self {
             Self::Move => CursorIcon::Default,
@@ -42,6 +50,7 @@ impl Mode {
             Self::Rotate => Handle::Rotate.cursor(),
             Self::Skew(Handle::North | Handle::South) => CursorIcon::EwResize,
             Self::Skew(_) => CursorIcon::NsResize,
+            Self::Distort(_) | Self::Perspective(_) => CursorIcon::Move,
         }
     }
 
@@ -52,6 +61,8 @@ impl Mode {
             Self::Resize(_) => "resize",
             Self::Rotate => "rotate",
             Self::Skew(_) => "skew",
+            Self::Distort(_) => "distort",
+            Self::Perspective(_) => "perspective",
         }
     }
 }
@@ -63,6 +74,9 @@ pub(crate) struct Transform {
     start: Point,
     current: Point,
     controls: Vec<Control>,
+    /// What a distort or a perspective does to its one control so far: the
+    /// last drag that left its corners convex.
+    shaped: Projection,
     /// What a drag but a resize lifts out of the page, made once when it
     /// starts: the layers, the frame without them, and each one's own
     /// drawing beside the control it follows.
@@ -101,6 +115,7 @@ impl Transform {
             start,
             current: start,
             controls,
+            shaped: Projection::default(),
             lifted,
             under,
             drawn,
@@ -120,8 +135,30 @@ impl Transform {
     }
 
     pub fn moved(&mut self, samples: &[Sample]) {
-        if let Some(last) = samples.last() {
-            self.current = last.page;
+        let Some(last) = samples.last() else {
+            return;
+        };
+        self.current = last.page;
+        let by = self.current - self.start;
+        // Nothing, exactly, back where the drag started: the corners solved
+        // again would leave a click rounding error to write.
+        if by == Vec2::ZERO {
+            self.shaped = Projection::default();
+            return;
+        }
+        let quad = match (self.mode, self.controls.first()) {
+            (Mode::Distort(corner), Some(control)) => {
+                Some((control, control.distorted(corner, by)))
+            }
+            (Mode::Perspective(corner), Some(control)) => {
+                Some((control, control.in_perspective(corner, by)))
+            }
+            _ => None,
+        };
+        if let Some((control, quad)) = quad
+            && let Some(shaped) = control.onto(quad)
+        {
+            self.shaped = shaped;
         }
     }
 
@@ -147,7 +184,7 @@ impl Transform {
                 .iter()
                 .filter_map(|control| {
                     let by = self.by(control);
-                    (by != Affine::IDENTITY).then(|| transformed(control, by))
+                    (by != Projection::default()).then(|| transformed(control, by))
                 })
                 .collect(),
         };
@@ -176,34 +213,34 @@ impl Transform {
     /// Each lifted layer's own drawing, where the drag takes it.
     pub fn preview(&self, overlay: &mut Overlay) -> anyhow::Result<()> {
         for (index, own) in &self.drawn {
-            overlay.frame(own, self.by(&self.controls[*index]))?;
+            overlay.frame(&own.transformed(self.by(&self.controls[*index])))?;
         }
         Ok(())
     }
 
     /// What the drag does to `control` so far, in page space; nothing for a
     /// resize, which changes its frame instead.
-    fn by(&self, control: &Control) -> Affine {
+    fn by(&self, control: &Control) -> Projection {
         match self.mode {
-            Mode::Move => Affine::translate(self.current - self.start),
-            Mode::Rotate => control.turn(self.start, self.current),
+            Mode::Move => Affine::translate(self.current - self.start).into(),
+            Mode::Rotate => control.turn(self.start, self.current).into(),
             Mode::Skew(side) => control.skew(side, self.start, self.current),
-            Mode::Resize(_) => Affine::IDENTITY,
+            Mode::Distort(_) | Mode::Perspective(_) => self.shaped,
+            Mode::Resize(_) => Projection::default(),
         }
     }
 }
 
-/// The op that carries `control`'s layer along `affine`, a page-space move
-/// or turn. A picture, which can't turn, moves by whole pixels, as the scene
-/// takes it.
-pub(crate) fn transformed(control: &Control, affine: Affine) -> Op {
-    let affine = match control.rotates {
-        true => affine,
-        false => Affine::translate(affine.translation().round()),
+/// The op that carries `control`'s layer along `by`, a page-space map. A
+/// picture, which can't turn, moves by whole pixels, as the scene takes it.
+pub(crate) fn transformed(control: &Control, by: Projection) -> Op {
+    let by = match (control.rotates, by.affine()) {
+        (false, Some(affine)) => Affine::translate(affine.translation().round()).into(),
+        _ => by,
     };
     Op::TransformLayer {
         layer: Ref::from(control.layer),
-        transform: affine.into(),
+        transform: by,
     }
 }
 
@@ -216,10 +253,10 @@ pub(crate) fn resized(snapshot: &Snapshot, control: &Control, local: Rect) -> Op
     let layer = Ref::from(control.layer);
     let content = &snapshot.layer(control.layer)?.content;
     if let Content::Image(_) | Content::Shape(_) = content {
-        let page = control.transform() * stretch * control.transform().inverse();
+        let page = control.transform() * stretch.into() * control.transform().inverse()?;
         return Some(Op::TransformLayer {
             layer,
-            transform: page.into(),
+            transform: page,
         });
     }
     let (lettering, text) = Lettering::of(content)?;

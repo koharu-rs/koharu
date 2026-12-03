@@ -6018,6 +6018,7 @@ dependencies = [
  "json-patch",
  "jsonptr",
  "kurbo",
+ "nalgebra",
  "rayon",
  "rusqlite",
  "schemars 1.2.3",

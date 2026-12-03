@@ -26,7 +26,11 @@ mod ruby;
 mod shape;
 mod style;
 
-pub(crate) use self::{arrange::TextLayout, breaks::preload_dictionary, draw::draw};
+pub(crate) use self::{
+    arrange::TextLayout,
+    breaks::preload_dictionary,
+    draw::{bounds, draw},
+};
 pub use self::{label::Label, lettering::Lettering};
 
 /// Laid-out text, as a run of one face at one size and paint.

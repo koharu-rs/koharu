@@ -3,7 +3,7 @@
 //! geometry; lines and handles keep their size on screen at any zoom.
 
 use koharu_renderer::{Drawing, Frame, Label};
-use koharu_scene::Rgba;
+use koharu_scene::{Projection, Rgba};
 use kurbo::{Affine, BezPath, Circle, Line, Point, Rect, RoundedRect, Shape, Stroke, Vec2};
 use vello_gpu::peniko::{BlendMode, Color, Compose, Fill, Mix};
 
@@ -101,31 +101,31 @@ impl<'a, 'g> Overlay<'a, 'g> {
     }
 
     /// What's selected while typing: the selection's colour, faint, over
-    /// each of `rects`, which `transform` takes from the text to the
-    /// viewport, under the glyphs.
-    pub fn highlight(&mut self, rects: &[Rect], transform: Affine) {
+    /// each of `rects`, which `map` takes from the text to the viewport,
+    /// under the glyphs.
+    pub fn highlight(&mut self, rects: &[Rect], map: Projection) {
         let tint = color(self.colors.selection).with_alpha(0.3);
         for rect in rects {
-            self.filled(transform, tint, rect);
+            if let Some(quad) = map.map_path(&rect.to_path(TOLERANCE), TOLERANCE) {
+                self.filled(Affine::IDENTITY, tint, &quad);
+            }
         }
     }
 
-    /// The typing caret: `line`, which `transform` takes to the viewport, a
+    /// The typing caret: `line`, which `map` takes to the viewport, a
     /// device-independent pixel wide.
-    pub fn caret(&mut self, line: Line, transform: Affine) {
+    pub fn caret(&mut self, line: Line, map: Projection) {
         let selection = color(self.colors.selection);
-        self.stroked(
-            Stroke::new(self.view.scale()),
-            selection,
-            &(transform * line),
-        );
+        if let Some(line) = mapped(line, map) {
+            self.stroked(Stroke::new(self.view.scale()), selection, &line);
+        }
     }
 
     /// The input method's composition underlined, as an editor shows it:
     /// under horizontal text and right of a vertical column, a tenth of the
     /// line in from its box, clear of the box's own outline, and thicker
     /// where the input method has selected.
-    pub fn composing(&mut self, rects: &[(Rect, bool)], transform: Affine, vertical: bool) {
+    pub fn composing(&mut self, rects: &[(Rect, bool)], map: Projection, vertical: bool) {
         let selection = color(self.colors.selection);
         for &(rect, selected) in rects {
             let edge = match vertical {
@@ -139,7 +139,9 @@ impl<'a, 'g> Overlay<'a, 'g> {
                 }
             };
             let width = if selected { 2.0 } else { 1.0 } * self.view.scale();
-            self.stroked(Stroke::new(width), selection, &(transform * edge));
+            if let Some(edge) = mapped(edge, map) {
+                self.stroked(Stroke::new(width), selection, &edge);
+            }
         }
     }
 
@@ -312,13 +314,18 @@ impl<'a, 'g> Overlay<'a, 'g> {
         self.stroked(ring, Color::WHITE, &Circle::new(at, radius));
     }
 
-    /// `frame` painted through `transform` in page space, then the camera,
-    /// over what the viewport shows.
-    pub fn frame(&mut self, frame: &Frame, transform: Affine) -> anyhow::Result<()> {
+    /// `frame` painted through the camera, over what the viewport shows.
+    pub fn frame(&mut self, frame: &Frame) -> anyhow::Result<()> {
         frame.paint(
-            self.view.to_screen() * transform,
+            self.view.to_screen(),
             self.view.size().to_rect(),
             self.drawing,
         )
     }
+}
+
+/// `line` through `map`, which keeps it a line; `None` when an end reaches
+/// the horizon.
+fn mapped(line: Line, map: Projection) -> Option<Line> {
+    Some(Line::new(map.map(line.p0)?, map.map(line.p1)?))
 }

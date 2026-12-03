@@ -1,9 +1,9 @@
 //! A layer as the canvas handles it: the frame it's hit and outlined by, the
-//! handles it offers, and the resize, turn, and skew they make, all in page
-//! space.
+//! handles it offers, and the resize, turn, skew, and distort they make, all
+//! in page space.
 
 use cursor_icon::CursorIcon;
-use koharu_scene::LayerId;
+use koharu_scene::{LayerId, Projection};
 use kurbo::{Affine, BezPath, Line, ParamCurveNearest as _, Point, Rect, Shape as _, Vec2};
 
 use crate::view::View;
@@ -48,10 +48,14 @@ impl Handle {
     }
 
     pub fn is_corner(self) -> bool {
-        matches!(
-            self,
-            Self::NorthWest | Self::NorthEast | Self::SouthEast | Self::SouthWest
-        )
+        self.corner().is_some()
+    }
+
+    /// Its place among the corners, clockwise from the top left, as
+    /// `Control::corners` lists them; `None` for a side or the rotate
+    /// handle.
+    fn corner(self) -> Option<usize> {
+        CORNERS.iter().position(|&corner| corner == self)
     }
 
     /// Which way it moves its sides: -1 the near one, 1 the far one.
@@ -95,8 +99,14 @@ pub(crate) struct Control {
     pub picks: bool,
     /// Whether its text runs past its frame, which its outline marks.
     pub overflows: bool,
+    /// Whether Ctrl on a corner distorts it, as only a text can take a
+    /// perspective.
+    pub distorts: bool,
     local: Rect,
-    transform: Affine,
+    transform: Projection,
+    /// Whether all of `local` lies in front of the horizon, as a frame that
+    /// grew past it doesn't; only then does it offer handles.
+    whole: bool,
     /// `local` on the page, and its bounds, kept since every pointer move
     /// hit-tests them.
     outline: BezPath,
@@ -107,13 +117,12 @@ impl Control {
     pub fn new(
         layer: LayerId,
         local: Rect,
-        transform: Affine,
+        transform: Projection,
         resize: Resize,
         rotates: bool,
         locked: bool,
     ) -> Self {
-        let outline = transform * local.to_path(0.1);
-        let bounds = outline.bounding_box();
+        let outline = outline(local, transform);
         Self {
             layer,
             resize,
@@ -121,10 +130,12 @@ impl Control {
             locked,
             picks: true,
             overflows: false,
+            distorts: false,
             local,
             transform,
+            whole: transform.map_rect(local).is_some(),
+            bounds: outline.bounding_box(),
             outline,
-            bounds,
         }
     }
 
@@ -132,7 +143,7 @@ impl Control {
         self.local
     }
 
-    pub fn transform(&self) -> Affine {
+    pub fn transform(&self) -> Projection {
         self.transform
     }
 
@@ -152,10 +163,17 @@ impl Control {
         self
     }
 
+    /// `local` on the page; a point past the horizon, of a frame that grew
+    /// past it, at the middle of what shows.
+    fn page(&self, local: Point) -> Point {
+        self.transform
+            .map(local)
+            .unwrap_or_else(|| self.bounds.center())
+    }
+
     /// Its corners on the page, clockwise from the top left.
     pub fn corners(&self) -> [Point; 4] {
-        let Rect { x0, y0, x1, y1 } = self.local;
-        [(x0, y0), (x1, y0), (x1, y1), (x0, y1)].map(|corner| self.transform * Point::from(corner))
+        corners(self.local).map(|corner| self.page(corner))
     }
 
     /// Whether it lies wholly inside the page rect `rect`.
@@ -165,7 +183,7 @@ impl Control {
 
     /// The handles it offers, the rotate handle first.
     pub fn handles(&self) -> Vec<Handle> {
-        if self.locked {
+        if self.locked || !self.whole {
             return Vec::new();
         }
         let mut handles = Vec::new();
@@ -203,11 +221,12 @@ impl Control {
             Handle::SouthWest => (x0, y1),
             Handle::West => (x0, cy),
         };
-        let point = self.transform * Point::from(local);
+        let point = self.page(local.into());
         if handle != Handle::Rotate {
             return point;
         }
-        let up = self.transform * Point::new(cx, y0 - 1.0) - point;
+        // Away from the bottom's middle, which a perspective may lean.
+        let up = point - self.page(Point::new(cx, y1));
         match up.hypot() > 0.0 {
             true => point + up.normalize() * view.page_length(ROTATE),
             false => point,
@@ -234,10 +253,26 @@ impl Control {
         })
     }
 
+    /// The corner within reach of the page point `at` of a control that
+    /// distorts, for a distort or a perspective; the nearer where two are.
+    pub fn corner_at(&self, at: Point, view: &View) -> Option<Handle> {
+        if self.locked || !self.whole || !self.distorts {
+            return None;
+        }
+        let reach = view.page_length(REACH);
+        CORNERS
+            .into_iter()
+            .zip(self.corners())
+            .map(|(corner, point)| (corner, point.distance(at)))
+            .filter(|&(_, distance)| distance <= reach)
+            .min_by(|a, b| a.1.total_cmp(&b.1))
+            .map(|(corner, _)| corner)
+    }
+
     /// The side within reach of the page point `at`, anywhere along it, of
     /// a control that turns, for a skew; where two meet, the nearer.
     pub fn side_at(&self, at: Point, view: &View) -> Option<Handle> {
-        if self.locked || !self.rotates {
+        if self.locked || !self.whole || !self.rotates {
             return None;
         }
         let reach = view.page_length(REACH);
@@ -255,13 +290,24 @@ impl Control {
         .map(|(side, _)| side)
     }
 
+    /// The page point `page` in its own coordinates; `None` where the map
+    /// has no inverse, or past what the horizon leaves of the page.
+    fn local_of(&self, page: Point) -> Option<Point> {
+        self.transform.inverse()?.map(page)
+    }
+
     /// The page-space skew that drags `side` along itself as the pointer
     /// goes from `from` to `to`, the opposite side staying, as Photoshop's
     /// Free Transform skews from a side: only the drag's part along the
     /// side counts. Nothing for a side that has no length.
-    pub fn skew(&self, side: Handle, from: Point, to: Point) -> Affine {
-        let inverse = self.transform.inverse();
-        let by = inverse * to - inverse * from;
+    pub fn skew(&self, side: Handle, from: Point, to: Point) -> Projection {
+        let Some(inverse) = self.transform.inverse() else {
+            return Projection::default();
+        };
+        let (Some(from), Some(to)) = (inverse.map(from), inverse.map(to)) else {
+            return Projection::default();
+        };
+        let by = to - from;
         let Rect { x0, y0, x1, y1 } = self.local;
         // A shear about the side that stays, taking the dragged one along.
         let (shear, stays) = match side {
@@ -269,22 +315,70 @@ impl Control {
             Handle::South => (Affine::skew(by.x / (y1 - y0), 0.0), Vec2::new(0.0, y0)),
             Handle::West => (Affine::skew(0.0, by.y / (x0 - x1)), Vec2::new(x1, 0.0)),
             Handle::East => (Affine::skew(0.0, by.y / (x1 - x0)), Vec2::new(x0, 0.0)),
-            _ => return Affine::IDENTITY,
+            _ => return Projection::default(),
         };
-        // Nothing, exactly, for no drag: the transform and its inverse would
-        // leave a click rounding error to write.
+        // Nothing, exactly, for no drag: the map and its inverse would leave
+        // a click rounding error to write.
         let local = Affine::translate(stays) * shear * Affine::translate(-stays);
         match local.is_finite() && local != Affine::IDENTITY {
-            true => self.transform * local * inverse,
-            false => Affine::IDENTITY,
+            true => self.transform * local.into() * inverse,
+            false => Projection::default(),
         }
+    }
+
+    /// The page-space map that takes it onto `quad`, its corners clockwise
+    /// from the top left on the page, as a distort or a perspective puts
+    /// them; `None` for a quad that isn't convex.
+    pub fn onto(&self, quad: [Point; 4]) -> Option<Projection> {
+        Some(Projection::rect_onto(self.local, quad)? * self.transform.inverse()?)
+    }
+
+    /// Its corners on the page with `corner` dragged `by`, as Photoshop's
+    /// Distort drags one alone.
+    pub fn distorted(&self, corner: Handle, by: Vec2) -> [Point; 4] {
+        let mut corners = self.corners();
+        if let Some(index) = corner.corner() {
+            corners[index] += by;
+        }
+        corners
+    }
+
+    /// Its corners on the page with `corner` dragged `by` along one of the
+    /// two sides that meet there, as Photoshop's Perspective drags one: the
+    /// side the drag runs more along, whose other corner goes the mirror
+    /// way, so the side narrows or widens about its middle.
+    pub fn in_perspective(&self, corner: Handle, by: Vec2) -> [Point; 4] {
+        let mut corners = self.corners();
+        let Some(index) = corner.corner() else {
+            return corners;
+        };
+        // The drag's part along the side to the corner `other`.
+        let along = |other: usize| {
+            let side = corners[other] - corners[index];
+            let length = side.hypot();
+            let part = match length > 0.0 {
+                true => side * (by.dot(side) / (length * length)),
+                false => Vec2::ZERO,
+            };
+            (other, part)
+        };
+        let [next, previous] = [(index + 1) % 4, (index + 3) % 4].map(along);
+        let (other, part) = match next.1.hypot() >= previous.1.hypot() {
+            true => next,
+            false => previous,
+        };
+        corners[index] += part;
+        corners[other] -= part;
+        corners
     }
 
     /// The frame a resize from `handle` gives it with the pointer at the
     /// page point `to`: the opposite side or corner stays, as the editor's
     /// `resizeFrame` kept it, and no side gets shorter than `minimum`.
     pub fn resize_to(&self, handle: Handle, to: Point, minimum: f64) -> Rect {
-        let at = self.transform.inverse() * to;
+        let Some(at) = self.local_of(to) else {
+            return self.local;
+        };
         let Rect {
             mut x0,
             mut y0,
@@ -308,7 +402,7 @@ impl Control {
     /// The turn about its centre that takes the pointer from `from` to `to`,
     /// as the editor's `rotateFrame` turned.
     pub fn turn(&self, from: Point, to: Point) -> Affine {
-        let center = self.transform * self.local.center();
+        let center = self.page(self.local.center());
         let (from, to) = (from - center, to - center);
         if from.hypot() <= 1e-6 || to.hypot() <= 1e-6 {
             return Affine::IDENTITY;
@@ -316,9 +410,9 @@ impl Control {
         Affine::rotate_about(from.cross(to).atan2(from.dot(to)), center)
     }
 
-    /// It carried along the page-space `affine`.
-    pub fn moved(&self, affine: Affine) -> Self {
-        self.rebuilt(self.local, affine * self.transform)
+    /// It carried along the page-space map `by`.
+    pub fn moved(&self, by: Projection) -> Self {
+        self.rebuilt(self.local, by * self.transform)
     }
 
     /// It with the frame `local`.
@@ -326,14 +420,67 @@ impl Control {
         self.rebuilt(local, self.transform)
     }
 
-    fn rebuilt(&self, local: Rect, transform: Affine) -> Self {
-        Self::new(
+    fn rebuilt(&self, local: Rect, transform: Projection) -> Self {
+        let rebuilt = Self::new(
             self.layer,
             local,
             transform,
             self.resize,
             self.rotates,
             self.locked,
-        )
+        );
+        Self {
+            picks: self.picks,
+            overflows: self.overflows,
+            distorts: self.distorts,
+            ..rebuilt
+        }
     }
+}
+
+/// The corners, clockwise from the top left, as `Control::corners` lists
+/// them.
+const CORNERS: [Handle; 4] = [
+    Handle::NorthWest,
+    Handle::NorthEast,
+    Handle::SouthEast,
+    Handle::SouthWest,
+];
+
+/// `local`'s outline on the page through `map`: a polygon, as a projective
+/// map keeps lines straight, cut first where `local` reaches the horizon,
+/// for a frame that grew past it, so what shows of it is outlined.
+fn outline(local: Rect, map: Projection) -> BezPath {
+    if let Some(affine) = map.affine() {
+        return affine * local.to_path(0.1);
+    }
+    let corners = corners(local);
+    let ws = corners.map(|corner| map.w(corner));
+    // Cut short of the horizon itself, which lies at infinity on the page.
+    let floor = ws.iter().copied().fold(0.0, f64::max) * 1e-3;
+    let mut kept = Vec::new();
+    for index in 0..4 {
+        let next = (index + 1) % 4;
+        let (a, b, wa, wb) = (corners[index], corners[next], ws[index], ws[next]);
+        if wa >= floor {
+            kept.push(a);
+        }
+        if (wa >= floor) != (wb >= floor) {
+            kept.push(a.lerp(b, (floor - wa) / (wb - wa)));
+        }
+    }
+    let mut points = kept.into_iter().filter_map(|point| map.map(point));
+    let mut path = BezPath::new();
+    if let Some(first) = points.next() {
+        path.move_to(first);
+        points.for_each(|point| path.line_to(point));
+        path.close_path();
+    }
+    path
+}
+
+/// `rect`'s corners, clockwise from the top left.
+fn corners(rect: Rect) -> [Point; 4] {
+    let Rect { x0, y0, x1, y1 } = rect;
+    [(x0, y0), (x1, y0), (x1, y1), (x0, y1)].map(Point::from)
 }

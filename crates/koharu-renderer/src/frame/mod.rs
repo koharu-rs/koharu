@@ -5,7 +5,7 @@ use std::{fmt, sync::Arc};
 
 use anyhow::Result;
 use image::RgbaImage;
-use koharu_scene::{Blend, LayerId, MaskMode, Offset, PageId, Revision};
+use koharu_scene::{Blend, LayerId, MaskMode, Offset, PageId, Projection, Revision};
 use kurbo::{Affine, Rect, Shape as _};
 
 use crate::{Drawing, Gpu, pixels::check_size, text::ResolvedText};
@@ -139,7 +139,7 @@ impl<'a> Drawn<'a> {
                     true,
                     Some((
                         Content::Coverage(Arc::new(area.to_path(0.0))),
-                        Affine::IDENTITY,
+                        Affine::IDENTITY.into(),
                     )),
                 )
             },
@@ -262,6 +262,48 @@ impl Frame {
             revision: self.0.revision.clone(),
             area: self.0.area,
             nodes: keep(&self.0.nodes, layers),
+        }))
+    }
+
+    /// The same frame with what each node draws carried along `by`, a map
+    /// in page space, as a drag previews it: a text through any map, and
+    /// anything else through an affine. Masks stay where they are, as a
+    /// layer's own drawing has none. Its area is the box of what it then
+    /// draws.
+    #[must_use]
+    pub fn transformed(&self, by: Projection) -> Frame {
+        fn carry(nodes: &[Node], by: Projection) -> Vec<Node> {
+            nodes
+                .iter()
+                .map(|node| {
+                    let children = carry(&node.children, by);
+                    let content =
+                        (node.content.as_ref()).map(|(content, map)| (content.clone(), by * *map));
+                    let bounds = match &content {
+                        Some((content, map)) => content.bounds(*map),
+                        None => children
+                            .iter()
+                            .filter_map(|child| child.bounds)
+                            .reduce(|a, b| a.union(b)),
+                    };
+                    Node {
+                        content,
+                        children,
+                        bounds,
+                        ..node.clone()
+                    }
+                })
+                .collect()
+        }
+        let nodes = carry(&self.0.nodes, by);
+        let area = (nodes.iter().filter_map(|node| node.bounds))
+            .reduce(|a, b| a.union(b))
+            .map_or(Rect::ZERO, Rect::expand);
+        Self(Arc::new(FrameData {
+            page: self.0.page,
+            revision: self.0.revision.clone(),
+            area,
+            nodes,
         }))
     }
 

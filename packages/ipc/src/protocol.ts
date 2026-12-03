@@ -757,13 +757,14 @@ export type Op =
       patch: Value
     }
   /**
-   *  Transform a layer by an affine in page space, by its kind, as
+   *  Transform a layer by a map in page space, by its kind, as
    *  Photoshop's Free Transform does: a text's or an image's `transform`,
    *  a block's translation or, without one, its source, a shape's `path`,
-   *  a panel's or a balloon's `outline`. A raster, a mask, and a block's
-   *  `cleanup` or `mask` only move, by whole pixels. A group fails.
+   *  a panel's or a balloon's `outline`. Only a text takes a perspective.
+   *  A raster, a mask, and a block's `cleanup` or `mask` only move, by
+   *  whole pixels. A group fails.
    */
-  | { op: 'transform_layer'; layer: Ref; transform: Transform }
+  | { op: 'transform_layer'; layer: Ref; transform: Projection }
   /**
    *  Replace a text layer's text, or a block's translation. A block without
    *  one gets one with its source's frame, transform, direction, and style.
@@ -933,6 +934,12 @@ export type ProjectAnswer = {
 
 /**  A project, stored once when it is created. */
 export type ProjectId = string
+
+/**
+ *  A text's map onto the page: an affine, as `Transform`, or one with
+ *  Skia's perspective row `[g, h, i]` after it.
+ */
+export type Projection = [number, number, number][]
 
 /**
  *  `[providers]`: where a vendor's server is when it isn't where rig, or
@@ -1200,7 +1207,7 @@ export type Text = {
   direction?: Direction
   /**  A BCP 47 tag; `und` when undetermined. */
   language?: string
-  transform?: Transform
+  transform?: Projection
 }
 
 /**  A text's character and paragraph values. */
