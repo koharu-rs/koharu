@@ -7,12 +7,14 @@
 //! - An event the typed parser refuses, for its source maps' debug images or
 //!   tags that aren't strings, is adapted and still goes through the scope
 //!   (`browser`).
+//! - An event that still doesn't parse goes raw to the transport, not
+//!   through the client, which can't add its client report to it.
 
 use sentry::{Breadcrumb, Client, Envelope, Hub, protocol::EnvelopeItem};
 use serde::Deserialize;
 use tauri::{Runtime, State, Webview};
 
-use crate::process::WebviewTags;
+use crate::{process::WebviewTags, transport};
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(untagged)]
@@ -28,12 +30,18 @@ pub async fn envelope<R: Runtime>(
     sentry_client: State<'_, Client>,
     envelope: Buffer,
 ) -> Result<(), ()> {
-    let tags = WebviewTags::new(&webview);
     let buffer = match envelope {
         Buffer::Text(str) => str.into_bytes(),
         Buffer::Raw(vec) => vec,
     };
+    forward(&sentry_client, WebviewTags::new(&webview), buffer);
+    Ok(())
+}
 
+/// Sends on the interface's envelope: an event through the main hub's scope,
+/// anything else through the client, and one that doesn't parse raw to the
+/// transport.
+fn forward(sentry_client: &Client, tags: WebviewTags, buffer: Vec<u8>) {
     let parsed = Envelope::from_slice(&buffer).or_else(|error| {
         crate::browser::adapt(&buffer)
             .ok_or(error)
@@ -49,10 +57,8 @@ pub async fn envelope<R: Runtime>(
     //
     // https://github.com/getsentry/sentry-rust/issues/1267
     if parsed.is_err() {
-        if let Ok(raw) = Envelope::from_bytes_raw(buffer) {
-            sentry_client.send_envelope(raw);
-        }
-        return Ok(());
+        transport::send_raw(buffer);
+        return;
     }
 
     if let Ok(envelope) = parsed {
@@ -96,7 +102,6 @@ pub async fn envelope<R: Runtime>(
             sentry_client.send_envelope(add_sdk_package(envelope, &tags));
         }
     }
-    Ok(())
 }
 
 fn add_sdk_package(envelope: Envelope, tags: &WebviewTags) -> Envelope {
@@ -120,11 +125,22 @@ pub fn breadcrumb(breadcrumb: Breadcrumb) {
 
 #[cfg(test)]
 mod tests {
-    use std::borrow::Cow;
+    use std::{
+        borrow::Cow,
+        io::{BufRead, BufReader, Read, Write},
+        net::TcpListener,
+        sync::{Arc, mpsc},
+        thread,
+        time::Duration,
+    };
 
-    use sentry::protocol::{Attachment, ClientSdkInfo, Transaction};
+    use sentry::{
+        ClientOptions,
+        protocol::{Attachment, ClientSdkInfo, Event, Transaction},
+    };
 
     use super::*;
+    use crate::Transport;
 
     #[test]
     fn adds_sdk_package_to_transactions() {
@@ -158,5 +174,64 @@ mod tests {
         assert_eq!(transaction.tags["event.process"], "webview");
         assert_eq!(transaction.tags["tauri.webview"], "main-view");
         assert_eq!(transaction.tags["tauri.window"], "main");
+    }
+
+    /// A Sentry server on localhost, which takes each envelope and hands on
+    /// its body.
+    fn server() -> (String, mpsc::Receiver<Vec<u8>>) {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let dsn = format!("http://public@{}/1", listener.local_addr().unwrap());
+        let (bodies, received) = mpsc::channel();
+        thread::spawn(move || {
+            for stream in listener.incoming() {
+                let mut request = BufReader::new(stream.unwrap());
+                let mut length = 0;
+                loop {
+                    let mut line = String::new();
+                    request.read_line(&mut line).unwrap();
+                    if line == "\r\n" {
+                        break;
+                    }
+                    if let Some(value) = line.to_ascii_lowercase().strip_prefix("content-length:") {
+                        length = value.trim().parse().unwrap();
+                    }
+                }
+                let mut body = vec![0; length];
+                request.read_exact(&mut body).unwrap();
+                request
+                    .get_mut()
+                    .write_all(b"HTTP/1.1 200 OK\r\ncontent-length: 0\r\nconnection: close\r\n\r\n")
+                    .unwrap();
+                let _ = bodies.send(body);
+            }
+        });
+        (dsn, received)
+    }
+
+    #[test]
+    fn an_envelope_that_doesnt_parse_goes_raw_and_leaves_the_client_report_pending() {
+        let (dsn, received) = server();
+        let mut options = ClientOptions::new();
+        options.dsn = Some(dsn.parse().unwrap());
+        options.transport = Some(Arc::new(Transport));
+        // An event dropped here leaves the client a report to send.
+        options.before_send = Some(Arc::new(|_| None));
+        let client = Client::from_config(options);
+        client.capture_event(Event::default(), None);
+
+        // An event ID that isn't one, which neither the typed parser nor
+        // `browser::adapt` takes.
+        let bytes = b"{}\n{\"type\":\"event\"}\n{\"event_id\":\"none\"}\n".to_vec();
+        forward(
+            &client,
+            WebviewTags::from_labels("main", "main"),
+            bytes.clone(),
+        );
+        let wait = Duration::from_secs(10);
+        assert_eq!(received.recv_timeout(wait).unwrap(), bytes);
+
+        client.send_envelope(Envelope::new());
+        let next = received.recv_timeout(wait).unwrap();
+        assert!(String::from_utf8_lossy(&next).contains("\"client_report\""));
     }
 }

@@ -2,7 +2,10 @@
 //! captures. An error event gets the window's image, and an interface event
 //! gets back the source maps' debug images it was parsed without.
 
-use std::{sync::Arc, time::Duration};
+use std::{
+    sync::{Arc, Mutex, PoisonError, Weak},
+    time::Duration,
+};
 
 use sentry::{
     Envelope, Level, TransportFactory, TransportOptions, transports::DefaultTransportFactory,
@@ -21,9 +24,28 @@ impl TransportFactory for Transport {
         &self,
         options: TransportOptions,
     ) -> Arc<dyn sentry::Transport> {
-        Arc::new(Finishing(
+        let transport: Arc<dyn sentry::Transport> = Arc::new(Finishing(
             DefaultTransportFactory.create_transport_with_options(options),
-        ))
+        ));
+        *RAW.lock().unwrap_or_else(PoisonError::into_inner) = Some(Arc::downgrade(&transport));
+        transport
+    }
+}
+
+/// The client's transport, for [`send_raw`].
+static RAW: Mutex<Option<Weak<dyn sentry::Transport>>> = Mutex::new(None);
+
+/// Sends `bytes` as a raw envelope to the client's transport, past the
+/// client: the client adds its pending client report to each envelope it
+/// sends, which a raw one can't hold, and sentry-types says so with
+/// `eprintln!`, a panic once stderr is a closed pipe. The report waits for
+/// the next envelope.
+pub(crate) fn send_raw(bytes: Vec<u8>) {
+    let transport = (RAW.lock().unwrap_or_else(PoisonError::into_inner))
+        .as_ref()
+        .and_then(Weak::upgrade);
+    if let (Ok(raw), Some(transport)) = (Envelope::from_bytes_raw(bytes), transport) {
+        transport.send_envelope(raw);
     }
 }
 
