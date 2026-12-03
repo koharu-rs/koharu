@@ -1,3 +1,9 @@
+## [0.107.1](https://github.com/koharu-rs/koharu/compare/0.107.0..0.107.1) - 2026-12-03
+
+### 🐛 Bug Fixes
+
+- Switch between reading and editing, open, and close a project without black flashes, a squeezed or late spread, or a stale zoom - ([48d3a45](https://github.com/koharu-rs/koharu/commit/48d3a452901ae03a5c3e56079c9dc1be3100a5cb))
+
 ## [0.107.0](https://github.com/koharu-rs/koharu/compare/0.106.3..0.107.0) - 2026-12-03
 
 ### ⛰️  Features
