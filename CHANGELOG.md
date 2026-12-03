@@ -1,3 +1,15 @@
+## [0.106.3](https://github.com/koharu-rs/koharu/compare/0.106.2..0.106.3) - 2026-12-03
+
+### 🐛 Bug Fixes
+
+- *(diffusion)* Load stable-diffusion.cpp master-1175, which moves text-encoder weights to RAM instead of rereading them - ([8ec75de](https://github.com/koharu-rs/koharu/commit/8ec75deb55f4e465b00ca85ae119d7f10cc27cb8))
+- *(feedback)* Attach the window, canvas included, and keep typed keys from the editor's shortcuts - ([ae2bb9c](https://github.com/koharu-rs/koharu/commit/ae2bb9c0d3a35352107c91dadf8775e900991725))
+- *(llama)* Load llama.cpp b12939 - ([e9cec9c](https://github.com/koharu-rs/koharu/commit/e9cec9c96438b6f0ad7625da435716b71d0f828d))
+
+### 📚 Documentation
+
+- Link each LLM family's Hugging Face collection instead of every model in the README - ([0335d65](https://github.com/koharu-rs/koharu/commit/0335d65fd9f2456f14b45f6498b27484242b3e94))
+
 ## [0.106.2](https://github.com/koharu-rs/koharu/compare/0.106.1..0.106.2) - 2026-12-03
 
 ### 🐛 Bug Fixes
