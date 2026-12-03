@@ -12,7 +12,7 @@ import { StatusBar } from '@/components/editor/StatusBar'
 import { ToolBar } from '@/components/editor/ToolBar'
 import { TypeBar } from '@/components/editor/TypeBar'
 import { toRgba } from '@/lib/color'
-import { send, usePage, usePaste } from '@/lib/queries'
+import { send, usePage, usePaste, useProject } from '@/lib/queries'
 import { deleteSelection } from '@/lib/scene'
 import { shortcuts, toolKeys, useKeyboard } from '@/lib/shortcuts'
 import { useKoharuStore, type CanvasTool } from '@/lib/store'
@@ -48,7 +48,7 @@ export function useCanvasViewport(surface: RefObject<HTMLDivElement | null>) {
     if (!element) return
     const report = () => {
       const { x, y, width, height } = element.getBoundingClientRect()
-      send(commands.setViewport, x, y, width, height)
+      send(commands.setViewport, { x, y, width, height })
     }
     report()
     const resize = new ResizeObserver(report)
@@ -60,7 +60,9 @@ export function useCanvasViewport(surface: RefObject<HTMLDivElement | null>) {
       window.removeEventListener('resize', report)
       window.visualViewport?.removeEventListener('resize', report)
       // Nothing to draw while the editor is away, as under the preferences.
-      send(commands.setViewport, 0, 0, 0, 0)
+      send(commands.setViewport, null)
+      // The camera was this element's: the next one's comes with its layout.
+      useKoharuStore.setState({ camera: null })
     }
   }, [surface])
 }
@@ -72,6 +74,9 @@ export function CanvasWorkspace() {
   const { t } = useTranslation()
   const surface = useRef<HTMLDivElement>(null)
   const page = usePage().data
+  // The project says whether it shows a page: the page is read after it, and holds the closed
+  // project's none until then.
+  const empty = useProject().data?.page === null
   const tool = useKoharuStore((state) => state.tool)
   const brush = useKoharuStore((state) => state.brush)
   const colorSampling = useColorSampling()
@@ -231,7 +236,7 @@ export function CanvasWorkspace() {
           {page && <TypeBar />}
           {page && <FillBar />}
           {page && <HistoryWindow />}
-          {!page && (
+          {empty && (
             <div className='pointer-events-none absolute inset-0 grid place-items-center'>
               <p className='text-[12px] text-muted-foreground'>{t('canvas.empty')}</p>
             </div>

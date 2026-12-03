@@ -87,13 +87,14 @@ impl View {
         self.camera
     }
 
-    /// The camera in device-independent pixels.
-    pub fn placement(&self) -> Camera {
-        Camera {
+    /// The camera in device-independent pixels, while the viewport shows a
+    /// page.
+    pub fn placement(&self) -> Option<Camera> {
+        (!self.viewport.is_zero_area() && !self.page.is_zero_area()).then(|| Camera {
             zoom: self.camera.scale / self.scale,
             x: self.camera.translation.x / self.scale,
             y: self.camera.translation.y / self.scale,
-        }
+        })
     }
 
     /// Zooms about the viewport's centre to `zoom` device-independent pixels

@@ -1328,6 +1328,14 @@ export type Vendor = {
   connected: boolean
 }
 
+/**  A canvas element's rectangle, in CSS pixels from the window's corner. */
+export type Viewport = {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
 export const commands = {
   listProjects: () =>
     runner('list_projects', (options) => invoke<string[]>('list_projects', {}, options)),
@@ -1450,11 +1458,9 @@ export const commands = {
     runner('get_keyboard', (options) =>
       invoke<{ [key in string]: Place }>('get_keyboard', {}, options),
     ),
-  /** The canvas element's rectangle, in CSS pixels from the window's corner. */
-  setViewport: (x: number, y: number, width: number, height: number) =>
-    runner('set_viewport', (options) =>
-      invoke<null>('set_viewport', { x, y, width, height }, options),
-    ),
+  /** The canvas element's rectangle, or none while the interface lays out no canvas element. */
+  setViewport: (viewport: Viewport | null) =>
+    runner('set_viewport', (options) => invoke<null>('set_viewport', { viewport }, options)),
   setTool: (tool: Tool) =>
     runner('set_tool', (options) => invoke<null>('set_tool', { tool }, options)),
   setBrush: (brush: Brush) =>

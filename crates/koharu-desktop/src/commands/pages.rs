@@ -51,10 +51,13 @@ pub async fn show(
     facing: Option<FacingPage>,
 ) -> Result<()> {
     let app = Arc::clone(&app);
+    // The interface's frame with a new layout waits for the page.
+    let showing = app.screen.showing();
     // Typing on the page shown commits before the page changes.
     app.screen.finish_typing(Arc::clone(&app));
     Ok(tokio::task::spawn_blocking(move || -> anyhow::Result<_> {
-        {
+        let _showing = showing;
+        let alone = {
             let mut project = app.project.lock();
             let project = project.as_mut().context("no project is open")?;
             let pages = project.session.lock().project();
@@ -62,11 +65,20 @@ pub async fn show(
             if let Some(facing) = facing {
                 pages.page(facing.page)?;
             }
+            // Only the facing page goes, as when the reader leaves: the
+            // canvas has the page, and drops the other without a render.
+            let alone = project.page == Some(page) && project.facing.is_some() && facing.is_none();
             project.page = Some(page);
             project.facing = facing;
-        }
+            alone
+        };
         app.emit(events::PAGE, Some(page));
-        app.refresh()
+        if alone {
+            app.screen.show_alone();
+            Ok(())
+        } else {
+            app.refresh()
+        }
     })
     .await??)
 }

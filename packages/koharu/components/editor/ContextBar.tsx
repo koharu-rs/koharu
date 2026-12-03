@@ -42,7 +42,7 @@ export function ContextBar({
   // The selection as the canvas shows it, which moves and resizes with the canvas.
   useLayoutEffect(() => {
     const canvas = refs.floating.current?.parentElement
-    if (!canvas) return
+    if (!canvas || !camera) return
     refs.setReference({
       contextElement: canvas,
       getBoundingClientRect: () => {

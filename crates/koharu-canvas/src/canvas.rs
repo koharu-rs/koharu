@@ -245,8 +245,9 @@ impl Canvas {
         self.view.set_camera(camera);
     }
 
-    /// Where the page shows, in device-independent pixels.
-    pub fn placement(&self) -> Camera {
+    /// Where the page shows, in device-independent pixels, while the viewport
+    /// shows one.
+    pub fn placement(&self) -> Option<Camera> {
         self.view.placement()
     }
 
