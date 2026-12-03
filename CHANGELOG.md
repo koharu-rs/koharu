@@ -1,3 +1,13 @@
+## [0.106.1](https://github.com/koharu-rs/koharu/compare/0.106.0..0.106.1) - 2026-12-03
+
+### 🐛 Bug Fixes
+
+- Stop the launch crash on older Intel GPUs on Windows, on a wgpu pin with the fix for gfx-rs/wgpu#9845 - ([b0214ae](https://github.com/koharu-rs/koharu/commit/b0214ae86ea221c670ba5ffa15870d89df72494f))
+
+### ⚙️ Miscellaneous Tasks
+
+- Retry a failed release build or asset upload once - ([2216d21](https://github.com/koharu-rs/koharu/commit/2216d21c44d780cf29befd33e6a67a14cf9f00b1))
+
 ## [0.106.0](https://github.com/koharu-rs/koharu/compare/0.105.2..0.106.0) - 2026-12-02
 
 ### ⛰️  Features
