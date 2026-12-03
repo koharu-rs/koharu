@@ -61,13 +61,17 @@ declare module '@tanstack/react-query' {
   }
 }
 
-/** An error's toast, whose message copies for a report. */
+/** An error's toast, whose message copies as its report, which the desktop writes around it; one
+ * that can't be copied fails as a command does. */
 export function showError(title: string, description: string): void {
   const copy = () =>
-    void navigator.clipboard
-      .writeText(description)
-      .then(() =>
-        toast.update(id, { actionProps: { children: i18n.t('common.copied'), onClick: copy } }),
+    void commands
+      .getReport(description)
+      .then((text) => navigator.clipboard.writeText(text))
+      .then(
+        () =>
+          toast.update(id, { actionProps: { children: i18n.t('common.copied'), onClick: copy } }),
+        report,
       )
   const id = toast.add({
     type: 'error',

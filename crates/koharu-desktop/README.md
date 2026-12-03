@@ -78,6 +78,9 @@ do: with the scene's own queries and edits, its undo and redo, and its history.
   that owns it when saved.
 - **Runs.** The pipeline's runs and the agent's run on the open project are told
   to the interface as they go; closing the project stops them.
+- **Reports.** An error's toast copies its report: its message, Koharu's
+  version, the system, and the log's last 200 lines without Tauri's events, the
+  home folder written `~`.
 - **One instance.** Opening Koharu again brings its window forward, and the
   window keeps its size, position, and maximized or full-screen state.
 - **Debug builds** listen for the DevTools protocol on port 4000, which UI

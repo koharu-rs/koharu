@@ -1443,6 +1443,9 @@ export const commands = {
     runner('get_keyboard', (options) =>
       invoke<{ [key in string]: Place }>('get_keyboard', {}, options),
     ),
+  /** `message`, a failure's, over Koharu's version, the system's name, and the log's last lines, all with the user's home folder written `~`, which keeps their name out of a report. */
+  getReport: (message: string) =>
+    runner('get_report', (options) => invoke<string>('get_report', { message }, options)),
   /** The canvas element's rectangle, in CSS pixels from the window's corner. */
   setViewport: (x: number, y: number, width: number, height: number) =>
     runner('set_viewport', (options) =>
