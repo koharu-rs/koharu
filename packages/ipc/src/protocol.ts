@@ -626,7 +626,10 @@ export type Listing = {
 
 /**  How far a chapter's loading went, which the `chapter` event carries. */
 export type Loading = {
-  /**  Its pages in the project so far, and in the chapter. */
+  /**
+   *  Its pages loaded so far, and in the chapter: for a webtoon, the
+   *  site's slices, not the pages they're cut into.
+   */
   loaded: number
   total: number
   /**  Why it stopped, when it failed. */

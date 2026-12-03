@@ -7,6 +7,7 @@ mod events;
 mod gallery;
 mod library;
 mod screen;
+mod strip;
 
 use std::sync::Arc;
 

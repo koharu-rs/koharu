@@ -1,6 +1,7 @@
 //! Pages from files: images, ZIP, CBZ, RAR, and CBR archives of them, and PDFs
 //! rendered with hayro, in name order. Each becomes a file of the project and
-//! a page made from it.
+//! a page made from it, except that a long strip, a webtoon's episode in one
+//! image, is cut into pages at its gutters.
 
 use std::{
     cell::RefCell,
@@ -30,7 +31,7 @@ use tauri::{State, Window};
 use tauri_runtime_cef::CefRuntime;
 
 use super::Result;
-use crate::app::App;
+use crate::{app::App, strip};
 
 #[derive(Clone, Copy, Debug, Deserialize, Type)]
 #[serde(rename_all = "snake_case")]
@@ -133,7 +134,11 @@ pub async fn import(
                 let read = reader(&path).with_context(|| {
                     format!("{} isn't an image, an archive, or a PDF", path.display())
                 })?;
-                read(&path)
+                let mut pages = Vec::new();
+                for image in read(&path)? {
+                    pages.extend(strip::pages(image)?);
+                }
+                anyhow::Ok(pages)
             })
             .collect::<anyhow::Result<Vec<_>>>()?
             .into_iter()
