@@ -246,10 +246,13 @@ tauri-winit-gtk4 = { git = "https://github.com/mayocream/winit-gtk4", rev = "b5e
 # the winit-gtk4 fork: on Windows, enabling the input method held the window's
 # state lock, so a message it caused that took the lock hung the app (#1542).
 winit-win32 = { git = "https://github.com/mayocream/winit-gtk4", rev = "d22efc82f3774f43c7aaffc8e201fe436a41f5e7" }
-# The published 30.0.2 with a fix for gfx-rs/wgpu#9029: on Windows, Vulkan
+# The published 30.0.2 with two fixes. gfx-rs/wgpu#9029: on Windows, Vulkan
 # lost the device when a frame's acquire waited past 1 s, as it does while a
-# model keeps the GPU busy (#1408).
-wgpu = { git = "https://github.com/mayocream/wgpu", rev = "d1a03ed3a2fe5a670d467bae23279372daf66da6" }
+# model keeps the GPU busy (#1408). gfx-rs/wgpu#10124, from its open v30
+# backport: the device's first descriptor pool had no sizes, which Vulkan
+# before 1.3.215 forbids, and older Intel drivers on Windows crashed on it as
+# Koharu started.
+wgpu = { git = "https://github.com/mayocream/wgpu", rev = "fc73f40c628a5d8cbd150f73dda0e9a68054ce64" }
 # The published 0.27.0 with image-rs/imageproc#824: connected_components
 # panicked when every pixel started a component of its own, as a layout
 # detection's 1×1 glyph mask does.
