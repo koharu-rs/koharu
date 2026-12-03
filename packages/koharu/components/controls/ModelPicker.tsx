@@ -21,7 +21,8 @@ import { ScrollArea } from '@koharu/ui/components/scroll-area'
 /** A row of the list: a vendor's heading, or one of its models with its place among the matches. */
 type Row = { vendor: string } | { model: Model; index: number }
 
-/** A row's height in pixels: a model's line, or a vendor's heading. */
+/** A row's height in pixels until it's drawn: a model's one line, or a vendor's heading. A model
+ * whose name wraps is measured once it's drawn. */
 const height = (row: Row | undefined) => (row && 'model' in row ? 28 : 24)
 
 /** The list's height in pixels, which it opens with the model in use in the middle of. */
@@ -29,7 +30,7 @@ const LIST_HEIGHT = 288
 
 /** Picks a model by its `vendor/model` reference, from Koharu's own and each vendor's that has a
  * key or a sign-in, as Claude's and Codex's model menus do: a search line, the models under their
- * vendors one line each, the one in use checked, and the keyboard's arrows and Enter. `onBack`
+ * vendors one row each, the one in use checked, and the keyboard's arrows and Enter. `onBack`
  * gives it a heading that goes back, for a menu it opens inside of. */
 export function ModelPicker({
   value,
@@ -197,10 +198,14 @@ function ModelList({
               })}
               aria-setsize={matches.length}
               aria-posinset={row.index + 1}
-              className='absolute top-0 left-0 h-7'
+              data-index={item.index}
+              ref={virtualizer.measureElement}
+              className='absolute top-0 left-0'
               style={place}
             >
-              <span className='min-w-0 flex-1 truncate'>{row.model.name}</span>
+              {/* A name has no spaces to wrap at, and a long one differs from its neighbours only
+                  at its end, such as a quantization, so it breaks anywhere rather than cut off. */}
+              <span className='min-w-0 flex-1 wrap-anywhere'>{row.model.name}</span>
             </ComboboxItem>
           )
         })}
