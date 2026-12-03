@@ -267,14 +267,16 @@ export type Detector = 'koharu-layout-highres'
 
 export type DetectorConfig = {
   model?: Detector
+  /**  Whether onomatopoeia get blocks, as text does. */
+  onomatopoeia?: boolean
   /**
-   *  Each class's lowest confidence a detection keeps, from 0 to 1, or the
-   *  model's own.
+   *  Whether YuzuMarker.FontDetection reads each lettering's style, which
+   *  placement letters its translation in; antique without it.
    */
-  text?: number | null
-  onomatopoeia?: number | null
-  bubble?: number | null
-  panel?: number | null
+  style?: boolean
+  /**  How far a block's mask reaches past its glyphs, in pixels, or a few. */
+  dilation?: number | null
+  thresholds?: Thresholds
 }
 
 export type Direction = 'horizontal' | 'vertical'
@@ -1235,6 +1237,15 @@ export type TextStyle = {
    *  context.
    */
   kernel?: Kernel | null
+}
+
+/**
+ *  Each lettering class's lowest confidence a detection keeps, from 0 to 1,
+ *  or the model's own. Balloons and panels keep the model's.
+ */
+export type Thresholds = {
+  text?: number | null
+  onomatopoeia?: number | null
 }
 
 export type Tool =

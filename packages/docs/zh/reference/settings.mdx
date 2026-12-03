@@ -11,7 +11,7 @@ description: '查找外观、模型、提供商、翻译、字体和网站登录
 
 ## 流水线
 
-为每个阶段选择模型：检测器、识别器、修补器和翻译器。检测器有文本、拟声词、气泡和分格阈值；修补器有生成式模型遵循的提示词；翻译器有**视觉**、**推理**、目标语言和**附加指示**。处理选择器也可以设置翻译模型和目标语言。参见[视觉与图像修复模型](/zh/models/vision)和[翻译设置](/zh/models/translation)。
+为每个阶段选择模型：检测器、识别器、修补器和翻译器。检测器有**拟声词**、**书体识别**，以及**高级**中的**蒙版扩张**和文本、拟声词阈值；修补器有生成式模型遵循的提示词；翻译器有**视觉**、**推理**、目标语言和**附加指示**。处理选择器也可以设置翻译模型和目标语言。参见[视觉与图像修复模型](/zh/models/vision)和[翻译设置](/zh/models/translation)。
 
 ## 提供商
 
@@ -45,8 +45,19 @@ context_window = 32768
 <ResponseField name='model' type='string' default='koharu-layout-highres'>
   检测模型。
 </ResponseField>
-<ResponseField name='text, onomatopoeia, bubble, panel' type='number'>
-  每类检测保留的最低置信度，取值 0 到 1。省略时使用模型自己的值。
+<ResponseField name='onomatopoeia' type='boolean' default={false}>
+  是否为拟声词创建文本块。
+</ResponseField>
+<ResponseField name='style' type='boolean' default={false}>
+  是否用 YuzuMarker.FontDetection
+  识别每段文字的书体，并以该书体排入译文。关闭时，所有文字都使用日漫黑体。
+</ResponseField>
+<ResponseField name='dilation' type='integer'>
+  每段文字的蒙版向字形外扩展的像素数，取值 0 到 255。省略时为 3。
+</ResponseField>
+<ResponseField name='thresholds' type='table'>
+  `text` 和 `onomatopoeia`，每类检测保留的最低置信度，取值 0 到 1，例如 `thresholds.text =
+  0.5`。省略时使用模型自己的值，气泡和分格始终使用模型自己的值。
 </ResponseField>
 
 ### `[pipeline.recognizer]`

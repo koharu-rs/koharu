@@ -1017,6 +1017,78 @@ pub(crate) static MODELS: &[Entry] = &[
         sampling: GREEDY,
         languages: None,
     },
+    Entry {
+        id: "hy-mt3-1.8b",
+        name: "Hy-MT3 1.8B",
+        repository: Repository::model(
+            "tencent/Hy-MT3-1.8B-GGUF",
+            "02969629feae5b30a9c084179517a5de188f8862",
+        ),
+        quantizations: &[
+            Quantization::new("Q4_K_M", "Q4_K_M", "Hy-MT3-1.8B-Q4_K_M.gguf"),
+            Quantization::new("Q8_0", "Q8_0", "Hy-MT3-1.8B-Q8_0.gguf"),
+        ],
+        projector: None,
+        markup: None,
+        kind: Some(TRANSLATION),
+        // The card's settings for its 1.8B and 7B.
+        sampling: Sampling {
+            temperature: Some(0.7),
+            top_p: Some(0.6),
+            top_k: Some(20),
+            repeat_penalty: Some(1.05),
+            ..GREEDY
+        },
+        languages: None,
+    },
+    Entry {
+        id: "hy-mt3-7b",
+        name: "Hy-MT3 7B",
+        repository: Repository::model(
+            "tencent/Hy-MT3-7B-GGUF",
+            "4447cb3fa166b0a9b7219fe942a7fa979ac46423",
+        ),
+        quantizations: &[
+            Quantization::new("Q4_K_M", "Q4_K_M", "Hy-MT3-7B-Q4_K_M.gguf"),
+            Quantization::new("IQ2", "IQ2", "Hy-MT3-7B-IQ2.gguf"),
+            Quantization::new("Q8_0", "Q8_0", "Hy-MT3-7B-Q8_0.gguf"),
+        ],
+        projector: None,
+        markup: None,
+        kind: Some(TRANSLATION),
+        // The card's settings for its 1.8B and 7B.
+        sampling: Sampling {
+            temperature: Some(0.7),
+            top_p: Some(0.6),
+            top_k: Some(20),
+            repeat_penalty: Some(1.05),
+            ..GREEDY
+        },
+        languages: None,
+    },
+    Entry {
+        id: "hy-mt3-30b-a3b",
+        name: "Hy-MT3 30B A3B",
+        repository: Repository::model(
+            "tencent/Hy-MT3-30B-A3B-GGUF",
+            "f42e8581c94e4d1b2259d6171fa199a7fae56edd",
+        ),
+        quantizations: &[
+            Quantization::new("Q4_K_M", "Q4_K_M", "Hy-MT3-30B-A3B-Q4_K_M.gguf"),
+            Quantization::new("IQ2", "IQ2", "Hy-MT3-30B-A3B-IQ2.gguf"),
+            Quantization::new("Q8_0", "Q8_0", "Hy-MT3-30B-A3B-Q8_0.gguf"),
+        ],
+        projector: None,
+        markup: None,
+        kind: Some(TRANSLATION),
+        // The card's settings for this size, which sample the whole
+        // distribution.
+        sampling: Sampling {
+            temperature: Some(0.7),
+            ..GREEDY
+        },
+        languages: None,
+    },
 ];
 
 #[cfg(test)]

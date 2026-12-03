@@ -1,3 +1,85 @@
+## [0.106.0](https://github.com/koharu-rs/koharu/compare/0.105.2..0.106.0) - 2026-12-02
+
+### ⛰️  Features
+
+- *(llm)* Add Hy-MT3 1.8B, 7B, and 30B A3B as translation models - ([97d2132](https://github.com/koharu-rs/koharu/commit/97d213274f93ead6add770070a5808cf19a1896a))
+
+## [0.105.2](https://github.com/koharu-rs/koharu/compare/0.105.1..0.105.2) - 2026-12-02
+
+### 🐛 Bug Fixes
+
+- *(inpaint)* Match a removal's tone under the mask and the drawing's colour, carrying local corrections across lettering - ([dae94eb](https://github.com/koharu-rs/koharu/commit/dae94eb90842ab3e5f25252d9550cd4262a8d939))
+- *(inpaint)* Match a redraw's levels on luminance and its local tone past screentone, so grey pages stay grey - ([780364e](https://github.com/koharu-rs/koharu/commit/780364e51b90dca94aa548fbe9fe5cb55e5eb0f0))
+- *(pipeline)* Make onomatopoeia and style detection opt-in, with mask dilation and the lettering thresholds under Advanced - ([6403f34](https://github.com/koharu-rs/koharu/commit/6403f34665b6371b9a96e4183e446efd573917ad))
+
+## [0.105.1](https://github.com/koharu-rs/koharu/compare/0.105.0..0.105.1) - 2026-12-02
+
+### 🐛 Bug Fixes
+
+- *(inpaint)* Align edit models' drawings to their window and match its levels with tone curves ([#1651](https://github.com/koharu-rs/koharu/issues/1651)) - ([8671154](https://github.com/koharu-rs/koharu/commit/8671154ae0a0467c4d5d95c10eaa0296844e7650))
+
+## New Contributors ❤️
+
+* @lanseningfeng made their first contribution in [#1651](https://github.com/koharu-rs/koharu/pull/1651)
+
+## [0.105.0](https://github.com/koharu-rs/koharu/compare/0.104.0..0.105.0) - 2026-12-02
+
+### ⛰️  Features
+
+- *(ui)* Copy an error toast's message - ([cec7c76](https://github.com/koharu-rs/koharu/commit/cec7c7662b60ae4d2128143965c748bc0d1a1449))
+
+### 🐛 Bug Fixes
+
+- *(diffusion)* Load stable-diffusion.cpp master-1171 - ([b64a7e4](https://github.com/koharu-rs/koharu/commit/b64a7e45a8f1ab814c2e3b5641d7a2555b4fcbc6))
+- *(diffusion)* Show what stable-diffusion.cpp logged when a generation fails - ([a885677](https://github.com/koharu-rs/koharu/commit/a88567761ab9ee253c864bab8698f2a170dc3943))
+- *(llama)* Load llama.cpp b12914 - ([e37b6fc](https://github.com/koharu-rs/koharu/commit/e37b6fc2c40478501a97c78257a4bb6d4b3c7253))
+- *(ui)* Wrap long tooltip labels and show tooltips only while their trigger is hovered ([#1649](https://github.com/koharu-rs/koharu/issues/1649)) - ([25d7376](https://github.com/koharu-rs/koharu/commit/25d73765b966548598d23a582a34eb61cdcbbc49))
+- *(ui)* Wrap long unbroken words in toast messages - ([abe71ea](https://github.com/koharu-rs/koharu/commit/abe71eaba803f6a48b00ec6d0388f65918fa9c97))
+
+### 🚜 Refactor
+
+- *(diffusion)* Set sd.cpp's options by chained setters and generate on a shared model - ([ec32728](https://github.com/koharu-rs/koharu/commit/ec327281ef7aea3db4d9f12e038fe602835a1b50))
+
+### ⚡ Performance
+
+- *(diffusion)* Run FLUX.3 Klein's and Qwen-Image's denoisers in INT8 - ([b3256e1](https://github.com/koharu-rs/koharu/commit/b3256e16a1352a5c50e77c7920c93e756e5cfa60))
+- *(llm)* Draft local replies with a model's multi-token-prediction layers - ([801bdfe](https://github.com/koharu-rs/koharu/commit/801bdfeda28d67932417807098fac57ac800ca15))
+
+### ⚙️ Miscellaneous Tasks
+
+- *(llm)* Let the prompt example set the sampling temperature - ([32a8cfb](https://github.com/koharu-rs/koharu/commit/32a8cfb973a00fa84c2eb32919bca3a22c86db8d))
+- *(llm)* Add a CLI example that prompts a model - ([ed4335d](https://github.com/koharu-rs/koharu/commit/ed4335dbd31e2ebf2a8414afa23343440d347fc7))
+
+## New Contributors ❤️
+
+* @aneek0 made their first contribution in [#1649](https://github.com/koharu-rs/koharu/pull/1649)
+
+## [0.104.0](https://github.com/koharu-rs/koharu/compare/0.103.1..0.104.0) - 2026-12-02
+
+### ⛰️  Features
+
+- *(ui)* Show download speed, amount done and time left under the progress bar ([#1645](https://github.com/koharu-rs/koharu/issues/1645)) - ([c7d6fb8](https://github.com/koharu-rs/koharu/commit/c7d6fb85e38ab52e0a5438062db3a210756a7efc))
+
+### 🐛 Bug Fixes
+
+- *(llm)* Give the agent's local model its whole trained context, as far as free memory holds - ([8f83e96](https://github.com/koharu-rs/koharu/commit/8f83e96e6d359d8a7b4d430d1b35ba09463a9999))
+
+## [0.103.1](https://github.com/koharu-rs/koharu/compare/0.103.0..0.103.1) - 2026-12-01
+
+### 🐛 Bug Fixes
+
+- *(build)* Install the tauri CLI whose AppImage AppRun is 0755, which appimagetool now requires - ([57dc415](https://github.com/koharu-rs/koharu/commit/57dc415c5b61a19682dc1533bd74c31a6ff214bb))
+
+## [0.103.0](https://github.com/koharu-rs/koharu/compare/0.102.2..0.103.0) - 2026-12-01
+
+### ⛰️  Features
+
+- *(i18n)* Add Vietnamese UI translation ([#1599](https://github.com/koharu-rs/koharu/issues/1599)) - ([a2781ed](https://github.com/koharu-rs/koharu/commit/a2781edeedd693298078d2cd61277a1ae4190e0e))
+
+### 🐛 Bug Fixes
+
+- *(ui)* Show hover styles where Chromium reports no hover-capable pointer - ([9380f7b](https://github.com/koharu-rs/koharu/commit/9380f7b3327879b36b3a35db2bcf34d507af5428))
+
 ## [0.102.2](https://github.com/koharu-rs/koharu/compare/0.102.1..0.102.2) - 2026-11-27
 
 ### 🐛 Bug Fixes

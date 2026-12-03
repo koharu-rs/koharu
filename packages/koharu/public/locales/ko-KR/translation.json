@@ -8,6 +8,7 @@
   "activity": {
     "dismiss": "닫기",
     "downloadFailed": "다운로드에 실패했습니다.",
+    "downloaded": "{{completed}} / {{total}}",
     "downloadingFiles": "{{count}}개 파일 다운로드 중",
     "downloadingFiles_one": "{{count}}개 파일 다운로드 중",
     "downloadingFiles_other": "{{count}}개 파일 다운로드 중",
@@ -16,7 +17,9 @@
     "processing": "처리 중",
     "processingFailed": "처리에 실패했습니다.",
     "stop": "중지",
-    "title": "활동"
+    "timeLeft": "약 {{time}} 남음",
+    "title": "활동",
+    "waitingForConnection": "연결을 기다리는 중…"
   },
   "agent": {
     "cancel": "취소",
@@ -57,6 +60,8 @@
     "back": "뒤로",
     "cancel": "취소",
     "clearSearch": "검색 지우기",
+    "copied": "복사됨",
+    "copy": "복사",
     "loading": "불러오는 중…"
   },
   "errors": {
@@ -429,15 +434,21 @@
     },
     "loading": "환경 설정 불러오는 중…",
     "pipeline": {
+      "advanced": "고급",
       "description": "각 페이지 처리에 사용할 모델과 옵션을 선택합니다.",
       "model": "모델",
       "modelLabel": "{{stage}} 모델",
       "options": {
-        "bubbleThreshold": "말풍선 임곗값",
-        "onomatopoeiaThreshold": "효과음 임곗값",
-        "panelThreshold": "패널 임곗값",
+        "dilation": "마스크 확장",
+        "dilationDescription": "마스크를 글자 밖으로 넓힙니다.",
+        "dilationPixels": "픽셀",
+        "onomatopoeia": "의성어",
+        "onomatopoeiaDescription": "효과음을 감지해 텍스트 블록을 만듭니다.",
+        "onomatopoeiaThreshold": "의성어 임곗값",
         "prompt": "프롬프트",
         "promptDescription": "생성형 모델에만 적용됩니다.",
+        "style": "서체 감지",
+        "styleDescription": "원문의 서체를 따릅니다.",
         "textThreshold": "텍스트 임곗값"
       },
       "stages": {

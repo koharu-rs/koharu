@@ -9,7 +9,9 @@ Open **Settings → Pipeline** and choose a model for each stage. Every model ru
 
 **Koharu Layout HighRes**, an RF-DETR segmenter, finds panels, speech bubbles, text, and sound effects, and gives each text block its mask and reading order. See [detection and OCR](/how-it-works/detection).
 
-Text, SFX, bubble, and panel thresholds set how confident each class must be; empty fields use the model's own. Lower thresholds keep more uncertain regions and may add false positives. Compare several representative pages before changing them, then run detection again on those pages.
+**Onomatopoeia** and **Style detection** are off by default. **Onomatopoeia** gives sound effects text blocks. **Style detection** has YuzuMarker.FontDetection read each text's style, which translation letters it in; with it off, every text takes **Antique**.
+
+Under **Advanced**, **Mask dilation** sets how many pixels each text's mask reaches past its glyphs, 3 when empty, and the text and onomatopoeia thresholds set how confident each must be; empty fields use the model's own, as balloons and panels always do. Lower thresholds keep more uncertain regions and may add false positives. Compare several representative pages before changing them, then run detection again on those pages.
 
 ## OCR
 

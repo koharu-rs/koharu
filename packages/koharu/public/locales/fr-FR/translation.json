@@ -8,6 +8,7 @@
   "activity": {
     "dismiss": "Ignorer",
     "downloadFailed": "Échec du téléchargement.",
+    "downloaded": "{{completed}} sur {{total}}",
     "downloadingFiles": "Téléchargement de {{count}} fichiers",
     "downloadingFiles_one": "Téléchargement de {{count}} fichier",
     "downloadingFiles_other": "Téléchargement de {{count}} fichiers",
@@ -16,7 +17,9 @@
     "processing": "Traitement",
     "processingFailed": "Échec du traitement.",
     "stop": "Arrêter",
-    "title": "Activité"
+    "timeLeft": "environ {{time}} restantes",
+    "title": "Activité",
+    "waitingForConnection": "En attente de la connexion…"
   },
   "agent": {
     "cancel": "Annuler",
@@ -57,6 +60,8 @@
     "back": "Retour",
     "cancel": "Annuler",
     "clearSearch": "Effacer la recherche",
+    "copied": "Copié",
+    "copy": "Copier",
     "loading": "Chargement…"
   },
   "errors": {
@@ -429,15 +434,21 @@
     },
     "loading": "Chargement des préférences…",
     "pipeline": {
+      "advanced": "Avancé",
       "description": "Choisissez les modèles et les options utilisés pour traiter chaque page.",
       "model": "Modèle",
       "modelLabel": "Modèle de {{stage}}",
       "options": {
-        "bubbleThreshold": "Seuil des bulles",
+        "dilation": "Dilatation du masque",
+        "dilationDescription": "Étend chaque masque au-delà de ses glyphes.",
+        "dilationPixels": "Pixels",
+        "onomatopoeia": "Onomatopées",
+        "onomatopoeiaDescription": "Détecte les effets sonores et leur crée des blocs de texte.",
         "onomatopoeiaThreshold": "Seuil des onomatopées",
-        "panelThreshold": "Seuil des cases",
         "prompt": "Prompt",
         "promptDescription": "Ne s’applique qu’aux modèles génératifs.",
+        "style": "Détection du style",
+        "styleDescription": "Reprend le style de l’original.",
         "textThreshold": "Seuil du texte"
       },
       "stages": {

@@ -8,6 +8,7 @@
   "activity": {
     "dismiss": "關閉",
     "downloadFailed": "下載失敗。",
+    "downloaded": "{{completed}} / {{total}}",
     "downloadingFiles": "正在下載 {{count}} 個檔案",
     "downloadingFiles_one": "正在下載 {{count}} 個檔案",
     "downloadingFiles_other": "正在下載 {{count}} 個檔案",
@@ -16,7 +17,9 @@
     "processing": "正在處理",
     "processingFailed": "處理失敗。",
     "stop": "停止",
-    "title": "活動"
+    "timeLeft": "剩餘約 {{time}}",
+    "title": "活動",
+    "waitingForConnection": "正在等待連線…"
   },
   "agent": {
     "cancel": "取消",
@@ -57,6 +60,8 @@
     "back": "返回",
     "cancel": "取消",
     "clearSearch": "清除搜尋",
+    "copied": "已複製",
+    "copy": "複製",
     "loading": "正在載入…"
   },
   "errors": {
@@ -429,15 +434,21 @@
     },
     "loading": "正在載入偏好設定…",
     "pipeline": {
+      "advanced": "進階",
       "description": "選擇用於處理每個頁面的模型和選項。",
       "model": "模型",
       "modelLabel": "{{stage}}模型",
       "options": {
-        "bubbleThreshold": "對話框閾值",
+        "dilation": "遮色片擴張",
+        "dilationDescription": "將遮色片擴展到字形之外。",
+        "dilationPixels": "像素",
+        "onomatopoeia": "擬聲詞",
+        "onomatopoeiaDescription": "偵測擬聲詞，並為其建立文字區塊。",
         "onomatopoeiaThreshold": "擬聲詞閾值",
-        "panelThreshold": "分鏡閾值",
         "prompt": "提示詞",
         "promptDescription": "僅適用於生成式模型。",
+        "style": "書體辨識",
+        "styleDescription": "沿用原文的書體。",
         "textThreshold": "文字閾值"
       },
       "stages": {

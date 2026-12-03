@@ -8,6 +8,7 @@
   "activity": {
     "dismiss": "关闭",
     "downloadFailed": "下载失败哉。",
+    "downloaded": "{{completed}} / {{total}}",
     "downloadingFiles": "来勒下载 {{count}} 个文件",
     "downloadingFiles_one": "来勒下载 {{count}} 个文件",
     "downloadingFiles_other": "来勒下载 {{count}} 个文件",
@@ -16,7 +17,9 @@
     "processing": "来勒处理",
     "processingFailed": "处理失败哉。",
     "stop": "停止",
-    "title": "活动"
+    "timeLeft": "还剩大约 {{time}}",
+    "title": "活动",
+    "waitingForConnection": "来勒等连接…"
   },
   "agent": {
     "cancel": "取消",
@@ -57,6 +60,8 @@
     "back": "返回",
     "cancel": "取消",
     "clearSearch": "清除搜寻",
+    "copied": "复制好了",
+    "copy": "复制",
     "loading": "来勒加载…"
   },
   "errors": {
@@ -429,15 +434,21 @@
     },
     "loading": "来勒加载偏好设置…",
     "pipeline": {
+      "advanced": "高级",
       "description": "选好每一页处理个辰光要用个模型搭选项。",
       "model": "模型",
       "modelLabel": "{{stage}}模型",
       "options": {
-        "bubbleThreshold": "气泡阈值",
+        "dilation": "蒙版扩张",
+        "dilationDescription": "拿蒙版扩到字形外头。",
+        "dilationPixels": "像素",
+        "onomatopoeia": "拟声词",
+        "onomatopoeiaDescription": "寻出拟声词，帮伊拉做好文本块。",
         "onomatopoeiaThreshold": "拟声词阈值",
-        "panelThreshold": "分镜阈值",
         "prompt": "提示词",
         "promptDescription": "只对生成式模型有用。",
+        "style": "书体识别",
+        "styleDescription": "跟牢原文个书体。",
         "textThreshold": "文本阈值"
       },
       "stages": {

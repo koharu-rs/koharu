@@ -8,6 +8,7 @@
   "activity": {
     "dismiss": "تجاهل",
     "downloadFailed": "فشل التنزيل.",
+    "downloaded": "{{completed}} من {{total}}",
     "downloadingFiles": "جارٍ تنزيل {{count}} من الملفات",
     "downloadingFiles_one": "جارٍ تنزيل {{count}} ملف",
     "downloadingFiles_other": "جارٍ تنزيل {{count}} من الملفات",
@@ -16,7 +17,9 @@
     "processing": "قيد المعالجة",
     "processingFailed": "فشلت المعالجة.",
     "stop": "إيقاف",
-    "title": "النشاط"
+    "timeLeft": "بقي نحو {{time}}",
+    "title": "النشاط",
+    "waitingForConnection": "في انتظار الاتصال…"
   },
   "agent": {
     "cancel": "إلغاء",
@@ -57,6 +60,8 @@
     "back": "رجوع",
     "cancel": "إلغاء",
     "clearSearch": "مسح البحث",
+    "copied": "تم النسخ",
+    "copy": "نسخ",
     "loading": "جارٍ التحميل…"
   },
   "errors": {
@@ -429,15 +434,21 @@
     },
     "loading": "جارٍ تحميل التفضيلات…",
     "pipeline": {
+      "advanced": "متقدم",
       "description": "اختر النماذج والخيارات المستخدمة لمعالجة كل صفحة.",
       "model": "النموذج",
       "modelLabel": "نموذج {{stage}}",
       "options": {
-        "bubbleThreshold": "عتبة الفقاعات",
-        "onomatopoeiaThreshold": "عتبة المؤثرات الصوتية",
-        "panelThreshold": "عتبة الألواح",
+        "dilation": "توسيع القناع",
+        "dilationDescription": "يوسّع القناع خارج الحروف.",
+        "dilationPixels": "بكسل",
+        "onomatopoeia": "المحاكاة الصوتية",
+        "onomatopoeiaDescription": "يكتشف المؤثرات الصوتية وينشئ لها كتل نص.",
+        "onomatopoeiaThreshold": "عتبة المحاكاة الصوتية",
         "prompt": "الطلب",
         "promptDescription": "ينطبق على النماذج التوليدية فقط.",
+        "style": "اكتشاف النمط",
+        "styleDescription": "يطابق نمط النص الأصلي.",
         "textThreshold": "عتبة النص"
       },
       "stages": {

@@ -8,6 +8,7 @@
   "activity": {
     "dismiss": "閉じる",
     "downloadFailed": "ダウンロードに失敗しました。",
+    "downloaded": "{{completed}} / {{total}}",
     "downloadingFiles": "{{count}}件のファイルをダウンロード中",
     "downloadingFiles_one": "{{count}}件のファイルをダウンロード中",
     "downloadingFiles_other": "{{count}}件のファイルをダウンロード中",
@@ -16,7 +17,9 @@
     "processing": "処理中",
     "processingFailed": "処理に失敗しました。",
     "stop": "停止",
-    "title": "アクティビティ"
+    "timeLeft": "残り約 {{time}}",
+    "title": "アクティビティ",
+    "waitingForConnection": "接続を待っています…"
   },
   "agent": {
     "cancel": "キャンセル",
@@ -57,6 +60,8 @@
     "back": "戻る",
     "cancel": "キャンセル",
     "clearSearch": "検索をクリア",
+    "copied": "コピーしました",
+    "copy": "コピー",
     "loading": "読み込み中…"
   },
   "errors": {
@@ -429,15 +434,21 @@
     },
     "loading": "設定を読み込み中…",
     "pipeline": {
+      "advanced": "詳細設定",
       "description": "各ページの処理に使用するモデルとオプションを選択します。",
       "model": "モデル",
       "modelLabel": "{{stage}}モデル",
       "options": {
-        "bubbleThreshold": "吹き出ししきい値",
+        "dilation": "マスクの膨張",
+        "dilationDescription": "マスクを文字の外へ広げます。",
+        "dilationPixels": "ピクセル",
+        "onomatopoeia": "擬音",
+        "onomatopoeiaDescription": "擬音を検出し、テキストブロックを作ります。",
         "onomatopoeiaThreshold": "擬音しきい値",
-        "panelThreshold": "コマしきい値",
         "prompt": "プロンプト",
         "promptDescription": "生成モデルにのみ適用されます。",
+        "style": "書体判定",
+        "styleDescription": "原文の書体に合わせます。",
         "textThreshold": "テキストしきい値"
       },
       "stages": {

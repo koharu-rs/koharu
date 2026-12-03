@@ -6,9 +6,9 @@
 //! condition images, Qwen-Image 2.1's own VAE, and the denoiser in:
 //! https://github.com/leejet/stable-diffusion.cpp/blob/532d2c15/src/model/integrations/qwen_image.cpp
 
-use std::{path::PathBuf, sync::Mutex};
+use std::path::PathBuf;
 
-use anyhow::{Context as _, Result, anyhow};
+use anyhow::{Context as _, Result};
 use image::{DynamicImage, RgbaImage};
 use koharu_diffusion::{Canceller, Context, ContextParams, ImageParams};
 
@@ -21,47 +21,42 @@ pub(super) struct ModelPaths {
 }
 
 #[derive(Debug)]
-pub(super) struct Model {
-    context: Mutex<Context>,
-    /// Stops a generation under way.
-    pub(super) canceller: Canceller,
-}
+pub(super) struct Model(Context);
 
 impl Model {
     /// The model on `device`.
     pub(super) fn new(device: &crate::Device, paths: &ModelPaths) -> Result<Self> {
-        let context = Context::new(&ContextParams {
-            diffusion_model: Some(&paths.transformer),
-            llm: Some(&paths.text_encoder),
-            llm_vision: Some(&paths.vision),
-            vae: Some(&paths.vae),
-            device: Some(&device.name),
-            mmap: true,
-            ..ContextParams::default()
-        })
-        .context("failed to load Qwen-Image 2.1 Turbo components")?;
-        Ok(Self {
-            canceller: context.canceller(),
-            context: Mutex::new(context),
-        })
+        let params = ContextParams::new(&paths.transformer)
+            .llm(&paths.text_encoder)
+            .llm_vision(&paths.vision)
+            .vae(&paths.vae)
+            .device(&device.name)
+            .mmap(true)
+            // On an RTX 5090, a megapixel output sampled 1.5 times as fast
+            // (3.5 s to 2.4 s), within a level of the stored weights' image
+            // at the same seed (PSNR 47 to 52 dB). The text encoder in INT8
+            // saved under 30 ms more, so it runs as stored.
+            .int8(true);
+        let context =
+            Context::load(&params).context("failed to load Qwen-Image 2.1 Turbo components")?;
+        Ok(Self(context))
+    }
+
+    /// Stops a generation under way.
+    pub(super) fn canceller(&self) -> Canceller {
+        self.0.canceller()
     }
 
     /// Qwen-Image 2.1 decodes four channels, so its images carry alpha.
-    pub(super) fn forward(&self, params: &ImageParams) -> Result<Vec<RgbaImage>> {
-        let mut context = self
-            .context
-            .lock()
-            .map_err(|_| anyhow!("Qwen-Image 2.1 Turbo context lock was poisoned"))?;
-        let images = context
-            .generate_image(&ImageParams {
-                // No step cache: on a megapixel edit EasyCache saved a tenth of
-                // the time, and in a sound effect it replaced, blurred letters.
-                cache: None,
-                // 512-pixel tiles keep the VAE within 1.2 GB on a megapixel, which
-                // an 8 GB GPU beside the other models can spare.
-                vae_tile: Some(512),
-                ..params.clone()
-            })
+    pub(super) fn forward(&self, params: ImageParams) -> Result<Vec<RgbaImage>> {
+        // No step cache: on a megapixel edit EasyCache saved a tenth of the
+        // time, and in a sound effect it replaced, blurred letters.
+        //
+        // 512-pixel tiles keep the VAE within 1.2 GB on a megapixel, which an
+        // 8 GB GPU beside the other models can spare.
+        let images = self
+            .0
+            .generate(&params.vae_tile(512))
             .context("Qwen-Image 2.1 Turbo inference failed")?;
         Ok(images.into_iter().map(DynamicImage::into_rgba8).collect())
     }

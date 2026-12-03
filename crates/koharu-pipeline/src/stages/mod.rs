@@ -241,7 +241,14 @@ pub(crate) async fn run(task: Task, inputs: Inputs) -> anyhow::Result<()> {
 /// translation, which loads none and doesn't wait for the GPU.
 pub(crate) fn key(stage: Stage, config: &PipelineConfig) -> Option<Key> {
     let name = match stage {
-        Stage::Detect => config.detector.model.to_string(),
+        Stage::Detect => {
+            let detector = &config.detector;
+            // With the font model, it's another load.
+            match detector.style {
+                true => format!("{} reading styles", detector.model),
+                false => detector.model.to_string(),
+            }
+        }
         Stage::Recognize => config.recognizer.model.to_string(),
         Stage::Inpaint => config.inpainter.model.to_string(),
         Stage::Translate => {

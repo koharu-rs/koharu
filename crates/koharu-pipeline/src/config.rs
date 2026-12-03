@@ -28,8 +28,9 @@ mod tests {
     #[test]
     fn an_invalid_section_fails_to_parse() {
         let parse = |section: serde_json::Value| serde_json::from_value::<PipelineConfig>(section);
-        assert!(parse(serde_json::json!({"detector": {"text": 0.3}})).is_ok());
-        assert!(parse(serde_json::json!({"detector": {"text": 1.5}})).is_err());
+        let detector = |text| serde_json::json!({"detector": {"thresholds": {"text": text}}});
+        assert!(parse(detector(0.3)).is_ok());
+        assert!(parse(detector(1.5)).is_err());
         assert!(parse(serde_json::json!({"translator": {"target": "xx"}})).is_err());
     }
 }

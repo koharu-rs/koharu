@@ -61,15 +61,32 @@ declare module '@tanstack/react-query' {
   }
 }
 
+/** An error's toast, whose message copies for a report. */
+export function showError(title: string, description: string): void {
+  const copy = () =>
+    void navigator.clipboard
+      .writeText(description)
+      .then(() =>
+        toast.update(id, { actionProps: { children: i18n.t('common.copied'), onClick: copy } }),
+      )
+  const id = toast.add({
+    type: 'error',
+    title,
+    description,
+    actionProps: { children: i18n.t('common.copy'), onClick: copy },
+  })
+}
+
 /** A failed command's toast: the desktop rejects with its error's message. */
 function report(error: unknown): void {
-  const description =
+  showError(
+    i18n.t('errors.actionFailed'),
     error instanceof Error
       ? error.message
       : typeof error === 'string'
         ? error
-        : i18n.t('errors.unknown')
-  toast.add({ type: 'error', title: i18n.t('errors.actionFailed'), description })
+        : i18n.t('errors.unknown'),
+  )
 }
 
 /** Every command runs as a query or a mutation, whose failure shows here. Commands go to the

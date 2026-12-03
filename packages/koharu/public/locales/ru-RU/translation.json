@@ -8,6 +8,7 @@
   "activity": {
     "dismiss": "Закрыть",
     "downloadFailed": "Не удалось скачать.",
+    "downloaded": "{{completed}} из {{total}}",
     "downloadingFiles": "Скачивание файлов: {{count}}",
     "downloadingFiles_one": "Скачивание файлов: {{count}}",
     "downloadingFiles_other": "Скачивание файлов: {{count}}",
@@ -16,7 +17,9 @@
     "processing": "Обработка",
     "processingFailed": "Ошибка обработки.",
     "stop": "Остановить",
-    "title": "Активность"
+    "timeLeft": "осталось около {{time}}",
+    "title": "Активность",
+    "waitingForConnection": "Ожидание соединения…"
   },
   "agent": {
     "cancel": "Отмена",
@@ -57,6 +60,8 @@
     "back": "Назад",
     "cancel": "Отмена",
     "clearSearch": "Очистить поиск",
+    "copied": "Скопировано",
+    "copy": "Копировать",
     "loading": "Загрузка…"
   },
   "errors": {
@@ -429,15 +434,21 @@
     },
     "loading": "Загрузка настроек…",
     "pipeline": {
+      "advanced": "Дополнительно",
       "description": "Выберите модели и параметры обработки каждой страницы.",
       "model": "Модель",
       "modelLabel": "Модель «{{stage}}»",
       "options": {
-        "bubbleThreshold": "Порог пузыря",
+        "dilation": "Расширение маски",
+        "dilationDescription": "Расширяет маску за глифы.",
+        "dilationPixels": "Пиксели",
+        "onomatopoeia": "Звукоподражания",
+        "onomatopoeiaDescription": "Находит звуковые эффекты и создаёт для них текстовые блоки.",
         "onomatopoeiaThreshold": "Порог звукоподражаний",
-        "panelThreshold": "Порог панели",
         "prompt": "Промпт",
         "promptDescription": "Применяется только к генеративным моделям.",
+        "style": "Определение стиля",
+        "styleDescription": "Повторяет стиль оригинала.",
         "textThreshold": "Порог текста"
       },
       "stages": {

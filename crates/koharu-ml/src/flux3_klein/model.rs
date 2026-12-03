@@ -6,9 +6,9 @@
 //! flow-map denoiser in:
 //! https://github.com/leejet/stable-diffusion.cpp/blob/58bb3c1b1cd4749e94e39f537e9adfce295dcaee/src/model/integrations/flux3.cpp
 
-use std::{path::PathBuf, sync::Mutex};
+use std::path::PathBuf;
 
-use anyhow::{Context as _, Result, anyhow};
+use anyhow::{Context as _, Result};
 use image::{DynamicImage, RgbImage};
 use koharu_diffusion::{Canceller, Context, ContextParams, ImageParams, VaeFormat};
 
@@ -20,48 +20,42 @@ pub(super) struct ModelPaths {
 }
 
 #[derive(Debug)]
-pub(super) struct Model {
-    context: Mutex<Context>,
-    /// Stops a generation under way.
-    pub(super) canceller: Canceller,
-}
+pub(super) struct Model(Context);
 
 impl Model {
     /// The model on `device`.
     pub(super) fn new(device: &crate::Device, paths: &ModelPaths) -> Result<Self> {
-        let context = Context::new(&ContextParams {
-            diffusion_model: Some(&paths.transformer),
-            llm: Some(&paths.text_encoder),
-            vae: Some(&paths.vae),
-            vae_format: Some(VaeFormat::Flux2),
-            device: Some(&device.name),
-            mmap: true,
-            ..ContextParams::default()
-        })
-        .context("failed to load FLUX.3 Image Klein components")?;
-        Ok(Self {
-            canceller: context.canceller(),
-            context: Mutex::new(context),
-        })
+        let params = ContextParams::new(&paths.transformer)
+            .llm(&paths.text_encoder)
+            .vae(&paths.vae)
+            .vae_format(VaeFormat::Flux2)
+            .device(&device.name)
+            .mmap(true)
+            // On an RTX 5090, a 906x768 window sampled 1.5 times as fast
+            // (5.2 s to 3.4 s) in no more memory, within a level of the
+            // stored weights' image at the same seed (PSNR 41 to 49 dB).
+            .int8(true);
+        let context =
+            Context::load(&params).context("failed to load FLUX.3 Image Klein components")?;
+        Ok(Self(context))
     }
 
-    pub(super) fn forward(&self, params: &ImageParams) -> Result<Vec<RgbImage>> {
-        let mut context = self
-            .context
-            .lock()
-            .map_err(|_| anyhow!("FLUX.3 Image Klein context lock was poisoned"))?;
-        let images = context
-            .generate_image(&ImageParams {
-                // No step cache, as Black Forest Labs and ComfyUI's templates
-                // run it: EasyCache removed lettering as cleanly, 1.7 times as
-                // fast, but smeared one of seven words a fill lettered.
-                cache: None,
-                // Whole, a megapixel takes 1.5 GB to encode and 2.1 GB to decode,
-                // more than an 8 GB GPU has free beside the other models; 512-pixel
-                // tiles take a quarter, for fills within a level of whole ones.
-                vae_tile: Some(512),
-                ..params.clone()
-            })
+    /// Stops a generation under way.
+    pub(super) fn canceller(&self) -> Canceller {
+        self.0.canceller()
+    }
+
+    pub(super) fn forward(&self, params: ImageParams) -> Result<Vec<RgbImage>> {
+        // No step cache, as Black Forest Labs and ComfyUI's templates run it:
+        // EasyCache removed lettering as cleanly, 1.7 times as fast, but
+        // smeared one of seven words a fill lettered.
+        //
+        // Whole, a megapixel takes 1.5 GB to encode and 2.1 GB to decode,
+        // more than an 8 GB GPU has free beside the other models; 512-pixel
+        // tiles take a quarter, for fills within a level of whole ones.
+        let images = self
+            .0
+            .generate(&params.vae_tile(512))
             .context("FLUX.3 Image Klein inference failed")?;
         Ok(images.into_iter().map(DynamicImage::into_rgb8).collect())
     }

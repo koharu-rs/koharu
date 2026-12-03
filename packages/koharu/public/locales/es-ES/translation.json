@@ -8,6 +8,7 @@
   "activity": {
     "dismiss": "Descartar",
     "downloadFailed": "Error en la descarga.",
+    "downloaded": "{{completed}} de {{total}}",
     "downloadingFiles": "Descargando {{count}} archivos",
     "downloadingFiles_one": "Descargando {{count}} archivos",
     "downloadingFiles_other": "Descargando {{count}} archivos",
@@ -16,7 +17,9 @@
     "processing": "Procesando",
     "processingFailed": "Error de procesamiento.",
     "stop": "Detener",
-    "title": "Actividad"
+    "timeLeft": "quedan unos {{time}}",
+    "title": "Actividad",
+    "waitingForConnection": "Esperando la conexión…"
   },
   "agent": {
     "cancel": "Cancelar",
@@ -57,6 +60,8 @@
     "back": "Atrás",
     "cancel": "Cancelar",
     "clearSearch": "Borrar búsqueda",
+    "copied": "Copiado",
+    "copy": "Copiar",
     "loading": "Cargando…"
   },
   "errors": {
@@ -429,15 +434,21 @@
     },
     "loading": "Cargando preferencias…",
     "pipeline": {
+      "advanced": "Avanzado",
       "description": "Elige los modelos y opciones usados para procesar cada página.",
       "model": "Modelo",
       "modelLabel": "Modelo de {{stage}}",
       "options": {
-        "bubbleThreshold": "Umbral de bocadillo",
+        "dilation": "Dilatación de la máscara",
+        "dilationDescription": "Amplía cada máscara más allá de sus glifos.",
+        "dilationPixels": "Píxeles",
+        "onomatopoeia": "Onomatopeyas",
+        "onomatopoeiaDescription": "Detecta los efectos de sonido y crea bloques de texto para ellos.",
         "onomatopoeiaThreshold": "Umbral de onomatopeyas",
-        "panelThreshold": "Umbral de viñeta",
         "prompt": "Indicación",
         "promptDescription": "Solo se aplica a los modelos generativos.",
+        "style": "Detección de estilo",
+        "styleDescription": "Usa el estilo del original.",
         "textThreshold": "Umbral de texto"
       },
       "stages": {

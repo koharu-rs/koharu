@@ -9,7 +9,7 @@ use std::{ffi::CStr, path::PathBuf};
 use koharu_diffusion_sys as sys;
 
 pub use context::{Canceller, Context};
-pub use params::{Cache, ContextParams, ImageParams, SampleMethod, Scheduler, VaeFormat};
+pub use params::{ContextParams, ImageParams, SampleMethod, VaeFormat};
 
 /// A status stable-diffusion.cpp failed a call with, and the reason it gave.
 #[derive(Debug, Eq, PartialEq, thiserror::Error)]
@@ -38,10 +38,10 @@ pub enum StatusError {
     Unknown(sys::sd_status_t, String),
 }
 
-/// The status sd.cpp failed this thread's last call with, by the reason it
-/// keeps for that call until the next.
-impl From<sys::sd_status_t> for StatusError {
-    fn from(status: sys::sd_status_t) -> Self {
+impl StatusError {
+    /// The status sd.cpp failed this thread's last call with, by the reason
+    /// it keeps for that call until the next.
+    pub(crate) fn last(status: sys::sd_status_t) -> Self {
         let reason = unsafe { sys::sd_get_last_error() };
         let reason = match reason.is_null() {
             true => String::new(),

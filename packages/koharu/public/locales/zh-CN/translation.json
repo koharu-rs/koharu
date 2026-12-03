@@ -8,6 +8,7 @@
   "activity": {
     "dismiss": "关闭",
     "downloadFailed": "下载失败。",
+    "downloaded": "{{completed}} / {{total}}",
     "downloadingFiles": "正在下载 {{count}} 个文件",
     "downloadingFiles_one": "正在下载 {{count}} 个文件",
     "downloadingFiles_other": "正在下载 {{count}} 个文件",
@@ -16,7 +17,9 @@
     "processing": "正在处理",
     "processingFailed": "处理失败。",
     "stop": "停止",
-    "title": "活动"
+    "timeLeft": "剩余约 {{time}}",
+    "title": "活动",
+    "waitingForConnection": "正在等待连接…"
   },
   "agent": {
     "cancel": "取消",
@@ -57,6 +60,8 @@
     "back": "返回",
     "cancel": "取消",
     "clearSearch": "清除搜索",
+    "copied": "已复制",
+    "copy": "复制",
     "loading": "正在加载…"
   },
   "errors": {
@@ -429,15 +434,21 @@
     },
     "loading": "正在加载偏好设置…",
     "pipeline": {
+      "advanced": "高级",
       "description": "选择用于处理每个页面的模型和选项。",
       "model": "模型",
       "modelLabel": "{{stage}}模型",
       "options": {
-        "bubbleThreshold": "气泡阈值",
+        "dilation": "蒙版扩张",
+        "dilationDescription": "将蒙版扩展到字形之外。",
+        "dilationPixels": "像素",
+        "onomatopoeia": "拟声词",
+        "onomatopoeiaDescription": "检测拟声词，并为其创建文本块。",
         "onomatopoeiaThreshold": "拟声词阈值",
-        "panelThreshold": "分镜阈值",
         "prompt": "提示词",
         "promptDescription": "仅适用于生成式模型。",
+        "style": "书体识别",
+        "styleDescription": "沿用原文的书体。",
         "textThreshold": "文本阈值"
       },
       "stages": {
