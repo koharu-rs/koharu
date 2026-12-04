@@ -8,19 +8,29 @@ use std::sync::{
 };
 
 use anyhow::Context as _;
-use koharu_agent::{Agent, AgentConfig};
+use koharu_agent::{Agent, AgentConfig, Tools};
 use koharu_llm::{Context, Size};
+use rig_agent::tool::ToolSet;
 use serde::Serialize;
 use specta::Type;
 use tauri::{State, ipc::Channel};
 use tokio_util::task::AbortOnDropHandle;
 use tracing::Instrument as _;
 
-use super::Result;
+use super::{Result, export::Export, import::Import};
 use crate::app::App;
 
 /// The agent's runs, numbered in the order they started.
 static RUNS: AtomicU64 = AtomicU64::new(0);
+
+/// The tools the in-app agent and the MCP server call: the agent's own, and
+/// the app's import and export.
+pub(crate) fn toolset() -> ToolSet {
+    let mut toolset = Tools::toolset();
+    toolset.add_tool(Import);
+    toolset.add_tool(Export);
+    toolset
+}
 
 /// What an agent run tells the panel: the agent's events as they come, then
 /// how it ended. A cancelled run tells nothing more.
@@ -126,6 +136,7 @@ async fn conversation(app: &App, model: &str) -> anyhow::Result<Arc<tokio::sync:
     let connected = koharu_llm::connect(model, Size::AGENT).await?;
     let conversation = Arc::new(tokio::sync::Mutex::new(Agent::new(
         tools,
+        toolset(),
         connected,
         Context::default(),
     )));

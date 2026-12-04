@@ -1,18 +1,18 @@
 //! Koharu's tools on the open project, as rig's own tools: the scene's
 //! queries but its undo history, which an agent can't act on, an edit of the
-//! scene's ops, the pipeline's run, wait, and stop, a look at a page, and the
-//! editor's export. The in-app agent registers them with rig, and the MCP
-//! server serves the same set to outside agents. A call finds the open project
-//! in the tool context it runs with.
+//! scene's ops, the pipeline's run, wait, and stop, and a look at a page. The
+//! in-app agent registers them with rig, and the MCP server serves the same
+//! set to outside agents. A call finds the open project in the tool context
+//! it runs with. The app adds its own tools to the set, which find the
+//! project the same way.
 
-use std::{collections::BTreeSet, io::Cursor, path::PathBuf, sync::Arc, time::Duration};
+use std::{collections::BTreeSet, io::Cursor, sync::Arc, time::Duration};
 
 use base64::Engine as _;
 use image::{
     DynamicImage, ImageFormat, Rgba, RgbaImage,
     imageops::{self, FilterType},
 };
-use koharu_export::ExportFormat;
 use koharu_pipeline::{Event, Pipeline, Request, RunId, Stage, Target};
 use koharu_renderer::Renderer;
 use koharu_scene::{Bounds, Change, LayerId, Op, PageId, Query, Session, Transform};
@@ -35,7 +35,7 @@ use serde_json::{Value, json};
 /// up to 30 seconds before it answers.
 const WAIT: Duration = Duration::from_secs(30);
 
-/// The longer side of what `view_page` shows, as translation's sight is.
+/// The longer side of what `view` shows, as translation's sight is.
 const SIGHT: u32 = 1280;
 
 /// What the tools work on: one open project, with the pipeline that runs its
@@ -58,7 +58,7 @@ impl Tools {
         }
     }
 
-    /// Every tool, the same whichever project is open.
+    /// The agent's own tools, the same whichever project is open.
     pub fn toolset() -> ToolSet {
         let mut tools = ToolSet::default();
         tools.add_tool(GetProject);
@@ -68,9 +68,16 @@ impl Tools {
         tools.add_tool(Run);
         tools.add_tool(Wait);
         tools.add_tool(Stop);
-        tools.add_tool(ViewPage);
-        tools.add_tool(Export);
+        tools.add_tool(View);
         tools
+    }
+
+    pub fn session(&self) -> &Arc<Mutex<Session>> {
+        &self.session
+    }
+
+    pub fn renderer(&self) -> &Renderer {
+        &self.renderer
     }
 
     /// The context a call on this project runs with.
@@ -141,20 +148,6 @@ struct ViewArgs {
     /// source bounds with some room around them; the whole page when left
     /// out.
     region: Option<Bounds>,
-}
-
-#[derive(Deserialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-struct ExportArgs {
-    /// Where the pages go on this machine, as an absolute path: the folder
-    /// images or PSDs are written into, made if it isn't there, or the CBZ or
-    /// PDF file itself.
-    destination: PathBuf,
-    /// The pages to export, which go out in the project's order whatever
-    /// theirs; every page when left out.
-    pages: Option<Vec<PageId>>,
-    /// What the pages go out as.
-    format: ExportFormat,
 }
 
 // schemars leaves `properties` out of a struct without fields, and LM Studio
@@ -367,10 +360,10 @@ impl Tool for Wait {
     }
 }
 
-struct ViewPage;
+struct View;
 
-impl Tool for ViewPage {
-    const NAME: &'static str = "view_page";
+impl Tool for View {
+    const NAME: &'static str = "view";
     type Args = ViewArgs;
     type Output = ToolResultContent;
     type Error = ToolExecutionError;
@@ -426,63 +419,8 @@ impl Tool for ViewPage {
     }
 }
 
-struct Export;
-
-impl Tool for Export {
-    const NAME: &'static str = "export";
-    type Args = ExportArgs;
-    type Output = Vec<String>;
-    type Error = ToolExecutionError;
-
-    fn description(&self) -> String {
-        "Write the project's pages, or some of them, to files on this machine as the editor's \
-         export does: PNG, JPEG, WebP, or layered PSD files in a folder, each named by its page's \
-         number in the project, or one CBZ or PDF. Replaces the files already there. Answers the \
-         names of the files written."
-            .to_owned()
-    }
-
-    fn parameters(&self) -> Value {
-        schema::<ExportArgs>()
-    }
-
-    async fn call(
-        &self,
-        context: &mut ToolContext,
-        args: ExportArgs,
-    ) -> Result<Vec<String>, Self::Error> {
-        let tools = project(context)?;
-        let ExportArgs {
-            destination,
-            pages,
-            format,
-        } = args;
-        // On a blocking thread, an export already writing finishes even when
-        // the call is dropped.
-        tokio::task::spawn_blocking(move || {
-            if !destination.is_absolute() {
-                return Err(failed("the destination isn't an absolute path"));
-            }
-            let all = || tools.session.lock().project().pages().count();
-            if pages.as_ref().map_or_else(all, Vec::len) == 0 {
-                return Err(failed("there are no pages to export"));
-            }
-            koharu_export::export(
-                &tools.session,
-                &tools.renderer,
-                pages.as_deref(),
-                format,
-                &destination,
-            )
-            .map_err(|error| failed(format!("{error:#}")))
-        })
-        .await
-        .map_err(failed)?
-    }
-}
-
 /// The open project the call runs on.
-fn project(context: &ToolContext) -> Result<Arc<Tools>, ToolExecutionError> {
+pub fn project(context: &ToolContext) -> Result<Arc<Tools>, ToolExecutionError> {
     context
         .scope::<Tools>()
         .ok_or_else(|| ToolExecutionError::other("no project is open"))
@@ -550,7 +488,7 @@ fn sparse(value: &mut Value) {
 
 /// `error` as the model sees it, word for word: rig shows a model only the
 /// kind of an error it wasn't handed as a tool error.
-fn failed(error: impl ToString) -> ToolExecutionError {
+pub fn failed(error: impl ToString) -> ToolExecutionError {
     ToolExecutionError::other(error.to_string())
 }
 
@@ -569,7 +507,7 @@ pub(crate) fn refusal(schema: &Value, arguments: &Value) -> Option<String> {
 
 /// `T`'s schema with every subschema inlined: some providers refuse a tool
 /// schema that refers to definitions.
-fn schema<T: JsonSchema>() -> Value {
+pub fn schema<T: JsonSchema>() -> Value {
     let schema = SchemaSettings::draft2020_12()
         .with(|settings| settings.inline_subschemas = true)
         .into_generator()
@@ -658,7 +596,7 @@ mod tests {
             .iter()
             .map(|tool| tool.description.len() + tool.parameters.to_string().len())
             .sum();
-        assert!(taken < 36_000, "{taken} characters");
+        assert!(taken < 32_000, "{taken} characters");
     }
 
     /// What agents never send is skipped by schemars attributes on `Op`.
@@ -797,63 +735,9 @@ mod tests {
         );
     }
 
-    #[tokio::test]
-    async fn an_export_answers_the_files_it_wrote_in_a_folder_it_made() {
-        let (dir, tools) = open();
-        let page = add_page(&tools, 100, 100);
-        add_page(&tools, 100, 100);
-        let folder = dir.path().join("out");
-        let args = json!({"destination": folder, "pages": [page], "format": {"images": "png"}});
-        assert_eq!(refusal(&Export.parameters(), &args), None);
-        let written = Export
-            .call(
-                &mut tools.tool_context(),
-                serde_json::from_value(args).expect("an export"),
-            )
-            .await
-            .expect("the page is written");
-        assert_eq!(written, ["002.png"]);
-        assert!(folder.join("002.png").exists());
-    }
-
-    #[tokio::test]
-    async fn an_export_that_cannot_go_as_asked_writes_nothing() {
-        let (dir, tools) = open();
-        add_page(&tools, 100, 100);
-        let folder = dir.path().join("out");
-        let stranger = PageId(koharu_scene::Uuid::nil());
-        let png = json!({"images": "png"});
-        let refused = [
-            (
-                json!({"destination": "out", "format": png}),
-                "the destination isn't an absolute path",
-            ),
-            (
-                json!({"destination": folder, "pages": [], "format": png}),
-                "there are no pages to export",
-            ),
-            (
-                json!({"destination": folder, "pages": [stranger], "format": png}),
-                "page 00000000-0000-0000-0000-000000000000 was not found",
-            ),
-        ];
-        for (args, why) in refused {
-            let args = serde_json::from_value(args).expect("an export");
-            let error = Export.call(&mut tools.tool_context(), args).await;
-            assert_eq!(error.expect_err(why).message(), why);
-        }
-        assert!(!folder.exists());
-        // A selection inside the format would be left out, and every page
-        // exported.
-        for jpeg in [json!({"quality": 0}), json!({"quality": 90, "pages": []})] {
-            let args = json!({"destination": folder, "format": {"images": {"jpeg": jpeg}}});
-            assert!(refusal(&Export.parameters(), &args).is_some(), "{args}");
-        }
-    }
-
     async fn view(tools: &Tools, args: Value) -> Result<DynamicImage, ToolExecutionError> {
         let args = serde_json::from_value(args).expect("a view's arguments");
-        let view = ViewPage.call(&mut tools.tool_context(), args).await?;
+        let view = View.call(&mut tools.tool_context(), args).await?;
         let ToolResultContent::Image(image) = view else {
             panic!("{view:?}");
         };

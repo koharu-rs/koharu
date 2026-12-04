@@ -10,4 +10,4 @@ mod tools;
 
 pub use agent::{Agent, AgentConfig, Event};
 pub use mcp::McpServer;
-pub use tools::Tools;
+pub use tools::{Tools, failed, project, schema};

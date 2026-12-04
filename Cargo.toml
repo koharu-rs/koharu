@@ -22,7 +22,6 @@ koharu-bindgen = { path = "crates/koharu-bindgen" }
 koharu-config = { path = "crates/koharu-config" }
 koharu-diffusion = { path = "crates/koharu-diffusion" }
 koharu-diffusion-sys = { path = "crates/koharu-diffusion-sys" }
-koharu-export = { path = "crates/koharu-export" }
 koharu-leptonica = { path = "crates/koharu-leptonica" }
 koharu-llama = { path = "crates/koharu-llama", features = ["llguidance", "mtmd"] }
 koharu-llama-sys = { path = "crates/koharu-llama-sys" }

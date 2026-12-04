@@ -11,10 +11,9 @@ flowchart TB
   ipc -->|"命令与事件"| desktop["koharu-desktop"]
   entry["crates/koharu: 进程"] --> desktop
   desktop --> canvas["koharu-canvas"] --> renderer["koharu-renderer"]
-  desktop --> export["koharu-export"] --> psd["koharu-psd"] --> renderer
+  desktop --> psd["koharu-psd"] --> renderer
   desktop --> agent["koharu-agent"]
   desktop --> scene["koharu-scene"]
-  agent --> export
   agent --> pipeline["koharu-pipeline"]
   agent --> llm["koharu-llm"]
   pipeline --> llm
@@ -52,7 +51,7 @@ flowchart TB
 
 ## 绘制
 
-`koharu-renderer` 使用 vello 在 GPU 上绘制页面：排布文字、合成图层并生成像素。画布、PNG 与 PSD 导出和缩略图都通过它绘制，因此所有输出都与编辑器显示一致。`koharu-canvas` 负责相机、命中测试、选择和工具手势，并返回由桌面端应用的编辑。`koharu-psd` 把页面写成分层 Photoshop 文档。`koharu-export` 把页面写成文件，桌面端的导出和智能体的导出都通过它。
+`koharu-renderer` 使用 vello 在 GPU 上绘制页面：排布文字、合成图层并生成像素。画布、PNG 与 PSD 导出和缩略图都通过它绘制，因此所有输出都与编辑器显示一致。`koharu-canvas` 负责相机、命中测试、选择和工具手势，并返回由桌面端应用的编辑。`koharu-psd` 把页面写成分层 Photoshop 文档。
 
 ## 原生运行时边界
 
@@ -67,7 +66,7 @@ flowchart TB
 | 领域       | README                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 应用       | [`koharu`](https://github.com/koharu-rs/koharu/blob/main/crates/koharu/README.md)、[`koharu-desktop`](https://github.com/koharu-rs/koharu/blob/main/crates/koharu-desktop/README.md)、[`koharu-canvas`](https://github.com/koharu-rs/koharu/blob/main/crates/koharu-canvas/README.md)、[`koharu-config`](https://github.com/koharu-rs/koharu/blob/main/crates/koharu-config/README.md)、[`koharu-sentry`](https://github.com/koharu-rs/koharu/blob/main/crates/koharu-sentry/README.md)                   |
-| 项目与绘制 | [`koharu-scene`](https://github.com/koharu-rs/koharu/blob/main/crates/koharu-scene/README.md)、[`koharu-renderer`](https://github.com/koharu-rs/koharu/blob/main/crates/koharu-renderer/README.md)、[`koharu-psd`](https://github.com/koharu-rs/koharu/blob/main/crates/koharu-psd/README.md)、[`koharu-export`](https://github.com/koharu-rs/koharu/blob/main/crates/koharu-export/README.md)                                                                                                            |
+| 项目与绘制 | [`koharu-scene`](https://github.com/koharu-rs/koharu/blob/main/crates/koharu-scene/README.md)、[`koharu-renderer`](https://github.com/koharu-rs/koharu/blob/main/crates/koharu-renderer/README.md)、[`koharu-psd`](https://github.com/koharu-rs/koharu/blob/main/crates/koharu-psd/README.md)                                                                                                                                                                                                             |
 | 模型与任务 | [`koharu-pipeline`](https://github.com/koharu-rs/koharu/blob/main/crates/koharu-pipeline/README.md)、[`koharu-ml`](https://github.com/koharu-rs/koharu/blob/main/crates/koharu-ml/README.md)、[`koharu-llm`](https://github.com/koharu-rs/koharu/blob/main/crates/koharu-llm/README.md)、[`koharu-agent`](https://github.com/koharu-rs/koharu/blob/main/crates/koharu-agent/README.md)、[`koharu-leptonica`](https://github.com/koharu-rs/koharu/blob/main/crates/koharu-leptonica/README.md)             |
 | 原生运行时 | [`koharu-runtime`](https://github.com/koharu-rs/koharu/blob/main/crates/koharu-runtime/README.md)、[`koharu-torch`](https://github.com/koharu-rs/koharu/blob/main/crates/koharu-torch/README.md)、[`koharu-llama`](https://github.com/koharu-rs/koharu/blob/main/crates/koharu-llama/README.md)、[`koharu-diffusion`](https://github.com/koharu-rs/koharu/blob/main/crates/koharu-diffusion/README.md)、[`koharu-bindgen`](https://github.com/koharu-rs/koharu/blob/main/crates/koharu-bindgen/README.md) |
 

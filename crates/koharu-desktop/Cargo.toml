@@ -27,14 +27,15 @@ indoc = { workspace = true }
 koharu-agent = { workspace = true }
 koharu-canvas = { workspace = true }
 koharu-config = { workspace = true }
-koharu-export = { workspace = true }
 koharu-extensions = { workspace = true }
 koharu-llm = { workspace = true }
 koharu-pipeline = { workspace = true }
+koharu-psd = { workspace = true }
 koharu-renderer = { workspace = true }
 koharu-runtime = { workspace = true }
 koharu-scene = { workspace = true }
 koharu-sentry = { workspace = true }
+krilla = { workspace = true }
 kurbo = { workspace = true }
 moxcms = { workspace = true }
 parking_lot = { workspace = true }
@@ -42,7 +43,10 @@ rars = { workspace = true }
 rayon = { workspace = true }
 rfd = { workspace = true }
 reqwest = { workspace = true }
+rig-agent = { workspace = true }
+rig-core = { workspace = true }
 sanitize-filename = { workspace = true }
+schemars = { workspace = true }
 sentry = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }

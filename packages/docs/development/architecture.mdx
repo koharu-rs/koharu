@@ -11,10 +11,9 @@ flowchart TB
   ipc -->|"commands and events"| desktop["koharu-desktop"]
   entry["crates/koharu: process"] --> desktop
   desktop --> canvas["koharu-canvas"] --> renderer["koharu-renderer"]
-  desktop --> export["koharu-export"] --> psd["koharu-psd"] --> renderer
+  desktop --> psd["koharu-psd"] --> renderer
   desktop --> agent["koharu-agent"]
   desktop --> scene["koharu-scene"]
-  agent --> export
   agent --> pipeline["koharu-pipeline"]
   agent --> llm["koharu-llm"]
   pipeline --> llm
@@ -52,7 +51,7 @@ The interface renders off-screen in CEF, and the window composites it over the n
 
 ## Rendering
 
-`koharu-renderer` draws a page with vello on the GPU: it lays out text, composites layers, and produces pixels. The canvas, PNG and PSD export, and thumbnails all draw through it, so every output matches what the editor shows. `koharu-canvas` owns the camera, hit-testing, selection, and tool gestures, and answers edits that the desktop applies. `koharu-psd` writes a page as a layered Photoshop document. `koharu-export` writes pages as files, for the desktop's export and the agent's alike.
+`koharu-renderer` draws a page with vello on the GPU: it lays out text, composites layers, and produces pixels. The canvas, PNG and PSD export, and thumbnails all draw through it, so every output matches what the editor shows. `koharu-canvas` owns the camera, hit-testing, selection, and tool gestures, and answers edits that the desktop applies. `koharu-psd` writes a page as a layered Photoshop document.
 
 ## Native runtime boundary
 
@@ -67,7 +66,7 @@ Each crate's README is its design: the goal, the model of each part with the est
 | Area                | READMEs                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Application         | [`koharu`](https://github.com/koharu-rs/koharu/blob/main/crates/koharu/README.md), [`koharu-desktop`](https://github.com/koharu-rs/koharu/blob/main/crates/koharu-desktop/README.md), [`koharu-canvas`](https://github.com/koharu-rs/koharu/blob/main/crates/koharu-canvas/README.md), [`koharu-config`](https://github.com/koharu-rs/koharu/blob/main/crates/koharu-config/README.md), [`koharu-sentry`](https://github.com/koharu-rs/koharu/blob/main/crates/koharu-sentry/README.md)                   |
-| Project and drawing | [`koharu-scene`](https://github.com/koharu-rs/koharu/blob/main/crates/koharu-scene/README.md), [`koharu-renderer`](https://github.com/koharu-rs/koharu/blob/main/crates/koharu-renderer/README.md), [`koharu-psd`](https://github.com/koharu-rs/koharu/blob/main/crates/koharu-psd/README.md), [`koharu-export`](https://github.com/koharu-rs/koharu/blob/main/crates/koharu-export/README.md)                                                                                                            |
+| Project and drawing | [`koharu-scene`](https://github.com/koharu-rs/koharu/blob/main/crates/koharu-scene/README.md), [`koharu-renderer`](https://github.com/koharu-rs/koharu/blob/main/crates/koharu-renderer/README.md), [`koharu-psd`](https://github.com/koharu-rs/koharu/blob/main/crates/koharu-psd/README.md)                                                                                                                                                                                                             |
 | Models and runs     | [`koharu-pipeline`](https://github.com/koharu-rs/koharu/blob/main/crates/koharu-pipeline/README.md), [`koharu-ml`](https://github.com/koharu-rs/koharu/blob/main/crates/koharu-ml/README.md), [`koharu-llm`](https://github.com/koharu-rs/koharu/blob/main/crates/koharu-llm/README.md), [`koharu-agent`](https://github.com/koharu-rs/koharu/blob/main/crates/koharu-agent/README.md), [`koharu-leptonica`](https://github.com/koharu-rs/koharu/blob/main/crates/koharu-leptonica/README.md)             |
 | Native runtimes     | [`koharu-runtime`](https://github.com/koharu-rs/koharu/blob/main/crates/koharu-runtime/README.md), [`koharu-torch`](https://github.com/koharu-rs/koharu/blob/main/crates/koharu-torch/README.md), [`koharu-llama`](https://github.com/koharu-rs/koharu/blob/main/crates/koharu-llama/README.md), [`koharu-diffusion`](https://github.com/koharu-rs/koharu/blob/main/crates/koharu-diffusion/README.md), [`koharu-bindgen`](https://github.com/koharu-rs/koharu/blob/main/crates/koharu-bindgen/README.md) |
 
