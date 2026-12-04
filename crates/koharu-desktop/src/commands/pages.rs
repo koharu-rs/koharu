@@ -15,9 +15,13 @@ use crate::{
 /// How tall a thumbnail is, in pixels.
 const HEIGHT: u32 = 256;
 
-/// The page as it renders, `HEIGHT` pixels tall, or WebP's widest for a page
-/// too wide for that, as WebP: drawn twice as large and shrunk, as masks' edges
-/// are jagged drawn at that size.
+/// How wide a thumbnail can be, in pixels: libwebp's `WEBP_MAX_DIMENSION`,
+/// which the webp crate doesn't export.
+const WEBP_WIDEST: u32 = 16_383;
+
+/// The page as it renders, `HEIGHT` pixels tall, or `WEBP_WIDEST` wide for a
+/// page too wide for that, as WebP: drawn twice as large and shrunk, as masks'
+/// edges are jagged drawn at that size.
 #[tauri::command]
 #[specta::specta]
 pub async fn get_page_thumbnail(app: State<'_, Arc<App>>, page: PageId) -> Result<Bytes> {
@@ -27,12 +31,14 @@ pub async fn get_page_thumbnail(app: State<'_, Arc<App>>, page: PageId) -> Resul
         let frame = app.renderer.render(&session.lock(), page)?;
         let area = frame.area();
         ensure!(!area.is_zero_area(), "the page is empty");
-        // A page wider than libwebp's `WEBP_MAX_DIMENSION` at `HEIGHT` shrinks
-        // to fit it, as libwebp can't encode past it.
-        let scale = (f64::from(HEIGHT) / area.height()).min(16383.0 / area.width());
+        // A page wider than `WEBP_WIDEST` at `HEIGHT` shrinks to fit it, as
+        // libwebp can't encode past it. Any other page keeps `HEIGHT` exactly,
+        // which scaling its height by `HEIGHT / height` can round down from.
+        let width = area.width() * f64::from(HEIGHT) / area.height();
+        let shrink = (f64::from(WEBP_WIDEST) / width).min(1.0);
         let (width, height) = (
-            (area.width() * scale).max(1.0) as u32,
-            (area.height() * scale).max(1.0) as u32,
+            (width * shrink).max(1.0) as u32,
+            (f64::from(HEIGHT) * shrink).max(1.0) as u32,
         );
         let drawn = frame.rasterize_scaled(width * 2, height * 2)?;
         let image = image::imageops::thumbnail(&drawn, width, height);
