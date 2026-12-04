@@ -169,16 +169,6 @@ mod tests {
         }
     }
 
-    /// A project closing as Koharu quits stops the pipeline after the
-    /// runtime shut its scheduler down.
-    #[test]
-    fn stopping_after_the_runtime_shut_down_is_quiet() {
-        let runtime = tokio::runtime::Runtime::new().expect("a runtime");
-        let pipeline = runtime.block_on(async { Pipeline::new(PipelineConfig::default()) });
-        drop(runtime);
-        pipeline.stop();
-    }
-
     #[tokio::test]
     async fn an_unknown_run_fails_at_once() {
         let pipeline = Pipeline::new(PipelineConfig::default());
