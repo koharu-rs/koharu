@@ -423,6 +423,18 @@
     },
     "backToEditor": "返回编辑器",
     "canvas": {
+      "background": "背景",
+      "backgroundDescription": "页面周围的颜色。选择能让深色或浅色页面边缘清晰可见的颜色。",
+      "color": "颜色",
+      "colors": {
+        "black": "黑色",
+        "custom": "自定义",
+        "darkGray": "深灰色",
+        "default": "主题",
+        "lightGray": "浅灰色",
+        "mediumGray": "中灰色"
+      },
+      "customColor": "自定义颜色",
       "description": "查看和编辑每一页的地方。",
       "grid": "网格",
       "gridDescription": "在“视图”菜单中显示网格并对齐到网格。",

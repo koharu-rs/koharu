@@ -423,6 +423,18 @@
     },
     "backToEditor": "返回编辑器",
     "canvas": {
+      "background": "背景",
+      "backgroundDescription": "页面四周个颜色。拣一只让深色或者浅色页面边缘看得清爽个颜色。",
+      "color": "颜色",
+      "colors": {
+        "black": "黑色",
+        "custom": "自定义",
+        "darkGray": "深灰色",
+        "default": "主题",
+        "lightGray": "浅灰色",
+        "mediumGray": "中灰色"
+      },
+      "customColor": "自定义颜色",
       "description": "看搭编辑每一页个地方。",
       "grid": "网格",
       "gridDescription": "显示搭吸附侪辣“视图”菜单里开关。",

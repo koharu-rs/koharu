@@ -423,6 +423,18 @@
     },
     "backToEditor": "Về trình biên tập",
     "canvas": {
+      "background": "Nền",
+      "backgroundDescription": "Màu quanh trang. Chọn màu giúp nhìn rõ mép của trang tối hoặc sáng.",
+      "color": "Màu",
+      "colors": {
+        "black": "Đen",
+        "custom": "Tùy chỉnh",
+        "darkGray": "Xám đậm",
+        "default": "Chế độ màu",
+        "lightGray": "Xám nhạt",
+        "mediumGray": "Xám vừa"
+      },
+      "customColor": "Màu tùy chỉnh",
       "description": "Nơi bạn xem và chỉnh sửa từng trang.",
       "grid": "Lưới",
       "gridDescription": "Bật lưới và bắt dính trong menu Hiển thị.",

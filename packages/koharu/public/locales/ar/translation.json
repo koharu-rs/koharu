@@ -423,6 +423,18 @@
     },
     "backToEditor": "العودة إلى المحرّر",
     "canvas": {
+      "background": "الخلفية",
+      "backgroundDescription": "اللون حول الصفحة. اختر لونًا يُظهر حواف الصفحة الداكنة أو الفاتحة.",
+      "color": "اللون",
+      "colors": {
+        "black": "أسود",
+        "custom": "مخصص",
+        "darkGray": "رمادي داكن",
+        "default": "المظهر",
+        "lightGray": "رمادي فاتح",
+        "mediumGray": "رمادي متوسط"
+      },
+      "customColor": "لون مخصص",
       "description": "المكان الذي تعرض فيه كل صفحة وتحررها.",
       "grid": "الشبكة",
       "gridDescription": "اعرضها وفعّل المحاذاة إليها من قائمة عرض.",

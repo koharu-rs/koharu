@@ -423,6 +423,18 @@
     },
     "backToEditor": "Volver al editor",
     "canvas": {
+      "background": "Fondo",
+      "backgroundDescription": "El color alrededor de la página. Elige uno que destaque los bordes de una página oscura o clara.",
+      "color": "Color",
+      "colors": {
+        "black": "Negro",
+        "custom": "Personalizado",
+        "darkGray": "Gris oscuro",
+        "default": "Tema",
+        "lightGray": "Gris claro",
+        "mediumGray": "Gris medio"
+      },
+      "customColor": "Color personalizado",
       "description": "Donde ves y editas cada página.",
       "grid": "Cuadrícula",
       "gridDescription": "Muéstrala y ajusta a ella desde el menú Ver.",

@@ -26,6 +26,9 @@ export function maxBrushDiameter(size: Size): number {
   return Math.round(Math.max(size.width / 2048, 1.0) * 128)
 }
 
+/** The color around the page, as Photoshop's canvas color: the theme's, a gray, or a custom one. */
+export type CanvasColor = 'default' | 'black' | 'darkGray' | 'mediumGray' | 'lightGray' | 'custom'
+
 export interface CanvasBrush {
   diameter: number
   color: string
@@ -93,6 +96,9 @@ interface KoharuStore {
   rulers: boolean
   /** The grid over the page, and whether a drag snaps to it. */
   grid: Grid
+  canvasColor: CanvasColor
+  /** The custom color, kept while another is picked, as Photoshop keeps its last one. */
+  customCanvasColor: string
   /** Whether the History window shows over the canvas. */
   historyOpen: boolean
   /** Whether the start view shows the gallery, not the projects. */
@@ -110,6 +116,8 @@ interface KoharuStore {
   setOriginal: (original: boolean) => void
   setRulers: (rulers: boolean) => void
   setGrid: (grid: Partial<Grid>) => void
+  setCanvasColor: (color: CanvasColor) => void
+  setCustomCanvasColor: (color: string) => void
   setHistoryOpen: (open: boolean) => void
   setGalleryOpen: (open: boolean) => void
   setReading: (reading: boolean) => void
@@ -144,6 +152,8 @@ export const useKoharuStore = create<KoharuStore>()(
       original: false,
       rulers: false,
       grid: { shown: false, snap: true, every: 100, subdivisions: 4 },
+      canvasColor: 'default',
+      customCanvasColor: '#808080',
       historyOpen: false,
       galleryOpen: false,
       reading: false,
@@ -157,6 +167,8 @@ export const useKoharuStore = create<KoharuStore>()(
       setOriginal: (original) => set({ original }),
       setRulers: (rulers) => set({ rulers }),
       setGrid: (grid) => set((state) => ({ grid: { ...state.grid, ...grid } })),
+      setCanvasColor: (canvasColor) => set({ canvasColor }),
+      setCustomCanvasColor: (customCanvasColor) => set({ customCanvasColor }),
       setHistoryOpen: (historyOpen) => set({ historyOpen }),
       setGalleryOpen: (galleryOpen) => set({ galleryOpen }),
       setReading: (reading) => set({ reading }),
@@ -179,12 +191,14 @@ export const useKoharuStore = create<KoharuStore>()(
     {
       name: 'koharu.workspace',
       // The choices a user makes once and expects again next time, as Photoshop keeps its tool,
-      // brush, rulers, and grid; what's selected, running, or open starts afresh.
+      // brush, rulers, grid, and canvas color; what's selected, running, or open starts afresh.
       partialize: ({
         tool,
         brush,
         rulers,
         grid,
+        canvasColor,
+        customCanvasColor,
         processingScope,
         processingStages,
         galleryOpen,
@@ -193,6 +207,8 @@ export const useKoharuStore = create<KoharuStore>()(
         brush,
         rulers,
         grid,
+        canvasColor,
+        customCanvasColor,
         processingScope,
         processingStages,
         galleryOpen,

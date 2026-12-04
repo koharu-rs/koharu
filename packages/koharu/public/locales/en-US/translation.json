@@ -423,6 +423,18 @@
     },
     "backToEditor": "Back to editor",
     "canvas": {
+      "background": "Background",
+      "backgroundDescription": "The color around the page. Pick one that sets a dark or a light page's edges apart.",
+      "color": "Color",
+      "colors": {
+        "black": "Black",
+        "custom": "Custom",
+        "darkGray": "Dark gray",
+        "default": "Theme",
+        "lightGray": "Light gray",
+        "mediumGray": "Medium gray"
+      },
+      "customColor": "Custom color",
       "description": "Where you view and edit each page.",
       "grid": "Grid",
       "gridDescription": "Show it, and snap to it, from the View menu.",

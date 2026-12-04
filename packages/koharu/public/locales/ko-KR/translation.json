@@ -423,6 +423,18 @@
     },
     "backToEditor": "편집기로 돌아가기",
     "canvas": {
+      "background": "배경",
+      "backgroundDescription": "페이지 주변의 색입니다. 어두운 페이지나 밝은 페이지의 가장자리가 잘 보이는 색을 고르세요.",
+      "color": "색상",
+      "colors": {
+        "black": "검정",
+        "custom": "사용자 정의",
+        "darkGray": "진한 회색",
+        "default": "테마",
+        "lightGray": "밝은 회색",
+        "mediumGray": "중간 회색"
+      },
+      "customColor": "사용자 정의 색상",
       "description": "각 페이지를 보고 편집하는 곳입니다.",
       "grid": "격자",
       "gridDescription": "보기 메뉴에서 표시하고 물릴 수 있습니다.",

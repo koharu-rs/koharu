@@ -33,6 +33,15 @@ const command = { ...besideMenus, preventDefault: true, useKey: true } as const
 const key = { ...besideMenus, preventDefault: true } as const
 const tools = Object.keys(toolKeys) as CanvasTool[]
 
+/** Photoshop's canvas colors besides the theme's and a custom one; the medium gray is the 50% gray
+ * of its full screen mode with menus. */
+const grays = {
+  black: '#000000',
+  darkGray: '#404040',
+  mediumGray: '#808080',
+  lightGray: '#c0c0c0',
+} as const
+
 /** Each arrow key's step in page pixels, y growing downward. */
 const nudges: Record<string, [number, number] | undefined> = {
   arrowleft: [-1, 0],
@@ -118,10 +127,24 @@ export function CanvasWorkspace() {
     [brush],
   )
 
+  // Around the page, the theme's surface or the color Settings → Canvas picks, so a dark or a light
+  // page's edges show in either theme.
+  const canvasColor = useKoharuStore((state) => state.canvasColor)
+  const customCanvasColor = useKoharuStore((state) => state.customCanvasColor)
   useEffect(() => {
+    const workspace = () => {
+      switch (canvasColor) {
+        case 'default':
+          return themeColor('--surface-canvas')
+        case 'custom':
+          return toRgba(customCanvasColor)
+        default:
+          return toRgba(grays[canvasColor])
+      }
+    }
     const sendColors = () =>
       send(commands.setColors, {
-        workspace: themeColor('--surface-canvas'),
+        workspace: workspace(),
         selection: themeColor('--canvas-selection'),
         ruler: themeColor('--surface-toolbar'),
         ruler_ink: themeColor('--muted-foreground'),
@@ -130,7 +153,7 @@ export function CanvasWorkspace() {
     const theme = new MutationObserver(sendColors)
     theme.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] })
     return () => theme.disconnect()
-  }, [])
+  }, [canvasColor, customCanvasColor])
 
   // A selection the interface made reaches the canvas; one the canvas published doesn't go back.
   useEffect(

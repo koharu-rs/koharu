@@ -17,6 +17,7 @@ import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Choice } from '@/components/controls/Choice'
+import { ColorWell } from '@/components/controls/ColorWell'
 import { GalleryPreferences } from '@/components/preferences/GalleryPreferences'
 import { PipelinePreferences } from '@/components/preferences/PipelinePreferences'
 import {
@@ -37,7 +38,7 @@ import {
   useModels,
   usePreferences,
 } from '@/lib/queries'
-import { useKoharuStore } from '@/lib/store'
+import { useKoharuStore, type CanvasColor } from '@/lib/store'
 import { Button } from '@koharu/ui/components/button'
 import { ScrollArea } from '@koharu/ui/components/scroll-area'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@koharu/ui/components/tabs'
@@ -200,18 +201,59 @@ function AppearancePreferences() {
   )
 }
 
-/** The canvas's aids for placing text. Its grid's spacing is Photoshop's Guides, Grid & Slices
- * preferences: a gridline's distance and its subdivisions; the View menu shows and snaps to it. */
+/** Photoshop's canvas colors, in its menu's order. */
+const canvasColors: CanvasColor[] = [
+  'default',
+  'black',
+  'darkGray',
+  'mediumGray',
+  'lightGray',
+  'custom',
+]
+
+/** The canvas's settings: the color around the page, and its grid's spacing, Photoshop's Guides,
+ * Grid & Slices preferences: a gridline's distance and its subdivisions; the View menu shows and
+ * snaps to the grid. */
 function CanvasPreferences() {
   const { t } = useTranslation()
   const grid = useKoharuStore((state) => state.grid)
   const setGrid = useKoharuStore((state) => state.setGrid)
+  const canvasColor = useKoharuStore((state) => state.canvasColor)
+  const setCanvasColor = useKoharuStore((state) => state.setCanvasColor)
+  const customCanvasColor = useKoharuStore((state) => state.customCanvasColor)
+  const setCustomCanvasColor = useKoharuStore((state) => state.setCustomCanvasColor)
+  const colors = Object.fromEntries(
+    canvasColors.map((color) => [color, t(`settings.canvas.colors.${color}`)]),
+  ) as Record<CanvasColor, string>
 
   return (
     <PreferencePage
       title={t('settings.canvas.title')}
       description={t('settings.canvas.description')}
     >
+      {/* Photoshop's canvas color, which its menu on the area around the image picks. */}
+      <PreferenceSection
+        title={t('settings.canvas.background')}
+        description={t('settings.canvas.backgroundDescription')}
+      >
+        <PreferenceRow title={t('settings.canvas.color')}>
+          <div className='flex items-center gap-2'>
+            <Choice
+              value={canvasColor}
+              choices={colors}
+              label={t('settings.canvas.color')}
+              onChange={setCanvasColor}
+            />
+            {canvasColor === 'custom' && (
+              <ColorWell
+                label={t('settings.canvas.customColor')}
+                value={customCanvasColor}
+                onChange={setCustomCanvasColor}
+              />
+            )}
+          </div>
+        </PreferenceRow>
+      </PreferenceSection>
       <PreferenceSection
         title={t('settings.canvas.grid')}
         description={t('settings.canvas.gridDescription')}

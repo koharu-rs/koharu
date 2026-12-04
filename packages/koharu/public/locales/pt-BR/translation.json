@@ -423,6 +423,18 @@
     },
     "backToEditor": "Voltar ao editor",
     "canvas": {
+      "background": "Fundo",
+      "backgroundDescription": "A cor ao redor da página. Escolha uma que destaque as bordas de uma página escura ou clara.",
+      "color": "Cor",
+      "colors": {
+        "black": "Preto",
+        "custom": "Personalizada",
+        "darkGray": "Cinza-escuro",
+        "default": "Tema",
+        "lightGray": "Cinza-claro",
+        "mediumGray": "Cinza-médio"
+      },
+      "customColor": "Cor personalizada",
       "description": "Onde você vê e edita cada página.",
       "grid": "Grade",
       "gridDescription": "Mostre a grade e ajuste a ela pelo menu Exibir.",

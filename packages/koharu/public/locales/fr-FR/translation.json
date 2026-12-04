@@ -423,6 +423,18 @@
     },
     "backToEditor": "Retour à l’éditeur",
     "canvas": {
+      "background": "Arrière-plan",
+      "backgroundDescription": "La couleur autour de la page. Choisissez-en une qui fait ressortir les bords d’une page sombre ou claire.",
+      "color": "Couleur",
+      "colors": {
+        "black": "Noir",
+        "custom": "Personnalisée",
+        "darkGray": "Gris foncé",
+        "default": "Thème",
+        "lightGray": "Gris clair",
+        "mediumGray": "Gris moyen"
+      },
+      "customColor": "Couleur personnalisée",
       "description": "L’endroit où vous affichez et modifiez chaque page.",
       "grid": "Grille",
       "gridDescription": "Affichez-la et activez son magnétisme depuis le menu Affichage.",

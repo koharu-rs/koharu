@@ -423,6 +423,18 @@
     },
     "backToEditor": "返回編輯器",
     "canvas": {
+      "background": "背景",
+      "backgroundDescription": "頁面周圍的顏色。選擇能讓深色或淺色頁面邊緣清楚可見的顏色。",
+      "color": "顏色",
+      "colors": {
+        "black": "黑色",
+        "custom": "自訂",
+        "darkGray": "深灰色",
+        "default": "主題",
+        "lightGray": "淺灰色",
+        "mediumGray": "中灰色"
+      },
+      "customColor": "自訂顏色",
       "description": "檢視與編輯每一頁的地方。",
       "grid": "格點",
       "gridDescription": "從「檢視」選單顯示格點並靠齊。",

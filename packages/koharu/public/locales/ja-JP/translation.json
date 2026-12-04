@@ -423,6 +423,18 @@
     },
     "backToEditor": "エディターに戻る",
     "canvas": {
+      "background": "背景",
+      "backgroundDescription": "ページの周りの色です。暗いページや明るいページの端が見分けられる色を選びます。",
+      "color": "色",
+      "colors": {
+        "black": "ブラック",
+        "custom": "カスタム",
+        "darkGray": "ダークグレー",
+        "default": "テーマ",
+        "lightGray": "ライトグレー",
+        "mediumGray": "ミディアムグレー"
+      },
+      "customColor": "カスタムカラー",
       "description": "各ページを表示して編集する場所です。",
       "grid": "グリッド",
       "gridDescription": "表示とスナップは表示メニューで切り替えます。",
