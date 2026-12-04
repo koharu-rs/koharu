@@ -87,6 +87,9 @@ export function TitleBar() {
   const settingsOpen = useKoharuStore((state) => state.settingsOpen)
   const reading = useKoharuStore((state) => state.reading)
   const setReading = useKoharuStore((state) => state.setReading)
+  // Undo, Redo, Select All Layers and Delete act on the editor's page, and Paste shows the page
+  // it adds there, so, as their shortcuts, only while it shows.
+  const editing = !settingsOpen && !reading
   const { importPages, importing } = useImportPages()
   const paste = usePaste()
   const updateCheck = useMutation({ mutationFn: () => checkForUpdates(true) })
@@ -241,34 +244,34 @@ export function TitleBar() {
             <MenubarTrigger>{t('menu.edit')}</MenubarTrigger>
             <MenubarContent>
               <MenubarItem
-                disabled={!history || history.current === 0}
+                disabled={!editing || !history || history.current === 0}
                 onClick={() => send(commands.undo)}
               >
                 {t('menu.undo')}
                 <KeyShortcut shortcut='undo' />
               </MenubarItem>
               <MenubarItem
-                disabled={!history || history.current >= history.steps.length}
+                disabled={!editing || !history || history.current >= history.steps.length}
                 onClick={() => send(commands.redo)}
               >
                 {t('menu.redo')}
                 <KeyShortcut shortcut='redo' />
               </MenubarItem>
               <MenubarSeparator />
-              <MenubarItem disabled={!project || importing} onClick={() => paste.run()}>
+              <MenubarItem disabled={!editing || !project || importing} onClick={() => paste.run()}>
                 {t('menu.paste')}
                 <KeyShortcut shortcut='paste' />
               </MenubarItem>
               <MenubarSeparator />
               <MenubarItem
-                disabled={!page}
+                disabled={!editing || !page}
                 onClick={() => selectLayers(page?.layers.map((layer) => layer.id) ?? [])}
               >
                 {t('menu.selectAllLayers')}
                 <KeyShortcut shortcut='selectAll' />
               </MenubarItem>
               <MenubarItem
-                disabled={selectedLayers.length === 0}
+                disabled={!editing || selectedLayers.length === 0}
                 variant='destructive'
                 onClick={() => send(deleteSelection, selectedLayers, page?.layers ?? [])}
               >
