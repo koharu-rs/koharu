@@ -28,7 +28,7 @@ pub async fn get_page_thumbnail(app: State<'_, Arc<App>>, page: PageId) -> Resul
     let app = Arc::clone(&app);
     Ok(tokio::task::spawn_blocking(move || {
         let session = app.session()?;
-        let frame = app.renderer.render(&session.lock(), page)?;
+        let frame = app.renderer.passing().render(&session.lock(), page)?;
         let area = frame.area();
         ensure!(!area.is_zero_area(), "the page is empty");
         // A page wider than `WEBP_WIDEST` at `HEIGHT` shrinks to fit it, as
