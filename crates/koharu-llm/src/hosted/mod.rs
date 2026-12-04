@@ -128,8 +128,34 @@ fn context_window(vendor: &str) -> Result<Option<u32>> {
 }
 
 /// The vendor's API key, stored under its rig name.
-fn key(vendor: &str) -> Result<Option<String>> {
-    Ok(koharu_config::secrets::get(vendor)?.map(|key| key.expose_secret().to_owned()))
+async fn key(vendor: &str) -> Result<Option<String>> {
+    Ok(secrets::get(vendor)
+        .await?
+        .map(|key| key.expose_secret().to_owned()))
+}
+
+/// Koharu's secrets, each asked on a blocking thread: one takes a file lock
+/// and asks the OS credential store, which may wait for the user to unlock it,
+/// and on an async worker that would hold up every task the worker runs.
+mod secrets {
+    use anyhow::Result;
+    use secrecy::SecretString;
+    use tokio::task::spawn_blocking;
+
+    pub(super) async fn get(name: &str) -> Result<Option<SecretString>> {
+        let name = name.to_owned();
+        Ok(spawn_blocking(move || koharu_config::secrets::get(&name)).await??)
+    }
+
+    pub(super) async fn set(name: &str, value: SecretString) -> Result<()> {
+        let name = name.to_owned();
+        Ok(spawn_blocking(move || koharu_config::secrets::set(&name, &value)).await??)
+    }
+
+    pub(super) async fn delete(name: &str) -> Result<()> {
+        let name = name.to_owned();
+        Ok(spawn_blocking(move || koharu_config::secrets::delete(&name)).await??)
+    }
 }
 
 /// The id rig's catalog files `vendor`'s models under.
@@ -140,8 +166,8 @@ fn catalog_id(vendor: &str) -> Result<ProviderId> {
 pub(crate) async fn connect(vendor: &str, id: &str) -> Result<DynModel<Completion>> {
     let base_url = base_url(vendor)?;
     match vendor {
-        grok::PROVIDER_NAME => return grok::connect(id, base_url),
-        lm_studio::PROVIDER_NAME => return lm_studio::connect(id, base_url),
+        grok::PROVIDER_NAME => return grok::connect(id, base_url).await,
+        lm_studio::PROVIDER_NAME => return lm_studio::connect(id, base_url).await,
         openai_compatible::PROVIDER_NAME => {
             return openai_compatible::connect(id, base_url, context_window(vendor)?).await;
         }
@@ -150,11 +176,11 @@ pub(crate) async fn connect(vendor: &str, id: &str) -> Result<DynModel<Completio
     let filed = catalog_id(vendor)?;
     let (key, http) = match vendor {
         // The HTTP client puts the sign-in's credential on each request.
-        chatgpt::PROVIDER_NAME => (String::new(), chatgpt::http()?),
+        chatgpt::PROVIDER_NAME => (String::new(), chatgpt::http().await?),
         _ => {
             // Given a key, even an empty one, rig reads no environment
             // variable; an optional bearer then sends none.
-            let key = key(vendor)?;
+            let key = key(vendor).await?;
             ensure!(
                 key.is_some() || !filed.requires_credential(),
                 "{vendor} has no API key"
@@ -252,7 +278,7 @@ pub(crate) async fn models(vendor: &str) -> Result<Vec<ModelSpec>> {
         _ => {}
     }
     let filed = catalog_id(vendor)?;
-    let key = key(vendor)?;
+    let key = key(vendor).await?;
     if key.is_none() && filed.requires_credential() {
         return Ok(Vec::new());
     }

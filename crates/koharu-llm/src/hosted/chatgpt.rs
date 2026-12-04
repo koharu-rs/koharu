@@ -18,7 +18,7 @@ use rig_reqwest::ReqwestClient;
 use secrecy::{ExposeSecret, SecretString};
 use serde_json::Value;
 
-use super::{Http, SignIn, SignInPrompt};
+use super::{Http, SignIn, SignInPrompt, secrets};
 
 pub(super) use rig_core::providers::chatgpt::PROVIDER_NAME;
 
@@ -29,7 +29,9 @@ struct Secrets;
 impl TokenStore for Secrets {
     fn load<'a>(&'a self, key: &'a str) -> WasmBoxedFuture<'a, Result<Option<String>, BoxError>> {
         Box::pin(async move {
-            Ok(koharu_config::secrets::get(key)?.map(|record| record.expose_secret().to_owned()))
+            Ok(secrets::get(key)
+                .await?
+                .map(|record| record.expose_secret().to_owned()))
         })
     }
 
@@ -38,16 +40,11 @@ impl TokenStore for Secrets {
         key: &'a str,
         record: &'a str,
     ) -> WasmBoxedFuture<'a, Result<(), BoxError>> {
-        Box::pin(async move {
-            Ok(koharu_config::secrets::set(
-                key,
-                &SecretString::from(record),
-            )?)
-        })
+        Box::pin(async move { Ok(secrets::set(key, SecretString::from(record)).await?) })
     }
 
     fn delete<'a>(&'a self, key: &'a str) -> WasmBoxedFuture<'a, Result<(), BoxError>> {
-        Box::pin(async move { Ok(koharu_config::secrets::delete(key)?) })
+        Box::pin(async move { Ok(secrets::delete(key).await?) })
     }
 }
 
@@ -118,8 +115,8 @@ impl SignIn for Plan {
 }
 
 /// The HTTP client for the signed-in plan's models.
-pub(super) fn http() -> Result<Http> {
-    if koharu_config::secrets::get(PROVIDER_NAME)?.is_none() {
+pub(super) async fn http() -> Result<Http> {
+    if secrets::get(PROVIDER_NAME).await?.is_none() {
         bail!("ChatGPT isn't signed in");
     }
     Ok(Http::signed_in(Plan(authenticator(
@@ -131,7 +128,7 @@ pub(super) fn http() -> Result<Http> {
 /// each as rig's catalog describes it, and as Codex's list does when the
 /// catalog doesn't.
 pub(super) async fn models(client: &reqwest::Client) -> Result<Vec<ModelSpec>> {
-    if koharu_config::secrets::get(PROVIDER_NAME)?.is_none() {
+    if secrets::get(PROVIDER_NAME).await?.is_none() {
         return Ok(Vec::new());
     }
     let context = authenticator(DeviceCodeHandler::default())
