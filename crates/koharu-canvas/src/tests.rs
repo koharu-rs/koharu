@@ -1198,6 +1198,81 @@ fn a_click_types_point_text_and_a_drag_box_text_each_added_on_commit() {
     );
 }
 
+/// A press away from a text being typed commits it and goes on as a press,
+/// though the host shows the commit before the press is released.
+#[test]
+fn a_click_away_from_typed_text_commits_it_and_starts_typing_there() {
+    let Some(mut fixture) = unscaled(Vec::new()) else {
+        return;
+    };
+    fixture.canvas.set_tool(Tool::Text);
+    let effects = gesture(&mut fixture.canvas, (30.0, 40.0), (30.0, 40.0));
+    assert!(apply(&mut fixture, effects).is_empty());
+    type_text(&mut fixture.canvas, "a");
+    let effects = fixture
+        .canvas
+        .input(down((150.0, 120.0), Modifiers::default()))
+        .expect("input");
+    assert_eq!(apply(&mut fixture, effects), ["add_text"]);
+    let effects = fixture.canvas.input(up(1, (150.0, 120.0))).expect("input");
+    assert!(apply(&mut fixture, effects).is_empty());
+    type_text(&mut fixture.canvas, "b");
+    let effects = press_key(&mut fixture.canvas, NamedKey::Enter, Code::Enter, CONTROL);
+    assert_eq!(apply(&mut fixture, effects), ["add_text"]);
+    let [_, second] = layers(&fixture)[..] else {
+        panic!("two layers");
+    };
+    let value = layer(&fixture, second);
+    assert_eq!(value["content"], json!([{"insert": "b"}]));
+    assert_eq!(
+        value["transform"],
+        json!([[1.0, 0.0, 150.0], [0.0, 1.0, 120.0]])
+    );
+}
+
+/// A press on another text that committed typing goes on as the host
+/// calls `resume` after showing the commit: it answers the text's selection,
+/// and a key before the release types into that text.
+#[test]
+fn resume_after_the_commit_opens_the_text_pressed() {
+    let text = |content: &str, y: f64| {
+        json!({"op": "add_layer", "page": "$page", "index": 0, "layer": {
+            "kind": "text", "content": content,
+            "frame": {"box": {"bounds": {"x": 0, "y": 0, "width": 100, "height": 40}}},
+            "transform": [[1.0, 0.0, 20.0], [0.0, 1.0, y]],
+        }})
+    };
+    let Some(mut fixture) = unscaled_of((300, 200), vec![text("One", 20.0), text("Two", 120.0)])
+    else {
+        return;
+    };
+    let [second, first] = layers(&fixture)[..] else {
+        panic!("two layers");
+    };
+    fixture.canvas.set_tool(Tool::Text);
+    let effects = gesture(&mut fixture.canvas, (30.0, 35.0), (30.0, 35.0));
+    apply(&mut fixture, effects);
+    type_text(&mut fixture.canvas, "x");
+    let effects = fixture
+        .canvas
+        .input(down((30.0, 135.0), Modifiers::default()))
+        .expect("input");
+    assert_eq!(apply(&mut fixture, effects), ["set_text"]);
+    let effects = fixture.canvas.resume().expect("resume");
+    assert_eq!(selections(&effects), [vec![second]]);
+    type_text(&mut fixture.canvas, "y");
+    let effects = fixture.canvas.input(up(1, (30.0, 135.0))).expect("input");
+    apply(&mut fixture, effects);
+    let effects = press_key(&mut fixture.canvas, NamedKey::Enter, Code::Enter, CONTROL);
+    assert_eq!(apply(&mut fixture, effects), ["set_text"]);
+    let holds = |id, key| {
+        layer(&fixture, id)["content"][0]["insert"]
+            .as_str()
+            .is_some_and(|text| text.contains(key))
+    };
+    assert!(holds(first, 'x') && holds(second, 'y'));
+}
+
 /// The magic wand marks the clicked colour, only what joins the click while
 /// Contiguous is on, and reads the page without its lettering, so a text over
 /// the colour cuts no hole in the area.

@@ -107,6 +107,9 @@ pub struct Canvas {
     /// What the last draw showed: a draw that would show the same does
     /// nothing.
     drawn: Option<Look>,
+    /// A press that committed typing, which `resume` goes on with once the
+    /// host shows the commit.
+    pressed: Option<(u64, Option<PointerButton>, Sample)>,
 }
 
 /// What a draw shows: everything it reads, compared in one place.
@@ -178,6 +181,7 @@ impl Canvas {
             generation: 0,
             target: None,
             drawn: None,
+            pressed: None,
         }
     }
 
@@ -224,6 +228,7 @@ impl Canvas {
         if other {
             self.deselect();
             self.source = None;
+            self.pressed = None;
         }
         self.snapshot = Some(snapshot);
         self.generation += 1;
@@ -236,7 +241,7 @@ impl Canvas {
         let shown = |facing: Option<&Facing>| facing.map(|f| (f.snapshot.page().id, f.side));
         let other = shown(self.facing.as_ref()) != shown(facing.as_ref());
         if facing.is_some() {
-            self.gesture = None;
+            self.cancel();
         }
         self.facing = facing;
         self.generation += 1;
@@ -564,6 +569,7 @@ impl Canvas {
     /// Drops a gesture in progress; it writes nothing.
     pub fn cancel(&mut self) {
         self.gesture = None;
+        self.pressed = None;
     }
 
     /// The pointer's shape, in CSS's names: the running gesture's, a
@@ -599,6 +605,7 @@ impl Canvas {
         if self.facing.is_some() {
             return Ok(Vec::new());
         }
+        let resumed = self.resume()?;
         let effects = match event {
             PointerEvent::Down(PointerButtonEvent {
                 button,
@@ -668,7 +675,21 @@ impl Canvas {
                 }
             }
         };
-        Ok(self.apply(effects))
+        Ok([resumed, self.apply(effects)].concat())
+    }
+
+    /// Goes on with a press that committed typing, which the host calls once
+    /// it shows the commit, so the press's gesture starts from the text as
+    /// committed; the next pointer event goes on with it otherwise. Returns
+    /// what the press does.
+    pub fn resume(&mut self) -> anyhow::Result<Vec<Effect>> {
+        match self.pressed.take() {
+            Some((pointer, button, sample)) => {
+                let effects = self.down(pointer, button, sample)?;
+                Ok(self.apply(effects))
+            }
+            None => Ok(Vec::new()),
+        }
     }
 
     /// What tools read: `None` before a frame is shown.
@@ -718,6 +739,16 @@ impl Canvas {
                 return Ok(Vec::new());
             }
             effects = self.commit_typing();
+            // The show of the commit would drop a gesture started now as
+            // another writer's change, and the text as committed moves its
+            // handles: the press waits for `resume`.
+            if effects
+                .iter()
+                .any(|effect| matches!(effect, Effect::Edit(_)))
+            {
+                self.pressed = Some((pointer, button, sample));
+                return Ok(effects);
+            }
         }
         let Some(cx) = self.context() else {
             return Ok(effects);
