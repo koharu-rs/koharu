@@ -45,6 +45,8 @@
   "canvas": {
     "empty": "اختر صفحة للبدء.",
     "notice": {
+      "clone_needs_layer": "حدد كتلة نص أو تنظيفًا أو طبقة نقطية للنسخ عليها.",
+      "clone_needs_source": "انقر مع {{alt}} على موضع نظيف للنسخ منه.",
       "eraser_needs_raster": "حدد طبقة نقطية للمسح."
     }
   },
@@ -145,6 +147,7 @@
     "steps": {
       "add_layer": "طبقة جديدة",
       "add_text": "إضافة نص",
+      "clone_stamp": "ختم النسخ",
       "delete_layers": "حذف الطبقات",
       "delete_pages": "حذف الصفحات",
       "detect": "الكشف",
@@ -297,6 +300,7 @@
   },
   "menu": {
     "about": "عن البرنامج",
+    "actualSize": "100%",
     "checkForUpdates": "التحقق من وجود تحديثات",
     "closeProject": "إغلاق المشروع",
     "delete": "حذف المحدّد",
@@ -324,7 +328,9 @@
     "undo": "تراجع",
     "unloadModels": "إلغاء تحميل النماذج",
     "useDefaultStyles": "استخدام الأنماط الافتراضية",
-    "view": "عرض"
+    "view": "عرض",
+    "zoomIn": "تكبير",
+    "zoomOut": "تصغير"
   },
   "model": {
     "baseUrl": "عنوان URL الأساسي",
@@ -454,6 +460,21 @@
       "signedIn": "مسجّل الدخول باسم {{name}}",
       "title": "المعرض"
     },
+    "keyboard": {
+      "description": "مفتاح كل أمر وأداة، وهي مفاتيح Photoshop في البداية. انقر على مفتاح، ثم اضغط المفتاح الذي تريد استخدامه بدلًا منه.",
+      "layers": "الطبقات والقصة",
+      "move": "نقل",
+      "moveDescription": "{{key}} مستخدم الآن لـ {{holder}}، وسيبقى بلا مفتاح.",
+      "moveTitle": "نقل {{key}} إلى {{command}}؟",
+      "noMatch": "لا يوجد أمر مطابق.",
+      "none": "لا يوجد",
+      "press": "اضغط مفتاحًا…",
+      "resetAll": "إعادة تعيين الكل",
+      "search": "البحث في الأوامر",
+      "text": "نص",
+      "title": "لوحة المفاتيح",
+      "tools": "الأدوات"
+    },
     "loading": "جارٍ تحميل التفضيلات…",
     "pipeline": {
       "advanced": "متقدم",
@@ -529,6 +550,7 @@
       "appearance": "المظهر",
       "canvas": "لوحة الرسم",
       "gallery": "المعرض",
+      "keyboard": "لوحة المفاتيح",
       "pipeline": "خط المعالجة",
       "providers": "المزوّدون",
       "typesetting": "محرك العرض"
@@ -622,23 +644,32 @@
     "weight": "سماكة {{name}}"
   },
   "tools": {
+    "aligned": "محاذاة",
+    "antialias": "تنعيم الحواف",
     "block": "كتلة نص",
     "brushSize": "حجم الفرشاة",
     "brushSizeInput": "حجم الفرشاة",
     "brushSizePixels": "حجم الفرشاة: {{size}} بكسل",
     "brushSizeShort": "{{size}} بكسل",
+    "clone_stamp": "ختم النسخ",
     "color_picker": "منتقي الألوان",
+    "contiguous": "متجاورة",
     "decreaseBrushSize": "تقليل حجم الفرشاة",
+    "decreaseTolerance": "تقليل التفاوت",
     "direct_select": "التحديد المباشر",
     "draw": "فرشاة",
     "eraser": "ممحاة",
     "increaseBrushSize": "زيادة حجم الفرشاة",
+    "increaseTolerance": "زيادة التفاوت",
     "lasso": "اللاسو",
+    "magic_wand": "العصا السحرية",
     "marquee": "التحديد المستطيل",
     "pan": "تحريك",
     "remove": "إزالة",
     "select": "تحديد",
-    "text": "نص"
+    "text": "نص",
+    "tolerance": "التفاوت",
+    "toleranceValue": "التفاوت: {{tolerance}}"
   },
   "updater": {
     "available": {

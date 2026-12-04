@@ -45,6 +45,8 @@
   "canvas": {
     "empty": "Sélectionnez une page pour commencer.",
     "notice": {
+      "clone_needs_layer": "Sélectionnez un bloc de texte, un nettoyage ou un calque matriciel où dupliquer.",
+      "clone_needs_source": "Cliquez avec {{alt}} sur une zone propre à copier.",
       "eraser_needs_raster": "Sélectionnez un calque matriciel pour effacer."
     }
   },
@@ -145,6 +147,7 @@
     "steps": {
       "add_layer": "Nouveau calque",
       "add_text": "Ajouter du texte",
+      "clone_stamp": "Tampon de duplication",
       "delete_layers": "Supprimer des calques",
       "delete_pages": "Supprimer des pages",
       "detect": "Détection",
@@ -297,6 +300,7 @@
   },
   "menu": {
     "about": "À propos",
+    "actualSize": "100 %",
     "checkForUpdates": "Rechercher des mises à jour",
     "closeProject": "Fermer le projet",
     "delete": "Supprimer la sélection",
@@ -324,7 +328,9 @@
     "undo": "Annuler",
     "unloadModels": "Décharger les modèles",
     "useDefaultStyles": "Utiliser les styles par défaut",
-    "view": "Affichage"
+    "view": "Affichage",
+    "zoomIn": "Zoom avant",
+    "zoomOut": "Zoom arrière"
   },
   "model": {
     "baseUrl": "URL de base",
@@ -454,6 +460,21 @@
       "signedIn": "Connecté en tant que {{name}}",
       "title": "Galerie"
     },
+    "keyboard": {
+      "description": "La touche de chaque commande et de chaque outil, celles de Photoshop au départ. Cliquez sur une touche, puis appuyez sur celle à utiliser à la place.",
+      "layers": "Calques et Histoire",
+      "move": "Déplacer",
+      "moveDescription": "{{key}} est pour l’instant la touche de {{holder}}, qui n’en aura plus.",
+      "moveTitle": "Déplacer {{key}} vers {{command}} ?",
+      "noMatch": "Aucune commande ne correspond.",
+      "none": "Aucune",
+      "press": "Appuyez sur une touche…",
+      "resetAll": "Tout réinitialiser",
+      "search": "Rechercher une commande",
+      "text": "Texte",
+      "title": "Clavier",
+      "tools": "Outils"
+    },
     "loading": "Chargement des préférences…",
     "pipeline": {
       "advanced": "Avancé",
@@ -529,6 +550,7 @@
       "appearance": "Apparence",
       "canvas": "Zone de travail",
       "gallery": "Galerie",
+      "keyboard": "Clavier",
       "pipeline": "Pipeline",
       "providers": "Fournisseurs",
       "typesetting": "Moteur de rendu"
@@ -622,23 +644,32 @@
     "weight": "Graisse de {{name}}"
   },
   "tools": {
+    "aligned": "Aligné",
+    "antialias": "Lissage",
     "block": "Bloc de texte",
     "brushSize": "Taille du pinceau",
     "brushSizeInput": "Taille du pinceau",
     "brushSizePixels": "Taille du pinceau : {{size}} pixels",
     "brushSizeShort": "{{size}} px",
+    "clone_stamp": "Tampon de duplication",
     "color_picker": "Pipette",
+    "contiguous": "Pixels contigus",
     "decreaseBrushSize": "Réduire la taille du pinceau",
+    "decreaseTolerance": "Réduire la tolérance",
     "direct_select": "Sélection directe",
     "draw": "Pinceau",
     "eraser": "Gomme",
     "increaseBrushSize": "Augmenter la taille du pinceau",
+    "increaseTolerance": "Augmenter la tolérance",
     "lasso": "Lasso",
+    "magic_wand": "Baguette magique",
     "marquee": "Rectangle de sélection",
     "pan": "Déplacer",
     "remove": "Retirer",
     "select": "Sélection",
-    "text": "Texte"
+    "text": "Texte",
+    "tolerance": "Tolérance",
+    "toleranceValue": "Tolérance : {{tolerance}}"
   },
   "updater": {
     "available": {

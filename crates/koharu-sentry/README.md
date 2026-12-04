@@ -43,7 +43,8 @@ Each difference is Tauri 3's or Koharu's:
   source maps' IDs [sentry-rust#1267], or tags that aren't strings. Upstream
   forwards those raw, past the scope, without the user, context, or
   breadcrumbs. Here they're adapted to parse, and the debug images go back on
-  before sending.
+  before sending. One that still doesn't parse goes raw to the transport, past
+  the client, whose client report a raw envelope can't hold.
 - **The interface's commands run off the main thread**, which draws the window,
   so an error can wait for the window's image.
 

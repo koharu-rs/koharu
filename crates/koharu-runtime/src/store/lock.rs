@@ -1,20 +1,15 @@
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use anyhow::{Context, Result};
 use fs_err::{File, OpenOptions};
 
-/// The lock file beside `target`.
-pub(super) fn lock_file(target: &Path) -> Result<PathBuf> {
+/// Locks `target` against every other use of it, in this process or another,
+/// until the returned file closes: the hidden `.<name>.lock` beside it.
+pub(super) async fn lock(target: &Path) -> Result<File> {
     let name = target
         .file_name()
         .with_context(|| format!("{} has no file name", target.display()))?;
-    Ok(target.with_file_name(format!(".{}.lock", name.to_string_lossy())))
-}
-
-/// Locks `target` against every other use of it, in this process or another,
-/// until the returned file closes.
-pub(super) async fn lock(target: &Path) -> Result<File> {
-    let path = lock_file(target)?;
+    let path = target.with_file_name(format!(".{}.lock", name.to_string_lossy()));
     let parent = target
         .parent()
         .with_context(|| format!("{} has no parent folder", target.display()))?

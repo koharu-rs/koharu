@@ -16,7 +16,7 @@ use anyhow::{Context as _, Result};
 use koharu_pipeline::{Pipeline, PipelineConfig};
 use koharu_renderer::{Gpu, Renderer};
 use sentry::protocol::GpuContext;
-use tauri::Manager as _;
+use tauri::{Manager as _, RunEvent};
 use tauri_plugin_log::{Target, TargetKind, log::LevelFilter};
 use tauri_plugin_window_state::StateFlags;
 use tauri_runtime_cef::{Cef, CefRuntime};
@@ -160,12 +160,14 @@ pub fn run(context: tauri::Context<CefRuntime>, files: Vec<PathBuf>) -> Result<(
         })
         .build(context)?
         .run(|tauri, event| {
-            // macOS hands a double-clicked or Open With file to the running
-            // app, at launch too, rather than as an argument.
-            if let tauri::RunEvent::Opened { urls } = event {
-                tauri
+            match event {
+                // macOS hands a double-clicked or Open With file to the
+                // running app, at launch too, rather than as an argument.
+                RunEvent::Opened { urls } => tauri
                     .state::<Arc<App>>()
-                    .opened(urls.iter().filter_map(|url| url.to_file_path().ok()));
+                    .opened(urls.iter().filter_map(|url| url.to_file_path().ok())),
+                RunEvent::Exit => tauri.state::<Arc<App>>().let_go_of_clipboard(),
+                _ => {}
             }
         });
     Ok(())

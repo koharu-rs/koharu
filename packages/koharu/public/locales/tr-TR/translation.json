@@ -45,6 +45,8 @@
   "canvas": {
     "empty": "Başlamak için bir sayfa seçin.",
     "notice": {
+      "clone_needs_layer": "Klonlamak için bir metin bloğu, temizleme veya raster katman seçin.",
+      "clone_needs_source": "Kopyalanacak temiz bir yere {{alt}} ile tıklayın.",
       "eraser_needs_raster": "Silmek için bir raster katman seçin."
     }
   },
@@ -145,6 +147,7 @@
     "steps": {
       "add_layer": "Yeni katman",
       "add_text": "Metin ekle",
+      "clone_stamp": "Klon Damgası",
       "delete_layers": "Katmanları sil",
       "delete_pages": "Sayfaları sil",
       "detect": "Algılama",
@@ -297,6 +300,7 @@
   },
   "menu": {
     "about": "Hakkında",
+    "actualSize": "%100",
     "checkForUpdates": "Güncellemeleri denetle",
     "closeProject": "Projeyi Kapat",
     "delete": "Seçilenleri Sil",
@@ -324,7 +328,9 @@
     "undo": "Geri Al",
     "unloadModels": "Modelleri bellekten kaldır",
     "useDefaultStyles": "Varsayılan Stilleri Kullan",
-    "view": "Görünüm"
+    "view": "Görünüm",
+    "zoomIn": "Yakınlaştır",
+    "zoomOut": "Uzaklaştır"
   },
   "model": {
     "baseUrl": "Temel URL",
@@ -454,6 +460,21 @@
       "signedIn": "{{name}} olarak giriş yapıldı",
       "title": "Galeri"
     },
+    "keyboard": {
+      "description": "Her komutun ve aracın tuşu; başlangıçta Photoshop'unkiler. Bir tuşa tıklayın, sonra yerine kullanılacak tuşa basın.",
+      "layers": "Katmanlar ve Hikâye",
+      "move": "Taşı",
+      "moveDescription": "{{key}} şu anda \"{{holder}}\" için kullanılıyor; onun tuşu kalmayacak.",
+      "moveTitle": "{{key}} tuşu \"{{command}}\" için kullanılsın mı?",
+      "noMatch": "Eşleşen komut yok.",
+      "none": "Yok",
+      "press": "Bir tuşa basın…",
+      "resetAll": "Tümünü sıfırla",
+      "search": "Komut ara",
+      "text": "Metin",
+      "title": "Klavye",
+      "tools": "Araçlar"
+    },
     "loading": "Tercihler yükleniyor…",
     "pipeline": {
       "advanced": "Gelişmiş",
@@ -529,6 +550,7 @@
       "appearance": "Görünüm",
       "canvas": "Tuval",
       "gallery": "Galeri",
+      "keyboard": "Klavye",
       "pipeline": "İşlem hattı",
       "providers": "Sağlayıcılar",
       "typesetting": "Oluşturucu"
@@ -622,23 +644,32 @@
     "weight": "{{name}} kalınlığı"
   },
   "tools": {
+    "aligned": "Hizalanmış",
+    "antialias": "Kenar Yumuşatma",
     "block": "Metin bloğu",
     "brushSize": "Fırça boyutu",
     "brushSizeInput": "Fırça boyutu",
     "brushSizePixels": "Fırça boyutu: {{size}} piksel",
     "brushSizeShort": "{{size}} px",
+    "clone_stamp": "Klon Damgası",
     "color_picker": "Renk seçici",
+    "contiguous": "Bitişik",
     "decreaseBrushSize": "Fırça boyutunu azalt",
+    "decreaseTolerance": "Toleransı azalt",
     "direct_select": "Doğrudan Seçim",
     "draw": "Çizim",
     "eraser": "Silgi",
     "increaseBrushSize": "Fırça boyutunu artır",
+    "increaseTolerance": "Toleransı artır",
     "lasso": "Kement",
+    "magic_wand": "Sihirli Değnek",
     "marquee": "Dikdörtgen Seçim Çerçevesi",
     "pan": "Kaydır",
     "remove": "Kaldır",
     "select": "Seç",
-    "text": "Metin"
+    "text": "Metin",
+    "tolerance": "Tolerans",
+    "toleranceValue": "Tolerans: {{tolerance}}"
   },
   "updater": {
     "available": {

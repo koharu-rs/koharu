@@ -45,6 +45,8 @@
   "canvas": {
     "empty": "Выберите страницу, чтобы начать.",
     "notice": {
+      "clone_needs_layer": "Выберите текстовый блок, очистку или растровый слой для клонирования.",
+      "clone_needs_source": "Щёлкните с {{alt}} по чистому месту, чтобы копировать оттуда.",
       "eraser_needs_raster": "Выберите растровый слой, чтобы стирать."
     }
   },
@@ -145,6 +147,7 @@
     "steps": {
       "add_layer": "Новый слой",
       "add_text": "Добавление текста",
+      "clone_stamp": "Штамп",
       "delete_layers": "Удаление слоёв",
       "delete_pages": "Удаление страниц",
       "detect": "Обнаружение",
@@ -297,6 +300,7 @@
   },
   "menu": {
     "about": "О программе",
+    "actualSize": "100%",
     "checkForUpdates": "Проверить обновления",
     "closeProject": "Закрыть проект",
     "delete": "Удалить выбранное",
@@ -324,7 +328,9 @@
     "undo": "Отменить",
     "unloadModels": "Выгрузить модели",
     "useDefaultStyles": "Использовать стили по умолчанию",
-    "view": "Вид"
+    "view": "Вид",
+    "zoomIn": "Увеличить",
+    "zoomOut": "Уменьшить"
   },
   "model": {
     "baseUrl": "Базовый URL",
@@ -454,6 +460,21 @@
       "signedIn": "Вы вошли как {{name}}",
       "title": "Галерея"
     },
+    "keyboard": {
+      "description": "Клавиша каждой команды и инструмента, поначалу как в Photoshop. Нажмите на клавишу, а затем нажмите ту, которую хотите использовать вместо неё.",
+      "layers": "Слои и Сценарий",
+      "move": "Перенести",
+      "moveDescription": "Сейчас {{key}} назначена для «{{holder}}», и там не останется клавиши.",
+      "moveTitle": "Перенести {{key}} на «{{command}}»?",
+      "noMatch": "Нет подходящих команд.",
+      "none": "Нет",
+      "press": "Нажмите клавишу…",
+      "resetAll": "Сбросить все",
+      "search": "Поиск команд",
+      "text": "Текст",
+      "title": "Клавиатура",
+      "tools": "Инструменты"
+    },
     "loading": "Загрузка настроек…",
     "pipeline": {
       "advanced": "Дополнительно",
@@ -529,6 +550,7 @@
       "appearance": "Оформление",
       "canvas": "Холст",
       "gallery": "Галерея",
+      "keyboard": "Клавиатура",
       "pipeline": "Конвейер",
       "providers": "Провайдеры",
       "typesetting": "Рендерер"
@@ -622,23 +644,32 @@
     "weight": "Насыщенность: {{name}}"
   },
   "tools": {
+    "aligned": "Выравн.",
+    "antialias": "Сглаживание",
     "block": "Текстовый блок",
     "brushSize": "Размер кисти",
     "brushSizeInput": "Размер кисти",
     "brushSizePixels": "Размер кисти: {{size}} пикс.",
     "brushSizeShort": "{{size}} пкс",
+    "clone_stamp": "Штамп",
     "color_picker": "Пипетка",
+    "contiguous": "Смежные пикс.",
     "decreaseBrushSize": "Уменьшить размер кисти",
+    "decreaseTolerance": "Уменьшить допуск",
     "direct_select": "Стрелка",
     "draw": "Рисование",
     "eraser": "Ластик",
     "increaseBrushSize": "Увеличить размер кисти",
+    "increaseTolerance": "Увеличить допуск",
     "lasso": "Лассо",
+    "magic_wand": "Волшебная палочка",
     "marquee": "Прямоугольная область",
     "pan": "Перемещение",
     "remove": "Удаление",
     "select": "Выбор",
-    "text": "Текст"
+    "text": "Текст",
+    "tolerance": "Допуск",
+    "toleranceValue": "Допуск: {{tolerance}}"
   },
   "updater": {
     "available": {

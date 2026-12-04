@@ -150,7 +150,8 @@ fn a_page_made_from_a_file_takes_its_size() {
         made.background,
         Some(Background {
             file,
-            visible: true
+            visible: true,
+            region: None,
         })
     );
     assert_eq!(session.file(&file).expect("the file"), png(40, 30));
@@ -162,6 +163,7 @@ fn a_page_made_from_a_file_takes_its_size() {
             background: Some(Background {
                 file,
                 visible: false,
+                region: None,
             }),
         }]))
         .expect("hidden");
@@ -182,9 +184,49 @@ fn a_page_made_from_a_file_takes_its_size() {
 }
 
 #[test]
-fn a_background_must_be_an_image_of_the_pages_size() {
+fn a_page_made_from_a_region_takes_its_size() {
+    let (_dir, path) = path();
+    let mut session = Session::create(&path, koharu_scene::Meta::default()).expect("a project");
+    let strip = add_file(&mut session, png(40, 300));
+    let region = rect(0, 100, 40, 120);
+    let page: PageId = apply(
+        &mut session,
+        vec![json!({"op": "add_page", "index": 0, "background": strip, "region": region})],
+    )
+    .expect("a page")
+    .pages
+    .added[0];
+    let made = session.project().page(page).expect("the page").clone();
+    assert_eq!(
+        made.size,
+        Size {
+            width: 40,
+            height: 120
+        }
+    );
+    assert_eq!(
+        made.background,
+        Some(Background {
+            file: strip,
+            visible: true,
+            region: Some(region),
+        })
+    );
+    let before = session.project();
+    drop(session);
+    assert_eq!(
+        Session::open(&path, koharu_scene::Meta::default())
+            .expect("it opens")
+            .project(),
+        before
+    );
+}
+
+#[test]
+fn a_background_must_show_the_pages_size() {
     let (_dir, mut session, page) = session();
     let other = add_file(&mut session, png(41, 30));
+    let tall = add_file(&mut session, png(64, 300));
     let junk = add_file(&mut session, b"not an image".to_vec());
     let before = session.project();
     for ops in [
@@ -193,9 +235,24 @@ fn a_background_must_be_an_image_of_the_pages_size() {
         vec![
             json!({"op": "add_page", "index": 0, "size": {"width": 41, "height": 30}, "background": other}),
         ],
+        vec![
+            json!({"op": "add_page", "index": 0, "size": {"width": 64, "height": 64}, "region": rect(0, 0, 64, 64)}),
+        ],
         vec![json!({"op": "add_page", "index": 0, "background": Hash::of(b"never added")})],
         vec![
+            json!({"op": "add_page", "index": 0, "background": tall, "region": rect(0, 250, 64, 64)}),
+        ],
+        vec![
+            json!({"op": "add_page", "index": 0, "background": tall, "region": rect(-1, 0, 64, 64)}),
+        ],
+        vec![
+            json!({"op": "add_page", "index": 0, "background": tall, "region": rect(0, 0, 0, 64)}),
+        ],
+        vec![
             json!({"op": "set_background", "page": page, "background": {"file": other, "visible": true}}),
+        ],
+        vec![
+            json!({"op": "set_background", "page": page, "background": {"file": tall, "visible": true, "region": rect(0, 0, 64, 65)}}),
         ],
         vec![
             json!({"op": "add_layer", "page": page, "index": 0, "layer": {"kind": "image", "file": Hash::of(b"never added")}}),
@@ -205,6 +262,16 @@ fn a_background_must_be_an_image_of_the_pages_size() {
         assert!(matches!(error, Error::Invalid { .. }), "{ops:?}: {error}");
         assert_eq!(session.project(), before, "{ops:?}");
     }
+    session
+        .apply(edit(vec![Op::SetBackground {
+            page: page.into(),
+            background: Some(Background {
+                file: tall,
+                visible: true,
+                region: Some(rect(0, 236, 64, 64)),
+            }),
+        }]))
+        .expect("a region of the page's size is fine");
     session
         .apply(edit(vec![Op::SetBackground {
             page: page.into(),

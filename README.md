@@ -36,7 +36,7 @@ Koharu introduces a local-first workflow for manga translation, utilizing the po
 - [Selective pipeline](https://koharu.rs/guides/processing) for detection, OCR, translation, and inpainting at page or project scope
 - [Detection and segmentation](https://koharu.rs/guides/processing) for panels, speech bubbles, text, and sound effects
 - [OCR](https://koharu.rs/models/vision) for Japanese, Chinese, Korean, and English manga text
-- [Local GGUF inference and hosted providers](https://koharu.rs/models/providers) for LLM translation, including ChatGPT and Grok sign-in
+- [Local GGUF inference and hosted providers](https://koharu.rs/models/providers) for LLM translation, including ChatGPT, GitHub Copilot, and Grok sign-in
 - [Generative inpainting](https://koharu.rs/guides/cleanup) for source-text removal and artwork reconstruction
 - [Proofreading](https://koharu.rs/guides/review) for correcting OCR and translation output
 - [GPU-based canvas](https://koharu.rs/guides/canvas) for manual cleanup, text placement, and page composition
@@ -110,6 +110,7 @@ Translation can use a local language model or a remote API.
 - [Qwen 3.5](https://huggingface.co/collections/unsloth/qwen35): 0.8B, 2B, 4B, 9B, 27B, 35B-A3B
 - [Qwen 3.6](https://huggingface.co/collections/unsloth/qwen36): 27B, 35B-A3B
 - [Qwen 3.8](https://huggingface.co/collections/unsloth/qwen38): 27B
+- [Qwen 4](https://huggingface.co/collections/unsloth/qwen4): 35B-A3B
 
 #### Uncensored Local Models
 
@@ -117,9 +118,9 @@ Translation can use a local language model or a remote API.
 
 #### Cloud Providers (BYOK)
 
-Hosted LLM providers with an API key: [OpenAI](https://platform.openai.com/), [Anthropic](https://www.anthropic.com/api), [Google Gemini](https://ai.google.dev/), [xAI](https://docs.x.ai/developers), [DeepSeek](https://platform.deepseek.com/), [MiniMax](https://platform.minimax.io/), and [OpenRouter](https://openrouter.ai/).
+Hosted LLM providers with an API key: [OpenAI](https://platform.openai.com/), [Anthropic](https://www.anthropic.com/api), [Google Gemini](https://ai.google.dev/), [xAI](https://docs.x.ai/developers), [DeepSeek](https://platform.deepseek.com/), [MiniMax](https://platform.minimax.io/), [Moonshot AI](https://platform.kimi.ai/), [Z.ai](https://docs.z.ai/), [Mistral AI](https://docs.mistral.ai/), [Xiaomi MiMo](https://platform.xiaomimimo.com/), [Cohere](https://docs.cohere.com/), [OpenRouter](https://openrouter.ai/), [OpenCode Zen](https://opencode.ai/zen), [OpenCode Go](https://opencode.ai/go), [Groq](https://console.groq.com/docs), [Together AI](https://docs.together.ai/), [Hugging Face](https://huggingface.co/docs/inference-providers), [Venice](https://docs.venice.ai/), and [Doubleword](https://docs.doubleword.ai/).
 
-Subscriptions with sign-in: ChatGPT, and Grok with a SuperGrok or X Premium plan.
+Subscriptions with sign-in: ChatGPT, [GitHub Copilot](https://github.com/features/copilot), and Grok with a SuperGrok or X Premium plan.
 
 #### Self-Hosted Providers
 

@@ -113,11 +113,11 @@ impl Pipeline {
         self.send(Command::Close(project));
     }
 
+    /// Tells the scheduler `command`, unless the runtime shutting down as
+    /// Koharu quits ended it, which leaves nothing to tell; a panic closes
+    /// Koharu, so nothing else ends it first.
     fn send(&self, command: Command) {
-        self.0
-            .commands
-            .send(command)
-            .unwrap_or_else(|_| panic!("the scheduler runs while the pipeline does"));
+        let _ = self.0.commands.send(command);
     }
 }
 

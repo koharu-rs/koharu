@@ -7,20 +7,20 @@ The model picker lists Koharu's local models and every model of each provider yo
 
 ## Available connections
 
-| Connection      | Providers                                                            | Connect with                                  |
-| --------------- | -------------------------------------------------------------------- | --------------------------------------------- |
-| Local inference | Koharu's GGUF models, run in-process through llama.cpp               | Nothing                                       |
-| Hosted APIs     | OpenAI, Anthropic, Google Gemini, xAI, DeepSeek, MiniMax, OpenRouter | An API key                                    |
-| Subscriptions   | ChatGPT, and Grok with a SuperGrok or X Premium plan                 | Sign-in                                       |
-| Self-hosted     | Ollama, LM Studio, and one OpenAI-compatible server                  | A base URL, and a key if the server needs one |
+| Connection      | Providers                                                                                                                                                                                                | Connect with                                  |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| Local inference | Koharu's GGUF models, run in-process through llama.cpp                                                                                                                                                   | Nothing                                       |
+| Hosted APIs     | OpenAI, Anthropic, Google Gemini, xAI, DeepSeek, MiniMax, Moonshot AI, Z.ai, Mistral AI, Xiaomi MiMo, Cohere, OpenRouter, OpenCode Zen, OpenCode Go, Groq, Together AI, Hugging Face, Venice, Doubleword | An API key                                    |
+| Subscriptions   | ChatGPT, GitHub Copilot, and Grok with a SuperGrok or X Premium plan                                                                                                                                     | Sign-in                                       |
+| Self-hosted     | Ollama, LM Studio, and one OpenAI-compatible server                                                                                                                                                      | A base URL, and a key if the server needs one |
 
-Koharu's local models include Index-Translate (2B, 9B, and a 35B A3B preview) and Hy-MT3 (1.8B, 7B, and 30B A3B), which only translate, and general models from the Gemma 4, Qwen 3.5, Qwen 3.6, Qwen 3.8, and LFM3 families, some in uncensored variants. Index-Translate 9B is the default translation model. Each local model downloads from Hugging Face the first time it runs.
+Koharu's local models include Index-Translate (2B, 9B, and a 35B A3B preview) and Hy-MT3 (1.8B, 7B, and 30B A3B), which only translate, and general models from the Gemma 4, Qwen 3.5, Qwen 3.6, Qwen 3.8, Qwen 4, and LFM3 families, some in uncensored variants. Index-Translate 9B is the default translation model. Each local model downloads from Hugging Face the first time it runs.
 
 <Steps>
   <Step title='Save the connection'>
     Open **Settings → Providers**. Enter a provider's API key in its **Credential** field; it is
-    saved when the field loses focus. For ChatGPT or Grok, choose **Sign in** and finish signing in
-    on the page your browser opens, entering the code Koharu shows if asked.
+    saved when the field loses focus. For ChatGPT, GitHub Copilot, or Grok, choose **Sign in** and
+    finish signing in on the page your browser opens, entering the code Koharu shows if asked.
 
     For Ollama, LM Studio, or an OpenAI-compatible server, enter its **Base URL**. Ollama and LM
     Studio default to their usual local addresses when the field is empty; LM Studio's is

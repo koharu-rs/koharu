@@ -471,6 +471,49 @@ fn an_image_draws_through_its_transform() {
 }
 
 #[test]
+fn a_background_region_draws_only_that_part_of_its_file() {
+    if !gpu() {
+        return;
+    }
+    // A strip, red above and blue below, taller than the renderer draws.
+    let strip = image::RgbaImage::from_fn(16, 40_000, |_, y| match y < 20_000 {
+        true => image::Rgba([255, 0, 0, 255]),
+        false => image::Rgba([0, 0, 255, 255]),
+    });
+    let mut bytes = Vec::new();
+    strip
+        .write_to(&mut Cursor::new(&mut bytes), image::ImageFormat::Png)
+        .expect("a PNG");
+    let dir = tempfile::tempdir().expect("a temporary directory");
+    let mut session = Session::create(dir.path().join("test.khr"), koharu_scene::Meta::default())
+        .expect("a project");
+    let file = Hash::of(&bytes);
+    let region = json!({"x": 0, "y": 19_990, "width": 16, "height": 20});
+    let page = apply(
+        &mut session,
+        vec![
+            json!({"op": "add_file", "bytes": bytes}),
+            json!({"op": "add_page", "index": 0, "background": file, "region": region}),
+        ],
+    )
+    .pages
+    .added[0];
+    let pixels = renderer()
+        .render(&session, page)
+        .expect("a frame")
+        .rasterize()
+        .expect("pixels")
+        .image;
+    assert_eq!(pixels.dimensions(), (16, 20));
+    assert_eq!(
+        pixels.get_pixel(8, 9).0,
+        [255, 0, 0, 255],
+        "the strip's red"
+    );
+    assert_eq!(pixels.get_pixel(8, 10).0, [0, 0, 255, 255], "then its blue");
+}
+
+#[test]
 fn the_background_draws_under_every_layer() {
     if !gpu() {
         return;
