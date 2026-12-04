@@ -85,15 +85,23 @@ a later start.
 - **Progress.** Every transfer's state goes to whoever is listening, which the
   app shows as its list of downloads.
 
+## 5. Staying awake
+
+While a transfer or a run of models goes on, the computer doesn't sleep for
+being idle, as HandBrake keeps it awake while it encodes [HandBrake sleep]. The
+screen can still turn off.
+
 ## Sources
 
-Read in November 2026.
+Read in November and December 2026.
 
 - [HF cache], [TheRock], [Clip Studio Paint user data], [CUDA graphs],
   [ROCm capture]
+- [HandBrake sleep]
 
 [HF cache]: https://huggingface.co/docs/huggingface_hub/guides/manage-cache
 [Clip Studio Paint user data]: https://support.clip-studio.com/en-us/faq/articles/20210039
 [TheRock]: https://github.com/ROCm/TheRock
 [CUDA graphs]: https://docs.nvidia.com/cuda/cuda-programming-guide/04-special-topics/cuda-graphs.html
 [ROCm capture]: https://github.com/ROCm/rocm-systems/pull/14449
+[HandBrake sleep]: https://github.com/HandBrake/HandBrake/blob/9312990ada0c55f466d15a0732830a6eb5556c75/win/CS/HandBrakeWPF/Utilities/Win32.cs#L118-L132

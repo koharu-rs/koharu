@@ -91,6 +91,7 @@ indoc = "2.0.8"
 jieba-rs = "0.11.0"
 json-patch = { version = "5.0.0", default-features = false }
 jsonptr = "0.8.2"
+keepawake = "0.6.1"
 keyring = "4.2.0"
 koharu-extensions = { git = "https://github.com/koharu-rs/extensions", rev = "f5bb72d340c19c852d72a2598ab574cce8d6162f" }
 krilla = { version = "0.8.2", default-features = false, features = ["raster-images"] }

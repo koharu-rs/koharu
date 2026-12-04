@@ -9,6 +9,7 @@ use std::{
 use anyhow::Result;
 
 use super::{State, TRANSFERS, Transfer};
+use crate::{Awake, keep_awake};
 
 const PROGRESS_INTERVAL: Duration = Duration::from_millis(50);
 
@@ -21,6 +22,7 @@ pub(crate) struct Activity {
     completed: AtomicU64,
     total: AtomicU64,
     reported: Mutex<Instant>,
+    _awake: Awake,
 }
 
 impl Activity {
@@ -32,6 +34,7 @@ impl Activity {
             completed: AtomicU64::new(0),
             total: AtomicU64::new(0),
             reported: Mutex::new(Instant::now()),
+            _awake: keep_awake(),
         };
         activity.send(State::Running);
         activity

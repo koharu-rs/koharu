@@ -1,5 +1,6 @@
 //! Gets Koharu ready to run models on this machine's GPU.
 
+mod awake;
 mod device;
 mod hardware;
 mod huggingface;
@@ -17,6 +18,7 @@ use std::{
 use anyhow::Context;
 use tokio::sync::OnceCell;
 
+pub use awake::{Awake, keep_awake};
 pub use device::{Backend, Device, Memory};
 pub use huggingface::Repository;
 pub use transfer::{State, Transfer, transfers};
