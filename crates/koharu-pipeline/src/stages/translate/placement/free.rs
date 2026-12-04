@@ -1,5 +1,5 @@
 use koharu_scene::{Content, Frame, Layer, LayerId, Page, Text};
-use kurbo::{Affine, BezPath, Rect, Shape as _};
+use kurbo::{BezPath, Rect, Shape as _, Vec2};
 
 /// How many times its width a box widens to at most. Without a limit a text
 /// covered a face beside it, and hardly more of them on 28 pages reached their
@@ -28,7 +28,10 @@ pub(super) fn widest(
     let gap = line / 4.0;
     // Moved about where its centre lies on the page. Its tilt isn't undone: a
     // page turned back by it bounds far more than the page.
-    let moved = Affine::from(source.transform) * center - center;
+    let moved = source
+        .transform
+        .map(center)
+        .map_or(Vec2::ZERO, |at| at - center);
     let into = |rect: Rect| rect - moved;
 
     let sheet = Rect::new(

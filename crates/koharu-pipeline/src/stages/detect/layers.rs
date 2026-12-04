@@ -54,8 +54,14 @@ pub(super) fn crops(layout: &Layout, page: &RgbImage) -> Vec<(usize, RgbImage)> 
     crops
 }
 
-/// Each of the layout's letterings' masks; `None` for an empty one.
-pub(super) fn masks(layout: &Layout, typography: &[Option<Typography>]) -> Vec<Option<Grown>> {
+/// Each of the layout's letterings' masks, grown by `dilation` pixels, or
+/// `GROW`; `None` for an empty one.
+pub(super) fn masks(
+    layout: &Layout,
+    typography: &[Option<Typography>],
+    dilation: Option<u8>,
+) -> Vec<Option<Grown>> {
+    let grow = dilation.map_or(GROW, u32::from);
     layout
         .lettering
         .iter()
@@ -71,6 +77,7 @@ pub(super) fn masks(layout: &Layout, typography: &[Option<Typography>]) -> Vec<O
                         true => [0.0, found.size],
                         false => [found.size, 0.0],
                     }),
+                grow,
                 &layout
                     .lettering
                     .iter()
@@ -213,13 +220,13 @@ fn thousandths(value: f64) -> f64 {
     (value * 1000.0).round() / 1000.0
 }
 
-/// How far a block's mask reaches past its glyph mask: the clean-up shows
-/// only inside the mask, and slivers of letter outlines lie just outside the
-/// glyphs.
+/// How far a block's mask reaches past its glyph mask unless the settings
+/// give a dilation: the clean-up shows only inside the mask, and slivers of
+/// letter outlines lie just outside the glyphs.
 const GROW: u32 = 3;
 
 /// `mask` inside `bbox`, or within `reach` of it across and down but in none
-/// of `others`, grown by `GROW` on a `width` by `height` page, and the
+/// of `others`, grown by `grow` pixels on a `width` by `height` page, and the
 /// rectangle it covers; `None` when it's empty. RF-DETR's mask can spill onto
 /// a neighbouring lettering, whose translation this block's clean-up would
 /// then paint over: on Manga109 pages masks reached 70 pixels into a
@@ -232,6 +239,7 @@ fn grown(
     mask: &Mask,
     bbox: [f32; 4],
     reach: [f32; 2],
+    grow: u32,
     others: &[[f32; 4]],
     width: u32,
     height: u32,
@@ -247,18 +255,18 @@ fn grown(
         within(bbox, [0.0; 2], at)
             || (within(bbox, reach, at) && !others.iter().any(|other| within(*other, [0.0; 2], at)))
     };
-    let mut canvas = GrayImage::new(mask.width + 2 * GROW, mask.height + 2 * GROW);
+    let mut canvas = GrayImage::new(mask.width + 2 * grow, mask.height + 2 * grow);
     for (at, &value) in mask.pixels.iter().enumerate() {
         let (x, y) = (at as u32 % mask.width, at as u32 / mask.width);
         if inside(x, y) {
-            canvas.put_pixel(x + GROW, y + GROW, Luma([value]));
+            canvas.put_pixel(x + grow, y + grow, Luma([value]));
         }
     }
-    let canvas = dilate(&canvas, Norm::LInf, GROW as u8);
+    let canvas = dilate(&canvas, Norm::LInf, grow as u8);
     // The canvas's corner on the page, and the part of it on the page.
     let (left, top) = (
-        i64::from(mask.x) - i64::from(GROW),
-        i64::from(mask.y) - i64::from(GROW),
+        i64::from(mask.x) - i64::from(grow),
+        i64::from(mask.y) - i64::from(grow),
     );
     let (x0, y0) = (left.max(0), top.max(0));
     let x1 = (left + i64::from(canvas.width())).min(i64::from(width));
@@ -369,8 +377,16 @@ mod tests {
             height: 1,
             pixels: vec![255],
         };
-        let (rect, pixels) =
-            grown(&corner, [0.0, 0.0, 100.0, 100.0], [0.0; 2], &[], 100, 100).context("a mask")?;
+        let (rect, pixels) = grown(
+            &corner,
+            [0.0, 0.0, 100.0, 100.0],
+            [0.0; 2],
+            GROW,
+            &[],
+            100,
+            100,
+        )
+        .context("a mask")?;
         assert_eq!((rect.x, rect.y, rect.width, rect.height), (0, 0, 4, 5));
         assert!(pixels.iter().all(|&value| value == 255));
         let middle = Mask {
@@ -380,8 +396,16 @@ mod tests {
             height: 1,
             pixels: vec![255],
         };
-        let (rect, pixels) =
-            grown(&middle, [0.0, 0.0, 100.0, 100.0], [0.0; 2], &[], 100, 100).context("a mask")?;
+        let (rect, pixels) = grown(
+            &middle,
+            [0.0, 0.0, 100.0, 100.0],
+            [0.0; 2],
+            GROW,
+            &[],
+            100,
+            100,
+        )
+        .context("a mask")?;
         assert_eq!((rect.x, rect.y, rect.width, rect.height), (47, 47, 7, 7));
         assert_eq!(pixels.iter().filter(|&&value| value == 255).count(), 49);
         Ok(())
@@ -403,8 +427,16 @@ mod tests {
         // The pixels each grows to on the row, reaching `reach` with
         // `others` beside the box.
         let covered = |reach: [f32; 2], others: &[[f32; 4]]| -> anyhow::Result<Vec<i32>> {
-            let (rect, pixels) = grown(&spilled, [0.0, 0.0, 10.0, 10.0], reach, others, 100, 100)
-                .context("a mask")?;
+            let (rect, pixels) = grown(
+                &spilled,
+                [0.0, 0.0, 10.0, 10.0],
+                reach,
+                GROW,
+                others,
+                100,
+                100,
+            )
+            .context("a mask")?;
             Ok((0..rect.width as i32)
                 .filter(|&x| pixels[(GROW * rect.width) as usize + x as usize] == 255)
                 .map(|x| rect.x + x)

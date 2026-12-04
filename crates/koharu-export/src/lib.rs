@@ -1,5 +1,6 @@
 //! Export: every page, or some of them, as PNG, JPEG, WebP, or PSD files in a
-//! folder, as a CBZ of images, or as a PDF.
+//! folder, as a CBZ of images, or as a PDF. As images, the pages a long strip
+//! was cut into go out as that strip again.
 
 use std::{io::Write as _, path::Path};
 
@@ -15,7 +16,7 @@ use image::{
 };
 use koharu_psd::Labels;
 use koharu_renderer::Renderer;
-use koharu_scene::{PageId, Session};
+use koharu_scene::{Background, PageId, Project, Session};
 use krilla::{Document, geom::Size, image::Image, page::PageSettings};
 use parking_lot::Mutex;
 use schemars::JsonSchema;
@@ -23,7 +24,8 @@ use serde::Deserialize;
 use specta::Type;
 
 /// PDF points to pixels at 300 DPI, which keeps fine lettering and line art.
-/// Import renders a PDF at it, so a page read back keeps its pixels.
+/// Import renders a page that isn't a scan at it. A page written here is one
+/// image, which import reads at its own pixels, so it comes back the same.
 pub const PDF_SCALE: f32 = 300.0 / 72.0;
 
 /// What the pages go out as: a folder of images or of PSDs, a CBZ of
@@ -76,6 +78,21 @@ impl ImageFormat {
         }
     }
 
+    /// Fails for an image larger than the format holds: JPEG's sides are 16
+    /// bits, and libwebp's `WEBP_MAX_DIMENSION` is 16383.
+    fn check(self, width: u32, height: u32) -> anyhow::Result<()> {
+        let (name, largest) = match self {
+            Self::Png => return Ok(()),
+            Self::Jpeg { .. } => ("JPEG", 65_535),
+            Self::Webp { .. } => ("WebP", 16_383),
+        };
+        ensure!(
+            width.max(height) <= largest,
+            "a {name} image is at most {largest} pixels a side, and this one is {width}×{height}"
+        );
+        Ok(())
+    }
+
     fn encode(self, image: RgbaImage) -> anyhow::Result<Vec<u8>> {
         let mut bytes = Vec::new();
         match self {
@@ -106,11 +123,6 @@ impl ImageFormat {
             // libwebp leaves out the alpha of a page with no transparency.
             Self::Webp { quality } => {
                 let (width, height) = image.dimensions();
-                // libwebp's `WEBP_MAX_DIMENSION`.
-                ensure!(
-                    width.max(height) <= 16383,
-                    "a WebP image is at most 16383 pixels a side, and the page is {width}×{height}"
-                );
                 bytes = webp::Encoder::from_rgba(image.as_raw(), width, height)
                     .encode_simple(false, quality.into())
                     .map_err(|error| anyhow!("libwebp failed with {error:?}"))?
@@ -150,14 +162,11 @@ pub fn export(
     format: ExportFormat,
     destination: &Path,
 ) -> anyhow::Result<Vec<String>> {
-    let order: Vec<PageId> = {
-        let session = session.lock();
-        let project = session.project();
-        for page in pages.into_iter().flatten() {
-            project.page(*page)?;
-        }
-        project.pages().map(|page| page.id).collect()
-    };
+    let project = session.lock().project();
+    for page in pages.into_iter().flatten() {
+        project.page(*page)?;
+    }
+    let order: Vec<PageId> = project.pages().map(|page| page.id).collect();
     let _exporting = EXPORTING
         .try_lock()
         .context("another export is still writing")?;
@@ -169,9 +178,23 @@ pub fn export(
         .enumerate()
         .filter(|(_, page)| pages.is_none_or(|pages| pages.contains(page)))
         .map(|(index, &page)| (format!("{:0digits$}", index + 1), page));
+    let passing = renderer.passing();
     let draw = |page| -> anyhow::Result<RgbaImage> {
-        let frame = renderer.render(&session.lock(), page)?;
+        let frame = passing.render(&session.lock(), page)?;
         Ok(frame.rasterize()?.image)
+    };
+    let join = |run: &Run| -> anyhow::Result<RgbaImage> {
+        if let [page] = run.pages[..] {
+            return draw(page);
+        }
+        let mut strip = RgbaImage::new(run.width, run.height);
+        let mut top = 0;
+        for &page in &run.pages {
+            let image = draw(page)?;
+            imageops::replace(&mut strip, &image, 0, top);
+            top += i64::from(image.height());
+        }
+        Ok(strip)
     };
     if format.extension().is_none() {
         fs_err::create_dir_all(destination)?;
@@ -188,9 +211,9 @@ pub fn export(
     };
     match format {
         ExportFormat::Images(format) => {
-            for (number, page) in pages {
-                let image = draw(page).and_then(|image| format.encode(image));
-                file(format!("{number}.{}", format.extension()), image)?;
+            for run in runs(&project, pages, format)? {
+                let image = join(&run).and_then(|image| format.encode(image));
+                file(format!("{}.{}", run.number, format.extension()), image)?;
             }
         }
         ExportFormat::Psd(labels) => {
@@ -200,13 +223,14 @@ pub fn export(
             }
         }
         ExportFormat::Cbz(format) => {
+            let runs = runs(&project, pages, format)?;
             let mut archive = zip::ZipWriter::new(File::create(destination)?);
             // Already-compressed images gain nothing from deflate.
             let options = zip::write::SimpleFileOptions::default()
                 .compression_method(zip::CompressionMethod::Stored);
-            for (number, page) in pages {
-                archive.start_file(format!("{number}.{}", format.extension()), options)?;
-                archive.write_all(&format.encode(draw(page)?)?)?;
+            for run in runs {
+                archive.start_file(format!("{}.{}", run.number, format.extension()), options)?;
+                archive.write_all(&format.encode(join(&run)?)?)?;
             }
             archive.finish()?;
             written.extend(name(destination));
@@ -229,6 +253,63 @@ pub fn export(
         }
     }
     Ok(written)
+}
+
+/// Pages that go out as one image: a page, or a run of the pages a long strip
+/// was cut into, each showing the part of it right under the last's, joined
+/// as Clip Studio Paint's Export webtoon writes a long canvas whole. It takes
+/// its first page's number, so exporting it again replaces its own file.
+struct Run {
+    number: String,
+    pages: Vec<PageId>,
+    width: u32,
+    height: u32,
+}
+
+/// `pages`, numbered, as the images they go out as in `format`; fails before
+/// any is drawn when one is larger than it holds.
+fn runs(
+    project: &Project,
+    pages: impl IntoIterator<Item = (String, PageId)>,
+    format: ImageFormat,
+) -> anyhow::Result<Vec<Run>> {
+    let mut runs: Vec<Run> = Vec::new();
+    let mut last = None;
+    for (number, id) in pages {
+        let page = project.page(id)?;
+        match runs.last_mut() {
+            Some(run) if continues(last, page.background) => {
+                run.pages.push(id);
+                run.height += page.size.height;
+            }
+            _ => runs.push(Run {
+                number,
+                pages: vec![id],
+                width: page.size.width,
+                height: page.size.height,
+            }),
+        }
+        last = page.background;
+    }
+    for run in &runs {
+        format.check(run.width, run.height)?;
+    }
+    Ok(runs)
+}
+
+/// Whether a page with background `next` shows the part of a strip right
+/// under one with `previous`.
+fn continues(previous: Option<Background>, next: Option<Background>) -> bool {
+    let (Some(previous), Some(next)) = (previous, next) else {
+        return false;
+    };
+    let (Some(above), Some(below)) = (previous.region, next.region) else {
+        return false;
+    };
+    previous.file == next.file
+        && above.x == below.x
+        && above.width == below.width
+        && i64::from(above.y) + i64::from(above.height) == i64::from(below.y)
 }
 
 /// The name of the file at `path`.

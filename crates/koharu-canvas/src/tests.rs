@@ -18,7 +18,10 @@ use ui_events::{
     },
 };
 
-use crate::{Brush, Canvas, CharKey, Colors, Effect, Notice, RubyEdit, Tool};
+use crate::{
+    Brush, Canvas, CharKey, Colors, Effect, Grid, Notice, RubyEdit, Stamp, Tool, Wand,
+    control::Resize,
+};
 
 /// One renderer for every test, as the app has one, setting text in
 /// installed fonts so no test downloads one.
@@ -129,6 +132,7 @@ fn the_original_shows_the_scan_without_the_layers() {
     let background = Background {
         file: Hash::of(&scan),
         visible: true,
+        region: None,
     };
     let ops = vec![
         Op::AddFile { bytes: scan },
@@ -541,6 +545,247 @@ fn box_text_resizes_both_ways_from_a_corner() {
     );
 }
 
+/// While the grid shows, a move puts the nearest of the text's sides or its
+/// middle on a line within 8 pixels, and not while Ctrl is held, as
+/// Photoshop's Move tool snaps; Shift turns it in 15° steps, as it holds
+/// Photoshop's Free Transform.
+#[test]
+fn a_move_snaps_to_the_grid_but_with_ctrl_and_shift_turns_in_steps() {
+    let Some(mut fixture) = unscaled(vec![json!({"op": "add_layer", "page": "$page", "index": 0,
+    "layer": {
+        "kind": "text", "content": "Hello",
+        "frame": {"box": {"bounds": {"x": 0, "y": 0, "width": 90, "height": 40}}},
+        "transform": [[1.0, 0.0, 50.0], [0.0, 1.0, 50.0]],
+    }})]) else {
+        return;
+    };
+    let text = layers(&fixture)[0];
+    let canvas = &mut fixture.canvas;
+    canvas.set_grid(Grid {
+        shown: true,
+        snap: true,
+        every: 100.0,
+        subdivisions: 4,
+    });
+    let mut effects = canvas
+        .input(down((100.0, 70.0), Modifiers::default()))
+        .expect("input");
+    effects.extend(canvas.input(up(1, (100.0, 70.0))).expect("input"));
+    assert_eq!(selections(&effects), [vec![text]]);
+    // A press, then a drag and a release holding `modifiers`.
+    let held = |canvas: &mut Canvas, from, to: (f64, f64), modifiers| {
+        let mut effects = canvas
+            .input(down(from, Modifiers::default()))
+            .expect("input");
+        let events = [
+            PointerEvent::Move(PointerUpdate {
+                pointer: mouse(1),
+                current: state(to, modifiers),
+                coalesced: Vec::new(),
+                predicted: Vec::new(),
+            }),
+            PointerEvent::Up(PointerButtonEvent {
+                button: Some(PointerButton::Primary),
+                pointer: mouse(1),
+                state: state(to, modifiers),
+            }),
+        ];
+        for event in events {
+            effects.extend(canvas.input(event).expect("input"));
+        }
+        effects
+    };
+
+    // 32 pixels right puts the middle 2 pixels past the line at 125.
+    let effects = held(
+        &mut fixture.canvas,
+        (100.0, 70.0),
+        (132.0, 70.0),
+        Modifiers::default(),
+    );
+    assert_eq!(apply(&mut fixture, effects), ["move"]);
+    let moved = affine(&layer(&fixture, text)["transform"]);
+    assert!(close(
+        moved.translation().to_point(),
+        Point::new(80.0, 50.0)
+    ));
+
+    let effects = held(&mut fixture.canvas, (120.0, 70.0), (152.0, 70.0), CONTROL);
+    assert_eq!(apply(&mut fixture, effects), ["move"]);
+    let moved = affine(&layer(&fixture, text)["transform"]);
+    assert!(close(
+        moved.translation().to_point(),
+        Point::new(112.0, 50.0)
+    ));
+
+    // The rotate handle stands 16 pixels above the top's middle, at
+    // (157, 34); the drag turns it 20° about the middle, at (157, 70).
+    let turn = Affine::rotate_about(20f64.to_radians(), Point::new(157.0, 70.0));
+    let to = turn * Point::new(157.0, 34.0);
+    let effects = held(&mut fixture.canvas, (157.0, 34.0), (to.x, to.y), SHIFT);
+    assert_eq!(apply(&mut fixture, effects), ["rotate"]);
+    let turned = affine(&layer(&fixture, text)["transform"]);
+    let across = turned * Point::new(1.0, 0.0) - turned * Point::ZERO;
+    let step = 15f64.to_radians();
+    assert!(close(across.to_point(), Point::new(step.cos(), step.sin())));
+}
+
+/// Ctrl on a side skews the text along that side, anywhere along it, the
+/// opposite side staying, as Photoshop's Free Transform skews from a side.
+#[test]
+fn ctrl_on_a_side_skews_along_it() {
+    let Some(mut fixture) = unscaled(vec![json!({"op": "add_layer", "page": "$page", "index": 0,
+    "layer": {
+        "kind": "text", "content": "Hello",
+        "frame": {"box": {"bounds": {"x": 0, "y": 0, "width": 100, "height": 40}}},
+        "transform": [[1.0, 0.0, 50.0], [0.0, 1.0, 50.0]],
+    }})]) else {
+        return;
+    };
+    let text = layers(&fixture)[0];
+    let canvas = &mut fixture.canvas;
+    let mut effects = canvas
+        .input(down((100.0, 70.0), Modifiers::default()))
+        .expect("input");
+    effects.extend(canvas.input(up(1, (100.0, 70.0))).expect("input"));
+    assert_eq!(selections(&effects), [vec![text]]);
+
+    // Off the top's middle; only the drag along the top counts.
+    let mut effects = canvas.input(down((70.0, 51.0), CONTROL)).expect("input");
+    effects.extend(canvas.input(drag(1, (90.0, 45.0))).expect("input"));
+    effects.extend(canvas.input(up(1, (90.0, 45.0))).expect("input"));
+    assert_eq!(apply(&mut fixture, effects), ["skew"]);
+    let skewed = affine(&layer(&fixture, text)["transform"]);
+    for (local, page) in [
+        ((0.0, 0.0), (70.0, 50.0)),
+        ((100.0, 0.0), (170.0, 50.0)),
+        ((100.0, 40.0), (150.0, 90.0)),
+        ((0.0, 40.0), (50.0, 90.0)),
+    ] {
+        assert!(
+            close(skewed * Point::from(local), Point::from(page)),
+            "{local:?}"
+        );
+    }
+}
+
+/// Ctrl on a text's corner distorts it, the corner going where it's dragged
+/// alone, and Ctrl+Alt+Shift puts it in perspective, the corner across the
+/// side it's dragged along going the mirror way, as Photoshop's Free
+/// Transform does.
+#[test]
+fn ctrl_on_a_corner_distorts_and_with_alt_and_shift_puts_in_perspective() {
+    let Some(mut fixture) = unscaled(vec![json!({"op": "add_layer", "page": "$page", "index": 0,
+    "layer": {
+        "kind": "text", "content": "Hello",
+        "frame": {"box": {"bounds": {"x": 0, "y": 0, "width": 100, "height": 40}}},
+        "transform": [[1.0, 0.0, 50.0], [0.0, 1.0, 50.0]],
+    }})]) else {
+        return;
+    };
+    let text = layers(&fixture)[0];
+    let canvas = &mut fixture.canvas;
+    let mut effects = canvas
+        .input(down((100.0, 70.0), Modifiers::default()))
+        .expect("input");
+    effects.extend(canvas.input(up(1, (100.0, 70.0))).expect("input"));
+    assert_eq!(selections(&effects), [vec![text]]);
+
+    // A press on a corner with `modifiers`, a drag through `path`, and the
+    // release at its end: the edits' labels, and where the frame's corners
+    // land.
+    let corner = |fixture: &mut Fixture, from, path: &[(f64, f64)], modifiers| {
+        let canvas = &mut fixture.canvas;
+        let mut effects = canvas.input(down(from, modifiers)).expect("input");
+        for &to in path {
+            effects.extend(canvas.input(drag(1, to)).expect("input"));
+        }
+        let end = *path.last().expect("a drag");
+        effects.extend(canvas.input(up(1, end)).expect("input"));
+        let labels = apply(fixture, effects);
+        let map: koharu_scene::Projection =
+            serde_json::from_value(layer(fixture, text)["transform"].clone()).expect("a map");
+        let page = [(0.0, 0.0), (100.0, 0.0), (100.0, 40.0), (0.0, 40.0)]
+            .map(|local| map.map(Point::from(local)).expect("in front"));
+        (labels, page)
+    };
+    let landed = |page: [Point; 4], want: [(f64, f64); 4]| {
+        for (at, want) in page.into_iter().zip(want) {
+            assert!(
+                at.distance(Point::from(want)) < 1e-6,
+                "{at:?}, not {want:?}"
+            );
+        }
+    };
+    let (labels, page) = corner(&mut fixture, (150.0, 50.0), &[(160.0, 40.0)], CONTROL);
+    assert_eq!(labels, ["distort"]);
+    landed(
+        page,
+        [(50.0, 50.0), (160.0, 40.0), (150.0, 90.0), (50.0, 90.0)],
+    );
+
+    // Dragged along the bottom from its left end, the right end comes in.
+    let all = CONTROL | Modifiers::ALT | SHIFT;
+    let (labels, page) = corner(&mut fixture, (50.0, 90.0), &[(60.0, 91.0)], all);
+    assert_eq!(labels, ["perspective"]);
+    landed(
+        page,
+        [(50.0, 50.0), (160.0, 40.0), (140.0, 90.0), (60.0, 90.0)],
+    );
+
+    // Once the drag runs along the bottom past a handle's reach, the bottom
+    // stays the side it moves, though it turns to run along the left side;
+    // and it stops before the bottom's ends come within that reach.
+    let path = [(80.0, 92.0), (70.0, 140.0), (98.0, 92.0)];
+    let (labels, page) = corner(&mut fixture, (60.0, 90.0), &path, all);
+    assert_eq!(labels, ["perspective"]);
+    landed(
+        page,
+        [(50.0, 50.0), (160.0, 40.0), (130.0, 90.0), (70.0, 90.0)],
+    );
+}
+
+/// A frame foreshortened hard but wholly in front of its horizon, its right
+/// side a two-thousandth of its left, is outlined through all four corners.
+#[test]
+fn a_frame_in_steep_perspective_is_outlined_to_its_corners() {
+    let local = Rect::new(0.0, 0.0, 100.0, 40.0);
+    let quad = [(0.0, 0.0), (100.0, 19.99), (100.0, 20.01), (0.0, 40.0)].map(Point::from);
+    let map = koharu_scene::Projection::rect_onto(local, quad).expect("a map");
+    let id = LayerId(koharu_scene::Uuid::nil());
+    let control = crate::control::Control::new(id, local, map, Resize::Edges, true, false);
+    let outline = control.outline().bounding_box().inflate(1e-6, 1e-6);
+    for corner in quad {
+        assert!(outline.contains(corner), "{corner:?} outside {outline:?}");
+    }
+}
+
+/// A Ctrl click on a turned text's side or corner, with no drag, leaves no
+/// edit, though its map and that map's inverse don't multiply back to
+/// exactly nothing.
+#[test]
+fn a_ctrl_click_on_a_side_or_a_corner_writes_nothing() {
+    let turned = Affine::translate((200.0, 150.0)) * Affine::rotate(0.5);
+    let [a, b, c, d, e, f] = turned.as_coeffs();
+    let Some(mut fixture) = unscaled(vec![json!({"op": "add_layer", "page": "$page", "index": 0,
+    "layer": {
+        "kind": "text", "content": "Hello",
+        "frame": {"box": {"bounds": {"x": 0, "y": 0, "width": 100, "height": 40}}},
+        "transform": [[a, c, e], [b, d, f]],
+    }})]) else {
+        return;
+    };
+    let text = layers(&fixture)[0];
+    fixture.canvas.select(vec![text]);
+    for local in [(30.0, 0.0), (100.0, 0.0)] {
+        let at = turned * Point::from(local);
+        let canvas = &mut fixture.canvas;
+        let mut effects = canvas.input(down((at.x, at.y), CONTROL)).expect("input");
+        effects.extend(canvas.input(up(1, (at.x, at.y))).expect("input"));
+        assert!(apply(&mut fixture, effects).is_empty(), "{local:?}");
+    }
+}
+
 #[test]
 fn a_locked_layer_does_not_move() {
     let Some(mut fixture) = unscaled(vec![shape(
@@ -684,6 +929,67 @@ fn erasing_lowers_alpha_under_the_stroke_only() {
     assert_eq!(apply(&mut fixture, effects), ["erase"]);
     assert_eq!(pixel(&fixture, raster, (40, 40))[3], 0);
     assert_eq!(pixel(&fixture, raster, (40, 30))[3], 255);
+}
+
+/// A pen's stroke is as wide as it presses, its steps joined without a gap,
+/// and its eraser end erases whatever the tool.
+#[test]
+fn a_pen_strokes_as_wide_as_it_presses_and_erases_with_its_eraser_end() {
+    let Some(mut fixture) = unscaled_of((100, 100), Vec::new()) else {
+        return;
+    };
+    let pointer = PointerInfo {
+        pointer_type: PointerType::Pen,
+        ..mouse(1)
+    };
+    // The pen along the page's middle, at each x pressing as hard as given,
+    // and lifted at the last.
+    let stroke = |canvas: &mut Canvas, button: PointerButton, samples: &[(f64, f32)]| {
+        let at = |&(x, pressure): &(f64, f32)| PointerState {
+            position: (x, 50.0).into(),
+            pressure,
+            ..PointerState::default()
+        };
+        let pressed = |state| PointerButtonEvent {
+            button: Some(button),
+            pointer,
+            state,
+        };
+        let (first, (last, _)) = (samples[0], samples[samples.len() - 1]);
+        let moves = samples[1..].iter().map(|sample| {
+            PointerEvent::Move(PointerUpdate {
+                pointer,
+                current: at(sample),
+                coalesced: Vec::new(),
+                predicted: Vec::new(),
+            })
+        });
+        std::iter::once(PointerEvent::Down(pressed(at(&first))))
+            .chain(moves)
+            .chain([PointerEvent::Up(pressed(at(&(last, 0.0))))])
+            .flat_map(|event| canvas.input(event).expect("input"))
+            .collect::<Vec<_>>()
+    };
+    fixture.canvas.set_tool(Tool::Draw);
+    fixture.canvas.set_brush(brush(20.0, [1.0, 0.0, 0.0, 1.0]));
+    let samples = [(10.0, 0.25), (30.0, 0.5), (50.0, 1.0), (70.0, 1.0)];
+    let effects = stroke(&mut fixture.canvas, PointerButton::Primary, &samples);
+    assert_eq!(apply(&mut fixture, effects), ["paint"]);
+    let [raster] = layers(&fixture)[..] else {
+        panic!("one layer");
+    };
+    // A quarter of the brush where it pressed lightly, and all of it where
+    // one step meets the next at its hardest.
+    assert_eq!(pixel(&fixture, raster, (10, 50)), [255, 0, 0, 255]);
+    assert_eq!(pixel(&fixture, raster, (10, 55))[3], 0);
+    assert_eq!(pixel(&fixture, raster, (50, 58)), [255, 0, 0, 255]);
+
+    fixture.canvas.set_tool(Tool::Select);
+    let samples = [(60.0, 1.0), (80.0, 1.0)];
+    let effects = stroke(&mut fixture.canvas, PointerButton::PenEraser, &samples);
+    assert_eq!(apply(&mut fixture, effects), ["erase"]);
+    assert_eq!(pixel(&fixture, raster, (70, 50))[3], 0);
+    assert_eq!(pixel(&fixture, raster, (40, 50))[3], 255);
 }
 
 #[test]
@@ -890,6 +1196,172 @@ fn a_click_types_point_text_and_a_drag_box_text_each_added_on_commit() {
         value["transform"],
         json!([[1.0, 0.0, 10.0], [0.0, 1.0, 10.0]])
     );
+}
+
+/// The magic wand marks the clicked colour, only what joins the click while
+/// Contiguous is on, and reads the page without its lettering, so a text over
+/// the colour cuts no hole in the area.
+#[test]
+fn the_magic_wand_marks_a_colour_through_its_lettering() {
+    let Some(mut fixture) = unscaled_of(
+        (100, 100),
+        vec![
+            shape(0, (0.0, 0.0, 45.0, 100.0), json!({})),
+            shape(1, (55.0, 0.0, 45.0, 100.0), json!({})),
+            json!({"op": "add_layer", "page": "$page", "index": 2, "layer": {
+                "kind": "text", "content": "Hello",
+                "frame": {"box": {"bounds": {"x": 0, "y": 0, "width": 40, "height": 30}}},
+                "transform": [[1.0, 0.0, 2.0], [0.0, 1.0, 40.0]],
+            }}),
+        ],
+    ) else {
+        return;
+    };
+    let drawn = fixture
+        .renderer
+        .render(&fixture.session.lock(), fixture.page)
+        .and_then(|frame| frame.rasterize())
+        .expect("pixels");
+    let mut square = (0..45).flat_map(|x| (0..100).map(move |y| (x, y)));
+    assert!(
+        square.any(|(x, y)| drawn.image.get_pixel(x, y).0 != [255, 0, 0, 255]),
+        "the text shows over the square"
+    );
+
+    let canvas = &mut fixture.canvas;
+    canvas.set_tool(Tool::MagicWand);
+    let click = |canvas: &mut Canvas| {
+        let mut effects = canvas
+            .input(down((20.0, 20.0), Modifiers::default()))
+            .expect("input");
+        effects.extend(canvas.input(up(1, (20.0, 20.0))).expect("input"));
+        assert!(effects.is_empty(), "{effects:?}");
+    };
+    click(canvas);
+    assert_eq!(canvas.area_bounds(), Some(Rect::new(0.0, 0.0, 45.0, 100.0)));
+    let (_, rect, mask) = canvas.area().expect("the marked area");
+    assert_eq!((rect.width, rect.height), (45, 100));
+    assert!(mask.iter().all(|&covered| covered == 255));
+
+    canvas.set_wand(Wand {
+        contiguous: false,
+        ..Wand::default()
+    });
+    click(canvas);
+    assert_eq!(
+        canvas.area_bounds(),
+        Some(Rect::new(0.0, 0.0, 100.0, 100.0))
+    );
+    let (_, rect, mask) = canvas.area().expect("the marked area");
+    assert_eq!(mask[(50 * rect.width + 50) as usize], 0);
+}
+
+/// The clone stamp needs a source and a selected layer; it paints a selected
+/// block's clean-up with the page from its source, never the lettering, and
+/// Aligned keeps the first stroke's offset where off each stroke starts again
+/// from the source.
+#[test]
+fn the_clone_stamp_copies_the_page_from_its_source_onto_the_cleanup() {
+    let Some((mut fixture, block, cleanup)) = painted_cleanup() else {
+        return;
+    };
+    let page = fixture.page;
+    other_writer(
+        &mut fixture,
+        vec![
+            json!({"op": "add_layer", "page": page, "index": 0, "layer": {
+                "kind": "shape", "path": "M100 100 h10 v10 h-10 Z", "fill": [1.0, 0.0, 0.0, 1.0],
+            }}),
+        ],
+    );
+    let canvas = &mut fixture.canvas;
+    canvas.set_tool(Tool::CloneStamp);
+    canvas.set_brush(brush(4.0, [0.0, 0.0, 0.0, 1.0]));
+    let notices = |effects: &[Effect]| {
+        (effects.iter())
+            .filter_map(|effect| match effect {
+                Effect::Notice(notice) => Some(*notice),
+                _ => None,
+            })
+            .collect::<Vec<_>>()
+    };
+    let effects = gesture(canvas, (20.0, 20.0), (20.0, 20.0));
+    assert_eq!(notices(&effects), [Notice::CloneNeedsSource]);
+    let alt_click = |canvas: &mut Canvas, at| {
+        let effects = canvas.input(down(at, Modifiers::ALT)).expect("input");
+        assert!(effects.is_empty(), "{effects:?}");
+        canvas.input(up(1, at)).expect("input");
+    };
+    alt_click(canvas, (105.0, 105.0));
+    let effects = gesture(canvas, (20.0, 20.0), (20.0, 20.0));
+    assert_eq!(notices(&effects), [Notice::CloneNeedsLayer]);
+
+    // The block selected, its clean-up takes the copy: the red square, then,
+    // Aligned, what lies past it, which is nothing.
+    fixture.canvas.select(vec![block]);
+    for (at, copied) in [((20, 20), [255, 0, 0, 255]), ((40, 40), [0; 4])] {
+        let to = (f64::from(at.0), f64::from(at.1));
+        let effects = gesture(&mut fixture.canvas, to, to);
+        assert_eq!(apply(&mut fixture, effects), ["clone_stamp"]);
+        assert_eq!(pixel(&fixture, cleanup, at), copied);
+    }
+    // Not aligned, a stroke copies the source again.
+    fixture.canvas.set_stamp(Stamp { aligned: false });
+    let effects = gesture(&mut fixture.canvas, (40.0, 40.0), (40.0, 40.0));
+    apply(&mut fixture, effects);
+    assert_eq!(pixel(&fixture, cleanup, (40, 40)), [255, 0, 0, 255]);
+
+    // The translation at (300, 300) isn't copied: the clean-up stays as it
+    // was under a wide stroke from there.
+    let before: Vec<_> = (5..35).map(|x| pixel(&fixture, cleanup, (x, 20))).collect();
+    let canvas = &mut fixture.canvas;
+    canvas.set_brush(brush(30.0, [0.0, 0.0, 0.0, 1.0]));
+    alt_click(canvas, (330.0, 315.0));
+    let effects = gesture(canvas, (20.0, 20.0), (20.0, 20.0));
+    apply(&mut fixture, effects);
+    let after: Vec<_> = (5..35).map(|x| pixel(&fixture, cleanup, (x, 20))).collect();
+    assert_eq!(before, after);
+}
+
+/// A clone stamp stroke previews its copy under what draws over its target,
+/// as the copy lands there.
+#[test]
+fn the_clone_stamp_previews_its_copy_under_the_layers_over_its_target() {
+    let Some(mut fixture) = unscaled_of(
+        (100, 100),
+        vec![
+            json!({"op": "add_layer", "page": "$page", "index": 0, "layer": {"kind": "raster"}}),
+            shape(
+                1,
+                (50.0, 50.0, 45.0, 45.0),
+                json!({"fill": [0.0, 0.0, 1.0, 1.0]}),
+            ),
+            shape(2, (10.0, 10.0, 15.0, 15.0), json!({})),
+        ],
+    ) else {
+        return;
+    };
+    let raster = layers(&fixture)[0];
+    let canvas = &mut fixture.canvas;
+    canvas.select(vec![raster]);
+    canvas.set_tool(Tool::CloneStamp);
+    canvas.set_brush(brush(10.0, [0.0, 0.0, 0.0, 1.0]));
+    canvas
+        .input(down((70.0, 70.0), Modifiers::ALT))
+        .expect("input");
+    canvas.input(up(1, (70.0, 70.0))).expect("input");
+    canvas
+        .input(down((20.0, 20.0), Modifiers::default()))
+        .expect("input");
+    for to in [(12.0, 20.0), (40.0, 20.0)] {
+        canvas.input(drag(1, to)).expect("input");
+    }
+    assert!(canvas.draw().expect("a draw").is_some());
+    let snapshot = canvas.snapshot().expect("pixels");
+    // The red square over the raster stays over the copy, which is blue
+    // where the stroke runs past it.
+    assert_eq!(snapshot.get_pixel(17, 20).0, [255, 0, 0, 255]);
+    assert_eq!(snapshot.get_pixel(30, 20).0, [0, 0, 255, 255]);
 }
 
 #[test]

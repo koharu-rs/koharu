@@ -1,31 +1,47 @@
 //! A text layout drawn: its glyph runs filled, over their strokes, with the
-//! bold and slant their faces lack.
+//! bold and slant their faces lack, through an affine or a perspective.
 
 use anyhow::Result;
-use kurbo::{Affine, Join, Stroke};
-use vello_gpu::peniko::Color;
+use koharu_scene::Projection;
+use kurbo::{Affine, BezPath, Join, Point, Rect, Stroke, StrokeOpts};
+use vello_gpu::peniko::{Color, Fill};
 
-use super::TextLayout;
+use super::{TextLayout, TextRun, arrange::GlyphRun};
 use crate::Drawing;
 
-/// Draws `layout`'s glyph runs onto `drawing` through `transform`, its
-/// strokes too when `strokes` says so. Strokes draw first, under every fill,
-/// as Photoshop draws an Outside stroke under its type: as the glyphs grown
-/// by the stroke's width with round joins.
+/// How far a perspective's curves may stray from their glyphs' when it
+/// flattens them, in output pixels.
+const TOLERANCE: f64 = 0.1;
+
+/// Draws `layout`'s glyph runs onto `drawing` through `map`, its strokes too
+/// when `strokes` says so. Strokes draw first, under every fill, as
+/// Photoshop draws an Outside stroke under its type: as the glyphs grown by
+/// the stroke's width with round joins. Through an affine the glyphs draw as
+/// glyph runs; through a perspective, which vello_gpu can't draw through,
+/// as their outlines placed as glifo places them, grown and stroked there,
+/// and then mapped. A glyph that reaches the horizon draws nothing.
 pub(crate) fn draw(
     drawing: &mut Drawing,
     layout: &TextLayout,
-    transform: Affine,
+    map: Projection,
     strokes: bool,
 ) -> Result<()> {
-    drawing.scene.set_transform(transform);
+    // A perspective's outlines draw already mapped to output pixels, filled
+    // nonzero as glyphs are, flattened to `tolerance` in the text's units.
+    let tolerance = match map.affine() {
+        Some(transform) => {
+            drawing.scene.set_transform(transform);
+            None
+        }
+        None => {
+            drawing.scene.set_transform(Affine::IDENTITY);
+            drawing.scene.set_fill_rule(Fill::NonZero);
+            Some(tolerance(layout, map))
+        }
+    };
     let passes: &[bool] = if strokes { &[true, false] } else { &[false] };
     for &stroking in passes {
-        let resolved = &layout.resolved;
-        let runs = (resolved.runs.iter())
-            .chain(&resolved.ruby)
-            .chain(&resolved.emphasis);
-        for (glyphs, run) in layout.runs.iter().zip(runs) {
+        for (glyphs, run) in runs(layout) {
             let (paint, width, join) = match (stroking, run.stroke) {
                 (true, Some((color, width))) => (color, f64::from(width), Join::Round),
                 (true, None) => continue,
@@ -54,16 +70,122 @@ pub(crate) fn draw(
                 true => color.with_alpha(1.0),
                 false => color,
             });
-            // y runs down where a glyph turns: glifo flips an outline before
-            // this transform (`glyph_transform * FLIP_Y` in glifo 0.5's
-            // `glyph.rs`).
-            drawing.glyphs(font, run.size, glyphs.turn(), stroke, &glyphs.glyphs)?;
+            match tolerance {
+                // y runs down where a glyph turns: glifo flips an outline
+                // before this transform (`glyph_transform * FLIP_Y` in glifo
+                // 0.5's `glyph.rs`).
+                None => drawing.glyphs(font, run.size, glyphs.turn(), stroke, &glyphs.glyphs)?,
+                Some(tolerance) => {
+                    let (fills, strokes) = projected(glyphs, run.size, stroke, map, tolerance);
+                    for shape in [fills, strokes].iter().filter(|shape| !shape.is_empty()) {
+                        drawing.scene.fill_path(shape);
+                    }
+                }
+            }
             if layered {
                 drawing.scene.pop_layer();
             }
         }
     }
     Ok(())
+}
+
+/// Each of `layout`'s glyph runs with what it resolved to: its text's runs,
+/// then its ruby's, and then its emphasis marks'.
+fn runs(layout: &TextLayout) -> impl Iterator<Item = (&GlyphRun, &TextRun)> {
+    let resolved = &layout.resolved;
+    let runs = (resolved.runs.iter())
+        .chain(&resolved.ruby)
+        .chain(&resolved.emphasis);
+    layout.runs.iter().zip(runs)
+}
+
+/// A glyph's outline as glifo places it: flipped to y down, then put at
+/// its origin through its run's turn by `at`, with where it inks in the
+/// text, through `at`.
+struct Placed {
+    flipped: BezPath,
+    at: Affine,
+    ink: Rect,
+}
+
+/// `glyphs`' outlines at `size`, placed; a glyph with none, such as a
+/// colour bitmap, or one that inks nothing, has none.
+fn placed(glyphs: &GlyphRun, size: f32) -> impl Iterator<Item = Placed> + '_ {
+    let turn = glyphs.turn().unwrap_or_default();
+    glyphs.glyphs.iter().filter_map(move |glyph| {
+        let flipped = Affine::FLIP_Y * glyphs.font.outline(glyph.id, size)?;
+        let at = Affine::translate((f64::from(glyph.x), f64::from(glyph.y))) * turn;
+        let ink = at.transform_rect_bbox(flipped.control_box());
+        (!flipped.is_empty()).then_some(Placed { flipped, at, ink })
+    })
+}
+
+/// `glyphs`' outlines at `size`, and their strokes by `stroke`, each one
+/// path of the whole run, mapped by `map` and flattened to `tolerance` in
+/// the text's units. A glyph whose ink, grown by the stroke, reaches the
+/// horizon is left out.
+fn projected(
+    glyphs: &GlyphRun,
+    size: f32,
+    stroke: Option<Stroke>,
+    map: Projection,
+    tolerance: f64,
+) -> (BezPath, BezPath) {
+    let grow = stroke.as_ref().map_or(0.0, |stroke| stroke.width / 2.0);
+    let (mut fills, mut strokes) = (BezPath::new(), BezPath::new());
+    for Placed { flipped, at, ink } in placed(glyphs, size) {
+        if map.map_rect(ink.inflate(grow, grow)).is_none() {
+            continue;
+        }
+        // Stroked before its turn, as glifo strokes a glyph, so a squeeze
+        // or a lean narrows or leans its stroke too.
+        if let Some(stroke) = &stroke {
+            let stroked = kurbo::stroke(flipped.iter(), stroke, &StrokeOpts::default(), tolerance);
+            strokes.extend(map.map_path(&(at * stroked), tolerance).unwrap_or_default());
+        }
+        fills.extend(map.map_path(&(at * flipped), tolerance).unwrap_or_default());
+    }
+    (fills, strokes)
+}
+
+/// The tolerance in `layout`'s own units that keeps `map`'s flattening to
+/// `TOLERANCE` output pixels: a projective map's scale grows toward its
+/// horizon, so it's taken where it's largest, at the layout's corners.
+fn tolerance(layout: &TextLayout, map: Projection) -> f64 {
+    const STEP: f64 = 1e-3;
+    let Rect { x0, y0, x1, y1 } = layout.bounds;
+    let scale = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
+        .into_iter()
+        .filter_map(|corner| {
+            let corner = Point::from(corner);
+            let at = map.map(corner)?;
+            let across = map.map(corner + (STEP, 0.0))?;
+            let down = map.map(corner + (0.0, STEP))?;
+            Some((across - at).hypot().max((down - at).hypot()) / STEP)
+        })
+        .fold(0.0, f64::max);
+    match scale > 0.0 {
+        true => TOLERANCE / scale,
+        false => TOLERANCE,
+    }
+}
+
+/// Where `layout` draws through `map`, in its output: the box of its
+/// bounds, or, for a layout that reaches the horizon, of its glyphs that
+/// draw, each grown by its run's stroke and bold.
+pub(crate) fn bounds(layout: &TextLayout, map: Projection) -> Option<Rect> {
+    if let Some(bounds) = map.map_rect(layout.bounds) {
+        return Some(bounds);
+    }
+    runs(layout)
+        .flat_map(|(glyphs, run)| {
+            let grow = f64::from(glyphs.font.growth(run.size))
+                + run.stroke.map_or(0.0, |(_, width)| f64::from(width));
+            placed(glyphs, run.size).map(move |placed| placed.ink.inflate(grow, grow))
+        })
+        .filter_map(|ink| map.map_rect(ink))
+        .reduce(|a, b| a.union(b))
 }
 
 #[cfg(test)]
@@ -109,7 +231,7 @@ mod tests {
             draw(
                 &mut drawing,
                 layout,
-                Affine::translate((-layout.bounds.x0, -layout.bounds.y0)),
+                Affine::translate((-layout.bounds.x0, -layout.bounds.y0)).into(),
                 true,
             )?;
             drawing.read()
@@ -158,7 +280,12 @@ mod tests {
             (size.height + margin * 2.0).ceil() as u16,
         );
         let origin = (margin - layout.bounds.x0, margin - layout.bounds.y0);
-        draw(&mut drawing, &layout, Affine::translate(origin), false)?;
+        draw(
+            &mut drawing,
+            &layout,
+            Affine::translate(origin).into(),
+            false,
+        )?;
         let image = drawing.read()?;
         let ink: Vec<(u32, u32)> = image
             .enumerate_pixels()
@@ -188,6 +315,84 @@ mod tests {
             "{along_top} of {}",
             right - left
         );
+        Ok(())
+    }
+
+    /// The outlines a perspective draws land where the glyph runs an affine
+    /// draws do: drawn through a perspective too slight to see, a text's
+    /// fill, stroke, faux bold, squeeze, and sideways glyphs match the glyph
+    /// runs' pixels but for antialiasing. A squeeze narrows the stroke too,
+    /// as glifo strokes before it.
+    #[test]
+    fn outlines_draw_where_glyph_runs_do() -> Result<()> {
+        let mut library = Library::new();
+        let font = ["Arial", "DejaVu Sans", "Helvetica"]
+            .into_iter()
+            .find_map(|family| library.family(family).ok())
+            .expect("an installed sans-serif");
+        let laid = |direction, bold: bool, squeeze: f32| -> Result<TextLayout> {
+            let text = Text {
+                content: "Ink R&g".into(),
+                direction,
+                style: TextStyle {
+                    chars: CharStyle {
+                        size: Some(40.0),
+                        stroke: Some(Rgba([1.0, 0.0, 0.0, 1.0])),
+                        stroke_width: Some(2.0),
+                        ..CharStyle::default()
+                    },
+                    ..TextStyle::default()
+                },
+                ..Text::default()
+            };
+            let mut layout =
+                crate::text::layout(&text, |_, _| Ok(vec![font.clone()]))?.expect("a layout");
+            for run in &mut layout.runs {
+                run.font.faux_bold = bold;
+                run.squeeze = squeeze;
+            }
+            Ok(layout)
+        };
+        let Ok(gpu) = Gpu::get() else {
+            eprintln!("skipped drawing without a GPU");
+            return Ok(());
+        };
+        let horizontal = koharu_scene::Direction::Horizontal;
+        let vertical = koharu_scene::Direction::Vertical;
+        for (name, layout) in [
+            ("plain", laid(horizontal, false, 1.0)?),
+            ("bold", laid(horizontal, true, 1.0)?),
+            ("squeezed", laid(horizontal, false, 0.5)?),
+            ("sideways", laid(vertical, false, 1.0)?),
+        ] {
+            let margin = 8.0;
+            let size = layout.bounds.size();
+            let (x, y) = (margin - layout.bounds.x0, margin - layout.bounds.y0);
+            let draw = |map: Projection| -> Result<RgbaImage> {
+                let mut drawing = gpu.drawing(
+                    (size.width + margin * 2.0).ceil() as u16,
+                    (size.height + margin * 2.0).ceil() as u16,
+                );
+                draw(&mut drawing, &layout, map, true)?;
+                drawing.read()
+            };
+            let runs = draw(Affine::translate((x, y)).into())?;
+            let slight = Projection::try_from(vec![[1.0, 0.0, x], [0.0, 1.0, y], [1e-9, 0.0, 1.0]])
+                .expect("a map");
+            assert!(slight.affine().is_none());
+            let outlines = draw(slight)?;
+            let inked = runs.pixels().filter(|pixel| pixel.0[3] > 0).count();
+            let apart = runs
+                .pixels()
+                .zip(outlines.pixels())
+                .filter(|(a, b)| a.0.iter().zip(b.0).any(|(a, b)| a.abs_diff(b) > 64))
+                .count();
+            assert!(inked > 1000, "{name}: {inked} inked");
+            assert!(
+                apart * 50 <= inked,
+                "{name}: {apart} of {inked} pixels apart"
+            );
+        }
         Ok(())
     }
 }

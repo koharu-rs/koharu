@@ -8,6 +8,7 @@
   "activity": {
     "dismiss": "Kapat",
     "downloadFailed": "İndirme başarısız oldu.",
+    "downloaded": "{{completed}} / {{total}}",
     "downloadingFiles": "{{count}} dosya indiriliyor",
     "downloadingFiles_one": "{{count}} dosya indiriliyor",
     "downloadingFiles_other": "{{count}} dosya indiriliyor",
@@ -16,7 +17,9 @@
     "processing": "İşleniyor",
     "processingFailed": "İşleme başarısız oldu.",
     "stop": "Durdur",
-    "title": "Etkinlik"
+    "timeLeft": "yaklaşık {{time}} kaldı",
+    "title": "Etkinlik",
+    "waitingForConnection": "Bağlantı bekleniyor…"
   },
   "agent": {
     "cancel": "İptal",
@@ -42,6 +45,8 @@
   "canvas": {
     "empty": "Başlamak için bir sayfa seçin.",
     "notice": {
+      "clone_needs_layer": "Klonlamak için bir metin bloğu, temizleme veya raster katman seçin.",
+      "clone_needs_source": "Kopyalanacak temiz bir yere {{alt}} ile tıklayın.",
       "eraser_needs_raster": "Silmek için bir raster katman seçin."
     }
   },
@@ -57,6 +62,8 @@
     "back": "Geri",
     "cancel": "İptal",
     "clearSearch": "Aramayı temizle",
+    "copied": "Kopyalandı",
+    "copy": "Kopyala",
     "loading": "Yükleniyor…"
   },
   "errors": {
@@ -72,23 +79,17 @@
     "title": "{{format}} Olarak Dışa Aktar"
   },
   "feedback": {
-    "addScreenshot": "Ekran görüntüsü ekle",
     "cancel": "İptal",
-    "confirm": "Onayla",
     "email": "E-posta",
     "emailPlaceholder": "your.email@example.org",
     "emptyMessage": "Lütfen ne olduğunu açıklayın.",
     "failed": "Geri bildirim gönderilemedi. Lütfen tekrar deneyin.",
     "forbidden": "Bu sürüm geri bildirim gönderemez.",
-    "hide": "Gizle",
-    "highlight": "Vurgula",
     "message": "Açıklama",
     "messagePlaceholder": "Ne oldu? Ne olmasını bekliyordunuz?",
     "name": "Ad",
     "namePlaceholder": "Adınız",
     "noClient": "Geri bildirim şu anda kullanılamıyor.",
-    "removeHighlight": "Kaldır",
-    "removeScreenshot": "Ekran görüntüsünü kaldır",
     "required": "(zorunlu)",
     "sent": "Geri bildiriminiz için teşekkürler!",
     "submit": "Gönder",
@@ -146,9 +147,11 @@
     "steps": {
       "add_layer": "Yeni katman",
       "add_text": "Metin ekle",
+      "clone_stamp": "Klon Damgası",
       "delete_layers": "Katmanları sil",
       "delete_pages": "Sayfaları sil",
       "detect": "Algılama",
+      "distort": "Çarpıt",
       "edit_frame": "Çerçeveyi düzenle",
       "erase": "Sil",
       "import": "Sayfaları içe aktar",
@@ -157,6 +160,7 @@
       "move_layer": "Katmanları taşı",
       "move_page": "Sayfayı taşı",
       "paint": "Boya",
+      "perspective": "Perspektif",
       "recognize": "OCR",
       "resize": "Yeniden boyutlandır",
       "rotate": "Döndür",
@@ -165,6 +169,7 @@
       "set_style": "Metin stilini değiştir",
       "set_text": "Metni düzenle",
       "set_visibility": "Göster veya gizle",
+      "skew": "Eğ",
       "translate": "Çeviri",
       "update_layer": "Katmanı değiştir",
       "update_style": "Stili güncelle",
@@ -295,6 +300,7 @@
   },
   "menu": {
     "about": "Hakkında",
+    "actualSize": "%100",
     "checkForUpdates": "Güncellemeleri denetle",
     "closeProject": "Projeyi Kapat",
     "delete": "Seçilenleri Sil",
@@ -307,18 +313,24 @@
     "file": "Dosya",
     "fit": "Pencereye Sığdır",
     "github": "GitHub",
+    "grid": "Izgara",
     "help": "Yardım",
     "history": "Geçmiş",
     "import": "Sayfaları İçe Aktar",
     "original": "Orijinali Göster",
+    "paste": "Yapıştır",
     "redo": "Yinele",
+    "rulers": "Cetveller",
     "saveDefaultStyles": "Stilleri Varsayılan Olarak Kaydet",
     "selectAllLayers": "Tüm Katmanları Seç",
     "settings": "Ayarlar",
+    "snapToGrid": "Izgaraya Yasla",
     "undo": "Geri Al",
     "unloadModels": "Modelleri bellekten kaldır",
     "useDefaultStyles": "Varsayılan Stilleri Kullan",
-    "view": "Görünüm"
+    "view": "Görünüm",
+    "zoomIn": "Yakınlaştır",
+    "zoomOut": "Uzaklaştır"
   },
   "model": {
     "baseUrl": "Temel URL",
@@ -338,7 +350,7 @@
     "delete": "Sil",
     "deleteDescription": "“{{page}}” ve katmanları silinir. Bu işlemi geri alabilirsiniz.",
     "deleteTitle": "Sayfa silinsin mi?",
-    "emptyDescription": "Sayfa eklemek için görüntü dosyalarını veya bir klasörü içe aktarın.",
+    "emptyDescription": "Sayfa eklemek için görüntü dosyalarını veya bir klasörü içe aktarın ya da sürükleyip bırakın veya bir görüntü yapıştırın.",
     "emptyTitle": "Henüz sayfa yok",
     "importAction": "İçe Aktar",
     "importFiles": "Dosyalar…",
@@ -416,6 +428,28 @@
       "title": "Görünüm"
     },
     "backToEditor": "Düzenleyiciye dön",
+    "canvas": {
+      "background": "Arka plan",
+      "backgroundDescription": "Sayfanın çevresindeki renk. Koyu ya da açık bir sayfanın kenarlarını belli eden bir renk seçin.",
+      "color": "Renk",
+      "colors": {
+        "black": "Siyah",
+        "custom": "Özel",
+        "darkGray": "Koyu gri",
+        "default": "Tema",
+        "lightGray": "Açık gri",
+        "mediumGray": "Orta gri"
+      },
+      "customColor": "Özel renk",
+      "description": "Her sayfayı görüntüleyip düzenlediğiniz yer.",
+      "grid": "Izgara",
+      "gridDescription": "Görünüm menüsünden gösterin ve yaslayın.",
+      "gridlineEvery": "Kılavuz çizgisi aralığı (px)",
+      "spacing": "Aralık",
+      "spacingDescription": "Çizgilerin sayfanın sol üst köşesinden itibaren konumu.",
+      "subdivisions": "Alt bölümler",
+      "title": "Tuval"
+    },
     "gallery": {
       "accounts": "Hesaplar",
       "description": "Hesabınızın erişebildiklerini, örneğin satın aldığınız bölümleri okumak için bir siteye giriş yapın.",
@@ -426,17 +460,38 @@
       "signedIn": "{{name}} olarak giriş yapıldı",
       "title": "Galeri"
     },
+    "keyboard": {
+      "description": "Her komutun ve aracın tuşu; başlangıçta Photoshop'unkiler. Bir tuşa tıklayın, sonra yerine kullanılacak tuşa basın.",
+      "layers": "Katmanlar ve Hikâye",
+      "move": "Taşı",
+      "moveDescription": "{{key}} şu anda \"{{holder}}\" için kullanılıyor; onun tuşu kalmayacak.",
+      "moveTitle": "{{key}} tuşu \"{{command}}\" için kullanılsın mı?",
+      "noMatch": "Eşleşen komut yok.",
+      "none": "Yok",
+      "press": "Bir tuşa basın…",
+      "resetAll": "Tümünü sıfırla",
+      "search": "Komut ara",
+      "text": "Metin",
+      "title": "Klavye",
+      "tools": "Araçlar"
+    },
     "loading": "Tercihler yükleniyor…",
     "pipeline": {
+      "advanced": "Gelişmiş",
       "description": "Her sayfayı işlemek için kullanılan modelleri ve seçenekleri seçin.",
       "model": "Model",
       "modelLabel": "{{stage}} modeli",
       "options": {
-        "bubbleThreshold": "Konuşma balonu eşiği",
-        "onomatopoeiaThreshold": "Ses efekti eşiği",
-        "panelThreshold": "Panel eşiği",
+        "dilation": "Maske genişletme",
+        "dilationDescription": "Maskeyi harflerin dışına genişletir.",
+        "dilationPixels": "Piksel",
+        "onomatopoeia": "Yansıma sözcükler",
+        "onomatopoeiaDescription": "Ses efektlerini algılar ve onlar için metin blokları oluşturur.",
+        "onomatopoeiaThreshold": "Yansıma sözcük eşiği",
         "prompt": "İstem",
         "promptDescription": "Yalnızca üretken modellere uygulanır.",
+        "style": "Stil algılama",
+        "styleDescription": "Özgün metnin stilini kullanır.",
         "textThreshold": "Metin eşiği"
       },
       "stages": {
@@ -493,7 +548,9 @@
     },
     "tabs": {
       "appearance": "Görünüm",
+      "canvas": "Tuval",
       "gallery": "Galeri",
+      "keyboard": "Klavye",
       "pipeline": "İşlem hattı",
       "providers": "Sağlayıcılar",
       "typesetting": "Oluşturucu"
@@ -587,23 +644,32 @@
     "weight": "{{name}} kalınlığı"
   },
   "tools": {
+    "aligned": "Hizalanmış",
+    "antialias": "Kenar Yumuşatma",
     "block": "Metin bloğu",
     "brushSize": "Fırça boyutu",
     "brushSizeInput": "Fırça boyutu",
     "brushSizePixels": "Fırça boyutu: {{size}} piksel",
     "brushSizeShort": "{{size}} px",
+    "clone_stamp": "Klon Damgası",
     "color_picker": "Renk seçici",
+    "contiguous": "Bitişik",
     "decreaseBrushSize": "Fırça boyutunu azalt",
+    "decreaseTolerance": "Toleransı azalt",
     "direct_select": "Doğrudan Seçim",
     "draw": "Çizim",
     "eraser": "Silgi",
     "increaseBrushSize": "Fırça boyutunu artır",
+    "increaseTolerance": "Toleransı artır",
     "lasso": "Kement",
+    "magic_wand": "Sihirli Değnek",
     "marquee": "Dikdörtgen Seçim Çerçevesi",
     "pan": "Kaydır",
     "remove": "Kaldır",
     "select": "Seç",
-    "text": "Metin"
+    "text": "Metin",
+    "tolerance": "Tolerans",
+    "toleranceValue": "Tolerans: {{tolerance}}"
   },
   "updater": {
     "available": {

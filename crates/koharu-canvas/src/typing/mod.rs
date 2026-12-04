@@ -12,8 +12,10 @@ use std::{ops::Range, time::Instant};
 
 use icu_segmenter::{GraphemeClusterSegmenter, WordSegmenter, options::WordBreakInvariantOptions};
 use koharu_renderer::{Lettering, Renderer};
-use koharu_scene::{CharStyle, Content, Edit, LayerId, Op, Page, Project, RichText, Text, Uuid};
-use kurbo::{Affine, Line, Point, Rect};
+use koharu_scene::{
+    CharStyle, Content, Edit, LayerId, Op, Page, Project, Projection, RichText, Text, Uuid,
+};
+use kurbo::{Line, Point, Rect};
 
 pub(crate) use self::keys::Keyed;
 pub use self::style::{CharKey, RubyBase, RubyEdit, Typed};
@@ -153,8 +155,14 @@ impl Typing {
     }
 
     /// From the text's own coordinates to the page.
-    pub fn transform(&self) -> Affine {
-        Affine::from(self.base.transform)
+    pub fn transform(&self) -> Projection {
+        self.base.transform
+    }
+
+    /// The page point `page` in the text's own coordinates; `None` where
+    /// the text's map has no inverse, or past its horizon.
+    fn local(&self, page: Point) -> Option<Point> {
+        self.transform().inverse()?.map(page)
     }
 
     pub fn lettering(&self) -> &Lettering {
@@ -215,11 +223,12 @@ impl Typing {
     /// Whether `page` lies on the text, within `slack` page pixels of what
     /// it covers.
     pub fn covers(&self, page: Point, slack: f64) -> bool {
-        let point = self.transform().inverse() * page;
-        self.lettering
-            .bounds()
-            .inflate(slack, slack)
-            .contains(point)
+        self.local(page).is_some_and(|point| {
+            self.lettering
+                .bounds()
+                .inflate(slack, slack)
+                .contains(point)
+        })
     }
 
     /// The selected range, in order.
@@ -413,8 +422,10 @@ impl Typing {
         }
     }
 
+    /// The offset nearest `page`; the caret's own past the horizon.
     fn hit(&self, page: Point) -> usize {
-        self.lettering.hit(self.transform().inverse() * page)
+        self.local(page)
+            .map_or(self.caret, |point| self.lettering.hit(point))
     }
 
     /// Styles the selection with `patch`'s values; at a caret, holds them

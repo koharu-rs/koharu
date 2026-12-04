@@ -25,6 +25,10 @@ An export is the same whoever asks for it: the editor's menu and the agent's
 - **Names.** A page's file takes its number in the project, in three digits or
   more, whichever pages go with it, so one exported again replaces its own
   file. A CBZ's pages are named the same way.
+- **A long strip.** As PNG, JPEG, or WebP files, or in a CBZ, the pages a long
+  strip was cut into on import go out as that strip again: one image under its
+  first page's number. A JPEG holds one up to 65,535 pixels tall, and a WebP
+  up to 16,383; a taller one fails before any page is drawn.
 - **Order.** Pages go out in the project's order, whatever order they were
   asked for in.
 - **A failure** on one page of a folder of files leaves the files before it,

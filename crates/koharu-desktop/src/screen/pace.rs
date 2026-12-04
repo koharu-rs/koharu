@@ -19,6 +19,8 @@ use super::paint::{Mask, Painted};
 
 /// The frame periods of quiet after which a frame is shown at once.
 const PAUSE: u64 = 3;
+/// The longest a frame due waits while the window holds it.
+const HOLD: Duration = Duration::from_millis(100);
 
 pub struct Pacer {
     /// Frames taken and not yet shown, by when they're due.
@@ -28,6 +30,8 @@ pub struct Pacer {
     deliveries: VecDeque<i64>,
     epoch: Option<Instant>,
     last: Option<Instant>,
+    /// Until when the frame due waits, while the window holds it.
+    held: Option<Instant>,
     /// Asks the window to redraw when a frame is due.
     wake: mpsc::Sender<(Instant, OffscreenView)>,
 }
@@ -35,6 +39,7 @@ pub struct Pacer {
 struct Paced {
     texture: wgpu::Texture,
     mask: Mask,
+    frame: u64,
     due: Instant,
 }
 
@@ -60,17 +65,19 @@ impl Pacer {
             deliveries: VecDeque::new(),
             epoch: None,
             last: None,
+            held: None,
             wake,
         }
     }
 
-    /// Takes the frame `texture` with its `mask`, captured at `timestamp`
-    /// microseconds by CEF rendering `frame_rate` frames a second, at least
-    /// one, and wakes `view`'s window when it's due.
+    /// Takes the `frame`th frame, `texture` with its `mask`, captured at
+    /// `timestamp` microseconds by CEF rendering `frame_rate` frames a
+    /// second, at least one, and wakes `view`'s window when it's due.
     pub fn arrive(
         &mut self,
         texture: wgpu::Texture,
         mask: Mask,
+        frame: u64,
         timestamp: u64,
         frame_rate: i32,
         view: &OffscreenView,
@@ -100,12 +107,21 @@ impl Pacer {
             let due = timestamp.saturating_add(fastest).saturating_add(period);
             epoch + Duration::from_micros(u64::try_from(due).unwrap_or(0))
         };
-        self.pending.push_back(Paced { texture, mask, due });
+        self.pending.push_back(Paced {
+            texture,
+            mask,
+            frame,
+            due,
+        });
         let _ = self.wake.send((due, view.clone()));
     }
 
-    /// Shows the latest frame due by `now`, if any, in `painted`.
-    pub fn show(&mut self, painted: &mut Painted, now: Instant) {
+    /// Shows the latest frame due by `now`, if any, in `painted`, unless the
+    /// window holds it.
+    pub fn show(&mut self, painted: &mut Painted, now: Instant, hold: bool, view: &OffscreenView) {
+        if self.waits(now, hold, view) {
+            return;
+        }
         let mut shown = None;
         while self.pending.front().is_some_and(|paced| paced.due <= now) {
             shown = self.pending.pop_front();
@@ -113,5 +129,24 @@ impl Pacer {
         let Some(paced) = shown else { return };
         painted.view_frame = Some(paced.texture);
         painted.mask = Some(paced.mask);
+        painted.frame = paced.frame;
+    }
+
+    /// Whether the frame due waits, as the window holds frames: for at most
+    /// `HOLD`, when `view`'s window wakes.
+    fn waits(&mut self, now: Instant, hold: bool, view: &OffscreenView) -> bool {
+        if !hold {
+            self.held = None;
+            return false;
+        }
+        if !self.pending.front().is_some_and(|paced| paced.due <= now) {
+            return false;
+        }
+        let until = *self.held.get_or_insert_with(|| {
+            let until = now + HOLD;
+            let _ = self.wake.send((until, view.clone()));
+            until
+        });
+        now < until
     }
 }

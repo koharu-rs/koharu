@@ -2,6 +2,7 @@
 //! models each vendor lists, as rig's catalog describes them.
 
 mod chatgpt;
+mod copilot;
 mod grok;
 mod http;
 mod lm_studio;
@@ -9,22 +10,27 @@ pub(crate) mod openai_compatible;
 
 use std::{collections::BTreeMap, num::NonZeroU32};
 
-use anyhow::{Context, Result, bail, ensure};
+use anyhow::{Context, Result, bail};
 use rig_core::{
     catalog::{Catalog, ModelFacts, ModelSpec, ReasoningSupport},
     driver::{DynModel, Model, Transport},
+    error::BoxError,
     http_client::DynHttpClient,
     operation::Completion,
     providers::{
-        anthropic, deepseek, gemini, minimax, ollama,
+        anthropic,
+        auth::TokenStore,
+        cohere, deepseek, doubleword, gemini, groq, huggingface, minimax, mistral, moonshot,
+        ollama,
         openai::{self, wire::OpenAiWire},
         openrouter,
         registry::{ProviderConfig, ProviderId},
-        xai,
+        together, venice, xai, xiaomimimo, zai,
     },
+    wasm_compat::WasmBoxedFuture,
     wire::Wire,
 };
-use secrecy::ExposeSecret;
+use secrecy::{ExposeSecret, SecretString};
 use serde::{Deserialize, Serialize};
 
 pub(crate) use http::{Http, SignIn, reqwest};
@@ -37,8 +43,22 @@ pub const VENDORS: &[&str] = &[
     xai::PROVIDER_NAME,
     deepseek::PROVIDER_NAME,
     minimax::PROVIDER_NAME,
+    moonshot::PROVIDER_NAME,
+    zai::PROVIDER_NAME,
+    mistral::PROVIDER_NAME,
+    xiaomimimo::PROVIDER_NAME,
+    cohere::PROVIDER_NAME,
     openrouter::PROVIDER_NAME,
+    // OpenCode Zen and Go, whose names rig's `opencode` module keeps to itself.
+    openai::wire::OPENCODE.name,
+    openai::wire::OPENCODE_GO.name,
+    groq::PROVIDER_NAME,
+    together::PROVIDER_NAME,
+    huggingface::PROVIDER_NAME,
+    venice::PROVIDER_NAME,
+    doubleword::PROVIDER_NAME,
     chatgpt::PROVIDER_NAME,
+    copilot::PROVIDER_NAME,
     grok::PROVIDER_NAME,
     ollama::PROVIDER_NAME,
     lm_studio::PROVIDER_NAME,
@@ -55,27 +75,58 @@ pub struct SignInPrompt {
     pub code: Option<String>,
 }
 
-/// Signs in to `vendor`, ChatGPT or Grok, with the user's plan in place of
-/// an API key, telling `prompt` what the user must do. The sign-in is kept
-/// under the vendor's name, where a key would be.
+/// Signs in to `vendor`, ChatGPT, GitHub Copilot or Grok, with the user's
+/// plan in place of an API key, telling `prompt` what the user must do. The
+/// sign-in is kept under the vendor's name, where a key would be.
 pub async fn sign_in(
     vendor: &str,
     prompt: impl Fn(SignInPrompt) + Send + Sync + 'static,
 ) -> Result<()> {
     match vendor {
         chatgpt::PROVIDER_NAME => chatgpt::sign_in(prompt).await,
+        copilot::PROVIDER_NAME => copilot::sign_in(prompt).await,
         grok::PROVIDER_NAME => grok::sign_in(prompt).await,
         _ => bail!("{vendor} takes an API key, not a sign-in"),
     }
 }
 
 /// Signs out of `vendor`, one [`sign_in`] signs in to: the vendor revokes
-/// the sign-in, and Koharu deletes it.
+/// the sign-in where it can be asked to, and Koharu deletes it.
 pub async fn sign_out(vendor: &str) -> Result<()> {
     match vendor {
         chatgpt::PROVIDER_NAME => chatgpt::sign_out().await,
+        copilot::PROVIDER_NAME => copilot::sign_out(),
         grok::PROVIDER_NAME => grok::sign_out().await,
         _ => bail!("{vendor} takes an API key, not a sign-in"),
+    }
+}
+
+/// rig's sign-in record for a vendor, kept as a secret under the key rig
+/// names, the vendor's own.
+struct Secrets;
+
+impl TokenStore for Secrets {
+    fn load<'a>(&'a self, key: &'a str) -> WasmBoxedFuture<'a, Result<Option<String>, BoxError>> {
+        Box::pin(async move {
+            Ok(koharu_config::secrets::get(key)?.map(|record| record.expose_secret().to_owned()))
+        })
+    }
+
+    fn save<'a>(
+        &'a self,
+        key: &'a str,
+        record: &'a str,
+    ) -> WasmBoxedFuture<'a, Result<(), BoxError>> {
+        Box::pin(async move {
+            Ok(koharu_config::secrets::set(
+                key,
+                &SecretString::from(record),
+            )?)
+        })
+    }
+
+    fn delete<'a>(&'a self, key: &'a str) -> WasmBoxedFuture<'a, Result<(), BoxError>> {
+        Box::pin(async move { Ok(koharu_config::secrets::delete(key)?) })
     }
 }
 
@@ -98,10 +149,11 @@ pub struct Endpoint {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub base_url: Option<url::Url>,
     /// The context window, in tokens, an OpenAI-compatible server runs its
-    /// models with, which it doesn't say: llama.cpp's server runs every model
-    /// it serves with one `--ctx-size`, and Zed's OpenAI-compatible provider
-    /// is told each model's `max_tokens`. A conversation keeps inside it;
-    /// unset, it grows until the server cuts it off.
+    /// models with: llama.cpp's server runs every model it serves with one
+    /// `--ctx-size`, and Zed's OpenAI-compatible provider is told each model's
+    /// `max_tokens`. A conversation keeps inside it; unset, inside the one the
+    /// server's `/models` gives, and with neither, it grows until the server
+    /// cuts it off.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub context_window: Option<NonZeroU32>,
 }
@@ -136,34 +188,48 @@ fn catalog_id(vendor: &str) -> Result<ProviderId> {
     ProviderId::catalog(vendor).with_context(|| format!("rig knows no vendor `{vendor}`"))
 }
 
-pub(crate) fn connect(vendor: &str, id: &str) -> Result<DynModel<Completion>> {
+/// What rig reaches `vendor` with: the key it's configured with, the HTTP
+/// client, which puts a sign-in's credential on each request, and the base
+/// URL. None while the vendor needs a key or a sign-in and has none.
+async fn access(vendor: &str, filed: ProviderId) -> Result<Option<(String, Http, Option<String>)>> {
     let base_url = base_url(vendor)?;
-    match vendor {
-        grok::PROVIDER_NAME => return grok::connect(id, base_url),
-        lm_studio::PROVIDER_NAME => return lm_studio::connect(id, base_url),
-        openai_compatible::PROVIDER_NAME => {
-            return openai_compatible::connect(id, base_url, context_window(vendor)?);
-        }
-        _ => {}
-    }
-    let filed = catalog_id(vendor)?;
-    let (key, http) = match vendor {
-        // The HTTP client puts the sign-in's credential on each request.
-        chatgpt::PROVIDER_NAME => (String::new(), chatgpt::http()?),
+    Ok(match vendor {
+        chatgpt::PROVIDER_NAME => chatgpt::http()?.map(|http| (String::new(), http, base_url)),
+        // A business or enterprise plan has an API root of its own.
+        copilot::PROVIDER_NAME => copilot::http()
+            .await?
+            .map(|(http, api_base)| (String::new(), http, base_url.or(api_base))),
         _ => {
             // Given a key, even an empty one, rig reads no environment
             // variable; an optional bearer then sends none.
             let key = key(vendor)?;
-            ensure!(
-                key.is_some() || !filed.requires_credential(),
-                "{vendor} has no API key"
-            );
-            (key.unwrap_or_default(), Http::default())
+            (key.is_some() || !filed.requires_credential())
+                .then(|| (key.unwrap_or_default(), Http::default(), base_url))
         }
-    };
+    })
+}
+
+pub(crate) async fn connect(vendor: &str, id: &str) -> Result<DynModel<Completion>> {
+    match vendor {
+        grok::PROVIDER_NAME => return grok::connect(id, base_url(vendor)?),
+        lm_studio::PROVIDER_NAME => return lm_studio::connect(id, base_url(vendor)?),
+        openai_compatible::PROVIDER_NAME => {
+            return openai_compatible::connect(id, base_url(vendor)?, context_window(vendor)?)
+                .await;
+        }
+        _ => {}
+    }
+    let filed = catalog_id(vendor)?;
+    let (key, http, base_url) = access(vendor, filed)
+        .await?
+        .with_context(|| format!("{vendor} has no API key or sign-in"))?;
+    // The model's catalog row names the family its vendor reaches it by,
+    // which is the vendor's primary unless the row says otherwise: OpenCode's
+    // gateways serve a model on Chat Completions, Responses or Messages.
+    let spec = spec(filed, id);
     Ok(model(
-        config(filed, key, base_url)?,
-        spec(filed, id),
+        config(spec.provider, key, base_url)?,
+        spec,
         DynHttpClient::new(http),
     ))
 }
@@ -238,8 +304,8 @@ fn unlisted(vendor: ProviderId, id: &str) -> ModelSpec {
     spec
 }
 
-/// The models `vendor` lists, or none when it needs a key and has none, as
-/// rig's catalog describes them.
+/// The models `vendor` lists, or none when it needs a key or a sign-in and
+/// has none, as rig's catalog describes them.
 pub(crate) async fn models(vendor: &str) -> Result<Vec<ModelSpec>> {
     match vendor {
         chatgpt::PROVIDER_NAME => return chatgpt::models(&reqwest()?).await,
@@ -251,12 +317,10 @@ pub(crate) async fn models(vendor: &str) -> Result<Vec<ModelSpec>> {
         _ => {}
     }
     let filed = catalog_id(vendor)?;
-    let key = key(vendor)?;
-    if key.is_none() && filed.requires_credential() {
+    let Some((key, http, base_url)) = access(vendor, filed).await? else {
         return Ok(Vec::new());
-    }
-    let http = Http::default();
-    let listed = match config(filed, key.unwrap_or_default(), base_url(vendor)?)? {
+    };
+    let listed = match config(filed, key, base_url)? {
         ProviderConfig::OpenAi(config) => config.connect(http).list_models().await?,
         ProviderConfig::Anthropic(config) => config.connect(http).list_models().await?,
         ProviderConfig::Gemini(config) => config.connect(http).list_models().await?,

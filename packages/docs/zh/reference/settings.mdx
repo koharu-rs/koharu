@@ -1,6 +1,6 @@
 ---
 title: '设置'
-description: '查找外观、模型、提供商、翻译、字体和网站登录设置。'
+description: '查找外观、画布、键盘快捷键、模型、提供商、翻译、字体和网站登录设置。'
 ---
 
 通过**文件 → 设置**、页面列表中的设置按钮或开始界面的设置按钮打开。修改会在短暂延迟后自动保存；选择**返回编辑器**即可回到编辑。
@@ -9,9 +9,17 @@ description: '查找外观、模型、提供商、翻译、字体和网站登录
 
 选择**浅色**、**深色**或**系统**主题，以及界面语言。这些设置不会改变页面渲染或翻译目标语言。
 
+## 画布
+
+**背景**选择页面周围的颜色，与 Photoshop 的画布颜色相同：跟随主题的**主题**、**黑色**、**深灰色**、**中灰色**、**浅灰色**或**自定义**颜色。选择能让深色或浅色页面边缘清晰可见的颜色。**网格**决定网格线从页面左上角起的位置：每隔**网格线间隔（像素）**一条线，未更改时为 100 像素；两条线之间按**子网格**数等分，未更改时为 4，以较淡的线绘制。对齐到网格时也会对齐到这些细线。在**视图**菜单中显示网格并对齐到网格；参见[使用画布](/zh/guides/canvas)。这些设置保存在本设备上，不写入 `config.toml`。
+
+## 键盘
+
+按菜单的分组列出每个工具和命令的键，可以按名称或按键搜索。点击一个键并按下另一个键即可更改；其他命令已在使用的键会在询问后移过来，**全部重置**恢复 Photoshop 的按键。参见[键盘快捷键](/zh/reference/shortcuts)。按键保存在本设备上，不写入 `config.toml`。
+
 ## 流水线
 
-为每个阶段选择模型：检测器、识别器、修补器和翻译器。检测器有文本、拟声词、气泡和分格阈值；修补器有生成式模型遵循的提示词；翻译器有**视觉**、**推理**、目标语言和**附加指示**。处理选择器也可以设置翻译模型和目标语言。参见[视觉与图像修复模型](/zh/models/vision)和[翻译设置](/zh/models/translation)。
+为每个阶段选择模型：检测器、识别器、修补器和翻译器。检测器有**拟声词**、**书体识别**，以及**高级**中的**蒙版扩张**和文本、拟声词阈值；修补器有生成式模型遵循的提示词；翻译器有**视觉**、**推理**、目标语言和**附加指示**。处理选择器也可以设置翻译模型和目标语言。参见[视觉与图像修复模型](/zh/models/vision)和[翻译设置](/zh/models/translation)。
 
 ## 提供商
 
@@ -45,8 +53,19 @@ context_window = 32768
 <ResponseField name='model' type='string' default='koharu-layout-highres'>
   检测模型。
 </ResponseField>
-<ResponseField name='text, onomatopoeia, bubble, panel' type='number'>
-  每类检测保留的最低置信度，取值 0 到 1。省略时使用模型自己的值。
+<ResponseField name='onomatopoeia' type='boolean' default={false}>
+  是否为拟声词创建文本块。
+</ResponseField>
+<ResponseField name='style' type='boolean' default={false}>
+  是否用 YuzuMarker.FontDetection
+  识别每段文字的书体，并以该书体排入译文。关闭时，所有文字都使用日漫黑体。
+</ResponseField>
+<ResponseField name='dilation' type='integer'>
+  每段文字的蒙版向字形外扩展的像素数，取值 0 到 255。省略时为 3。
+</ResponseField>
+<ResponseField name='thresholds' type='table'>
+  `text` 和 `onomatopoeia`，每类检测保留的最低置信度，取值 0 到 1，例如 `thresholds.text =
+  0.5`。省略时使用模型自己的值，气泡和分格始终使用模型自己的值。
 </ResponseField>
 
 ### `[pipeline.recognizer]`
@@ -98,7 +117,7 @@ context_window = 32768
 </ResponseField>
 <ResponseField name='context_window' type='integer'>
   OpenAI 兼容服务器运行模型时的上下文长度（token 数），例如 llama.cpp 的
-  `--ctx-size`。参见[翻译的工作原理](/zh/how-it-works/translation#对话保留的内容)。
+  `--ctx-size`。省略时使用服务器模型列表给出的值（如有）。参见[翻译的工作原理](/zh/how-it-works/translation#历史保留的内容)。
 </ResponseField>
 
 ### `[renderer]`

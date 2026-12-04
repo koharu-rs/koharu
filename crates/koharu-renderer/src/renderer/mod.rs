@@ -82,10 +82,12 @@ fn lettered<'t>(project: &Project, text: &'t Text) -> (Cow<'t, Text>, Vec<String
 
 /// Renders pages. Cloning it shares its retained content.
 #[derive(Clone)]
-pub struct Renderer(Arc<Inner>);
-
-struct Inner {
-    cache: retained::Cache,
+pub struct Renderer {
+    cache: Arc<retained::Cache>,
+    files: Arc<retained::Files>,
+    /// Whether its renders add what they build to `cache`; a passing
+    /// renderer's only reuse it.
+    keep: bool,
 }
 
 impl Renderer {
@@ -112,9 +114,23 @@ impl Renderer {
                     fonts::preload();
                 });
         });
-        Self(Arc::new(Inner {
-            cache: retained::cache(),
-        }))
+        Self {
+            cache: Arc::new(retained::cache()),
+            files: Arc::new(retained::files()),
+            keep: true,
+        }
+    }
+
+    /// This renderer for a draw the canvas doesn't show, as a thumbnail or
+    /// an export is: its renders reuse the retained content but add nothing
+    /// to it, so a page drawn there doesn't keep its full-size pixels. A long
+    /// strip's decoding is still kept, as all its pages share it.
+    #[must_use]
+    pub fn passing(&self) -> Self {
+        Self {
+            keep: false,
+            ..self.clone()
+        }
     }
 }
 
@@ -138,11 +154,11 @@ impl Renderer {
             || {
                 view.background
                     .map(|background| -> Result<Node> {
-                        let content = self.image(session, background.file)?;
+                        let content = self.background(session, background)?;
                         Ok(Node::new(
                             None,
                             background.visible,
-                            content.map(|content| (content, Affine::IDENTITY)),
+                            content.map(|content| (content, Affine::IDENTITY.into())),
                         ))
                     })
                     .transpose()
@@ -225,16 +241,16 @@ impl Renderer {
             }
             SceneContent::Text(text) => self
                 .text(project, layer.id, text)?
-                .map(|content| (content, Affine::from(text.transform))),
+                .map(|content| (content, text.transform)),
             SceneContent::Shape(shape) => self
                 .shape(shape)?
-                .map(|content| (content, Affine::IDENTITY)),
+                .map(|content| (content, Affine::IDENTITY.into())),
             SceneContent::Image(image) => self
                 .image(session, image.file)?
-                .map(|content| (content, Affine::from(image.transform))),
+                .map(|content| (content, image.transform.into())),
             SceneContent::Raster(raster) => self
                 .tiles(session, layer.id)?
-                .map(|content| (content, Affine::translate(raster.offset))),
+                .map(|content| (content, Affine::translate(raster.offset).into())),
             SceneContent::Mask(_) => bail!("mask {} is drawn only as its parent's", layer.id),
         };
         let container = content.is_none();
@@ -270,7 +286,7 @@ impl Renderer {
             .map(|cover| (cover, Affine::translate(mask.content.offset)));
         let cleaned = self
             .tiles(session, cleanup.id)?
-            .map(|cleaned| (cleaned, Affine::translate(cleanup.content.offset)));
+            .map(|cleaned| (cleaned, Affine::translate(cleanup.content.offset).into()));
         let mut nodes = vec![Node {
             opacity: f32::from(cleanup.opacity),
             blend: cleanup.blend,
@@ -280,7 +296,7 @@ impl Renderer {
         if let Some(text) = &block.translation {
             let content = self
                 .text(project, id, text)?
-                .map(|content| (content, Affine::from(text.transform)));
+                .map(|content| (content, text.transform));
             nodes.push(Node::new(None, true, content));
         }
         Ok(nodes)

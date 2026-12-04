@@ -8,6 +8,7 @@
   "activity": {
     "dismiss": "Đóng thông báo",
     "downloadFailed": "Tải xuống thất bại.",
+    "downloaded": "{{completed}}/{{total}}",
     "downloadingFiles": "Đang tải {{count}} tệp",
     "downloadingFiles_one": "Đang tải {{count}} tệp",
     "downloadingFiles_other": "Đang tải {{count}} tệp",
@@ -16,7 +17,9 @@
     "processing": "Đang xử lý",
     "processingFailed": "Xử lý thất bại.",
     "stop": "Dừng",
-    "title": "Hoạt động"
+    "timeLeft": "còn khoảng {{time}}",
+    "title": "Hoạt động",
+    "waitingForConnection": "Đang chờ kết nối…"
   },
   "agent": {
     "cancel": "Hủy",
@@ -42,6 +45,8 @@
   "canvas": {
     "empty": "Chọn một trang để bắt đầu.",
     "notice": {
+      "clone_needs_layer": "Chọn một khối chữ, nền đã xóa chữ hoặc lớp điểm ảnh để nhân bản lên.",
+      "clone_needs_source": "Nhấn {{alt}} và bấm vào một chỗ sạch để lấy mẫu.",
       "eraser_needs_raster": "Chọn một lớp điểm ảnh để dùng tẩy."
     }
   },
@@ -57,6 +62,8 @@
     "back": "Quay lại",
     "cancel": "Hủy",
     "clearSearch": "Xóa nội dung tìm kiếm",
+    "copied": "Đã sao chép",
+    "copy": "Sao chép",
     "loading": "Đang tải…"
   },
   "errors": {
@@ -72,23 +79,17 @@
     "title": "Xuất {{format}}"
   },
   "feedback": {
-    "addScreenshot": "Thêm ảnh chụp màn hình",
     "cancel": "Hủy",
-    "confirm": "Xác nhận",
     "email": "Email",
     "emailPlaceholder": "ban@example.org",
     "emptyMessage": "Hãy mô tả sự cố.",
     "failed": "Chưa gửi được phản hồi. Vui lòng thử lại.",
     "forbidden": "Phiên bản này không hỗ trợ gửi phản hồi.",
-    "hide": "Ẩn",
-    "highlight": "Đánh dấu",
     "message": "Mô tả",
     "messagePlaceholder": "Chuyện gì đã xảy ra? Bạn mong đợi kết quả nào?",
     "name": "Tên",
     "namePlaceholder": "Tên của bạn",
     "noClient": "Hiện chưa thể gửi phản hồi.",
-    "removeHighlight": "Gỡ bỏ",
-    "removeScreenshot": "Gỡ ảnh chụp màn hình",
     "required": "(bắt buộc)",
     "sent": "Cảm ơn bạn đã gửi phản hồi!",
     "submit": "Gửi",
@@ -146,9 +147,11 @@
     "steps": {
       "add_layer": "Tạo lớp",
       "add_text": "Thêm chữ",
+      "clone_stamp": "Dấu nhân bản",
       "delete_layers": "Xóa lớp",
       "delete_pages": "Xóa trang",
       "detect": "Phát hiện vùng chữ",
+      "distort": "Bóp méo",
       "edit_frame": "Sửa khung",
       "erase": "Tẩy",
       "import": "Nhập trang",
@@ -157,6 +160,7 @@
       "move_layer": "Di chuyển lớp",
       "move_page": "Di chuyển trang",
       "paint": "Vẽ",
+      "perspective": "Phối cảnh",
       "recognize": "Nhận dạng chữ (OCR)",
       "resize": "Đổi kích thước",
       "rotate": "Xoay",
@@ -165,6 +169,7 @@
       "set_style": "Đổi kiểu chữ",
       "set_text": "Sửa văn bản",
       "set_visibility": "Hiện hoặc ẩn",
+      "skew": "Nghiêng",
       "translate": "Dịch văn bản",
       "update_layer": "Sửa lớp",
       "update_style": "Cập nhật kiểu chữ",
@@ -295,6 +300,7 @@
   },
   "menu": {
     "about": "Giới thiệu",
+    "actualSize": "100%",
     "checkForUpdates": "Kiểm tra bản cập nhật",
     "closeProject": "Đóng dự án",
     "delete": "Xóa mục đã chọn",
@@ -307,18 +313,24 @@
     "file": "Tệp",
     "fit": "Vừa cửa sổ",
     "github": "GitHub",
+    "grid": "Lưới",
     "help": "Trợ giúp",
     "history": "Lịch sử",
     "import": "Nhập trang",
     "original": "Hiện bản gốc",
+    "paste": "Dán",
     "redo": "Làm lại",
+    "rulers": "Thước",
     "saveDefaultStyles": "Lưu kiểu chữ làm mặc định",
     "selectAllLayers": "Chọn tất cả các lớp",
     "settings": "Cài đặt",
+    "snapToGrid": "Bắt dính vào lưới",
     "undo": "Hoàn tác",
     "unloadModels": "Gỡ mô hình khỏi bộ nhớ",
     "useDefaultStyles": "Dùng kiểu chữ mặc định",
-    "view": "Hiển thị"
+    "view": "Hiển thị",
+    "zoomIn": "Phóng to",
+    "zoomOut": "Thu nhỏ"
   },
   "model": {
     "baseUrl": "URL cơ sở",
@@ -338,7 +350,7 @@
     "delete": "Xóa",
     "deleteDescription": "“{{page}}” và các lớp trên trang sẽ bị xóa. Bạn có thể hoàn tác.",
     "deleteTitle": "Xóa trang này?",
-    "emptyDescription": "Nhập tệp ảnh hoặc thư mục để thêm trang.",
+    "emptyDescription": "Nhập hoặc kéo thả tệp ảnh hay thư mục, hoặc dán ảnh để thêm trang.",
     "emptyTitle": "Chưa có trang nào",
     "importAction": "Nhập",
     "importFiles": "Tệp…",
@@ -416,6 +428,28 @@
       "title": "Giao diện"
     },
     "backToEditor": "Về trình biên tập",
+    "canvas": {
+      "background": "Nền",
+      "backgroundDescription": "Màu quanh trang. Chọn màu giúp nhìn rõ mép của trang tối hoặc sáng.",
+      "color": "Màu",
+      "colors": {
+        "black": "Đen",
+        "custom": "Tùy chỉnh",
+        "darkGray": "Xám đậm",
+        "default": "Chế độ màu",
+        "lightGray": "Xám nhạt",
+        "mediumGray": "Xám vừa"
+      },
+      "customColor": "Màu tùy chỉnh",
+      "description": "Nơi bạn xem và chỉnh sửa từng trang.",
+      "grid": "Lưới",
+      "gridDescription": "Bật lưới và bắt dính trong menu Hiển thị.",
+      "gridlineEvery": "Đường lưới mỗi (px)",
+      "spacing": "Khoảng cách",
+      "spacingDescription": "Vị trí các đường lưới, tính từ góc trên bên trái của trang.",
+      "subdivisions": "Số phần chia nhỏ",
+      "title": "Trang vẽ"
+    },
     "gallery": {
       "accounts": "Tài khoản",
       "description": "Đăng nhập để đọc truyện bằng tài khoản của bạn, kể cả những chương bạn đã mua.",
@@ -426,17 +460,38 @@
       "signedIn": "Đã đăng nhập với tên {{name}}",
       "title": "Thư viện truyện"
     },
+    "keyboard": {
+      "description": "Phím của từng lệnh và công cụ, ban đầu giống Photoshop. Bấm vào một phím, rồi nhấn phím muốn dùng thay thế.",
+      "layers": "Lớp và Lời thoại",
+      "move": "Chuyển",
+      "moveDescription": "{{key}} hiện là phím của {{holder}}, mục này sẽ không còn phím nào.",
+      "moveTitle": "Chuyển {{key}} sang {{command}}?",
+      "noMatch": "Không có lệnh nào khớp.",
+      "none": "Không có",
+      "press": "Nhấn một phím…",
+      "resetAll": "Đặt lại tất cả",
+      "search": "Tìm lệnh",
+      "text": "Văn bản",
+      "title": "Bàn phím",
+      "tools": "Công cụ"
+    },
     "loading": "Đang tải cài đặt…",
     "pipeline": {
+      "advanced": "Nâng cao",
       "description": "Chọn mô hình và tùy chọn cho từng bước xử lý trang.",
       "model": "Mô hình",
       "modelLabel": "Mô hình cho bước {{stage}}",
       "options": {
-        "bubbleThreshold": "Ngưỡng nhận diện bóng thoại",
-        "onomatopoeiaThreshold": "Ngưỡng nhận diện chữ hiệu ứng",
-        "panelThreshold": "Ngưỡng nhận diện khung truyện",
+        "dilation": "Giãn mặt nạ",
+        "dilationDescription": "Nới mặt nạ ra ngoài nét chữ.",
+        "dilationPixels": "Pixel",
+        "onomatopoeia": "Từ tượng thanh",
+        "onomatopoeiaDescription": "Nhận diện chữ hiệu ứng âm thanh và tạo khối chữ cho chúng.",
+        "onomatopoeiaThreshold": "Ngưỡng nhận diện từ tượng thanh",
         "prompt": "Lời nhắc",
         "promptDescription": "Chỉ áp dụng cho mô hình tạo sinh.",
+        "style": "Nhận diện kiểu chữ",
+        "styleDescription": "Theo kiểu chữ của bản gốc.",
         "textThreshold": "Ngưỡng nhận diện chữ"
       },
       "stages": {
@@ -493,7 +548,9 @@
     },
     "tabs": {
       "appearance": "Giao diện",
+      "canvas": "Trang vẽ",
       "gallery": "Thư viện truyện",
+      "keyboard": "Bàn phím",
       "pipeline": "Quy trình xử lý",
       "providers": "Nhà cung cấp",
       "typesetting": "Phông chữ cho bản dịch"
@@ -587,23 +644,32 @@
     "weight": "Độ đậm của {{name}}"
   },
   "tools": {
+    "aligned": "Căn theo",
+    "antialias": "Khử răng cưa",
     "block": "Khối chữ",
     "brushSize": "Cỡ cọ",
     "brushSizeInput": "Cỡ cọ",
     "brushSizePixels": "Cỡ cọ: {{size}} pixel",
     "brushSizeShort": "{{size}} px",
+    "clone_stamp": "Dấu nhân bản",
     "color_picker": "Lấy màu",
+    "contiguous": "Liền kề",
     "decreaseBrushSize": "Giảm cỡ cọ",
+    "decreaseTolerance": "Giảm dung sai",
     "direct_select": "Chọn trực tiếp",
     "draw": "Cọ vẽ",
     "eraser": "Tẩy",
     "increaseBrushSize": "Tăng cỡ cọ",
+    "increaseTolerance": "Tăng dung sai",
     "lasso": "Chọn tự do",
+    "magic_wand": "Đũa thần",
     "marquee": "Chọn vùng chữ nhật",
     "pan": "Di chuyển khung nhìn",
     "remove": "Gỡ bỏ",
     "select": "Chọn",
-    "text": "Văn bản"
+    "text": "Văn bản",
+    "tolerance": "Dung sai",
+    "toleranceValue": "Dung sai: {{tolerance}}"
   },
   "updater": {
     "available": {

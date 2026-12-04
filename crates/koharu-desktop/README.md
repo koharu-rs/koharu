@@ -23,7 +23,7 @@ whoever changed it last: the user, a model's run, or an agent.
 | interface | the React interface renders off-screen in CEF, which hands over each paint's pixels and the rectangles that changed | a windowless CEF browser paints into a BGRA buffer, with the rectangles that need repainting [CEF render handler]; Electron renders a page off-screen on the same engine [Electron offscreen rendering] |
 | canvas | `koharu-canvas` draws the page with the process's GPU | |
 | frame | the canvas, then the interface over it, then the interface's popup, such as an open `<select>`, on the window's own surface; on X11, on a child window covering it that takes no input, since GTK draws its own window with OpenGL and NVIDIA's driver lets one graphics API at a time present to a window | Chromium presents Vulkan to a child window of its own, on its parent's depth and visual and resized with it [Chromium X11 Vulkan surface] |
-| pointer | goes to the canvas where the interface painted nothing over it, and to the interface everywhere else | |
+| pointer | goes to the canvas where the interface painted nothing over it, and to the interface everywhere else. A pen goes as a pen, with its pressure: its tip, its barrel button, and its eraser end are the left, right, and eraser buttons, and the interface, which hears a mouse, takes the eraser as the left; a pen's release lets go of whatever its press held | a pen's tip, barrel, and eraser buttons [Pointer Events] |
 | keys | go to the side a press last landed on: after a press on the canvas, to the canvas first, and on to the interface when the canvas doesn't take the key; Tab passed on hands the keys back, as it moves the interface's focus. The input method's composition goes to the canvas while it types, its candidate window at the caret, and to the interface otherwise; the canvas's copy and paste go through the system clipboard | Photoshop's document window takes the keys once clicked |
 
 The page shows through wherever the interface's page is transparent, so the
@@ -63,7 +63,16 @@ do: with the scene's own queries and edits, its undo and redo, and its history.
   install's folder too, and debug builds use it, so they share a per-user
   install's projects.
 - **Import** makes a page of each image, of each image in a ZIP, CBZ, RAR, or
-  CBR archive, and of each page of a PDF, in name order.
+  CBR archive, and of each page of a PDF, in name order. Every page is drawn,
+  read, and exported as sRGB, so an image whose file embeds a colour profile
+  is converted from it, and one with none, or with one that isn't valid, is
+  taken as sRGB, as a browser treats a tagged and an untagged image [CSS
+  Color 4].
+- **Opening files.** A double-clicked `.khr` opens where it is, as Photoshop
+  opens a document, and an image, CBZ, CBR, or PDF opened with Koharu
+  imports, into the project named after it when none is open; one that fails
+  shows only in the log. The installers make `.khr` Koharu's own and add
+  Koharu to the others' Open With list, leaving their default app as it was.
 - **Export** asks where every page, or the selected ones, go: a folder for
   PNG, JPEG, WebP, or PSD files, or a CBZ or PDF file named after the project.
   `koharu-export` writes them there, as it does for the agent.
@@ -74,22 +83,26 @@ do: with the scene's own queries and edits, its undo and redo, and its history.
   that owns it when saved.
 - **Runs.** The pipeline's runs and the agent's run on the open project are told
   to the interface as they go; closing the project stops them.
-- **One instance.** Opening Koharu again brings its window forward, and the
-  window keeps its size, position, and maximized or full-screen state.
+- **One instance.** Opening Koharu again, or a file with it, brings its window
+  forward with the file, and the window keeps its size, position, and
+  maximized or full-screen state.
 - **Debug builds** listen for the DevTools protocol on port 4000, which UI
   automation drives, in a browser profile of their own: the installed app pins
   remote debugging off in its profile on every launch.
 
 ## Sources
 
-Read in November 2026.
+Read in November and December 2026.
 
+- W3C: [Pointer Events], [CSS Color 4]
 - Chromium Embedded Framework and Electron: [CEF render handler], [Electron
   offscreen rendering]
 - Chromium: [Chromium X11 Vulkan surface]
 - Tauri: [Tauri installer], [Tauri app directories]
 - Clip Studio Paint: [Clip Studio Paint user data]
 
+[Pointer Events]: https://www.w3.org/TR/pointerevents3/#the-button-property
+[CSS Color 4]: https://www.w3.org/TR/css-color-4/#tagged-images
 [CEF render handler]: https://github.com/chromiumembedded/cef/blob/14c5a089e8452874cb1a556dc3fde26ed2d87723/include/cef_render_handler.h#L132-L150
 [Electron offscreen rendering]: https://github.com/electron/electron/blob/6d9ec3d7433a01587615a23881ed64ed94e1fa6d/docs/tutorial/offscreen-rendering.md
 [Chromium X11 Vulkan surface]: https://chromium.googlesource.com/chromium/src/+/ef290da170d481d1ef1c9ca4e11d156cfaf09afe/gpu/vulkan/x/vulkan_surface_x11.cc#51

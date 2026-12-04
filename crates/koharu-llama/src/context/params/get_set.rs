@@ -76,6 +76,24 @@ impl LlamaContextParams {
         self.context_params.n_rs_seq
     }
 
+    /// Set the most outputs a micro-batch holds; 0 is `n_batch`.
+    ///
+    /// An MTP draft context sets 1, as llama.cpp's speculative parameters do,
+    /// since it outputs one token per sequence a step.
+    #[must_use]
+    pub fn with_n_outputs_max(mut self, n_outputs_max: u32) -> Self {
+        self.context_params.n_outputs_max = n_outputs_max;
+        self
+    }
+
+    /// Set the most outputs a sequence holds in a micro-batch; 0 is
+    /// `n_outputs_max`.
+    #[must_use]
+    pub fn with_n_outputs_max_per_seq(mut self, n_outputs_max_per_seq: u32) -> Self {
+        self.context_params.n_outputs_max_per_seq = n_outputs_max_per_seq;
+        self
+    }
+
     /// Set the llama.cpp context type.
     #[must_use]
     pub fn with_context_type(mut self, context_type: LlamaContextType) -> Self {

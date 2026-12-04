@@ -96,6 +96,14 @@ impl GgufContext {
     pub fn n_tensors(&self) -> i64 {
         unsafe { koharu_llama_sys::gguf_get_n_tensors(self.ctx.as_ptr()) }
     }
+
+    /// Find the index of a tensor by name. Returns `-1` if not found.
+    pub fn find_tensor(&self, name: &str) -> i64 {
+        let Ok(c_name) = CString::new(name) else {
+            return -1;
+        };
+        unsafe { koharu_llama_sys::gguf_find_tensor(self.ctx.as_ptr(), c_name.as_ptr()) }
+    }
 }
 
 impl Drop for GgufContext {

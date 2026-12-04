@@ -8,6 +8,7 @@
   "activity": {
     "dismiss": "닫기",
     "downloadFailed": "다운로드에 실패했습니다.",
+    "downloaded": "{{completed}} / {{total}}",
     "downloadingFiles": "{{count}}개 파일 다운로드 중",
     "downloadingFiles_one": "{{count}}개 파일 다운로드 중",
     "downloadingFiles_other": "{{count}}개 파일 다운로드 중",
@@ -16,7 +17,9 @@
     "processing": "처리 중",
     "processingFailed": "처리에 실패했습니다.",
     "stop": "중지",
-    "title": "활동"
+    "timeLeft": "약 {{time}} 남음",
+    "title": "활동",
+    "waitingForConnection": "연결을 기다리는 중…"
   },
   "agent": {
     "cancel": "취소",
@@ -42,6 +45,8 @@
   "canvas": {
     "empty": "시작할 페이지를 선택하세요.",
     "notice": {
+      "clone_needs_layer": "복제할 텍스트 블록, 정리 또는 래스터 레이어를 선택하세요.",
+      "clone_needs_source": "{{alt}}+클릭으로 복제할 깨끗한 곳을 지정하세요.",
       "eraser_needs_raster": "지우려면 래스터 레이어를 선택하세요."
     }
   },
@@ -57,6 +62,8 @@
     "back": "뒤로",
     "cancel": "취소",
     "clearSearch": "검색 지우기",
+    "copied": "복사됨",
+    "copy": "복사",
     "loading": "불러오는 중…"
   },
   "errors": {
@@ -72,23 +79,17 @@
     "title": "{{format}} 내보내기"
   },
   "feedback": {
-    "addScreenshot": "스크린샷 추가",
     "cancel": "취소",
-    "confirm": "확인",
     "email": "이메일",
     "emailPlaceholder": "your.email@example.org",
     "emptyMessage": "무슨 일이 있었는지 설명해 주세요.",
     "failed": "피드백을 보내지 못했습니다. 다시 시도해 주세요.",
     "forbidden": "이 빌드에서는 피드백을 보낼 수 없습니다.",
-    "hide": "가리기",
-    "highlight": "강조",
     "message": "설명",
     "messagePlaceholder": "무슨 일이 있었나요? 어떻게 되기를 기대했나요?",
     "name": "이름",
     "namePlaceholder": "이름을 입력하세요",
     "noClient": "지금은 피드백을 보낼 수 없습니다.",
-    "removeHighlight": "제거",
-    "removeScreenshot": "스크린샷 제거",
     "required": "(필수)",
     "sent": "피드백을 보내 주셔서 감사합니다!",
     "submit": "보내기",
@@ -146,9 +147,11 @@
     "steps": {
       "add_layer": "새 레이어",
       "add_text": "텍스트 추가",
+      "clone_stamp": "복제 도장",
       "delete_layers": "레이어 삭제",
       "delete_pages": "페이지 삭제",
       "detect": "감지",
+      "distort": "왜곡",
       "edit_frame": "프레임 편집",
       "erase": "지우기",
       "import": "페이지 가져오기",
@@ -157,6 +160,7 @@
       "move_layer": "레이어 이동",
       "move_page": "페이지 이동",
       "paint": "칠하기",
+      "perspective": "원근",
       "recognize": "OCR",
       "resize": "크기 조정",
       "rotate": "회전",
@@ -165,6 +169,7 @@
       "set_style": "글꼴 서식 변경",
       "set_text": "텍스트 편집",
       "set_visibility": "표시/숨기기",
+      "skew": "비스듬하게",
       "translate": "번역",
       "update_layer": "레이어 변경",
       "update_style": "서체 업데이트",
@@ -295,6 +300,7 @@
   },
   "menu": {
     "about": "정보",
+    "actualSize": "100%",
     "checkForUpdates": "업데이트 확인",
     "closeProject": "프로젝트 닫기",
     "delete": "선택 항목 삭제",
@@ -307,18 +313,24 @@
     "file": "파일",
     "fit": "창에 맞춤",
     "github": "GitHub",
+    "grid": "격자",
     "help": "도움말",
     "history": "작업 내역",
     "import": "페이지 가져오기",
     "original": "원본 보기",
+    "paste": "붙여넣기",
     "redo": "다시 실행",
+    "rulers": "눈금자",
     "saveDefaultStyles": "서체를 기본값으로 저장",
     "selectAllLayers": "모든 레이어 선택",
     "settings": "설정",
+    "snapToGrid": "격자에 물리기",
     "undo": "실행 취소",
     "unloadModels": "모델 언로드",
     "useDefaultStyles": "기본 서체 사용",
-    "view": "보기"
+    "view": "보기",
+    "zoomIn": "확대",
+    "zoomOut": "축소"
   },
   "model": {
     "baseUrl": "기본 URL",
@@ -338,7 +350,7 @@
     "delete": "삭제",
     "deleteDescription": "“{{page}}” 및 해당 레이어를 삭제합니다. 실행 취소할 수 있습니다.",
     "deleteTitle": "페이지를 삭제할까요?",
-    "emptyDescription": "이미지 파일이나 폴더를 가져와 페이지를 추가하세요.",
+    "emptyDescription": "이미지 파일이나 폴더를 가져오거나 끌어다 놓거나, 이미지를 붙여넣어 페이지를 추가하세요.",
     "emptyTitle": "아직 페이지가 없습니다",
     "importAction": "가져오기",
     "importFiles": "파일…",
@@ -416,6 +428,28 @@
       "title": "모양"
     },
     "backToEditor": "편집기로 돌아가기",
+    "canvas": {
+      "background": "배경",
+      "backgroundDescription": "페이지 주변의 색입니다. 어두운 페이지나 밝은 페이지의 가장자리가 잘 보이는 색을 고르세요.",
+      "color": "색상",
+      "colors": {
+        "black": "검정",
+        "custom": "사용자 정의",
+        "darkGray": "진한 회색",
+        "default": "테마",
+        "lightGray": "밝은 회색",
+        "mediumGray": "중간 회색"
+      },
+      "customColor": "사용자 정의 색상",
+      "description": "각 페이지를 보고 편집하는 곳입니다.",
+      "grid": "격자",
+      "gridDescription": "보기 메뉴에서 표시하고 물릴 수 있습니다.",
+      "gridlineEvery": "격자선 간격(px)",
+      "spacing": "간격",
+      "spacingDescription": "페이지 왼쪽 위에서부터 선이 놓이는 위치입니다.",
+      "subdivisions": "세분",
+      "title": "캔버스"
+    },
     "gallery": {
       "accounts": "계정",
       "description": "사이트에 로그인하면 구매한 화 등 계정으로 볼 수 있는 내용을 읽을 수 있습니다.",
@@ -426,17 +460,38 @@
       "signedIn": "{{name}}(으)로 로그인됨",
       "title": "갤러리"
     },
+    "keyboard": {
+      "description": "각 명령과 도구의 키입니다. 처음에는 Photoshop과 같습니다. 키를 클릭한 다음 대신 쓸 키를 누르세요.",
+      "layers": "레이어 및 스토리",
+      "move": "옮기기",
+      "moveDescription": "{{key}} 키는 지금 \"{{holder}}\"의 키이며, 옮기면 해당 항목에는 키가 없어집니다.",
+      "moveTitle": "{{key}} 키를 \"{{command}}\"(으)로 옮길까요?",
+      "noMatch": "일치하는 명령이 없습니다.",
+      "none": "없음",
+      "press": "키를 누르세요…",
+      "resetAll": "모두 재설정",
+      "search": "명령 검색",
+      "text": "텍스트",
+      "title": "키보드",
+      "tools": "도구"
+    },
     "loading": "환경 설정 불러오는 중…",
     "pipeline": {
+      "advanced": "고급",
       "description": "각 페이지 처리에 사용할 모델과 옵션을 선택합니다.",
       "model": "모델",
       "modelLabel": "{{stage}} 모델",
       "options": {
-        "bubbleThreshold": "말풍선 임곗값",
-        "onomatopoeiaThreshold": "효과음 임곗값",
-        "panelThreshold": "패널 임곗값",
+        "dilation": "마스크 확장",
+        "dilationDescription": "마스크를 글자 밖으로 넓힙니다.",
+        "dilationPixels": "픽셀",
+        "onomatopoeia": "의성어",
+        "onomatopoeiaDescription": "효과음을 감지해 텍스트 블록을 만듭니다.",
+        "onomatopoeiaThreshold": "의성어 임곗값",
         "prompt": "프롬프트",
         "promptDescription": "생성형 모델에만 적용됩니다.",
+        "style": "서체 감지",
+        "styleDescription": "원문의 서체를 따릅니다.",
         "textThreshold": "텍스트 임곗값"
       },
       "stages": {
@@ -493,7 +548,9 @@
     },
     "tabs": {
       "appearance": "모양",
+      "canvas": "캔버스",
       "gallery": "갤러리",
+      "keyboard": "키보드",
       "pipeline": "파이프라인",
       "providers": "제공자",
       "typesetting": "렌더러"
@@ -587,23 +644,32 @@
     "weight": "{{name}} 굵기"
   },
   "tools": {
+    "aligned": "정렬",
+    "antialias": "앤티 앨리어스",
     "block": "텍스트 블록",
     "brushSize": "브러시 크기",
     "brushSizeInput": "브러시 크기",
     "brushSizePixels": "브러시 크기: {{size}}픽셀",
     "brushSizeShort": "{{size}} px",
+    "clone_stamp": "복제 도장",
     "color_picker": "색상 선택기",
+    "contiguous": "인접",
     "decreaseBrushSize": "브러시 크기 줄이기",
+    "decreaseTolerance": "허용치 줄이기",
     "direct_select": "직접 선택",
     "draw": "그리기",
     "eraser": "지우개",
     "increaseBrushSize": "브러시 크기 늘리기",
+    "increaseTolerance": "허용치 늘리기",
     "lasso": "올가미",
+    "magic_wand": "자동 선택",
     "marquee": "사각형 선택 윤곽",
     "pan": "이동",
     "remove": "제거",
     "select": "선택",
-    "text": "텍스트"
+    "text": "텍스트",
+    "tolerance": "허용치",
+    "toleranceValue": "허용치: {{tolerance}}"
   },
   "updater": {
     "available": {

@@ -16,14 +16,19 @@ pub enum Detector {
     KoharuLayoutHighres,
 }
 
-/// The detector, and the font model that reads the style of the lettering it
-/// finds.
+/// The detector, and with `style`, the font model that reads the style of
+/// the lettering it finds.
 pub(super) async fn load(
     model: Detector,
+    style: bool,
     device: &'static Device,
-) -> anyhow::Result<(KoharuLayoutHighres, YuzuMarkerFontDetection)> {
+) -> anyhow::Result<(KoharuLayoutHighres, Option<YuzuMarkerFontDetection>)> {
     let layout = match model {
         Detector::KoharuLayoutHighres => KoharuLayoutHighres::load(device).await?,
     };
-    Ok((layout, YuzuMarkerFontDetection::load(device).await?))
+    let fonts = match style {
+        true => Some(YuzuMarkerFontDetection::load(device).await?),
+        false => None,
+    };
+    Ok((layout, fonts))
 }

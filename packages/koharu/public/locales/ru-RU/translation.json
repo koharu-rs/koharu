@@ -8,6 +8,7 @@
   "activity": {
     "dismiss": "Закрыть",
     "downloadFailed": "Не удалось скачать.",
+    "downloaded": "{{completed}} из {{total}}",
     "downloadingFiles": "Скачивание файлов: {{count}}",
     "downloadingFiles_one": "Скачивание файлов: {{count}}",
     "downloadingFiles_other": "Скачивание файлов: {{count}}",
@@ -16,7 +17,9 @@
     "processing": "Обработка",
     "processingFailed": "Ошибка обработки.",
     "stop": "Остановить",
-    "title": "Активность"
+    "timeLeft": "осталось около {{time}}",
+    "title": "Активность",
+    "waitingForConnection": "Ожидание соединения…"
   },
   "agent": {
     "cancel": "Отмена",
@@ -42,6 +45,8 @@
   "canvas": {
     "empty": "Выберите страницу, чтобы начать.",
     "notice": {
+      "clone_needs_layer": "Выберите текстовый блок, очистку или растровый слой для клонирования.",
+      "clone_needs_source": "Щёлкните с {{alt}} по чистому месту, чтобы копировать оттуда.",
       "eraser_needs_raster": "Выберите растровый слой, чтобы стирать."
     }
   },
@@ -57,6 +62,8 @@
     "back": "Назад",
     "cancel": "Отмена",
     "clearSearch": "Очистить поиск",
+    "copied": "Скопировано",
+    "copy": "Копировать",
     "loading": "Загрузка…"
   },
   "errors": {
@@ -72,23 +79,17 @@
     "title": "Экспорт в {{format}}"
   },
   "feedback": {
-    "addScreenshot": "Добавить снимок экрана",
     "cancel": "Отмена",
-    "confirm": "Подтвердить",
     "email": "Эл. почта",
     "emailPlaceholder": "your.email@example.org",
     "emptyMessage": "Опишите, что произошло.",
     "failed": "Не удалось отправить отзыв. Попробуйте ещё раз.",
     "forbidden": "Эта сборка не может отправлять отзывы.",
-    "hide": "Скрыть",
-    "highlight": "Выделить",
     "message": "Описание",
     "messagePlaceholder": "Что произошло? Чего вы ожидали?",
     "name": "Имя",
     "namePlaceholder": "Ваше имя",
     "noClient": "Отправка отзывов сейчас недоступна.",
-    "removeHighlight": "Удалить",
-    "removeScreenshot": "Удалить снимок экрана",
     "required": "(обязательно)",
     "sent": "Спасибо за отзыв!",
     "submit": "Отправить",
@@ -146,9 +147,11 @@
     "steps": {
       "add_layer": "Новый слой",
       "add_text": "Добавление текста",
+      "clone_stamp": "Штамп",
       "delete_layers": "Удаление слоёв",
       "delete_pages": "Удаление страниц",
       "detect": "Обнаружение",
+      "distort": "Искажение",
       "edit_frame": "Изменение рамки",
       "erase": "Стирание",
       "import": "Импорт страниц",
@@ -157,6 +160,7 @@
       "move_layer": "Перемещение слоёв",
       "move_page": "Перемещение страницы",
       "paint": "Рисование",
+      "perspective": "Перспектива",
       "recognize": "OCR",
       "resize": "Изменение размера",
       "rotate": "Поворот",
@@ -165,6 +169,7 @@
       "set_style": "Изменение стиля текста",
       "set_text": "Изменение текста",
       "set_visibility": "Показ или скрытие",
+      "skew": "Наклон",
       "translate": "Перевод",
       "update_layer": "Изменение слоя",
       "update_style": "Обновление стиля",
@@ -295,6 +300,7 @@
   },
   "menu": {
     "about": "О программе",
+    "actualSize": "100%",
     "checkForUpdates": "Проверить обновления",
     "closeProject": "Закрыть проект",
     "delete": "Удалить выбранное",
@@ -307,18 +313,24 @@
     "file": "Файл",
     "fit": "Вписать в окно",
     "github": "GitHub",
+    "grid": "Сетка",
     "help": "Справка",
     "history": "История",
     "import": "Импортировать страницы",
     "original": "Показать оригинал",
+    "paste": "Вставить",
     "redo": "Повторить",
+    "rulers": "Линейки",
     "saveDefaultStyles": "Сохранить стили по умолчанию",
     "selectAllLayers": "Выбрать все слои",
     "settings": "Настройки",
+    "snapToGrid": "Привязка к сетке",
     "undo": "Отменить",
     "unloadModels": "Выгрузить модели",
     "useDefaultStyles": "Использовать стили по умолчанию",
-    "view": "Вид"
+    "view": "Вид",
+    "zoomIn": "Увеличить",
+    "zoomOut": "Уменьшить"
   },
   "model": {
     "baseUrl": "Базовый URL",
@@ -338,7 +350,7 @@
     "delete": "Удалить",
     "deleteDescription": "«{{page}}» и её слои будут удалены. Это действие можно отменить.",
     "deleteTitle": "Удалить страницу?",
-    "emptyDescription": "Импортируйте изображения или папку, чтобы добавить страницы.",
+    "emptyDescription": "Импортируйте или перетащите изображения или папку либо вставьте изображение, чтобы добавить страницы.",
     "emptyTitle": "Страниц пока нет",
     "importAction": "Импорт",
     "importFiles": "Файлы…",
@@ -416,6 +428,28 @@
       "title": "Оформление"
     },
     "backToEditor": "Вернуться в редактор",
+    "canvas": {
+      "background": "Фон",
+      "backgroundDescription": "Цвет вокруг страницы. Выберите такой, на котором видны края тёмной или светлой страницы.",
+      "color": "Цвет",
+      "colors": {
+        "black": "Чёрный",
+        "custom": "Свой",
+        "darkGray": "Тёмно-серый",
+        "default": "Тема",
+        "lightGray": "Светло-серый",
+        "mediumGray": "Средне-серый"
+      },
+      "customColor": "Свой цвет",
+      "description": "Место, где вы просматриваете и редактируете каждую страницу.",
+      "grid": "Сетка",
+      "gridDescription": "Показать сетку и включить привязку можно в меню «Вид».",
+      "gridlineEvery": "Линия через каждые (пикс.)",
+      "spacing": "Шаг",
+      "spacingDescription": "Где проходят линии, от левого верхнего угла страницы.",
+      "subdivisions": "Деления",
+      "title": "Холст"
+    },
     "gallery": {
       "accounts": "Учётные записи",
       "description": "Войдите на сайт, чтобы читать то, что доступно вашей учётной записи, например купленные главы.",
@@ -426,17 +460,38 @@
       "signedIn": "Вы вошли как {{name}}",
       "title": "Галерея"
     },
+    "keyboard": {
+      "description": "Клавиша каждой команды и инструмента, поначалу как в Photoshop. Нажмите на клавишу, а затем нажмите ту, которую хотите использовать вместо неё.",
+      "layers": "Слои и Сценарий",
+      "move": "Перенести",
+      "moveDescription": "Сейчас {{key}} назначена для «{{holder}}», и там не останется клавиши.",
+      "moveTitle": "Перенести {{key}} на «{{command}}»?",
+      "noMatch": "Нет подходящих команд.",
+      "none": "Нет",
+      "press": "Нажмите клавишу…",
+      "resetAll": "Сбросить все",
+      "search": "Поиск команд",
+      "text": "Текст",
+      "title": "Клавиатура",
+      "tools": "Инструменты"
+    },
     "loading": "Загрузка настроек…",
     "pipeline": {
+      "advanced": "Дополнительно",
       "description": "Выберите модели и параметры обработки каждой страницы.",
       "model": "Модель",
       "modelLabel": "Модель «{{stage}}»",
       "options": {
-        "bubbleThreshold": "Порог пузыря",
+        "dilation": "Расширение маски",
+        "dilationDescription": "Расширяет маску за глифы.",
+        "dilationPixels": "Пиксели",
+        "onomatopoeia": "Звукоподражания",
+        "onomatopoeiaDescription": "Находит звуковые эффекты и создаёт для них текстовые блоки.",
         "onomatopoeiaThreshold": "Порог звукоподражаний",
-        "panelThreshold": "Порог панели",
         "prompt": "Промпт",
         "promptDescription": "Применяется только к генеративным моделям.",
+        "style": "Определение стиля",
+        "styleDescription": "Повторяет стиль оригинала.",
         "textThreshold": "Порог текста"
       },
       "stages": {
@@ -493,7 +548,9 @@
     },
     "tabs": {
       "appearance": "Оформление",
+      "canvas": "Холст",
       "gallery": "Галерея",
+      "keyboard": "Клавиатура",
       "pipeline": "Конвейер",
       "providers": "Провайдеры",
       "typesetting": "Рендерер"
@@ -587,23 +644,32 @@
     "weight": "Насыщенность: {{name}}"
   },
   "tools": {
+    "aligned": "Выравн.",
+    "antialias": "Сглаживание",
     "block": "Текстовый блок",
     "brushSize": "Размер кисти",
     "brushSizeInput": "Размер кисти",
     "brushSizePixels": "Размер кисти: {{size}} пикс.",
     "brushSizeShort": "{{size}} пкс",
+    "clone_stamp": "Штамп",
     "color_picker": "Пипетка",
+    "contiguous": "Смежные пикс.",
     "decreaseBrushSize": "Уменьшить размер кисти",
+    "decreaseTolerance": "Уменьшить допуск",
     "direct_select": "Стрелка",
     "draw": "Рисование",
     "eraser": "Ластик",
     "increaseBrushSize": "Увеличить размер кисти",
+    "increaseTolerance": "Увеличить допуск",
     "lasso": "Лассо",
+    "magic_wand": "Волшебная палочка",
     "marquee": "Прямоугольная область",
     "pan": "Перемещение",
     "remove": "Удаление",
     "select": "Выбор",
-    "text": "Текст"
+    "text": "Текст",
+    "tolerance": "Допуск",
+    "toleranceValue": "Допуск: {{tolerance}}"
   },
   "updater": {
     "available": {

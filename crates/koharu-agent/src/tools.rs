@@ -896,6 +896,7 @@ mod tests {
         let background = Background {
             file: Hash::of(&bytes),
             visible: true,
+            region: None,
         };
         let layer = json!({"op": "add_layer", "page": page, "index": 0, "layer": {
             "kind": "shape", "path": "M0 0 H200 V100 H0 Z", "fill": [1.0, 0.0, 0.0, 1.0],

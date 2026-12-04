@@ -14,9 +14,9 @@ use anyhow::{Result, anyhow};
 use icu_locale_core::{LanguageIdentifier, subtags::language};
 use koharu_scene::{
     Align, Anchor, Block, Bounds, Color, Content, Direction, Fit, Frame, Kernel, Layer, LayerId,
-    PageId, Path, PathFit, Project, Rgba, Role, Text, Transform,
+    PageId, Path, PathFit, Project, Projection, Rgba, Role, Text,
 };
-use kurbo::{Affine, BezPath, Rect, Shape as _};
+use kurbo::{Affine, BezPath, Rect, Shape as _, Vec2};
 use rayon::prelude::*;
 use serde_json::{Value, json};
 
@@ -362,14 +362,19 @@ fn patch(text: &Text) -> Value {
     }})
 }
 
-/// A frame of `room`, filled at every render, and where it lies: `source`'s
-/// tilt about the room's centre, the room turned back by it into the text's
-/// own coordinates, which the turn takes onto the page again.
-fn turned(
-    room: BezPath,
-    Transform([[a, _, _], [d, _, _]]): Transform,
-) -> Result<(Frame, Transform)> {
-    let turn = Affine::rotate_about(d.atan2(a), room.bounding_box().center());
+/// A frame of `room`, filled at every render, and where it lies: the tilt
+/// `source`'s map gives its lines where the room's centre lies, about that
+/// centre, the room turned back by it into the text's own coordinates,
+/// which the turn takes onto the page again. A balloon is flat, so a source
+/// in perspective gives only its tilt there.
+fn turned(room: BezPath, source: Projection) -> Result<(Frame, Projection)> {
+    let center = room.bounding_box().center();
+    let along = source
+        .inverse()
+        .and_then(|inverse| inverse.map(center))
+        .and_then(|at| Some(source.map(at + (1.0, 0.0))? - source.map(at)?))
+        .unwrap_or(Vec2::new(1.0, 0.0));
+    let turn = Affine::rotate_about(along.y.atan2(along.x), center);
     let path = Path::try_from((turn.inverse() * room).to_svg()).map_err(|error| anyhow!(error))?;
     let frame = Frame::Path {
         path,
@@ -377,7 +382,7 @@ fn turned(
         anchor: Anchor::Center,
         inset: Frame::DEFAULT_INSET,
     };
-    Ok((frame, Transform::from(turn)))
+    Ok((frame, turn.into()))
 }
 
 /// `frame` filled at every render, centred.
@@ -659,13 +664,14 @@ mod tests {
             ],
         )?;
         let text = placed(&mut session, ids[1], &langid!("en"))?;
-        let Transform([[a, _, _], [d, _, _]]) = text.transform;
+        let turn = text.transform.affine().context("a turn")?;
+        let [a, d, ..] = turn.as_coeffs();
         assert!((d.atan2(a).to_degrees() - 10.0).abs() < 1e-6);
         // Turned onto the page, its frame is the balloon again.
         let Frame::Path { path, .. } = text.frame else {
             bail!("{:?}", text.frame);
         };
-        let onto = Affine::from(text.transform) * BezPath::from_svg(path.as_str())?;
+        let onto = turn * BezPath::from_svg(path.as_str())?;
         let room = onto.bounding_box();
         assert!(
             room.x0.abs() < 0.01 && (room.x1 - 200.0).abs() < 0.01,

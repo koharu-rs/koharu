@@ -35,7 +35,7 @@ fix writes.
 |---|---|---|
 | project | ordered pages, imported files, a `version`, and `meta`: what it holds beyond its pages, as one value, so holding more is adding a field to it. Its `styles` are its own face for each kernel in each script, which it starts with from Preferences and keeps | a Clip Studio Paint EX work is one management file over its pages [CSP pages]; a Figma file keeps each image once, fetched by hash with `getImageByHash` [Figma image paint]; an OpenRaster image must carry a `version` [OpenRaster]; an MBTiles file keeps its own facts in its `metadata` table [MBTiles]; an InDesign document holds its own character styles [InDesign character styles], taking the styles made with none open when it's new [InDesign styles], and a Google Docs document keeps its own until Use my default styles [Google Docs styles] |
 | page | a stored id, a `size`, a `background`, its layers, and their pixels | each Clip Studio Paint page has its own canvas size [CSP page size]; a PSD document has a width and height [PSD spec]; each Photoshop artboard has its own size [Photoshop artboards]; a Figma page is a node with an `id` [Figma nodes] |
-| `background` | none, or an imported file's content hash and `visible`; drawn first, under every layer, at the page's origin. A page made from a file has that file as its background, at its size | Photoshop's Background is the bottom-most layer, an image has only one, and its stacking order, blending mode, and opacity can't change [Photoshop Background] |
+| `background` | none, or an imported file's content hash, `visible`, and the `region` of the file it shows when it shows only part; drawn first, under every layer, at the page's origin. A page made from a file has that file, or a region of it, as its background, at its size, so a long strip cut into pages is kept as one file | Photoshop's Background is the bottom-most layer, an image has only one, and its stacking order, blending mode, and opacity can't change [Photoshop Background]; a IIIF canvas is painted with a region of an image, selected by `xywh` [IIIF Presentation] [Media Fragments]; a Figma image paint can crop its image [Figma image paint] |
 
 ### Every layer
 
@@ -78,7 +78,12 @@ Each kind is placed the way its PSD record places it [PSD spec]:
   `[[a, b, c], [d, e, f]]`, like the PSD type layer transform
   `xx, xy, yx, yy, tx, ty`, a placed smart object's transform, and Figma
   `relativeTransform` [Figma node properties]. A block's source and translation
-  each carry one too.
+  each carry one too. A text's may add a third row `[g, h, i]` for a
+  perspective, as Skia's matrix adds one to an affine [Skia matrix], dividing
+  each mapped point by `g x + h y + i`; where that isn't positive lies past the
+  horizon and draws nothing. Photoshop keeps such a map only on a smart
+  object, as its `nonAffineTransform` corners [PSD spec], never on type, so a
+  PSD writes a text in perspective as pixels.
 - Rasters and masks sit at an integer `offset`, as a PSD layer record stores
   its bounds and Krita stores each layer's `x` and `y` [Krita file]. Moving
   one changes its offset and never resamples its pixels.
@@ -88,13 +93,15 @@ Each kind is placed the way its PSD record places it [PSD spec]:
   coordinates, as PSD stores path points against the document size.
 - Groups have no placement of their own, as PSD groups have none.
 
-`transform_layer` puts one page-space affine on a layer by its kind, as
+`transform_layer` puts one page-space map on a layer by its kind, as
 Photoshop's Free Transform transforms an image, a shape, or a path by what it
 is [Photoshop transform]: a text's, an image's, or a block's translation's
 `transform` (its source's without one) is multiplied by it, and a shape's path
-or an outline is mapped through it. A raster, a mask, and a block's clean-up or
-mask take only a whole-pixel translation, since pixels never resample, and a
-group fails, having no placement to change.
+or an outline is mapped through it. Only a text takes a perspective, since only
+its glyphs draw from outlines a perspective can bend; anything else fails on
+one. A raster, a mask, and a block's clean-up or mask take only a whole-pixel
+translation, since pixels never resample, and a group fails, having no
+placement to change.
 
 ### Text
 
@@ -554,16 +561,16 @@ Read in October and November 2026.
 - Google and Apple: [Google Slides fitting], [Google Docs styles], [Keynote
   autosize], [SwiftUI minimum scale]
 - W3C: [SVG structure], [SVG rendering], [SVG paths], [SVG image], [SVG text
-  inside shapes dropped], [CSS masking], [CSS text], [CSS align], [CSS
+  inside shapes dropped], [Media Fragments], [CSS masking], [CSS text], [CSS align], [CSS
   line-height], [CSS font synthesis], [CSS writing modes], [CSS text
   decoration], [JLREQ]
 - Document and translation formats: [PAGE-XML], [XLIFF]
 - Lettering and manga translation: [Comics Kingdom], [Manga balloon basics],
   [Search and Destroy letters], [Manga translation II], [Manga font kinds],
   [YuzuMarker kernels]
-- Others: [OpenRaster], [Krita layers], [Krita file], [Krita tiles], [GIMP
+- Others: [IIIF Presentation], [OpenRaster], [Krita layers], [Krita file], [Krita tiles], [GIMP
   XCF], [GIMP parasites], [Blender custom properties], [C2PA actions],
-  [SemVer], [RFC 7396], [MBTiles]
+  [SemVer], [RFC 7396], [MBTiles], [Skia matrix]
 
 [PSD spec]: https://www.adobe.com/devnet-apps/photoshop/fileformatashtml/
 [Photoshop Background]: https://web.archive.org/web/20241224024227/https://helpx.adobe.com/photoshop/using/layer-basics.html
@@ -627,6 +634,7 @@ Read in October and November 2026.
 [SVG paths]: https://www.w3.org/TR/SVG2/paths.html
 [SVG image]: https://www.w3.org/TR/SVG2/embedded.html#ImageElement
 [SVG text inside shapes dropped]: https://github.com/w3c/svgwg/issues/1067
+[Media Fragments]: https://www.w3.org/TR/media-frags/#naming-space
 [CSS masking]: https://www.w3.org/TR/css-masking-1/#the-mask-composite
 [CSS text]: https://www.w3.org/TR/css-text-3/#text-align-property
 [CSS align]: https://www.w3.org/TR/css-align-3/#distribution-block
@@ -643,8 +651,10 @@ Read in October and November 2026.
 [Manga font kinds]: https://manga.jp.net/knowhow/150924font/
 [YuzuMarker kernels]: https://huggingface.co/mayocream/yuzumarker-fontdetection/tree/c58f09e7151904f5b6d3f1e6c5678558a16d5ea9
 [Manga translation II]: https://wordswithoutborders.org/read/article/2009-02/manga-translation-only-poets-need-apply-part-ii/
+[IIIF Presentation]: https://iiif.io/api/presentation/3.0/#57-annotation
 [OpenRaster]: https://www.openraster.org/baseline/layer-stack-spec.html
 [MBTiles]: https://github.com/mapbox/mbtiles-spec/blob/682fed797a346a41cecf123484f3f214f05b5b57/1.3/spec.md#metadata
+[Skia matrix]: https://api.skia.org/classSkMatrix.html
 [Krita layers]: https://docs.krita.org/en/reference_manual/layers_and_masks.html
 [Krita file]: https://invent.kde.org/graphics/krita/-/blob/master/plugins/impex/libkra/kis_kra_savexml_visitor.cpp
 [Krita tiles]: https://invent.kde.org/graphics/krita/-/blob/master/libs/image/tiles3/swap/kis_tile_compressor_2.cpp

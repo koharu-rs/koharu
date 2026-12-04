@@ -3,8 +3,8 @@
 //! and every export draw through this one painter, so they show the same
 //! page.
 
-use anyhow::Result;
-use koharu_scene::{Blend, MaskMode};
+use anyhow::{Context as _, Result};
+use koharu_scene::{Blend, MaskMode, Projection};
 use kurbo::{Affine, BezPath, Rect, Shape as _};
 use vello_gpu::{
     Image, PaintType,
@@ -86,12 +86,12 @@ impl<'n> Painter<'_, '_, 'n> {
         } else if !masked && node.opacity >= 1.0 && node.blend == Blend::Normal {
             match group {
                 true => self.nodes(&node.children)?,
-                false => self.content(node.content.as_ref(), node.strokes)?,
+                false => self.content(own(node), node.strokes)?,
             }
         } else {
             self.wrap(node, mix(node.blend), |painter| match group {
                 true => painter.isolated(&[], &node.children),
-                false => painter.content(node.content.as_ref(), node.strokes),
+                false => painter.content(own(node), node.strokes),
             })?;
         }
         if let Some(scope) = self.scopes.last_mut() {
@@ -100,17 +100,23 @@ impl<'n> Painter<'_, '_, 'n> {
         Ok(())
     }
 
-    /// Draws `content`, a text's strokes too when `strokes` says so.
-    fn content(&mut self, content: Option<&(Content, Affine)>, strokes: bool) -> Result<()> {
-        let Some((content, transform)) = content else {
+    /// Draws `content` through `map`, a text's strokes too when `strokes`
+    /// says so. Only a text draws through a perspective: no scene value puts
+    /// one on anything else.
+    fn content(&mut self, content: Option<(&Content, Projection)>, strokes: bool) -> Result<()> {
+        let Some((content, map)) = content else {
             return Ok(());
         };
-        let transform = self.to_output * *transform;
+        let map = Projection::from(self.to_output) * map;
+        let affine = || {
+            map.affine()
+                .context("only a text draws through a perspective")
+        };
         match content {
-            Content::Text(layout) => text::draw(self.drawing, layout, transform, strokes)?,
+            Content::Text(layout) => text::draw(self.drawing, layout, map, strokes)?,
             Content::Shape(shape) => {
                 let scene = &mut self.drawing.scene;
-                scene.set_transform(transform);
+                scene.set_transform(affine()?);
                 if let Some(color) = shape.fill {
                     scene.set_fill_rule(shape.fill_rule);
                     scene.set_paint(color);
@@ -123,6 +129,7 @@ impl<'n> Painter<'_, '_, 'n> {
                 }
             }
             Content::Pixels(pixels) => {
+                let transform = affine()?;
                 let scale = transform.determinant().abs().sqrt();
                 let (level, to_layer) = pixels.level(scale, self.drawing.gpu.largest_texture());
                 let image = self.drawing.image(&level)?;
@@ -146,7 +153,7 @@ impl<'n> Painter<'_, '_, 'n> {
             }
             Content::Coverage(shape) => {
                 let scene = &mut self.drawing.scene;
-                scene.set_transform(transform);
+                scene.set_transform(affine()?);
                 scene.set_fill_rule(Fill::NonZero);
                 scene.set_paint(Color::WHITE);
                 scene.fill_path(shape);
@@ -204,7 +211,8 @@ impl<'n> Painter<'_, '_, 'n> {
                     MaskMode::Intersect => Compose::DestIn,
                 };
                 self.push_layer(&area, BlendMode::new(Mix::Normal, compose), 1.0);
-                self.content(mask.content.as_ref(), true)?;
+                let content = mask.content.as_ref();
+                self.content(content.map(|(content, at)| (content, (*at).into())), true)?;
                 self.drawing.scene.pop_layer();
             }
             self.drawing.scene.pop_layer();
@@ -212,6 +220,11 @@ impl<'n> Painter<'_, '_, 'n> {
         self.drawing.scene.pop_layer();
         Ok(())
     }
+}
+
+/// What `node` draws itself, and through what.
+fn own(node: &Node) -> Option<(&Content, Projection)> {
+    node.content.as_ref().map(|(content, map)| (content, *map))
 }
 
 /// Whether `node` draws onto its backdrop with normal blending alone, its

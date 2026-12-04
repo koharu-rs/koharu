@@ -12,6 +12,7 @@
 mod compose;
 mod input;
 mod keys;
+mod lockstep;
 mod pace;
 mod paint;
 mod refresh;
@@ -28,8 +29,8 @@ use std::{
 use anyhow::{Context as _, Result};
 use image::{DynamicImage, RgbaImage, codecs::jpeg::JpegEncoder, imageops::FilterType};
 use koharu_canvas::{
-    Brush, Camera, Canvas, Colors, Effect, Facing, Rect, RubyEdit, Snapshot, Story, Tool, Typed,
-    Vec2,
+    Brush, Camera, Canvas, Colors, Effect, Facing, Grid, Rect, RubyEdit, Snapshot, Stamp, Story,
+    Tool, Typed, Vec2, Wand,
 };
 use koharu_renderer::Gpu;
 use koharu_scene::{Bounds, CharStyle, LayerId, PageId};
@@ -53,7 +54,10 @@ use winit::{
     window::{ImeCapabilities, ImeEnableRequest, ImeRequest, ImeRequestData, Window},
 };
 
-use self::{compose::Compositor, input::Input, pace::Pacer, paint::Painted, shared::Importer};
+use self::{
+    compose::Compositor, input::Input, lockstep::Lockstep, pace::Pacer, paint::Painted,
+    shared::Importer,
+};
 pub use self::{
     input::Pointer,
     keys::{Place, places},
@@ -140,11 +144,37 @@ impl Screen {
         });
     }
 
-    /// Moves the canvas to the element's rectangle, in CSS pixels.
-    pub fn set_viewport(&self, viewport: Rect) {
+    /// Shows the page without the one facing it, which takes no render.
+    pub fn show_alone(&self) {
+        self.change(|main| {
+            if let Some(canvas) = &mut main.canvas {
+                canvas.face(None);
+            }
+        });
+    }
+
+    /// Moves the canvas to the element's rectangle, in CSS pixels, which the
+    /// interface's next frame lays out; none while it lays out no canvas
+    /// element.
+    pub fn set_viewport(&self, element: Option<Rect>) {
         self.change(move |main| {
+            let viewport = element.unwrap_or(Rect::ZERO);
+            // The same place again, as a resize observer's first report,
+            // brings no frame to wait for.
+            if viewport == main.viewport {
+                return;
+            }
             main.viewport = viewport;
             main.place();
+            main.lockstep.ask();
+            // The page facing the shown one is the reader's, and goes with
+            // its canvas element: the next element's layout then places the
+            // page alone as soon as it's asked for.
+            if element.is_none()
+                && let Some(canvas) = &mut main.canvas
+            {
+                canvas.face(None);
+            }
         });
     }
 
@@ -226,6 +256,24 @@ impl Screen {
         });
     }
 
+    pub fn set_wand(&self, wand: Wand) {
+        self.change(move |main| {
+            main.settings.wand = wand;
+            if let Some(canvas) = &mut main.canvas {
+                canvas.set_wand(wand);
+            }
+        });
+    }
+
+    pub fn set_stamp(&self, stamp: Stamp) {
+        self.change(move |main| {
+            main.settings.stamp = stamp;
+            if let Some(canvas) = &mut main.canvas {
+                canvas.set_stamp(stamp);
+            }
+        });
+    }
+
     pub fn set_colors(&self, colors: Colors) {
         self.change(move |main| {
             main.settings.colors = colors;
@@ -249,6 +297,24 @@ impl Screen {
             main.settings.original = original;
             if let Some(canvas) = &mut main.canvas {
                 canvas.set_original(original);
+            }
+        });
+    }
+
+    pub fn set_rulers(&self, rulers: bool) {
+        self.change(move |main| {
+            main.settings.rulers = rulers;
+            if let Some(canvas) = &mut main.canvas {
+                canvas.set_rulers(rulers);
+            }
+        });
+    }
+
+    pub fn set_grid(&self, grid: Grid) {
+        self.change(move |main| {
+            main.settings.grid = grid;
+            if let Some(canvas) = &mut main.canvas {
+                canvas.set_grid(grid);
             }
         });
     }
@@ -364,6 +430,8 @@ struct Main {
     canvas: Option<Canvas>,
     /// The canvas element's rectangle, in CSS pixels.
     viewport: Rect,
+    /// Keeps the canvas in step with the interface's frames.
+    lockstep: Lockstep,
     /// What the interface set, for a canvas made later.
     settings: Settings,
     /// The camera as the interface last heard it.
@@ -418,9 +486,13 @@ impl Shared {
 struct Settings {
     tool: Tool,
     brush: Brush,
+    wand: Wand,
+    stamp: Stamp,
     colors: Colors,
     story: Story,
     original: bool,
+    rulers: bool,
+    grid: Grid,
 }
 
 impl Main {
@@ -456,14 +528,15 @@ impl Main {
             canvas.set_viewport(viewport, scale);
             canvas.set_tool(settings.tool);
             canvas.set_brush(settings.brush);
+            canvas.set_wand(settings.wand);
+            canvas.set_stamp(settings.stamp);
             canvas.set_colors(settings.colors);
             canvas.set_story(settings.story);
             canvas.set_original(settings.original);
+            canvas.set_rulers(settings.rulers);
+            canvas.set_grid(settings.grid);
             canvas
         });
-        if self.canvas.is_none() {
-            self.camera = None;
-        }
     }
 
     /// Places the canvas in the window again, for its viewport and scale.
@@ -474,9 +547,15 @@ impl Main {
         }
     }
 
-    /// The camera, if it moved since the interface last heard it.
+    /// The camera, if it moved since the interface last heard it. While the
+    /// canvas places no page, as with no canvas element, there's none, and
+    /// the next is told afresh: the interface forgets the camera with its
+    /// canvas element.
     fn moved(&mut self) -> Option<Camera> {
-        let camera = self.canvas.as_ref()?.placement();
+        let Some(camera) = self.canvas.as_ref().and_then(Canvas::placement) else {
+            self.camera = None;
+            return None;
+        };
         (self.camera != Some(camera)).then(|| {
             self.camera = Some(camera);
             camera
@@ -562,10 +641,16 @@ impl Main {
             return Ok(());
         }
         let mask = shared.importer.mask(&self.gpu, &frame)?;
+        let number = self.lockstep.arrive();
         if let Some(view) = &self.view {
-            shared
-                .pacer
-                .arrive(frame, mask, info.extra.timestamp, self.frame_rate, view);
+            shared.pacer.arrive(
+                frame,
+                mask,
+                number,
+                info.extra.timestamp,
+                self.frame_rate,
+                view,
+            );
         }
         Ok(())
     }
@@ -618,6 +703,7 @@ impl Main {
             self.compositor = None;
             self.painted.view_frame = None;
             self.painted.popup_frame = None;
+            self.lockstep.lose();
             if let Some(shared) = &mut self.shared {
                 *shared = Shared::new(&self.gpu);
             }
@@ -626,9 +712,13 @@ impl Main {
                 host.invalidate(PaintElementType::POPUP);
             }
         }
-        if let Some(shared) = &mut self.shared {
-            shared.pacer.show(&mut self.painted, Instant::now());
+        if let (Some(shared), Some(view)) = (&mut self.shared, &self.view) {
+            let now = Instant::now();
+            shared
+                .pacer
+                .show(&mut self.painted, now, self.lockstep.holds(), view);
         }
+        self.lockstep.settle(self.painted.frame);
         if self.compositor.is_none() {
             match Compositor::new(&self.gpu, Arc::clone(window)) {
                 Ok(created) => self.compositor = Some(created),
@@ -638,19 +728,11 @@ impl Main {
                 }
             }
         }
-        let origin = self.physical_viewport().origin();
+        let viewport = self.physical_viewport();
         let Some(compositor) = self.compositor.as_mut() else {
             return;
         };
-        let canvas = self.canvas.as_mut().and_then(|canvas| {
-            if let Err(error) = canvas.draw() {
-                tracing::error!("failed to draw the canvas: {error:#}");
-            }
-            canvas.texture().map(|texture| {
-                let size = (f64::from(texture.width()), f64::from(texture.height()));
-                (texture, Rect::from_origin_size(origin, size))
-            })
-        });
+        let canvas = self.lockstep.picture(self.canvas.as_mut(), viewport);
         if let Err(error) = compositor.present(
             &self.gpu,
             (size.width, size.height),
@@ -834,6 +916,7 @@ pub fn open(
         captures: Vec::new(),
         canvas: None,
         viewport: Rect::ZERO,
+        lockstep: Lockstep::default(),
         settings: Settings::default(),
         camera: None,
         selection: None,
@@ -972,19 +1055,17 @@ fn copy_frames() {
     });
 }
 
-/// Routes `pointer` as the main window would have, with Ctrl held for it when
-/// `ctrl`, since the window reports modifiers apart from the pointer. The
-/// debug build's `debug_pointer` calls it on the main thread.
+/// Routes `pointer` as the main window would have, with Ctrl and Alt held for
+/// it as `ctrl` and `alt` say, since the window reports modifiers apart from
+/// the pointer. The debug build's `debug_pointer` calls it on the main thread.
 #[cfg(debug_assertions)]
-pub fn feed(app: &Arc<App>, pointer: Pointer, ctrl: bool) {
+pub fn feed(app: &Arc<App>, pointer: Pointer, ctrl: bool, alt: bool) {
     let Some(window) = with(|main| main.window()).flatten() else {
         return;
     };
-    let modifiers = if ctrl {
-        winit::keyboard::ModifiersState::CONTROL
-    } else {
-        winit::keyboard::ModifiersState::empty()
-    };
+    let mut modifiers = winit::keyboard::ModifiersState::empty();
+    modifiers.set(winit::keyboard::ModifiersState::CONTROL, ctrl);
+    modifiers.set(winit::keyboard::ModifiersState::ALT, alt);
     let Some(held) = with(|main| std::mem::replace(&mut main.input.modifiers, modifiers)) else {
         return;
     };

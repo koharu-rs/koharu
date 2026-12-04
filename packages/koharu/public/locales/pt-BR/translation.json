@@ -8,6 +8,7 @@
   "activity": {
     "dismiss": "Dispensar",
     "downloadFailed": "Falha no download.",
+    "downloaded": "{{completed}} de {{total}}",
     "downloadingFiles": "Baixando {{count}} arquivos",
     "downloadingFiles_one": "Baixando {{count}} arquivos",
     "downloadingFiles_other": "Baixando {{count}} arquivos",
@@ -16,7 +17,9 @@
     "processing": "Processando",
     "processingFailed": "Falha no processamento.",
     "stop": "Parar",
-    "title": "Atividade"
+    "timeLeft": "cerca de {{time}} restantes",
+    "title": "Atividade",
+    "waitingForConnection": "Aguardando a conexão…"
   },
   "agent": {
     "cancel": "Cancelar",
@@ -42,6 +45,8 @@
   "canvas": {
     "empty": "Selecione uma página para começar.",
     "notice": {
+      "clone_needs_layer": "Selecione um bloco de texto, uma limpeza ou uma camada raster para clonar.",
+      "clone_needs_source": "Clique com {{alt}} em uma área limpa para copiá-la.",
       "eraser_needs_raster": "Selecione uma camada raster para apagar."
     }
   },
@@ -57,6 +62,8 @@
     "back": "Voltar",
     "cancel": "Cancelar",
     "clearSearch": "Limpar busca",
+    "copied": "Copiado",
+    "copy": "Copiar",
     "loading": "Carregando…"
   },
   "errors": {
@@ -72,23 +79,17 @@
     "title": "Exportar {{format}}"
   },
   "feedback": {
-    "addScreenshot": "Adicionar captura de tela",
     "cancel": "Cancelar",
-    "confirm": "Confirmar",
     "email": "E-mail",
     "emailPlaceholder": "seu.email@example.org",
     "emptyMessage": "Descreva o que aconteceu.",
     "failed": "Não foi possível enviar o feedback. Tente novamente.",
     "forbidden": "Esta versão não pode enviar feedback.",
-    "hide": "Ocultar",
-    "highlight": "Destacar",
     "message": "Descrição",
     "messagePlaceholder": "O que aconteceu? O que você esperava?",
     "name": "Nome",
     "namePlaceholder": "Seu nome",
     "noClient": "O feedback não está disponível agora.",
-    "removeHighlight": "Remover",
-    "removeScreenshot": "Remover captura de tela",
     "required": "(obrigatório)",
     "sent": "Obrigado pelo seu feedback!",
     "submit": "Enviar",
@@ -146,9 +147,11 @@
     "steps": {
       "add_layer": "Nova camada",
       "add_text": "Adicionar texto",
+      "clone_stamp": "Carimbo",
       "delete_layers": "Excluir camadas",
       "delete_pages": "Excluir páginas",
       "detect": "Detecção",
+      "distort": "Distorcer",
       "edit_frame": "Editar quadro",
       "erase": "Apagar",
       "import": "Importar páginas",
@@ -157,6 +160,7 @@
       "move_layer": "Mover camadas",
       "move_page": "Mover página",
       "paint": "Pintar",
+      "perspective": "Perspectiva",
       "recognize": "OCR",
       "resize": "Redimensionar",
       "rotate": "Girar",
@@ -165,6 +169,7 @@
       "set_style": "Alterar estilo do texto",
       "set_text": "Editar texto",
       "set_visibility": "Mostrar ou ocultar",
+      "skew": "Inclinar",
       "translate": "Tradução",
       "update_layer": "Alterar camada",
       "update_style": "Atualizar estilo",
@@ -295,6 +300,7 @@
   },
   "menu": {
     "about": "Sobre",
+    "actualSize": "100%",
     "checkForUpdates": "Verificar atualizações",
     "closeProject": "Fechar projeto",
     "delete": "Excluir seleção",
@@ -307,18 +313,24 @@
     "file": "Arquivo",
     "fit": "Ajustar à janela",
     "github": "GitHub",
+    "grid": "Grade",
     "help": "Ajuda",
     "history": "Histórico",
     "import": "Importar páginas",
     "original": "Mostrar original",
+    "paste": "Colar",
     "redo": "Refazer",
+    "rulers": "Réguas",
     "saveDefaultStyles": "Salvar estilos como padrão",
     "selectAllLayers": "Selecionar todas as camadas",
     "settings": "Configurações",
+    "snapToGrid": "Ajustar à grade",
     "undo": "Desfazer",
     "unloadModels": "Descarregar modelos",
     "useDefaultStyles": "Usar estilos padrão",
-    "view": "Exibir"
+    "view": "Exibir",
+    "zoomIn": "Aumentar zoom",
+    "zoomOut": "Diminuir zoom"
   },
   "model": {
     "baseUrl": "URL base",
@@ -338,7 +350,7 @@
     "delete": "Excluir",
     "deleteDescription": "Isso exclui “{{page}}” e suas camadas. Você pode desfazer.",
     "deleteTitle": "Excluir página?",
-    "emptyDescription": "Importe arquivos de imagem ou uma pasta para adicionar páginas.",
+    "emptyDescription": "Importe ou arraste arquivos de imagem ou uma pasta, ou cole uma imagem, para adicionar páginas.",
     "emptyTitle": "Ainda não há páginas",
     "importAction": "Importar",
     "importFiles": "Arquivos…",
@@ -416,6 +428,28 @@
       "title": "Aparência"
     },
     "backToEditor": "Voltar ao editor",
+    "canvas": {
+      "background": "Fundo",
+      "backgroundDescription": "A cor ao redor da página. Escolha uma que destaque as bordas de uma página escura ou clara.",
+      "color": "Cor",
+      "colors": {
+        "black": "Preto",
+        "custom": "Personalizada",
+        "darkGray": "Cinza-escuro",
+        "default": "Tema",
+        "lightGray": "Cinza-claro",
+        "mediumGray": "Cinza-médio"
+      },
+      "customColor": "Cor personalizada",
+      "description": "Onde você vê e edita cada página.",
+      "grid": "Grade",
+      "gridDescription": "Mostre a grade e ajuste a ela pelo menu Exibir.",
+      "gridlineEvery": "Linha a cada (px)",
+      "spacing": "Espaçamento",
+      "spacingDescription": "Onde as linhas ficam, a partir do canto superior esquerdo da página.",
+      "subdivisions": "Subdivisões",
+      "title": "Tela"
+    },
     "gallery": {
       "accounts": "Contas",
       "description": "Entre em um site para ler o que sua conta permite, como capítulos que você comprou.",
@@ -426,17 +460,38 @@
       "signedIn": "Conectado como {{name}}",
       "title": "Galeria"
     },
+    "keyboard": {
+      "description": "A tecla de cada comando e ferramenta, as do Photoshop para começar. Clique em uma tecla e pressione a que quer usar no lugar dela.",
+      "layers": "Camadas e História",
+      "move": "Mover",
+      "moveDescription": "{{key}} é de {{holder}} agora, que ficará sem tecla.",
+      "moveTitle": "Mover {{key}} para {{command}}?",
+      "noMatch": "Nenhum comando corresponde.",
+      "none": "Nenhuma",
+      "press": "Pressione uma tecla…",
+      "resetAll": "Redefinir tudo",
+      "search": "Pesquisar comandos",
+      "text": "Texto",
+      "title": "Teclado",
+      "tools": "Ferramentas"
+    },
     "loading": "Carregando preferências…",
     "pipeline": {
+      "advanced": "Avançado",
       "description": "Escolha os modelos e opções usados para processar cada página.",
       "model": "Modelo",
       "modelLabel": "Modelo de {{stage}}",
       "options": {
-        "bubbleThreshold": "Limite de balão",
+        "dilation": "Dilatação da máscara",
+        "dilationDescription": "Expande cada máscara além dos glifos.",
+        "dilationPixels": "Pixels",
+        "onomatopoeia": "Onomatopeias",
+        "onomatopoeiaDescription": "Detecta efeitos sonoros e cria blocos de texto para eles.",
         "onomatopoeiaThreshold": "Limite de onomatopeias",
-        "panelThreshold": "Limite de quadro",
         "prompt": "Prompt",
         "promptDescription": "Aplica-se apenas a modelos generativos.",
+        "style": "Detecção de estilo",
+        "styleDescription": "Usa o estilo do original.",
         "textThreshold": "Limite de texto"
       },
       "stages": {
@@ -493,7 +548,9 @@
     },
     "tabs": {
       "appearance": "Aparência",
+      "canvas": "Tela",
       "gallery": "Galeria",
+      "keyboard": "Teclado",
       "pipeline": "Pipeline",
       "providers": "Provedores",
       "typesetting": "Renderizador"
@@ -587,23 +644,32 @@
     "weight": "Peso de {{name}}"
   },
   "tools": {
+    "aligned": "Alinhado",
+    "antialias": "Suavização de serrilhado",
     "block": "Bloco de texto",
     "brushSize": "Tamanho do pincel",
     "brushSizeInput": "Tamanho do pincel",
     "brushSizePixels": "Tamanho do pincel: {{size}} pixels",
     "brushSizeShort": "{{size}} px",
+    "clone_stamp": "Carimbo",
     "color_picker": "Seletor de cores",
+    "contiguous": "Contíguo",
     "decreaseBrushSize": "Diminuir tamanho do pincel",
+    "decreaseTolerance": "Diminuir tolerância",
     "direct_select": "Seleção direta",
     "draw": "Desenhar",
     "eraser": "Borracha",
     "increaseBrushSize": "Aumentar tamanho do pincel",
+    "increaseTolerance": "Aumentar tolerância",
     "lasso": "Laço",
+    "magic_wand": "Varinha mágica",
     "marquee": "Letreiro retangular",
     "pan": "Mover",
     "remove": "Remover",
     "select": "Selecionar",
-    "text": "Texto"
+    "text": "Texto",
+    "tolerance": "Tolerância",
+    "toleranceValue": "Tolerância: {{tolerance}}"
   },
   "updater": {
     "available": {

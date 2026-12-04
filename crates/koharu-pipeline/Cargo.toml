@@ -33,6 +33,7 @@ kurbo = { workspace = true }
 parking_lot = { workspace = true }
 petgraph = { workspace = true }
 rayon = { workspace = true }
+rig-memory = { workspace = true }
 schemars = { workspace = true }
 serde = { workspace = true }
 specta = { workspace = true }

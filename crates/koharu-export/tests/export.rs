@@ -1,12 +1,12 @@
 //! Exporting a project's pages and reading the files back.
 
-use std::io::Read as _;
+use std::io::{Cursor, Read as _};
 
 use fs_err::File;
 use koharu_export::{ExportFormat, ImageFormat, export};
 use koharu_psd::Labels;
 use koharu_renderer::{Gpu, Renderer};
-use koharu_scene::{Created, Edit, PageId, Session};
+use koharu_scene::{Created, Edit, Hash, PageId, Session};
 use parking_lot::Mutex;
 use serde_json::json;
 
@@ -91,6 +91,52 @@ fn a_cbz_holds_the_chosen_pages_under_their_numbers() {
         pages,
         [("002.jpg".to_owned(), 20), ("003.jpg".to_owned(), 30)]
     );
+}
+
+#[test]
+fn the_pages_a_strip_was_cut_into_go_out_as_that_strip() {
+    let _one = ONE.lock();
+    let Some((dir, session, _)) = project(&[20]) else {
+        return;
+    };
+    // A strip, red above and blue below, cut where the colors meet.
+    let strip = image::RgbaImage::from_fn(10, 30, |_, y| match y < 10 {
+        true => image::Rgba([255, 0, 0, 255]),
+        false => image::Rgba([0, 0, 255, 255]),
+    });
+    let mut bytes = Vec::new();
+    strip
+        .write_to(&mut Cursor::new(&mut bytes), image::ImageFormat::Png)
+        .expect("a PNG");
+    let file = Hash::of(&bytes);
+    let ops = json!([
+        {"op": "add_file", "bytes": bytes},
+        {"op": "add_page", "index": 0, "background": file, "region": {"x": 0, "y": 0, "width": 10, "height": 10}},
+        {"op": "add_page", "index": 1, "background": file, "region": {"x": 0, "y": 10, "width": 10, "height": 20}},
+    ]);
+    session
+        .lock()
+        .apply(Edit {
+            label: "test".to_owned(),
+            ops: serde_json::from_value(ops).expect("ops"),
+        })
+        .expect("the strip's pages");
+    let written = export(
+        &session,
+        &Renderer::new(),
+        None,
+        ExportFormat::Images(ImageFormat::Png),
+        dir.path(),
+    )
+    .expect("an export");
+    // The strip takes its first page's number, and the page after it its own.
+    assert_eq!(written, ["001.png", "003.png"]);
+    let joined = image::open(dir.path().join("001.png"))
+        .expect("a PNG")
+        .to_rgba8();
+    assert_eq!(joined.dimensions(), (10, 30));
+    assert_eq!(joined.get_pixel(5, 9).0, [255, 0, 0, 255]);
+    assert_eq!(joined.get_pixel(5, 10).0, [0, 0, 255, 255]);
 }
 
 /// The files before the page that failed stay, so the failure names them.

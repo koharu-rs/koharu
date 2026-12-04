@@ -7,9 +7,9 @@
 //! key would open the path.
 
 use cursor_icon::CursorIcon;
-use koharu_scene::{Edit, Fit, Frame as TextFrame, LayerId, Op, Path, PathFit, Ref};
+use koharu_scene::{Edit, Fit, Frame as TextFrame, LayerId, Op, Path, PathFit, Projection, Ref};
 use kurbo::{
-    Affine, BezPath, CubicBez, Line, ParamCurveNearest as _, PathEl, PathSeg, Point, QuadBez, Rect,
+    BezPath, CubicBez, Line, ParamCurveNearest as _, PathEl, PathSeg, Point, QuadBez, Rect,
     Shape as _, Vec2,
 };
 use serde_json::Value;
@@ -22,6 +22,9 @@ use crate::{
     gesture::{Context, Gesture, Press},
     view::{Sample, View},
 };
+
+/// How finely a perspective flattens a frame's curves, in its own units.
+const TOLERANCE: f64 = 0.1;
 
 /// The segment reaching an anchor from the one before it; a ring's first
 /// anchor's is the one that closes the ring.
@@ -36,21 +39,21 @@ enum Segment {
 type Ring = Vec<(Point, Segment)>;
 
 /// A text's frame as the tool edits it: its rings in the text's own
-/// coordinates, the transform that puts them on the page, and the frame
-/// they came from, whose fit and anchor an edit keeps.
+/// coordinates, the map that puts them on the page, and the frame they came
+/// from, whose fit and anchor an edit keeps.
 #[derive(Clone, Debug)]
 pub(crate) struct Shape {
     layer: LayerId,
     lettering: Lettering,
     frame: TextFrame,
-    transform: Affine,
+    transform: Projection,
     rings: Vec<Ring>,
 }
 
 impl Shape {
     /// `layer`'s frame, when the tool can edit it: a path, or a box that
     /// becomes one, but not a growing box, which has no path form, nor point
-    /// text, nor a locked layer.
+    /// text, nor a locked layer, nor a frame that reaches its horizon.
     pub fn of(cx: &Context, layer: LayerId) -> Option<Self> {
         if cx.snapshot.control(layer)?.locked {
             return None;
@@ -63,28 +66,33 @@ impl Shape {
             }
             _ => return None,
         };
+        text.transform.map_path(&path, TOLERANCE)?;
         let rings = rings(&path);
         (!rings.is_empty()).then(|| Self {
             layer,
             lettering,
             frame: text.frame.clone(),
-            transform: Affine::from(text.transform),
+            transform: text.transform,
             rings,
         })
     }
 
     /// Its anchors on the page, ring by ring.
     pub fn anchors(&self) -> Vec<Point> {
+        // Each is in front of the horizon: `of` takes only a frame that is,
+        // and a drag moves one only to where the inverse map reaches.
         self.rings
             .iter()
             .flatten()
-            .map(|(point, _)| self.transform * *point)
+            .filter_map(|(point, _)| self.transform.map(*point))
             .collect()
     }
 
-    /// Its outline on the page.
+    /// Its outline on the page, which lies in front of the horizon as its
+    /// anchors and handles do.
     pub fn outline(&self) -> BezPath {
-        self.transform * path(&self.rings)
+        let outline = self.transform.map_path(&path(&self.rings), TOLERANCE);
+        outline.unwrap_or_default()
     }
 
     /// The anchor nearest `at` on the page, within a handle's reach.
@@ -115,9 +123,13 @@ impl Shape {
                     Segment::Quad(control) => PathSeg::Quad(QuadBez::new(from, control, to)),
                     Segment::Cubic(a, b) => PathSeg::Cubic(CubicBez::new(from, a, b, to)),
                 };
-                let distance = (self.transform * curve)
-                    .nearest(at, 1e-6)
-                    .distance_sq
+                let curve = BezPath::from_path_segments(std::iter::once(curve));
+                let Some(curve) = self.transform.map_path(&curve, TOLERANCE) else {
+                    continue;
+                };
+                let distance = (curve.segments())
+                    .map(|segment| segment.nearest(at, 1e-6).distance_sq)
+                    .fold(f64::INFINITY, f64::min)
                     .sqrt();
                 if distance <= reach && nearest.is_none_or(|(_, best)| distance < best) {
                     nearest = Some(([first + before, first + index], distance));
@@ -131,25 +143,29 @@ impl Shape {
     /// The rings with `anchors` moved by the page vector `by`, a cubic's
     /// handles going with the anchor they leave or reach.
     fn moved(&self, anchors: &[usize], by: Vec2) -> Vec<Ring> {
-        // The page vector in the text's own coordinates, its tilt undone.
+        // Each anchor's move in the text's own coordinates, its map undone
+        // where it lies, as a perspective moves each place differently.
         let inverse = self.transform.inverse();
-        let by = inverse * by.to_point() - inverse * Point::ZERO;
+        let shift = |point: Point| {
+            let moved = inverse.and_then(|inverse| inverse.map(self.transform.map(point)? + by));
+            moved.map_or(Vec2::ZERO, |moved| moved - point)
+        };
         let mut rings = self.rings.clone();
         let mut first = 0;
-        for ring in &mut rings {
+        for (ring, old) in rings.iter_mut().zip(&self.rings) {
             let count = ring.len();
             let picked = |index: usize| anchors.contains(&(first + index));
             for (index, (point, segment)) in ring.iter_mut().enumerate() {
-                let before = picked((index + count - 1) % count);
+                let previous = (index + count - 1) % count;
                 if picked(index) {
-                    *point += by;
+                    *point += shift(old[index].0);
                 }
                 if let Segment::Cubic(a, b) = segment {
-                    if before {
-                        *a += by;
+                    if picked(previous) {
+                        *a += shift(old[previous].0);
                     }
                     if picked(index) {
-                        *b += by;
+                        *b += shift(old[index].0);
                     }
                 }
             }

@@ -203,8 +203,9 @@ impl Export<'_> {
             Content::Text(text) => {
                 if let Some(resolved) = drawn.text()
                     && !resolved.runs.is_empty()
+                    && let Some(typed) = blocks::type_layer(text, resolved, self.texts)
                 {
-                    blocks.extend(blocks::type_layer(text, resolved, self.texts));
+                    blocks.extend(typed);
                     self.texts += 1;
                 }
             }
@@ -295,8 +296,9 @@ impl Export<'_> {
         let mut blocks = Vec::new();
         if let Some(resolved) = self.renderer.layout(self.project, id, source)?
             && !resolved.runs.is_empty()
+            && let Some(typed) = blocks::type_layer(source, &resolved, self.texts)
         {
-            blocks.extend(blocks::type_layer(source, &resolved, self.texts));
+            blocks.extend(typed);
             self.texts += 1;
         }
         let name = source.content.text();
@@ -321,8 +323,9 @@ impl Export<'_> {
         let mut blocks = Vec::new();
         if let Some(resolved) = translation.text()
             && !resolved.runs.is_empty()
+            && let Some(typed) = blocks::type_layer(text, resolved, self.texts)
         {
-            blocks.extend(blocks::type_layer(text, resolved, self.texts));
+            blocks.extend(typed);
             self.texts += 1;
         }
         let name = text.content.text();

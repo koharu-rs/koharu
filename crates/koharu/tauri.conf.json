@@ -1,5 +1,6 @@
 {
   "$schema": "https://raw.githubusercontent.com/tauri-apps/tauri/17a527316d3aee46f7185c178d3b3122d8ebfd7b/crates/tauri-schema-generator/schemas/config.schema.json",
+  "productName": "Koharu",
   "identifier": "Koharu",
   "build": {
     "devUrl": "http://localhost:3000",
@@ -38,8 +39,26 @@
       "icons/icon.ico"
     ],
     "createUpdaterArtifacts": true,
+    "fileAssociations": [
+      {
+        "ext": ["khr"],
+        "description": "Koharu Project",
+        "rank": "Owner",
+        "mimeType": "application/x-koharu-project",
+        "exportedType": { "identifier": "koharu.project", "conformsTo": ["public.data"] }
+      },
+      { "ext": ["png"], "rank": "Alternate", "mimeType": "image/png" },
+      { "ext": ["jpg", "jpeg"], "rank": "Alternate", "mimeType": "image/jpeg" },
+      { "ext": ["webp"], "rank": "Alternate", "mimeType": "image/webp" },
+      { "ext": ["cbz"], "rank": "Alternate", "mimeType": "application/vnd.comicbook+zip" },
+      { "ext": ["cbr"], "rank": "Alternate", "mimeType": "application/vnd.comicbook-rar" },
+      { "ext": ["pdf"], "rank": "Alternate", "mimeType": "application/pdf" }
+    ],
     "license": "MIT OR Apache-2.0",
-    "resources": ["../../LICENSE-MIT", "../../LICENSE-APACHE"]
+    "resources": ["../../LICENSE-MIT", "../../LICENSE-APACHE"],
+    "windows": {
+      "wix": { "upgradeCode": "9edb2399-2bd5-5b0c-a8fa-279971dbd365" }
+    }
   },
   "plugins": {
     "updater": {

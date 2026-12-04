@@ -14,8 +14,8 @@ use serde_json::{Map, Value};
 use specta::Type;
 
 use crate::{
-    Background, Content, Created, Error, Hash, Layer, LayerId, NewLayer, PageId, Project, Rect,
-    Ref, Result, Size, Span, Text, Transform, Uuid, store::Tx,
+    Background, Content, Created, Error, Hash, Layer, LayerId, NewLayer, PageId, Project,
+    Projection, Rect, Ref, Result, Size, Span, Text, Uuid, store::Tx,
 };
 
 /// Where an op found a layer: its page and its path there. It holds only
@@ -50,7 +50,8 @@ pub struct Edit {
 #[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Op {
     /// Add a page at `index`: of `size`, or made from an added file, which
-    /// becomes its background and gives it its size.
+    /// becomes its background and gives it its size, or from the `region` of
+    /// it, which gives it the region's.
     #[schemars(skip)]
     AddPage {
         #[serde(default)]
@@ -60,9 +61,11 @@ pub enum Op {
         size: Option<Size>,
         #[serde(default)]
         background: Option<Hash>,
+        #[serde(default)]
+        region: Option<Rect>,
     },
-    /// Set or clear a page's background. A new file must be an image of the
-    /// page's size.
+    /// Set or clear a page's background. A new file, or the region of it the
+    /// background shows, must be the page's size.
     SetBackground {
         page: Ref,
         background: Option<Background>,
@@ -116,12 +119,13 @@ pub enum Op {
         #[schemars(with = "Map<String, Value>")]
         patch: Value,
     },
-    /// Transform a layer by an affine in page space, by its kind, as
+    /// Transform a layer by a map in page space, by its kind, as
     /// Photoshop's Free Transform does: a text's or an image's `transform`,
     /// a block's translation or, without one, its source, a shape's `path`,
-    /// a panel's or a balloon's `outline`. A raster, a mask, and a block's
-    /// `cleanup` or `mask` only move, by whole pixels. A group fails.
-    TransformLayer { layer: Ref, transform: Transform },
+    /// a panel's or a balloon's `outline`. Only a text takes a perspective.
+    /// A raster, a mask, and a block's `cleanup` or `mask` only move, by
+    /// whole pixels. A group fails.
+    TransformLayer { layer: Ref, transform: Projection },
     /// Replace a text layer's text, or a block's translation. A block without
     /// one gets one with its source's frame, transform, direction, and style.
     /// Styling and ruby on unchanged characters are kept.
@@ -345,7 +349,8 @@ impl Run<'_, '_> {
                 index: at,
                 size,
                 background,
-            } => self.add_page(index, id.as_ref(), *at, *size, background.as_ref()),
+                region,
+            } => self.add_page(index, id.as_ref(), *at, *size, background.as_ref(), *region),
             Op::SetBackground { page, background } => {
                 self.set_background(index, page, background.as_ref())
             }

@@ -5,7 +5,7 @@
   ],
   "scripts": {
     "tauri": "cargo tauri",
-    "postinstall": "cargo install tauri-cli --git https://github.com/mayocream/tauri --rev 6a2224d274af18e65ce40ac06ed27718c137e430 --locked",
+    "postinstall": "cargo install tauri-cli --git https://github.com/mayocream/tauri --rev 79ee91bce469ef59eb177778353dbed36a53a340 --locked",
     "predev": "kill-port 3000",
     "dev": "cargo tauri dev",
     "build": "cargo tauri build --no-bundle",
@@ -19,11 +19,11 @@
   "devDependencies": {
     "@actions/artifact": "6.3.1",
     "@types/bun": "^1.4.5",
-    "@types/node": "^26.6.6",
+    "@types/node": "^26.6.11",
     "fflate": "0.8.3",
     "git-cliff": "^2.14.2",
     "kill-port": "^2.0.1",
-    "oxfmt": "^0.80.0",
+    "oxfmt": "^0.81.0",
     "playwright": "1.65.1",
     "release-please": "17.11.2",
     "sponsorkit": "^19.0.0",

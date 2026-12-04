@@ -1,6 +1,6 @@
 'use client'
 
-import { ChevronDown } from 'lucide-react'
+import { ChevronDown, ChevronRight } from 'lucide-react'
 import { type ReactNode, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -24,6 +24,11 @@ import type {
   TranslatorConfig,
 } from '@koharu/ipc/protocol'
 import { Badge } from '@koharu/ui/components/badge'
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from '@koharu/ui/components/collapsible'
 import { Popover, PopoverContent, PopoverTrigger } from '@koharu/ui/components/popover'
 import { Switch } from '@koharu/ui/components/switch'
 import { Textarea } from '@koharu/ui/components/textarea'
@@ -31,8 +36,9 @@ import { Textarea } from '@koharu/ui/components/textarea'
 type StageName = 'detect' | 'recognize' | 'inpaint' | 'translate'
 
 /** The `[pipeline]` stages in the order they run, a section each with its model first: the
- * detector with its thresholds, the recognizer, the inpainter with its prompt, and the translator
- * with its options. */
+ * detector with whether it keeps onomatopoeia, style detection, and its mask dilation and lettering
+ * thresholds under Advanced, the recognizer, the inpainter with its prompt, and the translator with
+ * its options. */
 export function PipelinePreferences({
   value,
   models,
@@ -46,7 +52,6 @@ export function PipelinePreferences({
   const detector = value.detector ?? {}
   const inpainter = value.inpainter ?? {}
   const translator = value.translator ?? {}
-  const thresholds = ['text', 'onomatopoeia', 'bubble', 'panel'] as const
 
   return (
     <PreferencePage
@@ -64,24 +69,80 @@ export function PipelinePreferences({
           />
         }
       >
-        <PreferenceRow title={t('settings.pipeline.thresholds')} align='start'>
-          <div className='grid grid-cols-2 gap-2'>
-            {thresholds.map((threshold) => (
-              <NumberField
-                key={threshold}
-                label={t(`settings.pipeline.options.${threshold}Threshold`)}
-                value={detector[threshold] ?? null}
-                min={0}
-                max={1}
-                step={0.05}
-                placeholder={t('model.default')}
-                onChange={(next) =>
-                  onChange({ ...value, detector: { ...detector, [threshold]: next } })
-                }
-              />
-            ))}
-          </div>
+        <PreferenceRow
+          title={t('settings.pipeline.options.onomatopoeia')}
+          description={t('settings.pipeline.options.onomatopoeiaDescription')}
+        >
+          <Switch
+            aria-label={t('settings.pipeline.options.onomatopoeia')}
+            checked={detector.onomatopoeia ?? false}
+            onCheckedChange={(onomatopoeia) =>
+              onChange({ ...value, detector: { ...detector, onomatopoeia } })
+            }
+          />
         </PreferenceRow>
+        <PreferenceRow
+          title={t('settings.pipeline.options.style')}
+          description={t('settings.pipeline.options.styleDescription')}
+        >
+          <Switch
+            aria-label={t('settings.pipeline.options.style')}
+            checked={detector.style ?? false}
+            onCheckedChange={(style) => onChange({ ...value, detector: { ...detector, style } })}
+          />
+        </PreferenceRow>
+        <Collapsible>
+          <CollapsibleTrigger className='group flex w-full items-center gap-1.5 py-3.5 text-[12px] font-medium text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:text-foreground'>
+            <ChevronRight className='size-3.5 shrink-0 transition-transform group-data-[panel-open]:rotate-90' />
+            {t('settings.pipeline.advanced')}
+          </CollapsibleTrigger>
+          <CollapsibleContent className='divide-y divide-border border-t border-border'>
+            <PreferenceRow
+              title={t('settings.pipeline.options.dilation')}
+              description={t('settings.pipeline.options.dilationDescription')}
+            >
+              {/* As wide as a threshold, which it sits over. */}
+              <div className='grid grid-cols-2 gap-2'>
+                <NumberField
+                  label={t('settings.pipeline.options.dilationPixels')}
+                  value={detector.dilation ?? null}
+                  min={0}
+                  max={255}
+                  step={1}
+                  integer
+                  placeholder={t('model.default')}
+                  onChange={(dilation) =>
+                    onChange({ ...value, detector: { ...detector, dilation } })
+                  }
+                />
+              </div>
+            </PreferenceRow>
+            <PreferenceRow title={t('settings.pipeline.thresholds')} align='start'>
+              <div className='grid grid-cols-2 gap-2'>
+                {(['text', 'onomatopoeia'] as const).map((kind) => (
+                  <NumberField
+                    key={kind}
+                    label={t(`settings.pipeline.options.${kind}Threshold`)}
+                    value={detector.thresholds?.[kind] ?? null}
+                    min={0}
+                    max={1}
+                    step={0.05}
+                    placeholder={t('model.default')}
+                    onChange={(next) =>
+                      onChange({
+                        ...value,
+                        detector: {
+                          ...detector,
+                          thresholds: { ...detector.thresholds, [kind]: next },
+                        },
+                      })
+                    }
+                  />
+                ))}
+              </div>
+            </PreferenceRow>
+          </CollapsibleContent>
+        </Collapsible>
       </Stage>
       <Stage
         stage='recognize'
@@ -206,7 +267,7 @@ function TranslatorModel({
       <PopoverTrigger
         type='button'
         aria-label={label}
-        className='flex h-8 w-full min-w-0 items-center justify-between gap-2 rounded-lg border border-input bg-transparent px-2.5 text-[11px] transition-colors outline-none hover:bg-foreground/[0.03] focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50'
+        className='flex min-h-8 w-full min-w-0 items-center justify-between gap-2 rounded-lg border border-input bg-transparent px-2.5 py-1 text-[11px] transition-colors outline-none hover:bg-foreground/[0.03] focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50'
       >
         <span className='flex min-w-0 flex-1 items-center gap-2 text-left'>
           {value && (
@@ -214,7 +275,9 @@ function TranslatorModel({
               {vendorName(vendorOf(value), t)}
             </Badge>
           )}
-          <span className='truncate'>{modelName(models, value) || t('inference.noModel')}</span>
+          <span className='min-w-0 wrap-anywhere'>
+            {modelName(models, value) || t('inference.noModel')}
+          </span>
         </span>
         <ChevronDown className='size-3.5 shrink-0 text-muted-foreground' />
       </PopoverTrigger>

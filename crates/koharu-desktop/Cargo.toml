@@ -36,6 +36,7 @@ koharu-runtime = { workspace = true }
 koharu-scene = { workspace = true }
 koharu-sentry = { workspace = true }
 kurbo = { workspace = true }
+moxcms = { workspace = true }
 parking_lot = { workspace = true }
 rars = { workspace = true }
 rayon = { workspace = true }
