@@ -2,10 +2,10 @@
 //! what changes them, so a render after an edit rebuilds only what it
 //! touched.
 
-use std::{io::Cursor, sync::Arc};
+use std::sync::Arc;
 
 use anyhow::{Context as _, Result, anyhow};
-use image::{DynamicImage, ImageReader};
+use image::DynamicImage;
 use koharu_scene::{Background, FillRule, Hash, LayerId, Offset, Project, Session, Shape, Text};
 use kurbo::{BezPath, Cap, Join, Shape as _, Stroke};
 use vello_gpu::peniko::{Color, Fill};
@@ -14,7 +14,7 @@ use super::Renderer;
 use crate::{
     fonts,
     frame::{Content, ShapeVector},
-    pixels::{Pixels, assemble, check_size},
+    pixels::{Pixels, assemble, check_size, image_reader},
     text,
 };
 
@@ -187,18 +187,7 @@ impl Renderer {
         self.retain(file, || {
             let bytes = session.file(&file)?;
             let unsupported = || format!("file {file} is not a supported image");
-            let reader = || {
-                let mut reader = ImageReader::new(Cursor::new(&bytes))
-                    .with_guessed_format()
-                    .with_context(unsupported)?;
-                // As much as `check_size` allows, a gigabyte, its largest
-                // image in RGBA, where image's default of 512 MiB refused
-                // images it allows.
-                let mut limits = image::Limits::default();
-                limits.max_alloc = Some(4 << 28);
-                reader.limits(limits);
-                anyhow::Ok(reader)
-            };
+            let reader = || image_reader(&bytes).with_context(unsupported);
             let (width, height) = reader()?.into_dimensions().with_context(unsupported)?;
             check_size(width, height)?;
             let image = reader()?.decode().with_context(unsupported)?.into_rgba8();
@@ -241,9 +230,13 @@ impl Renderer {
         if let Some(image) = self.files.get(&file) {
             return Ok(image);
         }
+        let unsupported = || format!("file {file} is not a supported image");
+        let bytes = read()?;
         let image = Arc::new(
-            image::load_from_memory(&read()?)
-                .with_context(|| format!("file {file} is not a supported image"))?,
+            image_reader(&bytes)
+                .with_context(unsupported)?
+                .decode()
+                .with_context(unsupported)?,
         );
         self.files.insert(file, Arc::clone(&image));
         Ok(image)
