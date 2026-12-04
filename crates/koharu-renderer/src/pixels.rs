@@ -4,11 +4,12 @@
 
 use std::{
     collections::HashMap,
+    io::{self, Cursor},
     sync::{Arc, OnceLock},
 };
 
 use anyhow::{Result, bail};
-use image::RgbaImage;
+use image::{ImageReader, Limits, RgbaImage};
 use koharu_scene::{Offset, PixelFormat, Tile, Tiles};
 use kurbo::{Affine, Rect, Vec2};
 use rayon::prelude::*;
@@ -17,21 +18,36 @@ use vello_gpu::{PixelMetadata, Pixmap, peniko::ImageAlphaType};
 /// The longest side of a surface the renderer draws or decodes.
 const MAX_SIDE: u32 = 32_768;
 
+/// The most pixels a surface the renderer draws or decodes has, a gigabyte of
+/// RGBA.
+const MAX_PIXELS: u64 = 1 << 28;
+
 /// The smallest level kept: a view zoomed out further samples it.
 const SMALLEST: u32 = 512;
 
 /// Fails for a surface past the renderer's limits: an empty one, one longer
-/// than `MAX_SIDE`, or one of more than 2^28 pixels, a gigabyte of RGBA.
+/// than `MAX_SIDE`, or one of more than `MAX_PIXELS`.
 pub(crate) fn check_size(width: u32, height: u32) -> Result<()> {
     if width == 0
         || height == 0
         || width > MAX_SIDE
         || height > MAX_SIDE
-        || u64::from(width) * u64::from(height) > 1 << 28
+        || u64::from(width) * u64::from(height) > MAX_PIXELS
     {
         bail!("a {width}×{height} surface is past the renderer's limits");
     }
     Ok(())
+}
+
+/// A reader of the image `bytes` hold that may allocate the largest surface
+/// in RGBA, where image's default of 512 MiB refuses some `check_size`
+/// passes. A decoder past it, such as a 16-bit one of as many pixels, fails.
+pub fn image_reader(bytes: &[u8]) -> io::Result<ImageReader<Cursor<&[u8]>>> {
+    let mut reader = ImageReader::new(Cursor::new(bytes)).with_guessed_format()?;
+    let mut limits = Limits::default();
+    limits.max_alloc = Some(MAX_PIXELS * 4);
+    reader.limits(limits);
+    Ok(reader)
 }
 
 /// One layer's pixels, placed at `origin` in the layer's own pixel space.
