@@ -1,3 +1,9 @@
+## [0.113.2](https://github.com/koharu-rs/koharu/compare/0.113.1..0.113.2) - 2026-12-04
+
+### 🐛 Bug Fixes
+
+- Give back libtorch's cached memory on Macs too, which kept every run's peak held after it ended - ([ef05a53](https://github.com/koharu-rs/koharu/commit/ef05a5379ee3600e0bd6e1116bb773dbe3608dbc))
+
 ## [0.113.1](https://github.com/koharu-rs/koharu/compare/0.113.0..0.113.1) - 2026-12-04
 
 ### 🐛 Bug Fixes
