@@ -461,7 +461,7 @@
       "description": "各コマンドとツールのキーです。初めは Photoshop と同じです。キーをクリックし、代わりに使うキーを押してください。",
       "layers": "レイヤーとストーリー",
       "move": "移す",
-      "moveDescription": "{{key}} は現在「{{holder}}」のキーです。移すと「{{holder}}」にはキーがなくなります。",
+      "moveDescription": "{{key}} は現在「{{holder}}」のキーです。移すと、そちらのキーはなくなります。",
       "moveTitle": "{{key}} を「{{command}}」に移しますか？",
       "noMatch": "一致するコマンドはありません。",
       "none": "なし",

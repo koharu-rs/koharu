@@ -461,7 +461,7 @@
       "description": "각 명령과 도구의 키입니다. 처음에는 Photoshop과 같습니다. 키를 클릭한 다음 대신 쓸 키를 누르세요.",
       "layers": "레이어 및 스토리",
       "move": "옮기기",
-      "moveDescription": "{{key}} 키는 지금 \"{{holder}}\"의 키이며, 옮기면 \"{{holder}}\"에는 키가 없어집니다.",
+      "moveDescription": "{{key}} 키는 지금 \"{{holder}}\"의 키이며, 옮기면 해당 항목에는 키가 없어집니다.",
       "moveTitle": "{{key}} 키를 \"{{command}}\"(으)로 옮길까요?",
       "noMatch": "일치하는 명령이 없습니다.",
       "none": "없음",
