@@ -6,6 +6,7 @@ mod commands;
 mod events;
 mod gallery;
 mod library;
+mod profile;
 mod screen;
 mod strip;
 

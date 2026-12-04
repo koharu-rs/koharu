@@ -39,7 +39,7 @@ use tauri::{State, Window};
 use tauri_runtime_cef::CefRuntime;
 
 use super::Result;
-use crate::{app::App, strip};
+use crate::{app::App, profile, strip};
 
 #[derive(Clone, Debug, Deserialize, Type)]
 #[serde(rename_all = "snake_case")]
@@ -156,7 +156,7 @@ pub async fn import(
                 })?;
                 let mut pages = Vec::new();
                 for image in read(&path)? {
-                    pages.extend(strip::pages(image)?);
+                    pages.extend(strip::pages(profile::to_srgb(image)?)?);
                 }
                 anyhow::Ok(pages)
             })
