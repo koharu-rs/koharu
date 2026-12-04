@@ -13,7 +13,7 @@ use serde_json::{Value, json};
 
 use crate::{
     Effect,
-    control::{Control, Handle},
+    control::{Control, Handle, REACH},
     draw::overlay::Overlay,
     gesture::Context,
     snapshot::Snapshot,
@@ -75,8 +75,14 @@ pub(crate) struct Transform {
     current: Point,
     controls: Vec<Control>,
     /// What a distort or a perspective does to its one control so far: the
-    /// last drag that left its corners convex.
+    /// last drag that left its corners a quad `Control::onto` takes.
     shaped: Projection,
+    /// The corner a perspective moves the mirror way, once the drag has
+    /// gone past `reach`: it holds for the rest of the drag, so the quad
+    /// doesn't jump from one side's trapezoid to the other's.
+    mirror: Option<Handle>,
+    /// A handle's reach on the page when the drag started.
+    reach: f64,
     /// What a drag but a resize lifts out of the page, made once when it
     /// starts: the layers, the frame without them, and each one's own
     /// drawing beside the control it follows.
@@ -116,6 +122,8 @@ impl Transform {
             current: start,
             controls,
             shaped: Projection::default(),
+            mirror: None,
+            reach: cx.view.page_length(REACH),
             lifted,
             under,
             drawn,
@@ -146,18 +154,23 @@ impl Transform {
             self.shaped = Projection::default();
             return;
         }
-        let quad = match (self.mode, self.controls.first()) {
-            (Mode::Distort(corner), Some(control)) => {
-                Some((control, control.distorted(corner, by)))
-            }
-            (Mode::Perspective(corner), Some(control)) => {
-                Some((control, control.in_perspective(corner, by)))
-            }
-            _ => None,
+        let Some(control) = self.controls.first() else {
+            return;
         };
-        if let Some((control, quad)) = quad
-            && let Some(shaped) = control.onto(quad)
-        {
+        let quad = match self.mode {
+            Mode::Distort(corner) => control.distorted(corner, by),
+            Mode::Perspective(corner) => {
+                let Some(mirror) = self.mirror.or_else(|| control.mirror(corner, by)) else {
+                    return;
+                };
+                if by.hypot() > self.reach {
+                    self.mirror = Some(mirror);
+                }
+                control.in_perspective(corner, mirror, by)
+            }
+            _ => return,
+        };
+        if let Some(shaped) = control.onto(quad, self.reach) {
             self.shaped = shaped;
         }
     }

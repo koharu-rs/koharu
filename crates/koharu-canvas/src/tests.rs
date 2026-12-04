@@ -18,7 +18,7 @@ use ui_events::{
     },
 };
 
-use crate::{Brush, Canvas, CharKey, Colors, Effect, Notice, RubyEdit, Tool};
+use crate::{Brush, Canvas, CharKey, Colors, Effect, Notice, RubyEdit, Tool, control::Resize};
 
 /// One renderer for every test, as the app has one, setting text in
 /// installed fonts so no test downloads one.
@@ -602,11 +602,17 @@ fn ctrl_on_a_corner_distorts_and_with_alt_and_shift_puts_in_perspective() {
     effects.extend(canvas.input(up(1, (100.0, 70.0))).expect("input"));
     assert_eq!(selections(&effects), [vec![text]]);
 
-    let corner = |fixture: &mut Fixture, from, to, modifiers| {
+    // A press on a corner with `modifiers`, a drag through `path`, and the
+    // release at its end: the edits' labels, and where the frame's corners
+    // land.
+    let corner = |fixture: &mut Fixture, from, path: &[(f64, f64)], modifiers| {
         let canvas = &mut fixture.canvas;
         let mut effects = canvas.input(down(from, modifiers)).expect("input");
-        effects.extend(canvas.input(drag(1, to)).expect("input"));
-        effects.extend(canvas.input(up(1, to)).expect("input"));
+        for &to in path {
+            effects.extend(canvas.input(drag(1, to)).expect("input"));
+        }
+        let end = *path.last().expect("a drag");
+        effects.extend(canvas.input(up(1, end)).expect("input"));
         let labels = apply(fixture, effects);
         let map: koharu_scene::Projection =
             serde_json::from_value(layer(fixture, text)["transform"].clone()).expect("a map");
@@ -614,30 +620,54 @@ fn ctrl_on_a_corner_distorts_and_with_alt_and_shift_puts_in_perspective() {
             .map(|local| map.map(Point::from(local)).expect("in front"));
         (labels, page)
     };
-    let (labels, page) = corner(&mut fixture, (150.0, 50.0), (160.0, 40.0), CONTROL);
+    let landed = |page: [Point; 4], want: [(f64, f64); 4]| {
+        for (at, want) in page.into_iter().zip(want) {
+            assert!(
+                at.distance(Point::from(want)) < 1e-6,
+                "{at:?}, not {want:?}"
+            );
+        }
+    };
+    let (labels, page) = corner(&mut fixture, (150.0, 50.0), &[(160.0, 40.0)], CONTROL);
     assert_eq!(labels, ["distort"]);
-    for (at, want) in
-        page.into_iter()
-            .zip([(50.0, 50.0), (160.0, 40.0), (150.0, 90.0), (50.0, 90.0)])
-    {
-        assert!(
-            at.distance(Point::from(want)) < 1e-6,
-            "{at:?}, not {want:?}"
-        );
-    }
+    landed(
+        page,
+        [(50.0, 50.0), (160.0, 40.0), (150.0, 90.0), (50.0, 90.0)],
+    );
 
     // Dragged along the bottom from its left end, the right end comes in.
     let all = CONTROL | Modifiers::ALT | SHIFT;
-    let (labels, page) = corner(&mut fixture, (50.0, 90.0), (60.0, 91.0), all);
+    let (labels, page) = corner(&mut fixture, (50.0, 90.0), &[(60.0, 91.0)], all);
     assert_eq!(labels, ["perspective"]);
-    for (at, want) in
-        page.into_iter()
-            .zip([(50.0, 50.0), (160.0, 40.0), (140.0, 90.0), (60.0, 90.0)])
-    {
-        assert!(
-            at.distance(Point::from(want)) < 1e-6,
-            "{at:?}, not {want:?}"
-        );
+    landed(
+        page,
+        [(50.0, 50.0), (160.0, 40.0), (140.0, 90.0), (60.0, 90.0)],
+    );
+
+    // Once the drag runs along the bottom past a handle's reach, the bottom
+    // stays the side it moves, though it turns to run along the left side;
+    // and it stops before the bottom's ends come within that reach.
+    let path = [(80.0, 92.0), (70.0, 140.0), (98.0, 92.0)];
+    let (labels, page) = corner(&mut fixture, (60.0, 90.0), &path, all);
+    assert_eq!(labels, ["perspective"]);
+    landed(
+        page,
+        [(50.0, 50.0), (160.0, 40.0), (130.0, 90.0), (70.0, 90.0)],
+    );
+}
+
+/// A frame foreshortened hard but wholly in front of its horizon, its right
+/// side a two-thousandth of its left, is outlined through all four corners.
+#[test]
+fn a_frame_in_steep_perspective_is_outlined_to_its_corners() {
+    let local = Rect::new(0.0, 0.0, 100.0, 40.0);
+    let quad = [(0.0, 0.0), (100.0, 19.99), (100.0, 20.01), (0.0, 40.0)].map(Point::from);
+    let map = koharu_scene::Projection::rect_onto(local, quad).expect("a map");
+    let id = LayerId(koharu_scene::Uuid::nil());
+    let control = crate::control::Control::new(id, local, map, Resize::Edges, true, false);
+    let outline = control.outline().bounding_box().inflate(1e-6, 1e-6);
+    for corner in quad {
+        assert!(outline.contains(corner), "{corner:?} outside {outline:?}");
     }
 }
 
