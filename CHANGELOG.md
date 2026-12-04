@@ -1,3 +1,13 @@
+## [0.114.0](https://github.com/koharu-rs/koharu/compare/0.113.2..0.114.0) - 2026-12-04
+
+### ⛰️  Features
+
+- List OpenCode and the other vendors rig connects, and sign in to GitHub Copilot ([#1884](https://github.com/koharu-rs/koharu/issues/1884)) - ([42f43ab](https://github.com/koharu-rs/koharu/commit/42f43abda978d04c660db2607f40cccfdde94b33))
+
+### 🐛 Bug Fixes
+
+- Wrap and copy errors in the activity popover, which now collapses to its title, and give error toasts its size and layout - ([a8677ba](https://github.com/koharu-rs/koharu/commit/a8677ba9ee537ba7c6918660be0354b452c2b500))
+
 ## [0.113.2](https://github.com/koharu-rs/koharu/compare/0.113.1..0.113.2) - 2026-12-04
 
 ### 🐛 Bug Fixes
