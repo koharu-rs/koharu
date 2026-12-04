@@ -104,6 +104,25 @@ const names: Record<string, string> = macOS
 /** Alt's name as the platform writes it, for a notice that tells the user to hold it. */
 export const altLabel = names.alt
 
+/** What the keyboard focused, as `:focus-visible` tells when the focus arrives. Chromium makes a
+ * button a click focused match it too once a key is pressed, before a shortcut hears the key. */
+let keyboardFocused: EventTarget | null = null
+if (typeof document !== 'undefined') {
+  document.addEventListener(
+    'focusin',
+    ({ target }) => {
+      keyboardFocused =
+        target instanceof Element && target.matches(':focus-visible') ? target : null
+    },
+    true,
+  )
+}
+
+/** Space goes to what the keyboard focused, such as a button, a check box, or a tab, so a shortcut
+ * on Space leaves it that. A click's focus doesn't count, so Space still holds the Hand tool after a
+ * click on a tool's button, as in Photoshop. */
+export const pressesSpace = ({ target }: KeyboardEvent) => target === keyboardFocused
+
 /** The shortcuts' keys as the user set them, read from and named in the user's layout, which a
  * US punctuation key's `KeyboardEvent.code` stands for: the key standing for it, and what that key
  * types. Windows apps take a shortcut's key by its virtual-key code, which a layout may give

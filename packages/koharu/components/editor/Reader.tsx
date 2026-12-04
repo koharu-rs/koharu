@@ -15,6 +15,7 @@ import { useTranslation } from 'react-i18next'
 import { useCanvasViewport } from '@/components/editor/CanvasWorkspace'
 import { useGallery } from '@/lib/gallery'
 import { send, useProject } from '@/lib/queries'
+import { pressesSpace } from '@/lib/shortcuts'
 import { commands, type FacingPage, type PageId, type PageSide } from '@koharu/ipc/protocol'
 import { Button } from '@koharu/ui/components/button'
 import { cn } from '@koharu/ui/lib/utils'
@@ -138,9 +139,8 @@ export function Reader() {
 
   const forwardKey = direction === 'rtl' ? 'arrowleft' : 'arrowright'
   const backwardKey = direction === 'rtl' ? 'arrowright' : 'arrowleft'
-  useHotkeys([forwardKey, 'arrowdown', 'pagedown', 'space'], () => turn(1), {
-    preventDefault: true,
-  })
+  useHotkeys([forwardKey, 'arrowdown', 'pagedown'], () => turn(1), { preventDefault: true })
+  useHotkeys('space', () => turn(1), { preventDefault: true, ignoreEventWhen: pressesSpace })
   useHotkeys([backwardKey, 'arrowup', 'pageup'], () => turn(-1), { preventDefault: true })
   useHotkeys('home', () => show(spreadsShown[0]), { preventDefault: true })
   useHotkeys('end', () => show(spreadsShown.at(-1)), { preventDefault: true })
