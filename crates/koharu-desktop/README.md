@@ -68,6 +68,11 @@ do: with the scene's own queries and edits, its undo and redo, and its history.
   is converted from it, and one with none, or with one that isn't valid, is
   taken as sRGB, as a browser treats a tagged and an untagged image [CSS
   Color 4].
+- **Opening files.** A double-clicked `.khr` opens where it is, as Photoshop
+  opens a document, and an image, CBZ, CBR, or PDF opened with Koharu
+  imports, into the project named after it when none is open; one that fails
+  shows only in the log. The installers make `.khr` Koharu's own and add
+  Koharu to the others' Open With list, leaving their default app as it was.
 - **Export** writes every page, or the selected ones, as PNG, JPEG, WebP, or
   PSD files in a folder, as a CBZ of images, or as a PDF. A page's file takes
   its number in the project whichever pages go with it, so one exported again
@@ -82,8 +87,9 @@ do: with the scene's own queries and edits, its undo and redo, and its history.
   that owns it when saved.
 - **Runs.** The pipeline's runs and the agent's run on the open project are told
   to the interface as they go; closing the project stops them.
-- **One instance.** Opening Koharu again brings its window forward, and the
-  window keeps its size, position, and maximized or full-screen state.
+- **One instance.** Opening Koharu again, or a file with it, brings its window
+  forward with the file, and the window keeps its size, position, and
+  maximized or full-screen state.
 - **Debug builds** listen for the DevTools protocol on port 4000, which UI
   automation drives, in a browser profile of their own: the installed app pins
   remote debugging off in its profile on every launch.

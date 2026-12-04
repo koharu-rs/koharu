@@ -53,6 +53,14 @@ An image with an embedded color profile, such as Adobe RGB or a print grayscale 
 
 Files that operating systems leave in archives, such as macOS's `__MACOSX` resource forks, are skipped. Imported bytes are copied into the project file, so moving or deleting an original does not affect the project.
 
+## Open files with Koharu
+
+Double-click a `.khr` file to open it where it is. A project outside the projects folder doesn't appear on the start screen, so open it the same way next time.
+
+Open a PNG, JPEG, WebP, CBZ, CBR, or PDF with Koharu, such as with **Open with → Koharu**, to import its pages into the open project. With no project open, they go into the project named after the file, which is created if there's none. Koharu joins these files' **Open with** list without becoming their default app.
+
+If Koharu is already running, the file opens in its window. A file Koharu can't read is skipped without a message. On Linux, the `.deb` and `.rpm` packages register these files; the AppImage doesn't.
+
 ## Back up and restore
 
 Close the project, then copy its `.khr` file. To restore it, close Koharu and put the file back in the projects folder.

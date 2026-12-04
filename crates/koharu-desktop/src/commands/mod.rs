@@ -7,7 +7,7 @@ mod debug;
 mod export;
 mod fonts;
 mod gallery;
-mod import;
+pub(crate) mod import;
 mod keyboard;
 mod pages;
 mod preferences;

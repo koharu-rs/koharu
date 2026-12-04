@@ -38,6 +38,21 @@
       "icons/icon.ico"
     ],
     "createUpdaterArtifacts": true,
+    "fileAssociations": [
+      {
+        "ext": ["khr"],
+        "description": "Koharu Project",
+        "rank": "Owner",
+        "mimeType": "application/x-koharu-project",
+        "exportedType": { "identifier": "koharu.project", "conformsTo": ["public.data"] }
+      },
+      { "ext": ["png"], "rank": "Alternate", "mimeType": "image/png" },
+      { "ext": ["jpg", "jpeg"], "rank": "Alternate", "mimeType": "image/jpeg" },
+      { "ext": ["webp"], "rank": "Alternate", "mimeType": "image/webp" },
+      { "ext": ["cbz"], "rank": "Alternate", "mimeType": "application/vnd.comicbook+zip" },
+      { "ext": ["cbr"], "rank": "Alternate", "mimeType": "application/vnd.comicbook-rar" },
+      { "ext": ["pdf"], "rank": "Alternate", "mimeType": "application/pdf" }
+    ],
     "license": "MIT OR Apache-2.0",
     "resources": ["../../LICENSE-MIT", "../../LICENSE-APACHE"]
   },

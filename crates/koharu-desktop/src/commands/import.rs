@@ -140,33 +140,35 @@ pub async fn import(
         }
     };
     let app = Arc::clone(&app);
-    Ok(tokio::task::spawn_blocking(move || -> anyhow::Result<_> {
-        let mut paths = picked
-            .into_iter()
-            .map(page_files)
-            .collect::<io::Result<Vec<_>>>()?
-            .concat();
-        // By the whole path, so two folders' pages don't interleave.
-        alphanumeric_sort::sort_path_slice(&mut paths);
-        let pages: Vec<Vec<u8>> = paths
-            .into_par_iter()
-            .map(|path| {
-                let read = reader(&path).with_context(|| {
-                    format!("{} isn't an image, an archive, or a PDF", path.display())
-                })?;
-                let mut pages = Vec::new();
-                for image in read(&path)? {
-                    pages.extend(strip::pages(profile::to_srgb(image)?)?);
-                }
-                anyhow::Ok(pages)
-            })
-            .collect::<anyhow::Result<Vec<_>>>()?
-            .into_iter()
-            .flatten()
-            .collect();
-        add(&app, pages)
-    })
-    .await??)
+    Ok(tokio::task::spawn_blocking(move || from_paths(&app, picked)).await??)
+}
+
+/// Adds the pages of files and folders, as `import` does.
+pub(crate) fn from_paths(app: &App, picked: Vec<PathBuf>) -> anyhow::Result<Option<PageId>> {
+    let mut paths = picked
+        .into_iter()
+        .map(page_files)
+        .collect::<io::Result<Vec<_>>>()?
+        .concat();
+    // By the whole path, so two folders' pages don't interleave.
+    alphanumeric_sort::sort_path_slice(&mut paths);
+    let pages: Vec<Vec<u8>> = paths
+        .into_par_iter()
+        .map(|path| {
+            let read = reader(&path).with_context(|| {
+                format!("{} isn't an image, an archive, or a PDF", path.display())
+            })?;
+            let mut pages = Vec::new();
+            for image in read(&path)? {
+                pages.extend(strip::pages(profile::to_srgb(image)?)?);
+            }
+            anyhow::Ok(pages)
+        })
+        .collect::<anyhow::Result<Vec<_>>>()?
+        .into_iter()
+        .flatten()
+        .collect();
+    add(app, pages)
 }
 
 /// A file itself, or the page files directly in a folder.

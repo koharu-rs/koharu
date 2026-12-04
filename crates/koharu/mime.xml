@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Koharu's project file, which the deb and rpm packages install for
+     shared-mime-info: a SQLite database, told apart by its extension. -->
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-koharu-project">
+    <comment>Koharu Project</comment>
+    <sub-class-of type="application/vnd.sqlite3"/>
+    <glob pattern="*.khr"/>
+  </mime-type>
+</mime-info>
