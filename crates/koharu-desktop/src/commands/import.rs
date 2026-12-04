@@ -2,7 +2,8 @@
 //! rendered with hayro, in name order; and from the clipboard's image. Each
 //! becomes a file of the project and a page made from it, except that a long
 //! strip, a webtoon's episode in one image, is cut into pages at its gutters,
-//! each showing a region of the one file.
+//! each showing a region of the one file. The agent's `import` tool adds
+//! files and folders as dropping them does.
 
 use std::{
     cell::RefCell,
@@ -31,10 +32,14 @@ use hayro::{
     },
 };
 use image::{ExtendedColorType, ImageEncoder as _, ImageFormat, codecs::png::PngEncoder};
-use koharu_scene::{Edit, Hash, Op, PageId};
+use koharu_agent::{failed, schema};
+use koharu_scene::{Change, Edit, Hash, Op, PageId};
 use rars::ArchiveReader;
 use rayon::prelude::*;
+use rig_core::tool::{Tool, ToolContext, ToolExecutionError};
+use schemars::JsonSchema;
 use serde::Deserialize;
+use serde_json::Value;
 use specta::Type;
 use tauri::{State, Window};
 use tauri_runtime_cef::CefRuntime;
@@ -148,8 +153,66 @@ pub async fn import(
     Ok(tokio::task::spawn_blocking(move || from_paths(&app, picked)).await??)
 }
 
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct ImportArgs {
+    /// Files and folders on this machine, as absolute paths.
+    paths: Vec<PathBuf>,
+}
+
+/// The agent's `import`: files and folders, as dropping them on the window.
+pub(crate) struct Import;
+
+impl Tool for Import {
+    const NAME: &'static str = "import";
+    type Args = ImportArgs;
+    type Output = Change;
+    type Error = ToolExecutionError;
+
+    fn description(&self) -> String {
+        "Add the pages of files and folders on this machine after the project's last page, as \
+         one undo step, as the editor's import does: PNG, JPEG, and WebP images, ZIP, CBZ, RAR, \
+         and CBR archives of them, PDFs, and the page files directly in a folder, in name order. \
+         A long strip is cut into pages at its gutters. Answers what changed."
+            .to_owned()
+    }
+
+    fn parameters(&self) -> Value {
+        schema::<ImportArgs>()
+    }
+
+    async fn call(
+        &self,
+        context: &mut ToolContext,
+        args: ImportArgs,
+    ) -> std::result::Result<Change, Self::Error> {
+        let tools = koharu_agent::project(context)?;
+        // On a blocking thread, an import already reading finishes even when
+        // the call is dropped, and it adds its pages whole or not at all.
+        tokio::task::spawn_blocking(move || {
+            if let Some(path) = args.paths.iter().find(|path| !path.is_absolute()) {
+                return Err(failed(format!("{} isn't an absolute path", path.display())));
+            }
+            let pages = read_paths(args.paths).map_err(|error| failed(format!("{error:#}")))?;
+            if pages.is_empty() {
+                return Err(failed("there are no pages to import"));
+            }
+            let mut session = tools.session().lock();
+            let start = session.project().pages().count();
+            session.apply(adding(start, pages)).map_err(failed)
+        })
+        .await
+        .map_err(failed)?
+    }
+}
+
 /// Adds the pages of files and folders, as `import` does.
 pub(crate) fn from_paths(app: &App, picked: Vec<PathBuf>) -> anyhow::Result<Option<PageId>> {
+    add(app, read_paths(picked)?)
+}
+
+/// The pages of files and folders, in name order.
+fn read_paths(picked: Vec<PathBuf>) -> anyhow::Result<Vec<Pages>> {
     let mut paths = picked
         .into_iter()
         .map(page_files)
@@ -177,7 +240,7 @@ pub(crate) fn from_paths(app: &App, picked: Vec<PathBuf>) -> anyhow::Result<Opti
         .into_iter()
         .flatten()
         .collect();
-    add(app, pages)
+    Ok(pages)
 }
 
 /// A file itself, or the page files directly in a folder.
@@ -191,17 +254,23 @@ fn page_files(path: PathBuf) -> io::Result<Vec<PathBuf>> {
         .collect())
 }
 
-/// Adds each image as a file, and a page of it or of each region of it, after
-/// the project's last, as one undo step, and gives back the first page;
-/// nothing when there are none.
+/// Adds `pages` after the project's last, and gives back the first; nothing
+/// when there are none.
 fn add(app: &App, pages: Vec<Pages>) -> anyhow::Result<Option<PageId>> {
     if pages.is_empty() {
         return Ok(None);
     }
     let session = app.session()?;
     let start = session.lock().project().pages().count();
+    app.edit(adding(start, pages))?;
+    let project = session.lock().project();
+    Ok(project.pages().nth(start).map(|page| page.id))
+}
+
+/// The edit adding each image as a file, and a page of it or of each
+/// region of it, from `index` on, as one undo step.
+fn adding(mut index: usize, pages: Vec<Pages>) -> Edit {
     let mut ops = Vec::new();
-    let mut index = start;
     for (bytes, regions) in pages {
         let background = Some(Hash::of(&bytes));
         ops.push(Op::AddFile { bytes });
@@ -220,12 +289,10 @@ fn add(app: &App, pages: Vec<Pages>) -> anyhow::Result<Option<PageId>> {
             index += 1;
         }
     }
-    app.edit(Edit {
+    Edit {
         label: "import".to_owned(),
         ops,
-    })?;
-    let project = session.lock().project();
-    Ok(project.pages().nth(start).map(|page| page.id))
+    }
 }
 
 /// The clipboard's image as PNG, and the regions of it its pages show; none

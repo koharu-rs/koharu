@@ -1,6 +1,6 @@
 //! The commands the React interface calls.
 
-mod agent;
+pub(crate) mod agent;
 mod canvas;
 #[cfg(debug_assertions)]
 mod debug;

@@ -43,7 +43,10 @@ rars = { workspace = true }
 rayon = { workspace = true }
 rfd = { workspace = true }
 reqwest = { workspace = true }
+rig-agent = { workspace = true }
+rig-core = { workspace = true }
 sanitize-filename = { workspace = true }
+schemars = { workspace = true }
 sentry = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }

@@ -79,7 +79,15 @@ do: with the scene's own queries and edits, its undo and redo, and its history.
   replaces its own file. A PNG holds only the channels its page needs, gray or
   RGB when they hold it exactly; JPEG and WebP take the quality the interface
   asks for. A PDF's pages are lossless images at 300 DPI, which import renders PDFs
-  at, so a page comes back with the same pixels.
+  at, so a page comes back with the same pixels. A page the project doesn't
+  have fails an export before anything is written, a missing folder is made, a
+  failed page names the files written before it, and an export asked for while
+  another writes is refused, so two never write the same file.
+- **The agent's import and export.** The app adds `import` and `export` to the
+  agent's tools, so the in-app agent and MCP clients have them alike. Import
+  adds files and folders as dropping them on the window does. Export writes to
+  the absolute path it's told, and a CBZ or PDF only to a file of its own
+  extension, so a model replaces no file of another kind.
 
 ## 4. Around the project
 
