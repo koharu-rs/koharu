@@ -929,6 +929,67 @@ fn erasing_lowers_alpha_under_the_stroke_only() {
     assert_eq!(pixel(&fixture, raster, (40, 30))[3], 255);
 }
 
+/// A pen's stroke is as wide as it presses, its steps joined without a gap,
+/// and its eraser end erases whatever the tool.
+#[test]
+fn a_pen_strokes_as_wide_as_it_presses_and_erases_with_its_eraser_end() {
+    let Some(mut fixture) = unscaled_of((100, 100), Vec::new()) else {
+        return;
+    };
+    let pointer = PointerInfo {
+        pointer_type: PointerType::Pen,
+        ..mouse(1)
+    };
+    // The pen along the page's middle, at each x pressing as hard as given,
+    // and lifted at the last.
+    let stroke = |canvas: &mut Canvas, button: PointerButton, samples: &[(f64, f32)]| {
+        let at = |&(x, pressure): &(f64, f32)| PointerState {
+            position: (x, 50.0).into(),
+            pressure,
+            ..PointerState::default()
+        };
+        let pressed = |state| PointerButtonEvent {
+            button: Some(button),
+            pointer,
+            state,
+        };
+        let (first, (last, _)) = (samples[0], samples[samples.len() - 1]);
+        let moves = samples[1..].iter().map(|sample| {
+            PointerEvent::Move(PointerUpdate {
+                pointer,
+                current: at(sample),
+                coalesced: Vec::new(),
+                predicted: Vec::new(),
+            })
+        });
+        std::iter::once(PointerEvent::Down(pressed(at(&first))))
+            .chain(moves)
+            .chain([PointerEvent::Up(pressed(at(&(last, 0.0))))])
+            .flat_map(|event| canvas.input(event).expect("input"))
+            .collect::<Vec<_>>()
+    };
+    fixture.canvas.set_tool(Tool::Draw);
+    fixture.canvas.set_brush(brush(20.0, [1.0, 0.0, 0.0, 1.0]));
+    let samples = [(10.0, 0.25), (30.0, 0.5), (50.0, 1.0), (70.0, 1.0)];
+    let effects = stroke(&mut fixture.canvas, PointerButton::Primary, &samples);
+    assert_eq!(apply(&mut fixture, effects), ["paint"]);
+    let [raster] = layers(&fixture)[..] else {
+        panic!("one layer");
+    };
+    // A quarter of the brush where it pressed lightly, and all of it where
+    // one step meets the next at its hardest.
+    assert_eq!(pixel(&fixture, raster, (10, 50)), [255, 0, 0, 255]);
+    assert_eq!(pixel(&fixture, raster, (10, 55))[3], 0);
+    assert_eq!(pixel(&fixture, raster, (50, 58)), [255, 0, 0, 255]);
+
+    fixture.canvas.set_tool(Tool::Select);
+    let samples = [(60.0, 1.0), (80.0, 1.0)];
+    let effects = stroke(&mut fixture.canvas, PointerButton::PenEraser, &samples);
+    assert_eq!(apply(&mut fixture, effects), ["erase"]);
+    assert_eq!(pixel(&fixture, raster, (70, 50))[3], 0);
+    assert_eq!(pixel(&fixture, raster, (40, 50))[3], 255);
+}
+
 #[test]
 fn a_remove_stroke_asks_to_inpaint_what_it_covered() {
     let Some(mut fixture) = unscaled_of((100, 100), Vec::new()) else {

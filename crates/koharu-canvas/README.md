@@ -47,7 +47,7 @@ pointer hits is what the user sees.
 | marquee, lasso | mark a rectangle, or a freehand shape closed as the pointer lifts, of the page's pixels as the area | the Rectangular Marquee [Photoshop marquee] and the Lasso, which closes its border on release [Photoshop lasso] |
 | text | types point text from a click and a text box over a drag, added when typing commits; a click on a text types into it at the click, as a double click with the select tool does | Photoshop's point type starts at the point you select on the canvas, and its paragraph type sits inside a bounding box [Photoshop type] |
 | text block | adds a block over the box a drag draws, in the balloon under the box's middle, else the panel, else the page; its source's frame and its mask are the box | a FineReader text area is drawn by dragging over the image [FineReader areas], and Clip Studio Paint's Rectangle frame adds a frame border folder where it's dragged [CSP frames] |
-| draw, eraser | paint and erase a raster's or a block's clean-up's pixels along a stroke; on a block's mask, the draw tool uncovers the clean-up whatever its colour, and the eraser hides it | a layer mask is drawn on an alpha scale: the eraser masks more, and any colour uncovers more [CSP layer masks] |
+| draw, eraser | paint and erase a raster's or a block's clean-up's pixels along a stroke; on a block's mask, the draw tool uncovers the clean-up whatever its colour, and the eraser hides it. A pen's stroke, the remove tool's too, takes as much of the brush's size at each point as the pen presses there, and a pen's eraser end erases whatever the tool, as the middle button pans | a layer mask is drawn on an alpha scale: the eraser masks more, and any colour uncovers more [CSP layer masks]; a brush's size follows pen pressure [CSP brush dynamics]; the eraser is a pen's button of its own [Pointer Events] |
 | remove | paints the area for the inpainting model to redraw, as the pipeline's area run takes it, onto the selected raster or clean-up, or a raster it adds and selects | |
 | colour picker | the page's own pixel under the pointer, not the screen's | |
 | pan | drags the view; the wheel and a pinch move and zoom it | |
@@ -76,8 +76,8 @@ Read in November and December 2026.
   paths], [Photoshop path selection], [Photoshop anchor points], [InDesign paths], [Photoshop
   inline input], [Photoshop marquee], [Photoshop lasso], [Photoshop selections], [Photoshop
   Generative Fill], [Photoshop rulers], [Photoshop grid], [Photoshop snapping]
-- Clip Studio Paint: [CSP layer masks], [CSP frames], [CSP readings], [CSP text editing], [CSP
-  grid]
+- Clip Studio Paint: [CSP layer masks], [CSP brush dynamics], [CSP frames], [CSP readings], [CSP
+  text editing], [CSP grid]
 - ABBYY: [FineReader areas]
 
 [Pointer Events]: https://www.w3.org/TR/pointerevents3/
@@ -92,6 +92,7 @@ Read in November and December 2026.
 [InDesign paths]: https://helpx.adobe.com/indesign/desktop/create-lines-and-shapes/edit-and-style-paths/edit-and-reshape-paths.html
 [Photoshop inline input]: https://community.adobe.com/bug-reports-711/p-characters-are-not-displayed-when-typing-japanese-in-photoshop-23-0-and-22-5-2-for-windows-658744
 [CSP layer masks]: https://help.clip-studio.com/en-us/manual_en/180_layers/Layer_masks.htm
+[CSP brush dynamics]: https://help.clip-studio.com/en-us/manual_en/240_brushes/Customizing_brush_tools.htm
 [CSP frames]: https://help.clip-studio.com/en-us/manual_en/540_comic/Frames_and_Panels.htm
 [CSP readings]: https://help.clip-studio.com/en-us/manual_en/480_text/Vertical_text_and_readings.htm
 [CSP text editing]: https://help.clip-studio.com/en-us/manual_en/480_text/Editing_text.htm

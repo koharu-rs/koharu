@@ -2,12 +2,11 @@
 //! preview and the coverage both fill, and paint and erasure on a raster's
 //! straight-alpha pixels.
 
+use std::f64::consts::TAU;
+
 use image::{RgbaImage, imageops};
 use koharu_scene::{Content, Edit, LayerId, Op, PixelFormat, Raster, Ref, Rgba};
-use kurbo::{
-    Affine, BezPath, Cap, Circle, Join, Point, Shape as _, Size, Stroke as Style, StrokeOpts,
-    stroke,
-};
+use kurbo::{Affine, Arc, BezPath, Circle, Shape as _, Size, Vec2};
 use vello_cpu::{Pixmap, RenderContext, Resources, color::palette::css::WHITE};
 
 use super::added;
@@ -25,30 +24,31 @@ const TOLERANCE: f64 = 0.1;
 /// A brush tool's press starts a stroke: the draw tool's and the remove
 /// tool's onto the one selected raster or a new one, the eraser's onto the one
 /// selected.
-pub(crate) fn press(cx: &Context, sample: Sample) -> Press {
+pub(crate) fn press(cx: &Context, tool: Tool, sample: Sample) -> Press {
     let target = cx.selection.single().filter(|&layer| {
         // A mask takes no colours, which the remove tool's result is.
         cx.snapshot
             .writable(layer)
-            .is_some_and(|(_, format)| cx.tool != Tool::Remove || format == PixelFormat::Rgba8)
+            .is_some_and(|(_, format)| tool != Tool::Remove || format == PixelFormat::Rgba8)
     });
-    if cx.tool == Tool::Eraser && target.is_none() {
+    if tool == Tool::Eraser && target.is_none() {
         return Press::answers(vec![Effect::Notice(Notice::EraserNeedsRaster)]);
     }
-    let points = vec![sample.page];
+    let points = vec![sample];
     Press::starts(Gesture::Stroke(Stroke {
-        tool: cx.tool,
+        tool,
         outline: outline(&points, cx.brush.diameter),
         points,
         target,
     }))
 }
 
-/// A brush stroke through page points, onto `target` or, for the draw tool
-/// and the remove tool with none, a new raster.
+/// A brush stroke through the pointer's samples, onto `target` or, for the
+/// draw tool and the remove tool with none, a new raster.
 pub(crate) struct Stroke {
     tool: Tool,
-    points: Vec<Point>,
+    /// One a page point: a sample where the last one was adds none.
+    points: Vec<Sample>,
     target: Option<LayerId>,
     /// The points' outline, expanded again only when a point arrives.
     outline: BezPath,
@@ -57,9 +57,13 @@ pub(crate) struct Stroke {
 impl Stroke {
     pub fn moved(&mut self, cx: &Context, samples: &[Sample]) -> Vec<Effect> {
         let before = self.points.len();
-        for sample in samples {
-            if self.points.last() != Some(&sample.page) {
-                self.points.push(sample.page);
+        for &sample in samples {
+            if self
+                .points
+                .last()
+                .is_none_or(|last| last.page != sample.page)
+            {
+                self.points.push(sample);
             }
         }
         if self.points.len() != before {
@@ -119,7 +123,7 @@ impl Stroke {
     pub fn look(&self) -> GestureLook {
         GestureLook::Stroke {
             points: self.points.len(),
-            last: self.points.last().copied().unwrap_or_default(),
+            last: self.points.last().map(|last| last.page).unwrap_or_default(),
         }
     }
 
@@ -193,24 +197,51 @@ impl Stroke {
     }
 }
 
-/// A round stroke through `points`, `diameter` wide, as the outline it
-/// fills; a single point is a dot.
-fn outline(points: &[Point], diameter: f64) -> BezPath {
+/// A round stroke through `points`, each as wide as its pressure's share of
+/// `diameter`, as the outline it fills; a single point is a dot. Each step is
+/// the hull of the discs at its ends, which at one width is a stroke with
+/// round caps and joins, and every piece winds as kurbo's circles do, so a
+/// nonzero fill joins them where they overlap.
+fn outline(points: &[Sample], diameter: f64) -> BezPath {
+    let disc = |sample: &Sample| Circle::new(sample.page, diameter * 0.5 * sample.pressure);
+    let mut path = BezPath::new();
     match points {
-        [] => BezPath::new(),
-        [point] => Circle::new(*point, diameter * 0.5).to_path(TOLERANCE),
-        [first, rest @ ..] => {
-            let mut line = BezPath::new();
-            line.move_to(*first);
-            for point in rest {
-                line.line_to(*point);
+        [point] => path.extend(disc(point).path_elements(TOLERANCE)),
+        _ => {
+            for step in points.windows(2) {
+                hull(&mut path, disc(&step[0]), disc(&step[1]));
             }
-            let style = Style::new(diameter)
-                .with_caps(Cap::Round)
-                .with_join(Join::Round);
-            stroke(line.iter(), &style, &StrokeOpts::default(), TOLERANCE)
         }
     }
+    path
+}
+
+/// The convex hull of two discs: their outer tangents, joined by the arc of
+/// each disc away from the other; the larger disc alone when it holds the
+/// other.
+fn hull(path: &mut BezPath, from: Circle, to: Circle) {
+    let step = to.center - from.center;
+    let length = step.hypot();
+    if length <= (to.radius - from.radius).abs() {
+        let larger = if from.radius >= to.radius { from } else { to };
+        return path.extend(larger.path_elements(TOLERANCE));
+    }
+    // The tangents touch each disc this far either side of the step's
+    // heading.
+    let heading = step.atan2();
+    let spread = ((from.radius - to.radius) / length).acos();
+    let right = Vec2::from_angle(heading - spread);
+    let left = Vec2::from_angle(heading + spread);
+    let arc = |disc: Circle, start: f64, sweep: f64| {
+        let radii = (disc.radius, disc.radius);
+        Arc::new(disc.center, radii, start, sweep, 0.0).append_iter(TOLERANCE)
+    };
+    path.move_to(from.center + right * from.radius);
+    path.line_to(to.center + right * to.radius);
+    path.extend(arc(to, heading - spread, 2.0 * spread));
+    path.line_to(from.center + left * from.radius);
+    path.extend(arc(from, heading + spread, TAU - 2.0 * spread));
+    path.close_path();
 }
 
 /// `outline`'s antialiased 8-bit coverage over the page pixels it touches.

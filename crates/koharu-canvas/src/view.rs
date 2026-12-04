@@ -6,7 +6,10 @@
 use kurbo::{Affine, Point, Rect, Size, TranslateScale, Vec2};
 use serde::Serialize;
 use specta::Type;
-use ui_events::{keyboard::Modifiers, pointer::PointerState};
+use ui_events::{
+    keyboard::Modifiers,
+    pointer::{PointerInfo, PointerState, PointerType},
+};
 
 /// The smallest and largest zoom, as the editor's canvas allowed.
 const ZOOM: (f64, f64) = (0.02, 16.0);
@@ -29,6 +32,9 @@ pub(crate) struct Sample {
     pub modifiers: Modifiers,
     /// The press's click count: 2 for a double click.
     pub clicks: u8,
+    /// How much of the brush's size a stroke takes here, from 0 to 1: a
+    /// pen's pressure, and all of it from a mouse or a touch.
+    pub pressure: f64,
 }
 
 /// Where the page shows, for the interface over the canvas: a page point `p`
@@ -177,14 +183,18 @@ impl View {
         TranslateScale::from_scale_about(zoom / self.camera.scale, at) * self.camera
     }
 
-    /// A pointer state, in window pixels, as the canvas uses it.
-    pub fn sample(&self, state: &PointerState) -> Sample {
+    /// A pointer's state, in window pixels, as the canvas uses it.
+    pub fn sample(&self, pointer: &PointerInfo, state: &PointerState) -> Sample {
         let screen = state.physical_point() - self.viewport.origin().to_vec2();
         Sample {
             page: self.page_point(screen),
             screen,
             modifiers: state.modifiers,
             clicks: state.count,
+            pressure: match pointer.pointer_type {
+                PointerType::Pen => f64::from(state.pressure),
+                _ => 1.0,
+            },
         }
     }
 
