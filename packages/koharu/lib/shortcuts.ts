@@ -15,7 +15,7 @@ export const commandKeys = {
   /** The clipboard's image, as a new page. */
   paste: 'mod+v',
   selectAll: 'mod+a',
-  /** Of the area the marquee and the lasso marked. */
+  /** Of the area the marquee, the lasso, and the magic wand marked. */
   deselect: 'mod+d',
   delete: 'Delete',
   /** Fit on Screen. */
@@ -41,19 +41,21 @@ export const commandKeys = {
 } as const
 
 /** Each tool's key, Photoshop's for its counterpart: the Move tool's V, the Direct Selection
- * tool's A, the Type tool's T, the Frame tool's K, the Brush's B, the Eraser's E, the Eyedropper's
- * I, the Remove tool's J, and the Hand's H. */
+ * tool's A, the Magic Wand's W, the Type tool's T, the Frame tool's K, the Brush's B, the Eraser's
+ * E, the Eyedropper's I, the Remove tool's J, the Clone Stamp's S, and the Hand's H. */
 export const toolKeys: Record<Tool, string> = {
   select: 'v',
   direct_select: 'a',
   marquee: 'm',
   lasso: 'l',
+  magic_wand: 'w',
   text: 't',
   block: 'k',
   draw: 'b',
   eraser: 'e',
   color_picker: 'i',
   remove: 'j',
+  clone_stamp: 's',
   pan: 'h',
 }
 
@@ -98,6 +100,9 @@ const modifiers = macOS ? ['alt', 'shift', 'mod'] : ['mod', 'alt', 'shift']
 const names: Record<string, string> = macOS
   ? { alt: '⌥', shift: '⇧', mod: '⌘', Delete: '⌫' }
   : { mod: 'Ctrl', alt: 'Alt', shift: 'Shift', Delete: 'Del' }
+
+/** Alt's name as the platform writes it, for a notice that tells the user to hold it. */
+export const altLabel = names.alt
 
 /** The shortcuts' keys as the user set them, read from and named in the user's layout, which a
  * US punctuation key's `KeyboardEvent.code` stands for: the key standing for it, and what that key

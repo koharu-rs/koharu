@@ -45,6 +45,8 @@
   "canvas": {
     "empty": "ページを選択して開始します。",
     "notice": {
+      "clone_needs_layer": "コピーを描くテキストブロック、クリーンアップ、またはラスターレイヤーを選択してください。",
+      "clone_needs_source": "{{alt}}+クリックでコピー元のきれいな場所を指定してください。",
       "eraser_needs_raster": "消去するにはラスターレイヤーを選択してください。"
     }
   },
@@ -145,6 +147,7 @@
     "steps": {
       "add_layer": "新規レイヤー",
       "add_text": "テキストを追加",
+      "clone_stamp": "コピースタンプ",
       "delete_layers": "レイヤーを削除",
       "delete_pages": "ページを削除",
       "detect": "検出",
@@ -641,23 +644,32 @@
     "weight": "{{name}}の太さ"
   },
   "tools": {
+    "aligned": "調整あり",
+    "antialias": "アンチエイリアス",
     "block": "テキストブロック",
     "brushSize": "ブラシサイズ",
     "brushSizeInput": "ブラシサイズ",
     "brushSizePixels": "ブラシサイズ: {{size}}ピクセル",
     "brushSizeShort": "{{size}} px",
+    "clone_stamp": "コピースタンプ",
     "color_picker": "カラーピッカー",
+    "contiguous": "隣接",
     "decreaseBrushSize": "ブラシサイズを縮小",
+    "decreaseTolerance": "許容値を下げる",
     "direct_select": "パス選択",
     "draw": "描画",
     "eraser": "消しゴム",
     "increaseBrushSize": "ブラシサイズを拡大",
+    "increaseTolerance": "許容値を上げる",
     "lasso": "なげなわ",
+    "magic_wand": "自動選択",
     "marquee": "長方形選択",
     "pan": "移動",
     "remove": "削除",
     "select": "選択",
-    "text": "テキスト"
+    "text": "テキスト",
+    "tolerance": "許容値",
+    "toleranceValue": "許容値: {{tolerance}}"
   },
   "updater": {
     "available": {

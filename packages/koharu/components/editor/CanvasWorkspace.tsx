@@ -144,6 +144,10 @@ export function CanvasWorkspace() {
       }),
     [brush],
   )
+  const wand = useKoharuStore((state) => state.wand)
+  useEffect(() => send(commands.setWand, wand), [wand])
+  const stamp = useKoharuStore((state) => state.stamp)
+  useEffect(() => send(commands.setStamp, stamp), [stamp])
 
   // Around the page, the theme's surface or the color Settings → Canvas picks, so a dark or a light
   // page's edges show in either theme.

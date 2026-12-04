@@ -19,7 +19,8 @@ use ui_events::{
 };
 
 use crate::{
-    Brush, Canvas, CharKey, Colors, Effect, Grid, Notice, RubyEdit, Tool, control::Resize,
+    Brush, Canvas, CharKey, Colors, Effect, Grid, Notice, RubyEdit, Stamp, Tool, Wand,
+    control::Resize,
 };
 
 /// One renderer for every test, as the app has one, setting text in
@@ -1194,6 +1195,172 @@ fn a_click_types_point_text_and_a_drag_box_text_each_added_on_commit() {
         value["transform"],
         json!([[1.0, 0.0, 10.0], [0.0, 1.0, 10.0]])
     );
+}
+
+/// The magic wand marks the clicked colour, only what joins the click while
+/// Contiguous is on, and reads the page without its lettering, so a text over
+/// the colour cuts no hole in the area.
+#[test]
+fn the_magic_wand_marks_a_colour_through_its_lettering() {
+    let Some(mut fixture) = unscaled_of(
+        (100, 100),
+        vec![
+            shape(0, (0.0, 0.0, 45.0, 100.0), json!({})),
+            shape(1, (55.0, 0.0, 45.0, 100.0), json!({})),
+            json!({"op": "add_layer", "page": "$page", "index": 2, "layer": {
+                "kind": "text", "content": "Hello",
+                "frame": {"box": {"bounds": {"x": 0, "y": 0, "width": 40, "height": 30}}},
+                "transform": [[1.0, 0.0, 2.0], [0.0, 1.0, 40.0]],
+            }}),
+        ],
+    ) else {
+        return;
+    };
+    let drawn = fixture
+        .renderer
+        .render(&fixture.session.lock(), fixture.page)
+        .and_then(|frame| frame.rasterize())
+        .expect("pixels");
+    let mut square = (0..45).flat_map(|x| (0..100).map(move |y| (x, y)));
+    assert!(
+        square.any(|(x, y)| drawn.image.get_pixel(x, y).0 != [255, 0, 0, 255]),
+        "the text shows over the square"
+    );
+
+    let canvas = &mut fixture.canvas;
+    canvas.set_tool(Tool::MagicWand);
+    let click = |canvas: &mut Canvas| {
+        let mut effects = canvas
+            .input(down((20.0, 20.0), Modifiers::default()))
+            .expect("input");
+        effects.extend(canvas.input(up(1, (20.0, 20.0))).expect("input"));
+        assert!(effects.is_empty(), "{effects:?}");
+    };
+    click(canvas);
+    assert_eq!(canvas.area_bounds(), Some(Rect::new(0.0, 0.0, 45.0, 100.0)));
+    let (_, rect, mask) = canvas.area().expect("the marked area");
+    assert_eq!((rect.width, rect.height), (45, 100));
+    assert!(mask.iter().all(|&covered| covered == 255));
+
+    canvas.set_wand(Wand {
+        contiguous: false,
+        ..Wand::default()
+    });
+    click(canvas);
+    assert_eq!(
+        canvas.area_bounds(),
+        Some(Rect::new(0.0, 0.0, 100.0, 100.0))
+    );
+    let (_, rect, mask) = canvas.area().expect("the marked area");
+    assert_eq!(mask[(50 * rect.width + 50) as usize], 0);
+}
+
+/// The clone stamp needs a source and a selected layer; it paints a selected
+/// block's clean-up with the page from its source, never the lettering, and
+/// Aligned keeps the first stroke's offset where off each stroke starts again
+/// from the source.
+#[test]
+fn the_clone_stamp_copies_the_page_from_its_source_onto_the_cleanup() {
+    let Some((mut fixture, block, cleanup)) = painted_cleanup() else {
+        return;
+    };
+    let page = fixture.page;
+    other_writer(
+        &mut fixture,
+        vec![
+            json!({"op": "add_layer", "page": page, "index": 0, "layer": {
+                "kind": "shape", "path": "M100 100 h10 v10 h-10 Z", "fill": [1.0, 0.0, 0.0, 1.0],
+            }}),
+        ],
+    );
+    let canvas = &mut fixture.canvas;
+    canvas.set_tool(Tool::CloneStamp);
+    canvas.set_brush(brush(4.0, [0.0, 0.0, 0.0, 1.0]));
+    let notices = |effects: &[Effect]| {
+        (effects.iter())
+            .filter_map(|effect| match effect {
+                Effect::Notice(notice) => Some(*notice),
+                _ => None,
+            })
+            .collect::<Vec<_>>()
+    };
+    let effects = gesture(canvas, (20.0, 20.0), (20.0, 20.0));
+    assert_eq!(notices(&effects), [Notice::CloneNeedsSource]);
+    let alt_click = |canvas: &mut Canvas, at| {
+        let effects = canvas.input(down(at, Modifiers::ALT)).expect("input");
+        assert!(effects.is_empty(), "{effects:?}");
+        canvas.input(up(1, at)).expect("input");
+    };
+    alt_click(canvas, (105.0, 105.0));
+    let effects = gesture(canvas, (20.0, 20.0), (20.0, 20.0));
+    assert_eq!(notices(&effects), [Notice::CloneNeedsLayer]);
+
+    // The block selected, its clean-up takes the copy: the red square, then,
+    // Aligned, what lies past it, which is nothing.
+    fixture.canvas.select(vec![block]);
+    for (at, copied) in [((20, 20), [255, 0, 0, 255]), ((40, 40), [0; 4])] {
+        let to = (f64::from(at.0), f64::from(at.1));
+        let effects = gesture(&mut fixture.canvas, to, to);
+        assert_eq!(apply(&mut fixture, effects), ["clone_stamp"]);
+        assert_eq!(pixel(&fixture, cleanup, at), copied);
+    }
+    // Not aligned, a stroke copies the source again.
+    fixture.canvas.set_stamp(Stamp { aligned: false });
+    let effects = gesture(&mut fixture.canvas, (40.0, 40.0), (40.0, 40.0));
+    apply(&mut fixture, effects);
+    assert_eq!(pixel(&fixture, cleanup, (40, 40)), [255, 0, 0, 255]);
+
+    // The translation at (300, 300) isn't copied: the clean-up stays as it
+    // was under a wide stroke from there.
+    let before: Vec<_> = (5..35).map(|x| pixel(&fixture, cleanup, (x, 20))).collect();
+    let canvas = &mut fixture.canvas;
+    canvas.set_brush(brush(30.0, [0.0, 0.0, 0.0, 1.0]));
+    alt_click(canvas, (330.0, 315.0));
+    let effects = gesture(canvas, (20.0, 20.0), (20.0, 20.0));
+    apply(&mut fixture, effects);
+    let after: Vec<_> = (5..35).map(|x| pixel(&fixture, cleanup, (x, 20))).collect();
+    assert_eq!(before, after);
+}
+
+/// A clone stamp stroke previews its copy under what draws over its target,
+/// as the copy lands there.
+#[test]
+fn the_clone_stamp_previews_its_copy_under_the_layers_over_its_target() {
+    let Some(mut fixture) = unscaled_of(
+        (100, 100),
+        vec![
+            json!({"op": "add_layer", "page": "$page", "index": 0, "layer": {"kind": "raster"}}),
+            shape(
+                1,
+                (50.0, 50.0, 45.0, 45.0),
+                json!({"fill": [0.0, 0.0, 1.0, 1.0]}),
+            ),
+            shape(2, (10.0, 10.0, 15.0, 15.0), json!({})),
+        ],
+    ) else {
+        return;
+    };
+    let raster = layers(&fixture)[0];
+    let canvas = &mut fixture.canvas;
+    canvas.select(vec![raster]);
+    canvas.set_tool(Tool::CloneStamp);
+    canvas.set_brush(brush(10.0, [0.0, 0.0, 0.0, 1.0]));
+    canvas
+        .input(down((70.0, 70.0), Modifiers::ALT))
+        .expect("input");
+    canvas.input(up(1, (70.0, 70.0))).expect("input");
+    canvas
+        .input(down((20.0, 20.0), Modifiers::default()))
+        .expect("input");
+    for to in [(12.0, 20.0), (40.0, 20.0)] {
+        canvas.input(drag(1, to)).expect("input");
+    }
+    assert!(canvas.draw().expect("a draw").is_some());
+    let snapshot = canvas.snapshot().expect("pixels");
+    // The red square over the raster stays over the copy, which is blue
+    // where the stroke runs past it.
+    assert_eq!(snapshot.get_pixel(17, 20).0, [255, 0, 0, 255]);
+    assert_eq!(snapshot.get_pixel(30, 20).0, [0, 0, 255, 255]);
 }
 
 #[test]

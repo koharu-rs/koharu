@@ -26,14 +26,19 @@ use ui_events::pointer::{
 use vello_gpu::peniko::Color;
 
 use crate::{
-    Brush, Camera, Colors, Effect, Grid, Story, Tool,
-    area::Area,
+    Brush, Camera, Colors, Effect, Grid, Stamp, Story, Tool, Wand,
+    area::{Area, Mode},
     control::{Control, REACH},
     draw::{Target, color, overlay::Overlay},
     gesture::{Context, Gesture, GestureLook, Press},
     selection::Selection,
     snapshot::{Part, Snapshot},
-    tools::{self, pan::Pan, text::Draft},
+    tools::{
+        self,
+        brush::{Source, coverage},
+        pan::Pan,
+        text::Draft,
+    },
     typing::{Keyed, RubyEdit, Typed, Typing},
     view::{Sample, View},
 };
@@ -71,6 +76,8 @@ pub struct Canvas {
     facing: Option<Facing>,
     tool: Tool,
     brush: Brush,
+    wand: Wand,
+    stamp: Stamp,
     grid: Grid,
     story: Story,
     original: bool,
@@ -80,9 +87,11 @@ pub struct Canvas {
     /// The rulers' numbers laid out, by value, until the colours change.
     marks: RefCell<HashMap<i64, Label>>,
     selection: Selection,
-    /// What the marquee and the lasso marked of the page's pixels, as
-    /// Photoshop's selection; another page drops it.
+    /// What the marquee, the lasso, and the magic wand marked of the page's
+    /// pixels, as Photoshop's selection; another page drops it.
     area: Option<Area>,
+    /// Where the clone stamp copies from on the page; another page drops it.
+    source: Option<Source>,
     /// Bumped whenever the area changes.
     marked: u64,
     gesture: Option<Active>,
@@ -151,6 +160,8 @@ impl Canvas {
             facing: None,
             tool: Tool::default(),
             brush: Brush::default(),
+            wand: Wand::default(),
+            stamp: Stamp::default(),
             grid: Grid::default(),
             story: Story::default(),
             original: false,
@@ -158,6 +169,7 @@ impl Canvas {
             marks: RefCell::new(HashMap::new()),
             selection: Selection::default(),
             area: None,
+            source: None,
             marked: 0,
             gesture: None,
             typing: None,
@@ -211,6 +223,7 @@ impl Canvas {
         }
         if other {
             self.deselect();
+            self.source = None;
         }
         self.snapshot = Some(snapshot);
         self.generation += 1;
@@ -301,6 +314,14 @@ impl Canvas {
         self.brush = brush;
     }
 
+    pub fn set_wand(&mut self, wand: Wand) {
+        self.wand = wand;
+    }
+
+    pub fn set_stamp(&mut self, stamp: Stamp) {
+        self.stamp = stamp;
+    }
+
     /// The selection the host made, such as the Layers panel's. A gesture
     /// in progress is cancelled, and typing into another layer is committed;
     /// returns what that commit does.
@@ -359,9 +380,9 @@ impl Canvas {
             .reduce(|all, bounds| all.union(bounds))
     }
 
-    /// Where the area the marquee and the lasso marked lies on the page, in
-    /// page pixels, which the host places its fill's controls beside; `None`
-    /// while there's none.
+    /// Where the area the marquee, the lasso, and the magic wand marked lies
+    /// on the page, in page pixels, which the host places its fill's controls
+    /// beside; `None` while there's none.
     pub fn area_bounds(&self) -> Option<Rect> {
         self.area.as_ref().map(Area::bounds)
     }
@@ -658,6 +679,9 @@ impl Canvas {
             selection: &self.selection,
             tool: self.tool,
             brush: self.brush,
+            wand: self.wand,
+            stamp: self.stamp,
+            source: self.source,
             grid: self.grid,
             colors: self.colors,
             session: &self.session,
@@ -732,6 +756,21 @@ impl Canvas {
             (Tool::ColorPicker, Some(PointerButton::Primary)) => {
                 Press::answers(tools::picker::pick(&cx, sample)?)
             }
+            // The magic wand marks at its press, as Photoshop's does.
+            (Tool::MagicWand, Some(PointerButton::Primary)) => {
+                let (mode, size) = (Mode::held(sample.modifiers), cx.snapshot.size());
+                if let Some(covered) = tools::wand::covered(&cx, sample)? {
+                    self.area = Area::marked(self.area.take(), Some(covered), mode, size);
+                    self.marked += 1;
+                }
+                Press::default()
+            }
+            // Alt-click sets where the clone stamp copies from, as
+            // Photoshop's does.
+            (Tool::CloneStamp, Some(PointerButton::Primary)) if sample.modifiers.alt() => {
+                self.source = Some(Source::new(sample.page));
+                Press::default()
+            }
             (tool, Some(PointerButton::Primary)) if tool.is_brush() => {
                 tools::brush::press(&cx, tool, sample)
             }
@@ -741,6 +780,9 @@ impl Canvas {
             _ => Press::default(),
         };
         if let Some(gesture) = press.gesture {
+            if let (Gesture::Stroke(stroke), Some(source)) = (&gesture, &mut self.source) {
+                source.started(stroke, self.stamp);
+            }
             self.gesture = Some(Active { pointer, gesture });
         }
         if let Some(anchors) = press.anchors {
@@ -825,8 +867,9 @@ impl Canvas {
             return Ok(effects);
         }
         if let Gesture::Mark(mark) = &active.gesture {
-            let (shape, size) = (mark.shape(), cx.snapshot.size());
-            self.area = Area::marked(self.area.take(), &shape, mark.mode, size);
+            let size = cx.snapshot.size();
+            let covered = coverage(&mark.shape(), size);
+            self.area = Area::marked(self.area.take(), covered, mark.mode, size);
             self.marked += 1;
             return Ok(effects);
         }

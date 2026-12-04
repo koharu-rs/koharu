@@ -45,6 +45,8 @@
   "canvas": {
     "empty": "Selecione uma página para começar.",
     "notice": {
+      "clone_needs_layer": "Selecione um bloco de texto, uma limpeza ou uma camada raster para clonar.",
+      "clone_needs_source": "Clique com {{alt}} em uma área limpa para copiá-la.",
       "eraser_needs_raster": "Selecione uma camada raster para apagar."
     }
   },
@@ -145,6 +147,7 @@
     "steps": {
       "add_layer": "Nova camada",
       "add_text": "Adicionar texto",
+      "clone_stamp": "Carimbo",
       "delete_layers": "Excluir camadas",
       "delete_pages": "Excluir páginas",
       "detect": "Detecção",
@@ -641,23 +644,32 @@
     "weight": "Peso de {{name}}"
   },
   "tools": {
+    "aligned": "Alinhado",
+    "antialias": "Suavização de serrilhado",
     "block": "Bloco de texto",
     "brushSize": "Tamanho do pincel",
     "brushSizeInput": "Tamanho do pincel",
     "brushSizePixels": "Tamanho do pincel: {{size}} pixels",
     "brushSizeShort": "{{size}} px",
+    "clone_stamp": "Carimbo",
     "color_picker": "Seletor de cores",
+    "contiguous": "Contíguo",
     "decreaseBrushSize": "Diminuir tamanho do pincel",
+    "decreaseTolerance": "Diminuir tolerância",
     "direct_select": "Seleção direta",
     "draw": "Desenhar",
     "eraser": "Borracha",
     "increaseBrushSize": "Aumentar tamanho do pincel",
+    "increaseTolerance": "Aumentar tolerância",
     "lasso": "Laço",
+    "magic_wand": "Varinha mágica",
     "marquee": "Letreiro retangular",
     "pan": "Mover",
     "remove": "Remover",
     "select": "Selecionar",
-    "text": "Texto"
+    "text": "Texto",
+    "tolerance": "Tolerância",
+    "toleranceValue": "Tolerância: {{tolerance}}"
   },
   "updater": {
     "available": {

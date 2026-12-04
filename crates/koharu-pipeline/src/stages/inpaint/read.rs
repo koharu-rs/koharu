@@ -148,19 +148,14 @@ fn tiers(
 fn drawn(member: &Member) -> Result<Option<RgbImage>> {
     let frame = {
         let session = member.session.lock();
-        let project = session.project();
-        let Some(page) = project
+        let scanned = session
+            .project()
             .page(member.page)
-            .ok()
-            .filter(|page| page.background.is_some())
-        else {
+            .is_ok_and(|page| page.background.is_some());
+        if !scanned {
             return Ok(None);
-        };
-        let mut lettering = Vec::new();
-        letterings(&page.layers, &mut lettering);
-        Renderer::get()
-            .render(&session, member.page)?
-            .without(&lettering)
+        }
+        Renderer::get().render(&session, member.page)?.unlettered()
     };
     Ok(Some(
         DynamicImage::ImageRgba8(frame.rasterize()?.image).to_rgb8(),
@@ -185,19 +180,6 @@ fn painted(area: &Area, width: u32, height: u32) -> Option<(Rect, GrayImage)> {
     }
     let rect = Rect::covering(covered?, width, height)?;
     Some((rect, mask))
-}
-
-/// The layers in `layers` that letter the page: each text layer, and each
-/// block with a translation, which a frame leaves out but for its clean-up.
-fn letterings(layers: &[Layer], found: &mut Vec<LayerId>) {
-    for layer in layers {
-        match &layer.content {
-            Content::Text(_) => found.push(layer.id),
-            Content::Block(block) if block.translation.is_some() => found.push(layer.id),
-            _ => {}
-        }
-        letterings(&layer.children, found);
-    }
 }
 
 /// Each block of the page and where it sits.

@@ -16,11 +16,11 @@ import { Input } from '@koharu/ui/components/input'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@koharu/ui/components/tooltip'
 
 /** The tools whose area the bar follows. */
-const TOOLS: CanvasTool[] = ['marquee', 'lasso']
+const TOOLS: CanvasTool[] = ['marquee', 'lasso', 'magic_wand']
 
-/** Generative Fill for the area the marquee and the lasso marked, in a bar below it, as
- * Photoshop's Contextual Task Bar offers it below a selection: the model it draws with, what to
- * draw there, Generate, and Deselect. The model is the fill's own, saved as
+/** Generative Fill for the area the marquee, the lasso, and the magic wand marked, in a bar below
+ * it, as Photoshop's Contextual Task Bar offers it below a selection: the model it draws with,
+ * what to draw there, Generate, and Deselect. The model is the fill's own, saved as
  * `[pipeline.inpainter] fill`, apart from the one that cleans pages; Generate fills the area with
  * it after the prompt, or with the inpainter's own prompt when it's empty. LaMa takes no prompt,
  * so with it the bar has none. */

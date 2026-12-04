@@ -45,6 +45,8 @@
   "canvas": {
     "empty": "Chọn một trang để bắt đầu.",
     "notice": {
+      "clone_needs_layer": "Chọn một khối chữ, nền đã xóa chữ hoặc lớp điểm ảnh để nhân bản lên.",
+      "clone_needs_source": "Nhấn {{alt}} và bấm vào một chỗ sạch để lấy mẫu.",
       "eraser_needs_raster": "Chọn một lớp điểm ảnh để dùng tẩy."
     }
   },
@@ -145,6 +147,7 @@
     "steps": {
       "add_layer": "Tạo lớp",
       "add_text": "Thêm chữ",
+      "clone_stamp": "Dấu nhân bản",
       "delete_layers": "Xóa lớp",
       "delete_pages": "Xóa trang",
       "detect": "Phát hiện vùng chữ",
@@ -641,23 +644,32 @@
     "weight": "Độ đậm của {{name}}"
   },
   "tools": {
+    "aligned": "Căn theo",
+    "antialias": "Khử răng cưa",
     "block": "Khối chữ",
     "brushSize": "Cỡ cọ",
     "brushSizeInput": "Cỡ cọ",
     "brushSizePixels": "Cỡ cọ: {{size}} pixel",
     "brushSizeShort": "{{size}} px",
+    "clone_stamp": "Dấu nhân bản",
     "color_picker": "Lấy màu",
+    "contiguous": "Liền kề",
     "decreaseBrushSize": "Giảm cỡ cọ",
+    "decreaseTolerance": "Giảm dung sai",
     "direct_select": "Chọn trực tiếp",
     "draw": "Cọ vẽ",
     "eraser": "Tẩy",
     "increaseBrushSize": "Tăng cỡ cọ",
+    "increaseTolerance": "Tăng dung sai",
     "lasso": "Chọn tự do",
+    "magic_wand": "Đũa thần",
     "marquee": "Chọn vùng chữ nhật",
     "pan": "Di chuyển khung nhìn",
     "remove": "Gỡ bỏ",
     "select": "Chọn",
-    "text": "Văn bản"
+    "text": "Văn bản",
+    "tolerance": "Dung sai",
+    "toleranceValue": "Dung sai: {{tolerance}}"
   },
   "updater": {
     "available": {

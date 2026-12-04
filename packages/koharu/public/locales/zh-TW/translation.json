@@ -45,6 +45,8 @@
   "canvas": {
     "empty": "請選擇頁面以開始。",
     "notice": {
+      "clone_needs_layer": "請先選擇文字區塊、清理或點陣圖層再仿製。",
+      "clone_needs_source": "請按住 {{alt}} 點按一處乾淨的地方，作為仿製來源。",
       "eraser_needs_raster": "請先選擇點陣圖層再擦除。"
     }
   },
@@ -145,6 +147,7 @@
     "steps": {
       "add_layer": "新增圖層",
       "add_text": "新增文字",
+      "clone_stamp": "仿製印章",
       "delete_layers": "刪除圖層",
       "delete_pages": "刪除頁面",
       "detect": "偵測",
@@ -641,23 +644,32 @@
     "weight": "{{name}}字重"
   },
   "tools": {
+    "aligned": "對齊",
+    "antialias": "消除鋸齒",
     "block": "文字區塊",
     "brushSize": "筆刷大小",
     "brushSizeInput": "筆刷大小",
     "brushSizePixels": "筆刷大小：{{size}} 像素",
     "brushSizeShort": "{{size}} 像素",
+    "clone_stamp": "仿製印章",
     "color_picker": "取色器",
+    "contiguous": "連續的",
     "decreaseBrushSize": "減少筆刷大小",
+    "decreaseTolerance": "降低容許度",
     "direct_select": "直接選取",
     "draw": "繪圖",
     "eraser": "橡皮擦",
     "increaseBrushSize": "增加筆刷大小",
+    "increaseTolerance": "提高容許度",
     "lasso": "套索",
+    "magic_wand": "魔術棒",
     "marquee": "矩形選取畫面",
     "pan": "平移",
     "remove": "移除",
     "select": "選取",
-    "text": "文字"
+    "text": "文字",
+    "tolerance": "容許度",
+    "toleranceValue": "容許度：{{tolerance}}"
   },
   "updater": {
     "available": {

@@ -45,6 +45,8 @@
   "canvas": {
     "empty": "先选一页，就好开始。",
     "notice": {
+      "clone_needs_layer": "先选一个文本块、清理或者栅格图层，再好仿制。",
+      "clone_needs_source": "先揿牢 {{alt}} 点一记清爽个地方，当仿制源。",
       "eraser_needs_raster": "先选一个栅格图层，再好擦。"
     }
   },
@@ -145,6 +147,7 @@
     "steps": {
       "add_layer": "新建图层",
       "add_text": "加文字",
+      "clone_stamp": "仿制图章",
       "delete_layers": "删脱图层",
       "delete_pages": "删脱页面",
       "detect": "检测",
@@ -641,23 +644,32 @@
     "weight": "{{name}}字重"
   },
   "tools": {
+    "aligned": "对齐",
+    "antialias": "消除锯齿",
     "block": "文本块",
     "brushSize": "笔刷大小",
     "brushSizeInput": "笔刷大小",
     "brushSizePixels": "笔刷大小：{{size}} 像素",
     "brushSizeShort": "{{size}} px",
+    "clone_stamp": "仿制图章",
     "color_picker": "取色器",
+    "contiguous": "连续",
     "decreaseBrushSize": "拿笔刷调小点",
+    "decreaseTolerance": "拿容差调小点",
     "direct_select": "直接选择",
     "draw": "笔刷",
     "eraser": "橡皮擦",
     "increaseBrushSize": "拿笔刷调大点",
+    "increaseTolerance": "拿容差调大点",
     "lasso": "套索",
+    "magic_wand": "魔棒",
     "marquee": "矩形选框",
     "pan": "平移",
     "remove": "移除",
     "select": "选择",
-    "text": "文本"
+    "text": "文本",
+    "tolerance": "容差",
+    "toleranceValue": "容差：{{tolerance}}"
   },
   "updater": {
     "available": {

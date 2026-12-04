@@ -14,9 +14,11 @@ import type {
   RunId,
   Size,
   Stage,
+  Stamp,
   Tool,
   Transfer,
   Typed,
+  Wand,
 } from '@koharu/ipc/protocol'
 
 export type CanvasTool = Tool
@@ -72,7 +74,7 @@ interface KoharuStore {
   /** Where the canvas's selection lies on the page as it's laid out, a point text's lines
    * included. */
   selectionBounds: Bounds | null
-  /** Where the area the canvas's marquee and lasso marked lies on the page. */
+  /** Where the area the canvas's marquee, lasso, and magic wand marked lies on the page. */
   area: Bounds | null
   /** The text the canvas is typing into, and its selected characters' style. */
   typing: Typed | null
@@ -84,6 +86,8 @@ interface KoharuStore {
   selectedPages: PageId[]
   tool: CanvasTool
   brush: CanvasBrush
+  wand: Wand
+  stamp: Stamp
   /** The right pane's tab, which the canvas numbers the texts for while it's Story. */
   panel: Panel
   /** The text whose Story entry the pointer is over, outlined on the canvas. */
@@ -128,6 +132,8 @@ interface KoharuStore {
   selectLayers: (layers: LayerId[]) => void
   setTool: (tool: CanvasTool) => void
   setBrush: (brush: CanvasBrush) => void
+  setWand: (wand: Partial<Wand>) => void
+  setStamp: (stamp: Partial<Stamp>) => void
   dismissJob: (id: string) => void
   dismissDownload: (id: number) => void
 }
@@ -148,6 +154,9 @@ export const useKoharuStore = create<KoharuStore>()(
       selectedPages: [],
       tool: 'select',
       brush: { diameter: 48, color: '#FFFFFF' },
+      // Photoshop's defaults, as the canvas's.
+      wand: { tolerance: 32, contiguous: true, antialias: true },
+      stamp: { aligned: true },
       panel: 'layers',
       storyHover: null,
       processingScope: 'project',
@@ -181,6 +190,8 @@ export const useKoharuStore = create<KoharuStore>()(
       selectLayers: (selectedLayers) => set({ selectedLayers: [...new Set(selectedLayers)] }),
       setTool: (tool) => set({ tool }),
       setBrush: (brush) => set({ brush }),
+      setWand: (wand) => set((state) => ({ wand: { ...state.wand, ...wand } })),
+      setStamp: (stamp) => set((state) => ({ stamp: { ...state.stamp, ...stamp } })),
       dismissJob: (id) =>
         set((state) => {
           const jobs = { ...state.jobs }
@@ -197,11 +208,13 @@ export const useKoharuStore = create<KoharuStore>()(
     {
       name: 'koharu.workspace',
       // The choices a user makes once and expects again next time, as Photoshop keeps its tool,
-      // brush, rulers, grid, canvas color, and keys; what's selected, running, or open starts
-      // afresh.
+      // brush, tool options, rulers, grid, canvas color, and keys; what's selected, running, or
+      // open starts afresh.
       partialize: ({
         tool,
         brush,
+        wand,
+        stamp,
         rulers,
         grid,
         canvasColor,
@@ -213,6 +226,8 @@ export const useKoharuStore = create<KoharuStore>()(
       }) => ({
         tool,
         brush,
+        wand,
+        stamp,
         rulers,
         grid,
         canvasColor,
