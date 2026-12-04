@@ -25,15 +25,16 @@ can't. The scene and the pipeline know nothing of tools.
 | `run` | starts a pipeline run on the project, some pages, some blocks, or a painted area, and answers its id at once | no |
 | `wait` | waits up to 30 seconds for a run to end, and answers what it told so far | yes |
 | `stop` | stops every run, running and queued; what they finished stays | no |
-| `unload` | queues clearing the pipeline's model cache after the GPU worker's current call. Runs continue and reload models as needed | no |
+| `unload` | unloads every model the pipeline loaded once the GPU's current work ends, as Edit → Unload Models does; a later run loads what it needs again | no |
 | `view` | the page as the editor draws it, or its scan alone, whole or a region of it, as a JPEG 1,280 pixels on its longer side | yes |
 
 - **Schemas** inline every subschema, because some providers refuse one that
-  refers to definitions. `edit`'s schema leaves out what an agent never sends,
-  such as file bytes and raw pixels, and gives a new layer's schema in its
-  description, where it names each type once: inlined, they repeat until it
-  takes more than a small model's context. An edit that doesn't fit it fails
-  with what's wrong.
+  refers to definitions, and name no meta-schema, which a model has no use
+  for. `edit`'s schema leaves out what an agent never sends, such as file
+  bytes and raw pixels, and gives a new layer's schema in its description,
+  where it names each type once: inlined, they repeat until it takes more
+  than a small model's context. An edit that doesn't fit it fails with what's
+  wrong.
 - **Part of a text** is styled, or given ruby, by its spans, the whole text in order
   as `get_page` answers it, so a model counts no characters.
 - **What's sent whole is small.** The outline that goes with every request has

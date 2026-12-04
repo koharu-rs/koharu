@@ -170,7 +170,9 @@ impl Scheduler {
                 }
                 self.rest();
             }
-            Command::Unload => self.gpu.unload(),
+            Command::Unload => self
+                .gpu
+                .run(Turn::Upkeep, |models| models.retain(&HashSet::new())),
             Command::Settle => self.settle(),
             Command::Close(project) => self.conversations.close(project),
         }

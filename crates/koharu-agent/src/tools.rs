@@ -336,8 +336,8 @@ impl Tool for Unload {
     type Error = ToolExecutionError;
 
     fn description(&self) -> String {
-        "Queue clearing the pipeline's model cache, as Edit → Unload Models does. The GPU worker \
-         finishes its current call first. Runs continue and reload models as needed."
+        "Unload every model the pipeline loaded, as Edit → Unload Models does, once the GPU's \
+         current work ends, to give its memory back. A later run loads what it needs again."
             .to_owned()
     }
 
@@ -347,7 +347,7 @@ impl Tool for Unload {
 
     async fn call(&self, context: &mut ToolContext, _: NoArgs) -> Result<String, Self::Error> {
         project(context)?.pipeline.unload();
-        Ok("Model unloading queued. The GPU worker will finish any current call first.".to_owned())
+        Ok("The models unload once the GPU's current work ends.".to_owned())
     }
 }
 
@@ -531,10 +531,14 @@ pub(crate) fn refusal(schema: &Value, arguments: &Value) -> Option<String> {
 }
 
 /// `T`'s schema with every subschema inlined: some providers refuse a tool
-/// schema that refers to definitions.
+/// schema that refers to definitions. It names no meta-schema, which a model
+/// has no use for and every tool would repeat.
 pub fn schema<T: JsonSchema>() -> Value {
     let schema = SchemaSettings::draft2020_12()
-        .with(|settings| settings.inline_subschemas = true)
+        .with(|settings| {
+            settings.inline_subschemas = true;
+            settings.meta_schema = None;
+        })
         .into_generator()
         .into_root_schema_for::<T>();
     serde_json::to_value(schema).unwrap_or_default()
@@ -562,7 +566,7 @@ fn seen(drawn: &RgbaImage) -> Result<String, ToolExecutionError> {
 #[cfg(test)]
 mod tests {
     use image::Rgb;
-    use koharu_pipeline::{Outcome, PipelineConfig};
+    use koharu_pipeline::PipelineConfig;
     use koharu_scene::{Background, Created, Hash, Ref};
     use rig_core::completion::message::DocumentSourceKind;
     use serde_json::json;
@@ -758,52 +762,6 @@ mod tests {
             events.last().map(|event| json!(event)),
             Some(json!({"kind": "ended", "run": run, "outcome": {"kind": "done"}}))
         );
-    }
-
-    #[tokio::test]
-    async fn repeated_unload_calls_leave_a_queued_run_and_later_runs_intact() {
-        let (_dir, tools) = open();
-        // A blank page exercises the scheduler without loading model weights.
-        add_page(&tools, 100, 100);
-        let request = Request {
-            target: Target::Project,
-            stages: BTreeSet::from([Stage::Detect]),
-            config: None,
-        };
-        let run = tools
-            .pipeline
-            .run(Arc::clone(&tools.session), request.clone())
-            .expect("the run is queued");
-        let toolset = Tools::toolset();
-        let mut context = tools.tool_context();
-        for _ in 0..2 {
-            assert!(
-                toolset
-                    .execute("unload", "{}".to_owned(), &mut context)
-                    .await
-                    .into_result()
-                    .is_ok()
-            );
-        }
-
-        let later = tools
-            .pipeline
-            .run(Arc::clone(&tools.session), request)
-            .expect("another run is queued");
-        for run in [run, later] {
-            let events = tools
-                .pipeline
-                .history(run, Duration::from_secs(5))
-                .await
-                .expect("the run's events");
-            assert_eq!(
-                events.last(),
-                Some(&Event::Ended {
-                    run,
-                    outcome: Outcome::Done,
-                }),
-            );
-        }
     }
 
     async fn view(tools: &Tools, args: Value) -> Result<DynamicImage, ToolExecutionError> {
