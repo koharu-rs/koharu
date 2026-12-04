@@ -113,11 +113,11 @@ impl Pipeline {
         self.send(Command::Close(project));
     }
 
+    /// Tells the scheduler `command`, unless the runtime shutting down as
+    /// Koharu quits ended it, which leaves nothing to tell; a panic closes
+    /// Koharu, so nothing else ends it first.
     fn send(&self, command: Command) {
-        self.0
-            .commands
-            .send(command)
-            .unwrap_or_else(|_| panic!("the scheduler runs while the pipeline does"));
+        let _ = self.0.commands.send(command);
     }
 }
 
@@ -167,6 +167,16 @@ mod tests {
                 .expect("a history");
             assert_eq!(history.last(), Some(&ended));
         }
+    }
+
+    /// A project closing as Koharu quits stops the pipeline after the
+    /// runtime shut its scheduler down.
+    #[test]
+    fn stopping_after_the_runtime_shut_down_is_quiet() {
+        let runtime = tokio::runtime::Runtime::new().expect("a runtime");
+        let pipeline = runtime.block_on(async { Pipeline::new(PipelineConfig::default()) });
+        drop(runtime);
+        pipeline.stop();
     }
 
     #[tokio::test]
