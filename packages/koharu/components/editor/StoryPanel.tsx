@@ -46,10 +46,8 @@ export function StoryPanel() {
   const list = useRef<HTMLDivElement>(null)
   // The page holding the focused field, kept mounted while it scrolls away, so an edit in
   // progress, or a composition, isn't lost with its field.
-  const [focused, setFocused] = useState<number | null>(null)
-  // After pages shrink, a focused index past the new length must not be
-  // handed to the virtualizer, which returns an undefined item for it.
-  const kept = focused !== null && focused < pages.length ? focused : null
+  const [focused, setFocused] = useState<PageId | null>(null)
+  const focusedIndex = pages.findIndex((page) => page.id === focused)
   const virtualizer = useVirtualizer({
     count: pages.length,
     getScrollElement: () => list.current,
@@ -58,9 +56,9 @@ export function StoryPanel() {
     overscan: 2,
     rangeExtractor: (range) => {
       const indexes = defaultRangeExtractor(range)
-      return kept === null || kept >= range.count || indexes.includes(kept)
+      return focusedIndex < 0 || indexes.includes(focusedIndex)
         ? indexes
-        : [...indexes, kept].sort((a, b) => a - b)
+        : [...indexes, focusedIndex].sort((a, b) => a - b)
     },
     initialRect: { width: 280, height: 600 },
     observeElementRect: (instance, callback) =>
@@ -70,9 +68,6 @@ export function StoryPanel() {
   })
 
   const shownIndex = pages.findIndex((page) => page.id === shown)
-  useEffect(() => {
-    if (focused !== kept) setFocused(kept)
-  }, [focused, kept])
   useEffect(() => {
     if (shownIndex < 0 || list.current?.contains(document.activeElement)) return
     virtualizer.scrollToIndex(shownIndex, { align: 'start' })
@@ -112,7 +107,7 @@ export function StoryPanel() {
     >
       <div className='relative w-full' style={{ height: virtualizer.getTotalSize() }}>
         {virtualizer.getVirtualItems().map((item) => {
-          const page = item ? pages[item.index] : undefined
+          const page = pages[item.index]
           if (!page) return null
           return (
             <div
@@ -121,7 +116,7 @@ export function StoryPanel() {
               data-index={item.index}
               className='absolute top-0 left-0 w-full'
               style={{ transform: `translateY(${item.start}px)` }}
-              onFocus={() => setFocused(item.index)}
+              onFocus={() => setFocused(page.id)}
               onBlur={(event) => {
                 if (!event.currentTarget.contains(event.relatedTarget)) setFocused(null)
               }}
