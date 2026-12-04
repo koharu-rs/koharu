@@ -89,7 +89,6 @@ export function TitleBar() {
   const { importPages, importing } = useImportPages()
   const paste = usePaste()
   const updateCheck = useMutation({ mutationFn: () => checkForUpdates(true) })
-  // The selection keeps a page an undo or an agent took away.
   const exportable = pages.map(({ id }) => id).filter((id) => selectedPages.includes(id))
 
   /** Sentry's feedback form, in the interface's language; it leaves the page when it closes. */

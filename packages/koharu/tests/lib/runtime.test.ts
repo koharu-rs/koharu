@@ -118,4 +118,27 @@ describe('Tauri runtime', () => {
     expect(await screen.findByText('Book')).toBeInTheDocument()
     view.unmount()
   })
+
+  it('lets go of selected pages that a change or a missed change took away', async () => {
+    desktop(() => 'Book')
+    const view = render(createElement(Providers, null, createElement(ProjectProbe)))
+    expect(await screen.findByText('Book')).toBeInTheDocument()
+    act(() => useKoharuStore.getState().selectPages(['a', 'b', 'c']))
+
+    act(() =>
+      tell('change', {
+        revision: '2',
+        created: [],
+        pages: { added: [], removed: ['c'], reordered: false, changed: [] },
+        layers: [],
+        history: { steps: [], current: 0 },
+      }),
+    )
+    expect(useKoharuStore.getState().selectedPages).toEqual(['a', 'b'])
+
+    // The desktop tells the project again when the interface missed changes.
+    act(() => tell('project', 'Book'))
+    expect(useKoharuStore.getState().selectedPages).toEqual([])
+    view.unmount()
+  })
 })
