@@ -7,18 +7,18 @@ description: '使用本地 GGUF、托管服务或兼容模型服务器。'
 
 ## 可用连接
 
-| 连接     | 服务商                                                               | 连接方式                         |
-| -------- | -------------------------------------------------------------------- | -------------------------------- |
-| 本地推理 | 通过 llama.cpp 在进程内运行的 Koharu GGUF 模型                       | 无需配置                         |
-| 托管 API | OpenAI、Anthropic、Google Gemini、xAI、DeepSeek、MiniMax、OpenRouter | API 密钥                         |
-| 订阅     | ChatGPT，以及使用 SuperGrok 或 X Premium 方案的 Grok                 | 登录                             |
-| 自托管   | Ollama、LM Studio，以及一个 OpenAI 兼容服务器                        | 基础 URL（服务器需要时还需密钥） |
+| 连接     | 服务商                                                                                                                                                                                                   | 连接方式                         |
+| -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- |
+| 本地推理 | 通过 llama.cpp 在进程内运行的 Koharu GGUF 模型                                                                                                                                                           | 无需配置                         |
+| 托管 API | OpenAI、Anthropic、Google Gemini、xAI、DeepSeek、MiniMax、Moonshot AI、Z.ai、Mistral AI、Xiaomi MiMo、Cohere、OpenRouter、OpenCode Zen、OpenCode Go、Groq、Together AI、Hugging Face、Venice、Doubleword | API 密钥                         |
+| 订阅     | ChatGPT、GitHub Copilot，以及使用 SuperGrok 或 X Premium 方案的 Grok                                                                                                                                     | 登录                             |
+| 自托管   | Ollama、LM Studio，以及一个 OpenAI 兼容服务器                                                                                                                                                            | 基础 URL（服务器需要时还需密钥） |
 
 Koharu 的本地模型包括只做翻译的 Index-Translate（2B、9B 和 35B A3B 预览版）和 Hy-MT3（1.8B、7B 和 30B A3B），以及 Gemma 4、Qwen 3.5、Qwen 3.6、Qwen 3.8、Qwen 4 和 LFM3 系列的通用模型，其中部分提供无审查版本。默认翻译模型是 Index-Translate 9B。每个本地模型都会在首次运行时从 Hugging Face 下载。
 
 <Steps>
   <Step title='保存连接'>
-    打开**设置 → 提供商**。在服务商的**凭据**栏中输入 API 密钥，失去焦点时保存。对 ChatGPT 或
+    打开**设置 → 提供商**。在服务商的**凭据**栏中输入 API 密钥，失去焦点时保存。对 ChatGPT、GitHub Copilot 或
     Grok，选择**登录**，在浏览器打开的页面上完成登录，需要时输入 Koharu 显示的代码。
 
     对 Ollama、LM Studio 或 OpenAI 兼容服务器，填写其**基础 URL**。Ollama 和 LM Studio
