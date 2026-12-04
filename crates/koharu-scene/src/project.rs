@@ -66,7 +66,10 @@ pub struct Background {
     /// The part of the file the page shows, of the page's size, when it shows
     /// only part: one of the pages a long strip was cut into, which keep the
     /// strip as one file.
+    // Only import cuts a strip, so agents, whose tools' schemas go with every
+    // request, aren't told of it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(skip)]
     pub region: Option<Rect>,
 }
 
