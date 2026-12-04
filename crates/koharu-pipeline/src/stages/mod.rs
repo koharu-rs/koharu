@@ -19,7 +19,7 @@ use std::{
 
 use anyhow::anyhow;
 use image::{DynamicImage, GrayImage, Luma};
-use koharu_renderer::Renderer;
+use koharu_renderer::{Renderer, image_reader};
 use koharu_scene::{Block, Content, Edit, LayerId, Op, PageId, Project, Rect, Session};
 use kurbo::{BezPath, ParamCurve as _};
 use parking_lot::Mutex;
@@ -79,7 +79,7 @@ impl Member {
                 let strip = Renderer::get().decoded(background.file, read)?;
                 background.crop(&strip)
             }
-            None => image::load_from_memory(&read()?)?,
+            None => image_reader(&read()?)?.decode()?,
         };
         Ok(Some((project, scan)))
     }

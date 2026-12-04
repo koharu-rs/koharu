@@ -183,8 +183,9 @@ fn write(
         .enumerate()
         .filter(|(_, page)| pages.is_none_or(|pages| pages.contains(page)))
         .map(|(index, &page)| (format!("{:0digits$}", index + 1), page));
+    let renderer = app.renderer.passing();
     let draw = |page| -> anyhow::Result<RgbaImage> {
-        let frame = app.renderer.render(&session.lock(), page)?;
+        let frame = renderer.render(&session.lock(), page)?;
         Ok(frame.rasterize()?.image)
     };
     let join = |run: &Run| -> anyhow::Result<RgbaImage> {

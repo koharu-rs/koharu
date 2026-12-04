@@ -8,45 +8,16 @@ use futures::future::BoxFuture;
 use http::{HeaderValue, header::AUTHORIZATION, request::Parts};
 use rig_core::{
     catalog::{Catalog, ModelSpec, ReasoningSupport},
-    error::BoxError,
-    providers::auth::{DeviceCodeHandler, DeviceCodePrompt, TokenStore},
+    providers::auth::{DeviceCodeHandler, DeviceCodePrompt},
     providers::chatgpt::auth::{self, AuthSource, Authenticator, SignInMethod},
     providers::registry::ProviderId,
-    wasm_compat::WasmBoxedFuture,
 };
 use rig_reqwest::ReqwestClient;
-use secrecy::{ExposeSecret, SecretString};
 use serde_json::Value;
 
-use super::{Http, SignIn, SignInPrompt, secrets};
+use super::{Http, Secrets, SignIn, SignInPrompt, secrets};
 
 pub(super) use rig_core::providers::chatgpt::PROVIDER_NAME;
-
-/// rig's sign-in record, kept as a secret under the key rig names,
-/// `chatgpt`.
-struct Secrets;
-
-impl TokenStore for Secrets {
-    fn load<'a>(&'a self, key: &'a str) -> WasmBoxedFuture<'a, Result<Option<String>, BoxError>> {
-        Box::pin(async move {
-            Ok(secrets::get(key)
-                .await?
-                .map(|record| record.expose_secret().to_owned()))
-        })
-    }
-
-    fn save<'a>(
-        &'a self,
-        key: &'a str,
-        record: &'a str,
-    ) -> WasmBoxedFuture<'a, Result<(), BoxError>> {
-        Box::pin(async move { Ok(secrets::set(key, SecretString::from(record)).await?) })
-    }
-
-    fn delete<'a>(&'a self, key: &'a str) -> WasmBoxedFuture<'a, Result<(), BoxError>> {
-        Box::pin(async move { Ok(secrets::delete(key).await?) })
-    }
-}
 
 fn authenticator(device_code: DeviceCodeHandler) -> Authenticator {
     Authenticator::new(AuthSource::OAuth, Secrets, device_code, true).with_app_name("Koharu")
@@ -114,14 +85,12 @@ impl SignIn for Plan {
     }
 }
 
-/// The HTTP client for the signed-in plan's models.
-pub(super) async fn http() -> Result<Http> {
-    if secrets::get(PROVIDER_NAME).await?.is_none() {
-        bail!("ChatGPT isn't signed in");
-    }
-    Ok(Http::signed_in(Plan(authenticator(
-        DeviceCodeHandler::default(),
-    ))))
+/// The HTTP client for the signed-in plan's models, or none while nobody is
+/// signed in.
+pub(super) async fn http() -> Result<Option<Http>> {
+    Ok(secrets::get(PROVIDER_NAME)
+        .await?
+        .map(|_| Http::signed_in(Plan(authenticator(DeviceCodeHandler::default())))))
 }
 
 /// Codex's model list for the signed-in plan, or none when nobody signed in,

@@ -82,11 +82,12 @@ fn lettered<'t>(project: &Project, text: &'t Text) -> (Cow<'t, Text>, Vec<String
 
 /// Renders pages. Cloning it shares its retained content.
 #[derive(Clone)]
-pub struct Renderer(Arc<Inner>);
-
-struct Inner {
-    cache: retained::Cache,
-    files: retained::Files,
+pub struct Renderer {
+    cache: Arc<retained::Cache>,
+    files: Arc<retained::Files>,
+    /// Whether its renders add what they build to `cache`; a passing
+    /// renderer's only reuse it.
+    keep: bool,
 }
 
 impl Renderer {
@@ -113,10 +114,23 @@ impl Renderer {
                     fonts::preload();
                 });
         });
-        Self(Arc::new(Inner {
-            cache: retained::cache(),
-            files: retained::files(),
-        }))
+        Self {
+            cache: Arc::new(retained::cache()),
+            files: Arc::new(retained::files()),
+            keep: true,
+        }
+    }
+
+    /// This renderer for a draw the canvas doesn't show, as a thumbnail or
+    /// an export is: its renders reuse the retained content but add nothing
+    /// to it, so a page drawn there doesn't keep its full-size pixels. A long
+    /// strip's decoding is still kept, as all its pages share it.
+    #[must_use]
+    pub fn passing(&self) -> Self {
+        Self {
+            keep: false,
+            ..self.clone()
+        }
     }
 }
 

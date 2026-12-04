@@ -2,10 +2,10 @@
 //! what changes them, so a render after an edit rebuilds only what it
 //! touched.
 
-use std::{io::Cursor, sync::Arc};
+use std::sync::Arc;
 
 use anyhow::{Context as _, Result, anyhow};
-use image::{DynamicImage, ImageReader};
+use image::DynamicImage;
 use koharu_scene::{Background, FillRule, Hash, LayerId, Offset, Project, Session, Shape, Text};
 use kurbo::{BezPath, Cap, Join, Shape as _, Stroke};
 use vello_gpu::peniko::{Color, Fill};
@@ -14,7 +14,7 @@ use super::Renderer;
 use crate::{
     fonts,
     frame::{Content, ShapeVector},
-    pixels::{Pixels, assemble, check_size},
+    pixels::{Pixels, assemble, check_size, image_reader},
     text,
 };
 
@@ -60,32 +60,30 @@ impl quick_cache::Weighter<Hash, Arc<DynamicImage>> for FileWeight {
     }
 }
 
-pub(super) fn files() -> Files {
-    // One shard, as `cache` has, so a whole strip stays.
-    quick_cache::sync::Cache::with_options(
-        quick_cache::OptionsBuilder::new()
-            .estimated_items_capacity(8)
-            .weight_capacity(FILE_BYTES)
-            .shards(1)
-            .build()
-            .expect("both capacities are set"),
-        FileWeight,
-        Default::default(),
-        Default::default(),
-    )
+pub(super) fn cache() -> Cache {
+    one_shard(1024, CACHE_BYTES, Weight)
 }
 
-pub(super) fn cache() -> Cache {
-    // A shard keeps nothing heavier than its share of the bytes, so one
-    // shard holds them all and a large page's pixels stay.
+pub(super) fn files() -> Files {
+    one_shard(8, FILE_BYTES, FileWeight)
+}
+
+/// A cache of `bytes` in one shard. A shard keeps nothing heavier than its
+/// share of the bytes, so with one, a large page's pixels and a whole strip
+/// stay.
+fn one_shard<V: Clone, W: quick_cache::Weighter<Hash, V> + Clone>(
+    items: usize,
+    bytes: u64,
+    weighter: W,
+) -> quick_cache::sync::Cache<Hash, V, W> {
     quick_cache::sync::Cache::with_options(
         quick_cache::OptionsBuilder::new()
-            .estimated_items_capacity(1024)
-            .weight_capacity(CACHE_BYTES)
+            .estimated_items_capacity(items)
+            .weight_capacity(bytes)
             .shards(1)
             .build()
             .expect("both capacities are set"),
-        Weight,
+        weighter,
         Default::default(),
         Default::default(),
     )
@@ -111,25 +109,26 @@ pub(super) fn laid(
 }
 
 impl Renderer {
-    /// What `key` holds, `build` building it when nothing does. Two renders
-    /// may both build it: one waiting on the other's build inside rayon could
-    /// deadlock.
+    /// What `key` holds, `build` building it when nothing does, and keeping
+    /// it unless the renderer is passing. Two renders may both build it: one
+    /// waiting on the other's build inside rayon could deadlock.
     fn retain(
         &self,
         key: Hash,
         build: impl FnOnce() -> Result<Option<Content>>,
     ) -> Result<Option<Content>> {
-        if let Some(retained) = self.0.cache.get(&key) {
+        if let Some(retained) = self.cache.get(&key) {
             return Ok(retained);
         }
         let retained = build()?;
-        self.0.cache.insert(key, retained.clone());
+        if self.keep {
+            self.cache.insert(key, retained.clone());
+        }
         Ok(retained)
     }
 
     /// Text layer `id`'s text laid out in its kernel's face, as `project`
-    /// sets it, retained; `None` when it has no
-    /// characters.
+    /// sets it, retained; `None` when it has no characters.
     pub(super) fn text(
         &self,
         project: &Project,
@@ -188,11 +187,7 @@ impl Renderer {
         self.retain(file, || {
             let bytes = session.file(&file)?;
             let unsupported = || format!("file {file} is not a supported image");
-            let reader = || {
-                ImageReader::new(Cursor::new(&bytes))
-                    .with_guessed_format()
-                    .with_context(unsupported)
-            };
+            let reader = || image_reader(&bytes).with_context(unsupported);
             let (width, height) = reader()?.into_dimensions().with_context(unsupported)?;
             check_size(width, height)?;
             let image = reader()?.decode().with_context(unsupported)?.into_rgba8();
@@ -232,14 +227,18 @@ impl Renderer {
         file: Hash,
         read: impl FnOnce() -> Result<Vec<u8>>,
     ) -> Result<Arc<DynamicImage>> {
-        if let Some(image) = self.0.files.get(&file) {
+        if let Some(image) = self.files.get(&file) {
             return Ok(image);
         }
+        let unsupported = || format!("file {file} is not a supported image");
+        let bytes = read()?;
         let image = Arc::new(
-            image::load_from_memory(&read()?)
-                .with_context(|| format!("file {file} is not a supported image"))?,
+            image_reader(&bytes)
+                .with_context(unsupported)?
+                .decode()
+                .with_context(unsupported)?,
         );
-        self.0.files.insert(file, Arc::clone(&image));
+        self.files.insert(file, Arc::clone(&image));
         Ok(image)
     }
 
