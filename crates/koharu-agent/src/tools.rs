@@ -1,10 +1,10 @@
 //! Koharu's tools on the open project, as rig's own tools: the scene's
 //! queries but its undo history, which an agent can't act on, an edit of the
-//! scene's ops, the pipeline's run, wait, and stop, and a look at a page. The
-//! in-app agent registers them with rig, and the MCP server serves the same
-//! set to outside agents. A call finds the open project in the tool context
-//! it runs with. The app adds its own tools to the set, which find the
-//! project the same way.
+//! scene's ops, the pipeline's run, wait, stop, and unload, and a look at a
+//! page. The in-app agent registers them with rig, and the MCP server serves
+//! the same set to outside agents. A call finds the open project in the tool
+//! context it runs with. The app adds its own tools to the set, which find
+//! the project the same way.
 
 use std::{collections::BTreeSet, io::Cursor, sync::Arc, time::Duration};
 
@@ -68,6 +68,7 @@ impl Tools {
         tools.add_tool(Run);
         tools.add_tool(Wait);
         tools.add_tool(Stop);
+        tools.add_tool(Unload);
         tools.add_tool(View);
         tools
     }
@@ -326,6 +327,30 @@ impl Tool for Stop {
     }
 }
 
+struct Unload;
+
+impl Tool for Unload {
+    const NAME: &'static str = "unload";
+    type Args = NoArgs;
+    type Output = String;
+    type Error = ToolExecutionError;
+
+    fn description(&self) -> String {
+        "Unload every model the pipeline loaded, as Edit → Unload Models does, once the GPU's \
+         current work ends, to give its memory back. A later run loads what it needs again."
+            .to_owned()
+    }
+
+    fn parameters(&self) -> Value {
+        schema::<NoArgs>()
+    }
+
+    async fn call(&self, context: &mut ToolContext, _: NoArgs) -> Result<String, Self::Error> {
+        project(context)?.pipeline.unload();
+        Ok("The models unload once the GPU's current work ends.".to_owned())
+    }
+}
+
 struct Wait;
 
 impl Tool for Wait {
@@ -506,10 +531,14 @@ pub(crate) fn refusal(schema: &Value, arguments: &Value) -> Option<String> {
 }
 
 /// `T`'s schema with every subschema inlined: some providers refuse a tool
-/// schema that refers to definitions.
+/// schema that refers to definitions. It names no meta-schema, which a model
+/// has no use for and every tool would repeat.
 pub fn schema<T: JsonSchema>() -> Value {
     let schema = SchemaSettings::draft2020_12()
-        .with(|settings| settings.inline_subschemas = true)
+        .with(|settings| {
+            settings.inline_subschemas = true;
+            settings.meta_schema = None;
+        })
         .into_generator()
         .into_root_schema_for::<T>();
     serde_json::to_value(schema).unwrap_or_default()
