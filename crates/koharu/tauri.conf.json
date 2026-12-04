@@ -55,7 +55,10 @@
       { "ext": ["pdf"], "rank": "Alternate", "mimeType": "application/pdf" }
     ],
     "license": "MIT OR Apache-2.0",
-    "resources": ["../../LICENSE-MIT", "../../LICENSE-APACHE"],
+    "resources": {
+      "../../LICENSE-MIT": "LICENSE-MIT",
+      "../../LICENSE-APACHE": "LICENSE-APACHE"
+    },
     "windows": {
       "wix": { "upgradeCode": "9edb2399-2bd5-5b0c-a8fa-279971dbd365" }
     }
