@@ -75,17 +75,17 @@ coding agent's [pi compaction]:
 - **Fitting** summarizes older messages before a request that wouldn't leave the
   model's reserve free; a summary that fails leaves the conversation as it was.
   **Compacting** summarizes now, because the model refused a request as too
-  long. **Halving** drops the older half, for a model that filled its window,
-  which a summary might not fit either.
+  long.
 - **A translation model** can't summarize, so its oldest turns are dropped,
   each reply with its turn.
 - **Counting** starts from the tokens a provider last reported, because rig's
   estimate of four characters a token undercounts Japanese and Chinese. What a
   compaction keeps is scaled by them too, or it would keep all of a Japanese
   conversation.
-- **Summaries** are written for a translator by its own prompts and for the
-  agent by rig's, and the room they keep is capped at a quarter of the model's
-  window, which rig's defaults, made for large windows, would overrun.
+- **Summaries** are written by rig's prompts, and the room they keep is capped
+  at a quarter of the model's window, which rig's defaults, made for large
+  windows, would overrun. Translation, whose history is its project's pages,
+  takes the same cap.
 
 ## Sources
 

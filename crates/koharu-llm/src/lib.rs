@@ -11,7 +11,7 @@ pub mod reasoning;
 use anyhow::{Context as _, Result};
 use rig_core::{catalog::ModelSpec, driver::DynModel, operation::Completion};
 
-pub use context::{Context, SummaryPrompts};
+pub use context::{Context, compaction};
 pub use hosted::{Endpoint, Providers, SignInPrompt, VENDORS, sign_in, sign_out};
 pub use local::{Local, Quantization, Sampling, Size, local};
 pub use model::answers;

@@ -5898,6 +5898,7 @@ dependencies = [
  "petgraph 0.8.3",
  "rayon",
  "rig-core",
+ "rig-memory",
  "schemars 1.2.3",
  "serde",
  "serde_json",

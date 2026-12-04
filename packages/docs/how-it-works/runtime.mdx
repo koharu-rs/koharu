@@ -62,7 +62,7 @@ On CUDA, llama.cpp captures its work as a graph, which a call from another libra
 
 - **Interactive first.** Runs on text blocks or a painted area go ahead of runs on pages, at their next model call, so a **Remove** stroke doesn't wait for a chapter. Runs on pages go in the order they came.
 - **Three pages in flight.** One page reads its input, one is on the model, and one writes its result.
-- **Order within a page.** Detection comes before a page's other stages, OCR before its translation, and each page's translation before the next page's, since translation is one conversation.
+- **Order within a page.** Detection comes before a page's other stages, OCR before its translation, and each page's translation before the next page's, since each page reads the ones before it.
 - **Batches.** OCR reads up to eight waiting pages in one batch.
 - **Stopping.** **Stop** ends every run, running and queued, and cuts short a diffusion model's redraw. A stopped run writes nothing more.
 

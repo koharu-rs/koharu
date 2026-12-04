@@ -236,13 +236,16 @@ more of it [Photoshop combine variations].
 
 ## 4. Translation
 
-Translation is one conversation per open project, a turn per page in page
-order, and translating blocks is a turn of the same conversation. Changing the
-model, the target, or the instructions starts a new one.
+Translation is a turn per page in page order, and translating blocks is a turn
+of their page. Each turn goes after a history of the project's earlier pages as
+they are now: each page's texts that have a translation into the target, typed
+or the model's, and those translations as its answer. A name the user fixes is
+what the model reads from the next page on, and reopening the project, or
+changing the model or the instructions, loses nothing.
 
 - **A page** is its unlocked texts as a JSON object keyed by reading order, and
   the answer must keep the keys. One still without an answer after it's asked
-  again, or with a blank translation, fails and never enters the history.
+  again, or with a blank translation, fails.
 - **A page that got no answer** is asked again by why:
 
   | Why | Asked again |
@@ -260,16 +263,18 @@ model, the target, or the instructions starts a new one.
   at the model's own level unless set, or off. On 16 pages with Index-Translate
   9B, neither read better and both cost time, so vision is off and reasoning the
   model's own unless set.
-- **The history** keeps each page's texts and answer, not its image or the
-  model's reasoning, so it grows as it does without them, and a local model
-  reuses it from turn to turn.
+- **The history** holds each page's texts and translations, not its image or
+  the model's reasoning, and starts where it started for the page before, so a
+  local model reuses what it read.
 - **The system prompt** is Index-Translate's structured-data template
   [Index-Translate] in English, fixed, naming the target by its plain English
   name from CLDR [CLDR]. It keeps the JSON the answer is parsed by, which a
   user's edit could otherwise drop. The user's instructions, in any language
   and form, follow it as written.
-- **A full conversation** is recycled: a general model summarizes older pages,
-  and a translation model, which can't, drops them.
+- **A full history** starts again from as many of the newest pages as a
+  compaction keeps, and it does so for the first page translated after the
+  project opens. Its tokens are counted by how the provider counted the last
+  request against rig's estimate, which undercounts Japanese and Chinese.
 
 ## 5. Running
 

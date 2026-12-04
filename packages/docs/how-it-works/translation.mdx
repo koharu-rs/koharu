@@ -1,16 +1,16 @@
 ---
 title: 'Translation'
-description: 'One conversation per project, what the model receives for each page, what it remembers, and when a page is asked again.'
+description: 'What the model receives for each page, which earlier pages it reads, and when a page is asked again.'
 sidebarTitle: 'Translation'
 ---
 
-Translation is a conversation with the model you choose, one turn per page, in page order. Each page is translated with the pages before it in view, so names, tone, and recurring terms carry from page to page.
+Translation is one turn per page with the model you choose, in page order. Each page is translated after the project's earlier pages, so names, tone, and recurring terms carry from page to page.
 
-## One conversation per project
+## The earlier pages
 
-The conversation belongs to the open project and lives while the project is open. Translating a page adds its turn; translating some text blocks is a turn of the same conversation. Changing the model, the target language, or **Additional instructions** starts a new one, since its history was written under the old settings.
+Each page's turn goes after the pages before it in the project: their texts that have a translation into the target language, and those translations, as the project holds them now. A translation you corrected is what the model reads, so a name fixed on one page carries to the pages after it. Closing the project, or changing the model or **Additional instructions**, loses nothing, since the history is read from the pages each time. Translating some text blocks is a turn of their page, after the pages before it.
 
-The pages before a page give it context, so translate a chapter from its first page. A later page translated alone has only the turns the conversation already holds.
+The pages before a page give it context, so translate a chapter from its first page. A page translated alone has the translated pages before it in view, and none after it.
 
 ## What the model receives
 
@@ -33,9 +33,9 @@ Each page's turn is its unlocked texts in reading order, keyed by number:
 
 With 10 or more texts the keys take two digits, `01` to `12`, so they sort in reading order. The answer must return every key and no other, and is held to that shape. With **Vision** on, the page's scan goes ahead of the texts, 1,280 pixels on its longer side; a model that reads no images goes without it.
 
-## What the conversation keeps
+## What the history keeps
 
-The history keeps each page's texts and its answer, but not its image or the model's reasoning, so it grows only by the text, and a local model reuses it from turn to turn. Near the model's context window, older pages are folded into a summary the model writes, so the conversation goes on from it. A translation-only model can't summarize, so its older pages are dropped instead.
+The history holds each page's texts and translations, but not its image or the model's reasoning. It starts where it started for the page before, so a local model reuses what it already read. Near the model's context window, it starts again from the newest pages that fit, and the older ones are left out. The first page translated after the project opens starts from the newest pages that fit, too.
 
 A server you connect as **OpenAI-compatible** says its context window only in its model list, if at all. Set its **Context length** in **Settings → Providers** when it doesn't, or when the list's is wrong; without either, the history grows until the server cuts the prompt off.
 
@@ -51,7 +51,7 @@ A page that gets no answer Koharu can use is asked again, by why:
 | The page doesn't fit the model's context window                       | Once, with the older half of the history dropped                                    |
 | A local model's answer was cut off, as when it keeps repeating itself | Twice, with more randomness each time, since it would otherwise answer the same way |
 
-A page that still gets no answer, or whose translation is blank, is left untranslated and never enters the history, and [the run goes on](/guides/processing#follow-progress-and-stop-work). With a hosted model, each retry is another request. When a provider is overloaded or limits your rate, the request is sent again up to nine times, for about two and a half minutes or as long as the provider asks, before the run ends.
+A page that still gets no answer, or whose translation is blank, is left untranslated, and [the run goes on](/guides/processing#follow-progress-and-stop-work). With a hosted model, each retry is another request. When a provider is overloaded or limits your rate, the request is sent again up to nine times, for about two and a half minutes or as long as the provider asks, before the run ends.
 
 ## Text that stays as it is
 
@@ -66,6 +66,7 @@ A text the model gives back unchanged, such as a copyright line or a `!?`, is al
 - Correct OCR first: the model translates the source text, not the scan.
 - Put names, terms, honorifics, and tone in **Additional instructions**, and test them on several pages.
 - Translate from the start of a chapter, so later pages have the earlier ones in view.
+- Fix a name the model got wrong before you translate the next pages: they read your fix.
 - Lock a text whose translation you've finished: a rerun leaves it, and leaves it out of the page's turn.
 
 Design and sources: the [`koharu-pipeline` README](https://github.com/koharu-rs/koharu/blob/main/crates/koharu-pipeline/README.md#4-translation).
