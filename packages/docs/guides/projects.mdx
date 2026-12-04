@@ -45,11 +45,13 @@ Create, open, or delete projects here. A project's name is its file name, so a n
 | --------------------------------- | ---------------------------------------------------------------- |
 | PNG, JPEG (`.jpg`, `.jpeg`), WebP | One page per image                                               |
 | ZIP, CBZ, RAR, CBR                | One page per PNG, JPEG, or WebP entry; other entries are skipped |
-| PDF                               | One page per document page, rendered at 300 DPI                  |
+| PDF                               | One page per document page                                       |
 
 An image taller than 3840 pixels and more than five times as tall as it is wide, such as a webtoon episode saved as one file, is cut into pages at the blank gaps between its panels.
 
 An image with an embedded color profile, such as Adobe RGB or a print grayscale profile, is converted to sRGB as it comes in, as a browser shows it. An image without one is taken as sRGB.
+
+A PDF page that holds only a scan, an image covering the page with at most an invisible OCR text layer, comes in at the scanned image's own size. Any other page is rendered at 300 DPI.
 
 Files that operating systems leave in archives, such as macOS's `__MACOSX` resource forks, are skipped. Imported bytes are copied into the project file, so moving or deleting an original does not affect the project.
 
