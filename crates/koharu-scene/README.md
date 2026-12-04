@@ -35,7 +35,7 @@ fix writes.
 |---|---|---|
 | project | ordered pages, imported files, a `version`, and `meta`: what it holds beyond its pages, as one value, so holding more is adding a field to it. Its `styles` are its own face for each kernel in each script, which it starts with from Preferences and keeps | a Clip Studio Paint EX work is one management file over its pages [CSP pages]; a Figma file keeps each image once, fetched by hash with `getImageByHash` [Figma image paint]; an OpenRaster image must carry a `version` [OpenRaster]; an MBTiles file keeps its own facts in its `metadata` table [MBTiles]; an InDesign document holds its own character styles [InDesign character styles], taking the styles made with none open when it's new [InDesign styles], and a Google Docs document keeps its own until Use my default styles [Google Docs styles] |
 | page | a stored id, a `size`, a `background`, its layers, and their pixels | each Clip Studio Paint page has its own canvas size [CSP page size]; a PSD document has a width and height [PSD spec]; each Photoshop artboard has its own size [Photoshop artboards]; a Figma page is a node with an `id` [Figma nodes] |
-| `background` | none, or an imported file's content hash and `visible`; drawn first, under every layer, at the page's origin. A page made from a file has that file as its background, at its size | Photoshop's Background is the bottom-most layer, an image has only one, and its stacking order, blending mode, and opacity can't change [Photoshop Background] |
+| `background` | none, or an imported file's content hash, `visible`, and the `region` of the file it shows when it shows only part; drawn first, under every layer, at the page's origin. A page made from a file has that file, or a region of it, as its background, at its size, so a long strip cut into pages is kept as one file | Photoshop's Background is the bottom-most layer, an image has only one, and its stacking order, blending mode, and opacity can't change [Photoshop Background]; a IIIF canvas is painted with a region of an image, selected by `xywh` [IIIF Presentation] [Media Fragments]; a Figma image paint can crop its image [Figma image paint] |
 
 ### Every layer
 
@@ -561,14 +561,14 @@ Read in October and November 2026.
 - Google and Apple: [Google Slides fitting], [Google Docs styles], [Keynote
   autosize], [SwiftUI minimum scale]
 - W3C: [SVG structure], [SVG rendering], [SVG paths], [SVG image], [SVG text
-  inside shapes dropped], [CSS masking], [CSS text], [CSS align], [CSS
+  inside shapes dropped], [Media Fragments], [CSS masking], [CSS text], [CSS align], [CSS
   line-height], [CSS font synthesis], [CSS writing modes], [CSS text
   decoration], [JLREQ]
 - Document and translation formats: [PAGE-XML], [XLIFF]
 - Lettering and manga translation: [Comics Kingdom], [Manga balloon basics],
   [Search and Destroy letters], [Manga translation II], [Manga font kinds],
   [YuzuMarker kernels]
-- Others: [OpenRaster], [Krita layers], [Krita file], [Krita tiles], [GIMP
+- Others: [IIIF Presentation], [OpenRaster], [Krita layers], [Krita file], [Krita tiles], [GIMP
   XCF], [GIMP parasites], [Blender custom properties], [C2PA actions],
   [SemVer], [RFC 7396], [MBTiles], [Skia matrix]
 
@@ -634,6 +634,7 @@ Read in October and November 2026.
 [SVG paths]: https://www.w3.org/TR/SVG2/paths.html
 [SVG image]: https://www.w3.org/TR/SVG2/embedded.html#ImageElement
 [SVG text inside shapes dropped]: https://github.com/w3c/svgwg/issues/1067
+[Media Fragments]: https://www.w3.org/TR/media-frags/#naming-space
 [CSS masking]: https://www.w3.org/TR/css-masking-1/#the-mask-composite
 [CSS text]: https://www.w3.org/TR/css-text-3/#text-align-property
 [CSS align]: https://www.w3.org/TR/css-align-3/#distribution-block
@@ -650,6 +651,7 @@ Read in October and November 2026.
 [Manga font kinds]: https://manga.jp.net/knowhow/150924font/
 [YuzuMarker kernels]: https://huggingface.co/mayocream/yuzumarker-fontdetection/tree/c58f09e7151904f5b6d3f1e6c5678558a16d5ea9
 [Manga translation II]: https://wordswithoutborders.org/read/article/2009-02/manga-translation-only-poets-need-apply-part-ii/
+[IIIF Presentation]: https://iiif.io/api/presentation/3.0/#57-annotation
 [OpenRaster]: https://www.openraster.org/baseline/layer-stack-spec.html
 [MBTiles]: https://github.com/mapbox/mbtiles-spec/blob/682fed797a346a41cecf123484f3f214f05b5b57/1.3/spec.md#metadata
 [Skia matrix]: https://api.skia.org/classSkMatrix.html

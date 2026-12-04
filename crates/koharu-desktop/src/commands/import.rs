@@ -1,7 +1,8 @@
 //! Pages from files: images, ZIP, CBZ, RAR, and CBR archives of them, and PDFs
 //! rendered with hayro, in name order; and from the clipboard's image. Each
 //! becomes a file of the project and a page made from it, except that a long
-//! strip, a webtoon's episode in one image, is cut into pages at its gutters.
+//! strip, a webtoon's episode in one image, is cut into pages at its gutters,
+//! each showing a region of the one file.
 
 use std::{
     cell::RefCell,
@@ -40,6 +41,10 @@ use tauri_runtime_cef::CefRuntime;
 
 use super::Result;
 use crate::{app::App, profile, strip};
+
+/// An image as a file of the project, and the regions of it its pages show
+/// when it's a long strip.
+type Pages = (Vec<u8>, Option<Vec<koharu_scene::Rect>>);
 
 #[derive(Clone, Debug, Deserialize, Type)]
 #[serde(rename_all = "snake_case")]
@@ -152,7 +157,7 @@ pub(crate) fn from_paths(app: &App, picked: Vec<PathBuf>) -> anyhow::Result<Opti
         .concat();
     // By the whole path, so two folders' pages don't interleave.
     alphanumeric_sort::sort_path_slice(&mut paths);
-    let pages: Vec<Vec<u8>> = paths
+    let pages: Vec<Pages> = paths
         .into_par_iter()
         .map(|path| {
             let read = reader(&path).with_context(|| {
@@ -160,7 +165,9 @@ pub(crate) fn from_paths(app: &App, picked: Vec<PathBuf>) -> anyhow::Result<Opti
             })?;
             let mut pages = Vec::new();
             for image in read(&path)? {
-                pages.extend(strip::pages(profile::to_srgb(image)?)?);
+                let image = profile::to_srgb(image)?;
+                let regions = strip::regions(&image)?;
+                pages.push((image, regions));
             }
             anyhow::Ok(pages)
         })
@@ -182,24 +189,34 @@ fn page_files(path: PathBuf) -> io::Result<Vec<PathBuf>> {
         .collect())
 }
 
-/// Adds a page of each image after the project's last, as one undo step, and
-/// gives back the first; nothing when there are none.
-fn add(app: &App, pages: Vec<Vec<u8>>) -> anyhow::Result<Option<PageId>> {
+/// Adds each image as a file, and a page of it or of each region of it, after
+/// the project's last, as one undo step, and gives back the first page;
+/// nothing when there are none.
+fn add(app: &App, pages: Vec<Pages>) -> anyhow::Result<Option<PageId>> {
     if pages.is_empty() {
         return Ok(None);
     }
     let session = app.session()?;
     let start = session.lock().project().pages().count();
-    let mut ops = Vec::with_capacity(pages.len() * 2);
-    for (index, bytes) in pages.into_iter().enumerate() {
+    let mut ops = Vec::new();
+    let mut index = start;
+    for (bytes, regions) in pages {
         let background = Some(Hash::of(&bytes));
         ops.push(Op::AddFile { bytes });
-        ops.push(Op::AddPage {
-            id: None,
-            index: start + index,
-            size: None,
-            background,
-        });
+        let regions = match regions {
+            None => vec![None],
+            Some(regions) => regions.into_iter().map(Some).collect(),
+        };
+        for region in regions {
+            ops.push(Op::AddPage {
+                id: None,
+                index,
+                size: None,
+                background,
+                region,
+            });
+            index += 1;
+        }
     }
     app.edit(Edit {
         label: "import".to_owned(),
@@ -209,8 +226,9 @@ fn add(app: &App, pages: Vec<Vec<u8>>) -> anyhow::Result<Option<PageId>> {
     Ok(project.pages().nth(start).map(|page| page.id))
 }
 
-/// The pages the clipboard's image makes, as PNG; none when it holds no image.
-fn pasted() -> anyhow::Result<Vec<Vec<u8>>> {
+/// The clipboard's image as PNG, and the regions of it its pages show; none
+/// when it holds no image.
+fn pasted() -> anyhow::Result<Vec<Pages>> {
     let image = match arboard::Clipboard::new().and_then(|mut clipboard| clipboard.get_image()) {
         Ok(image) => image,
         Err(arboard::Error::ContentNotAvailable) => return Ok(Vec::new()),
@@ -225,7 +243,8 @@ fn pasted() -> anyhow::Result<Vec<Vec<u8>>> {
             ExtendedColorType::Rgba8,
         )
         .context("failed to encode the clipboard's image")?;
-    strip::pages(png)
+    let regions = strip::regions(&png)?;
+    Ok(vec![(png, regions)])
 }
 
 /// An archive's images in name order, numbers by value.

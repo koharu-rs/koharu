@@ -50,7 +50,8 @@ pub struct Edit {
 #[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Op {
     /// Add a page at `index`: of `size`, or made from an added file, which
-    /// becomes its background and gives it its size.
+    /// becomes its background and gives it its size, or from the `region` of
+    /// it, which gives it the region's.
     #[schemars(skip)]
     AddPage {
         #[serde(default)]
@@ -60,9 +61,11 @@ pub enum Op {
         size: Option<Size>,
         #[serde(default)]
         background: Option<Hash>,
+        #[serde(default)]
+        region: Option<Rect>,
     },
-    /// Set or clear a page's background. A new file must be an image of the
-    /// page's size.
+    /// Set or clear a page's background. A new file, or the region of it the
+    /// background shows, must be the page's size.
     SetBackground {
         page: Ref,
         background: Option<Background>,
@@ -346,7 +349,8 @@ impl Run<'_, '_> {
                 index: at,
                 size,
                 background,
-            } => self.add_page(index, id.as_ref(), *at, *size, background.as_ref()),
+                region,
+            } => self.add_page(index, id.as_ref(), *at, *size, background.as_ref(), *region),
             Op::SetBackground { page, background } => {
                 self.set_background(index, page, background.as_ref())
             }

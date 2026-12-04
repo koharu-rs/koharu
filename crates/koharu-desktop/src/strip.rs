@@ -1,6 +1,8 @@
 //! A webtoon's strip, from a chapter's images joined or an episode in one
 //! image, cut into pages at its gutters. A site slices its strip at a fixed
-//! height, often through a balloon; a cut in a gutter splits none.
+//! height, often through a balloon; a cut in a gutter splits none. A chapter's
+//! pages are encoded as they're cut; an episode in one image stays one file,
+//! whose pages each show a region of it.
 //!
 //! Follows SmartStitch's pixel comparison, which joins a chapter's images and
 //! cuts near a set height at rows with no edge:
@@ -13,6 +15,7 @@ use image::{
     ExtendedColorType, ImageEncoder as _, ImageReader,
     codecs::png::{CompressionType, FilterType, PngEncoder},
 };
+use koharu_scene::Rect;
 
 /// The height a page is cut under when it can be: the long side the layout
 /// model reads a page at, so a page no taller loses no detail there.
@@ -36,19 +39,39 @@ const GUTTER: usize = 30;
 
 type Pixel = [u8; 3];
 
-/// The pages an encoded image makes: itself, or the pages a long strip, a
-/// webtoon's episode in one image, is cut into.
-pub fn pages(image: Vec<u8>) -> Result<Vec<Vec<u8>>> {
-    let (width, height) = ImageReader::new(Cursor::new(&image))
+/// The regions of an encoded image its pages show, top to bottom: `None`
+/// when it's a page itself, or those a long strip, a webtoon's episode in one
+/// image, is cut into.
+pub fn regions(image: &[u8]) -> Result<Option<Vec<Rect>>> {
+    let (width, height) = ImageReader::new(Cursor::new(image))
         .with_guessed_format()?
         .into_dimensions()?;
     if !long(width, height) {
-        return Ok(vec![image]);
+        return Ok(None);
     }
-    let mut strip = Strip::default();
-    let mut pages = strip.push(&image)?;
-    pages.extend(strip.finish()?);
-    Ok(pages)
+    let decoded = image::load_from_memory(image)?.into_rgb8();
+    let (pixels, _) = decoded.as_raw().as_chunks::<3>();
+    let mut rows = Rows {
+        flat: pixels
+            .chunks_exact(usize::try_from(width)?)
+            .map(flat)
+            .collect(),
+        seams: Vec::new(),
+    };
+    let mut regions = Vec::new();
+    let mut top = 0;
+    while !rows.flat.is_empty() {
+        let height = rows.next();
+        rows.advance(height);
+        regions.push(Rect {
+            x: 0,
+            y: i32::try_from(top)?,
+            width,
+            height: u32::try_from(height)?,
+        });
+        top += height;
+    }
+    Ok(Some(regions))
 }
 
 /// Whether an image `width` by `height` is a strip, not a page: taller than
@@ -59,12 +82,18 @@ fn long(width: u32, height: u32) -> bool {
     height as usize > REACH && height / 5 > width
 }
 
-/// The rows of a strip not yet cut into pages.
+/// The rows of a strip not yet cut into pages, with their pixels.
 #[derive(Default)]
 pub struct Strip {
     /// RGB, `width` a row: a strip is opaque, as a reader shows it.
     pixels: Vec<Pixel>,
     width: u32,
+    rows: Rows,
+}
+
+/// What a cut reads of the rows not yet cut into pages.
+#[derive(Default)]
+struct Rows {
     /// Whether each row is flat.
     flat: Vec<bool>,
     /// The rows the site's images after the first start at.
@@ -81,15 +110,15 @@ impl Strip {
         if image.width() != self.width {
             pages = self.finish()?;
             self.width = image.width();
-        } else if !self.flat.is_empty() {
-            self.seams.push(self.flat.len());
+        } else if !self.rows.flat.is_empty() {
+            self.rows.seams.push(self.rows.flat.len());
         }
         let (pixels, _) = image.as_raw().as_chunks::<3>();
         let width = usize::try_from(self.width)?;
-        self.flat.extend(pixels.chunks_exact(width).map(flat));
+        self.rows.flat.extend(pixels.chunks_exact(width).map(flat));
         self.pixels.extend_from_slice(pixels);
-        while self.flat.len() > REACH {
-            pages.push(self.cut()?);
+        while self.rows.flat.len() > REACH {
+            pages.push(self.take(self.rows.next())?);
         }
         Ok(pages)
     }
@@ -97,25 +126,36 @@ impl Strip {
     /// The pages the rest of the strip makes.
     pub fn finish(&mut self) -> Result<Vec<Vec<u8>>> {
         let mut pages = Vec::new();
-        while self.flat.len() > HEIGHT {
-            pages.push(self.cut()?);
-        }
-        if !self.flat.is_empty() {
-            pages.push(self.take(self.flat.len())?);
+        while !self.rows.flat.is_empty() {
+            pages.push(self.take(self.rows.next())?);
         }
         Ok(pages)
     }
 
-    /// Cuts off the next page: in the tallest gutter in reach of the height,
-    /// then in reach at all, then where the site cut, which is no worse than
-    /// the site's page, and at the height only when it cut nowhere near.
-    fn cut(&mut self) -> Result<Vec<u8>> {
-        let row = self
-            .gutter(HEIGHT / 2, HEIGHT)
+    /// Takes the top `rows` off as a page.
+    fn take(&mut self, rows: usize) -> Result<Vec<u8>> {
+        let pixels: Vec<Pixel> = self
+            .pixels
+            .drain(..rows * usize::try_from(self.width)?)
+            .collect();
+        self.rows.advance(rows);
+        png(&pixels, self.width, u32::try_from(rows)?)
+    }
+}
+
+impl Rows {
+    /// How many rows the next page takes: all that are left when they fit
+    /// one; else up to the tallest gutter in reach of the height, then in
+    /// reach at all, then where the site cut, which is no worse than the
+    /// site's page, and the height only when it cut nowhere near.
+    fn next(&self) -> usize {
+        if self.flat.len() <= HEIGHT {
+            return self.flat.len();
+        }
+        self.gutter(HEIGHT / 2, HEIGHT)
             .or_else(|| self.gutter(HEIGHT, REACH))
             .or_else(|| self.seam())
-            .unwrap_or(HEIGHT);
-        self.take(row)
+            .unwrap_or(HEIGHT)
     }
 
     /// Where in (`after`, `to`] to cut: the middle of the tallest stretch of
@@ -147,18 +187,13 @@ impl Strip {
             .min_by_key(|&seam| seam.abs_diff(HEIGHT))
     }
 
-    /// Takes the top `rows` off as a page.
-    fn take(&mut self, rows: usize) -> Result<Vec<u8>> {
-        let pixels: Vec<Pixel> = self
-            .pixels
-            .drain(..rows * usize::try_from(self.width)?)
-            .collect();
+    /// Leaves the top `rows` behind, cut into a page.
+    fn advance(&mut self, rows: usize) {
         self.flat.drain(..rows);
         self.seams.retain(|&seam| seam > rows);
         for seam in &mut self.seams {
             *seam -= rows;
         }
-        png(&pixels, self.width, u32::try_from(rows)?)
     }
 }
 

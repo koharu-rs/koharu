@@ -240,6 +240,7 @@ fn place(session: &Mutex<Session>, bytes: Vec<u8>, previous: Option<PageId>) -> 
                 index,
                 size: None,
                 background: Some(hash),
+                region: None,
             },
         ],
     })?;

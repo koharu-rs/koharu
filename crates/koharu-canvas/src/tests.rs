@@ -132,6 +132,7 @@ fn the_original_shows_the_scan_without_the_layers() {
     let background = Background {
         file: Hash::of(&scan),
         visible: true,
+        region: None,
     };
     let ops = vec![
         Op::AddFile { bytes: scan },

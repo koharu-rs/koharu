@@ -73,6 +73,12 @@ export type Area = {
 export type Background = {
   file: Hash
   visible: boolean
+  /**
+   *  The part of the file the page shows, of the page's size, when it shows
+   *  only part: one of the pages a long strip was cut into, which keep the
+   *  strip as one file.
+   */
+  region?: Rect | null
 }
 
 /**
@@ -729,12 +735,20 @@ export type Offset = {
 export type Op =
   /**
    *  Add a page at `index`: of `size`, or made from an added file, which
-   *  becomes its background and gives it its size.
+   *  becomes its background and gives it its size, or from the `region` of
+   *  it, which gives it the region's.
    */
-  | { op: 'add_page'; id?: Ref | null; index: number; size?: Size | null; background?: Hash | null }
+  | {
+      op: 'add_page'
+      id?: Ref | null
+      index: number
+      size?: Size | null
+      background?: Hash | null
+      region?: Rect | null
+    }
   /**
-   *  Set or clear a page's background. A new file must be an image of the
-   *  page's size.
+   *  Set or clear a page's background. A new file, or the region of it the
+   *  background shows, must be the page's size.
    */
   | { op: 'set_background'; page: Ref; background: Background | null }
   /**  Move a page to `index`, counted after the page is taken out. */
