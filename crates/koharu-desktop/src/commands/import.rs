@@ -68,6 +68,25 @@ const EXTENSIONS: [&str; 9] = [
     "png", "jpg", "jpeg", "webp", "zip", "cbz", "rar", "cbr", "pdf",
 ];
 
+/// [`EXTENSIONS`] as the file dialog matches them. On Linux, rfd hands the
+/// desktop portal `*.<extension>` globs, which it compares case-sensitively, so
+/// each letter becomes a class of both cases and `scan.JPG` is offered too.
+fn dialog_extensions() -> Vec<String> {
+    EXTENSIONS
+        .iter()
+        .map(|extension| {
+            if cfg!(target_os = "linux") {
+                extension
+                    .chars()
+                    .map(|c| format!("[{}{}]", c.to_ascii_lowercase(), c.to_ascii_uppercase()))
+                    .collect()
+            } else {
+                extension.to_string()
+            }
+        })
+        .collect()
+}
+
 /// PDF points to pixels at 300 DPI, for a page that isn't a scan, which keeps
 /// fine lettering and line art. An A4 page is about 33 MiB of RGBA at this
 /// scale; each thread renders one page at a time, so its buffer goes before
@@ -135,7 +154,11 @@ pub async fn import(
 ) -> Result<Option<PageId>> {
     let dialog = rfd::AsyncFileDialog::new().set_parent(&window);
     let picked: Vec<PathBuf> = match source {
-        ImportSource::Files => match dialog.add_filter("Pages", &EXTENSIONS).pick_files().await {
+        ImportSource::Files => match dialog
+            .add_filter("Pages", &dialog_extensions())
+            .pick_files()
+            .await
+        {
             Some(files) => files.iter().map(|file| file.path().to_owned()).collect(),
             None => return Ok(None),
         },
