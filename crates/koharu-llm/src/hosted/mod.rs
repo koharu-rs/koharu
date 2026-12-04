@@ -95,7 +95,7 @@ pub async fn sign_in(
 pub async fn sign_out(vendor: &str) -> Result<()> {
     match vendor {
         chatgpt::PROVIDER_NAME => chatgpt::sign_out().await,
-        copilot::PROVIDER_NAME => copilot::sign_out(),
+        copilot::PROVIDER_NAME => copilot::sign_out().await,
         grok::PROVIDER_NAME => grok::sign_out().await,
         _ => bail!("{vendor} takes an API key, not a sign-in"),
     }

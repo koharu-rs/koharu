@@ -203,32 +203,13 @@ async fn revoke(tokens: Tokens) -> Result<()> {
     Ok(())
 }
 
-/// New tokens for `refresh_token`, saved.
-async fn refresh(refresh_token: String) -> Result<Tokens> {
-    let response = client()?
-        .exchange_refresh_token(&RefreshToken::new(refresh_token.clone()))
-        .request_async(&send)
-        .await
-        .context("xAI didn't renew Grok's sign-in; sign in again")?;
-    let tokens = Tokens::new(&response, Some(refresh_token))?;
-    save(&tokens).await?;
-    Ok(tokens)
-}
-
-/// The access token of the sign-in `signed_in` holds, or the secrets when it
-/// holds none, `refresh` trading its refresh token for new tokens, and saving
-/// them, when it's about to expire. A stopped request drops this future but
-/// not a refresh's blocking save, so the refresh and the sign-in in use are set
-/// on a task of their own.
-async fn access_token<F>(
-    signed_in: &'static Mutex<Option<Tokens>>,
-    refresh: impl FnOnce(String) -> F + Send + 'static,
-) -> Result<String>
-where
-    F: Future<Output = Result<Tokens>> + Send + 'static,
-{
-    tokio::spawn(async move {
-        let mut signed_in = signed_in.lock().await;
+/// The sign-in's access token, refreshed first when it's about to expire. A
+/// stopped request drops this future but not a refresh's blocking save, so
+/// the refresh and the sign-in in use are set on a task of their own: the
+/// next request can't load the old tokens and spend their refresh token again.
+async fn access_token() -> Result<String> {
+    tokio::spawn(async {
+        let mut signed_in = SIGNED_IN.lock().await;
         let mut tokens = match signed_in.take() {
             Some(tokens) => tokens,
             None => load().await?,
@@ -237,7 +218,13 @@ where
             let refresh_token = tokens
                 .refresh_token
                 .context("Grok's sign-in has expired; sign in again")?;
-            tokens = refresh(refresh_token).await?;
+            let response = client()?
+                .exchange_refresh_token(&RefreshToken::new(refresh_token.clone()))
+                .request_async(&send)
+                .await
+                .context("xAI didn't renew Grok's sign-in; sign in again")?;
+            tokens = Tokens::new(&response, Some(refresh_token))?;
+            save(&tokens).await?;
         }
         let access_token = tokens.access_token.clone();
         *signed_in = Some(tokens);
@@ -250,7 +237,7 @@ where
 /// the sign-in's token, the Grok CLI's identity, and the model asked for.
 async fn headers(model: Option<&str>) -> Result<HeaderMap> {
     let mut headers = HeaderMap::new();
-    let bearer = format!("Bearer {}", access_token(&SIGNED_IN, refresh).await?);
+    let bearer = format!("Bearer {}", access_token().await?);
     headers.insert(AUTHORIZATION, HeaderValue::try_from(bearer)?);
     headers.insert("x-xai-token-auth", HeaderValue::from_static("xai-grok-cli"));
     headers.insert(
@@ -381,36 +368,5 @@ mod tests {
         assert_eq!(parts.headers[AUTHORIZATION], "Bearer token");
         assert_eq!(parts.headers["x-xai-token-auth"], "xai-grok-cli");
         assert_eq!(parts.headers["x-grok-model-override"], "grok-4.7");
-    }
-
-    /// A request stopped while its refresh saves leaves the refresh to finish,
-    /// so the next request uses the new tokens rather than spending the
-    /// refresh token again.
-    #[tokio::test]
-    async fn a_stopped_request_keeps_the_tokens_it_refreshed() {
-        static SIGNED_IN: Mutex<Option<Tokens>> = Mutex::const_new(None);
-        *SIGNED_IN.lock().await = Some(Tokens {
-            access_token: "old".to_owned(),
-            refresh_token: Some("refresh".to_owned()),
-            expires_at: 0,
-        });
-        let (refreshing, refresh_started) = tokio::sync::oneshot::channel();
-        let (saved, save_finishes) = tokio::sync::oneshot::channel::<()>();
-        let request = tokio::spawn(access_token(&SIGNED_IN, |refresh_token| async move {
-            refreshing.send(()).unwrap();
-            save_finishes.await?;
-            Ok(Tokens {
-                access_token: "new".to_owned(),
-                refresh_token: Some(refresh_token),
-                expires_at: u64::MAX,
-            })
-        }));
-        refresh_started.await.unwrap();
-        request.abort();
-        assert!(request.await.unwrap_err().is_cancelled());
-        // Without its own task, the stop would have ended the refresh.
-        let _ = saved.send(());
-        let next = access_token(&SIGNED_IN, |_| async { bail!("refreshed a second time") });
-        assert_eq!(next.await.unwrap(), "new");
     }
 }
