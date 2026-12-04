@@ -89,7 +89,9 @@ export function Updater() {
       open
       onOpenChange={(open) => {
         if (!open && !downloading) {
-          if (state.kind !== 'latest') void state.update.close()
+          // A Windows install that can't start its installer has already let go of every
+          // resource, this update included, on its way to quitting.
+          if (state.kind !== 'latest') void state.update.close().catch(() => {})
           setState(null)
         }
       }}
