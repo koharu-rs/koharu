@@ -407,7 +407,11 @@ fn pieces<'a>(
 ) -> Result<Vec<Piece<'a>>> {
     let mut pieces = shown(shaped, buffer, text)?;
     if last.after == Break::Hyphen && !line.last {
-        let at = last.visible_end.saturating_sub(1);
+        // The hyphen takes its last letter's place in the text.
+        let at = shaped
+            .styled
+            .text
+            .floor_char_boundary(last.visible_end.saturating_sub(1));
         if let Some(hyphen) = &shaped.hyphens[shaped.styled.span_at(at)] {
             let glyphs = shaped
                 .glyphs(hyphen)
@@ -1014,6 +1018,26 @@ mod tests {
         }
         inks.sort_by(|a, b| a.center().y.total_cmp(&b.center().y));
         Ok((inks, layout))
+    }
+
+    #[test]
+    fn a_hyphen_after_a_letter_of_two_bytes_sets_in_a_column_and_a_justified_line() -> Result<()> {
+        // Every Cyrillic letter is two bytes in UTF-8.
+        let word = "Достопримечательность";
+        let frame = |width: f64, height: f64| serde_json::json!({"box": {"bounds": {"x": 0.0, "y": 0.0, "width": width, "height": height}}});
+        for text in [
+            serde_json::json!({"content": word, "language": "ru", "direction": "vertical", "frame": frame(400.0, 120.0)}),
+            serde_json::json!({"content": word, "language": "ru", "style": {"align": "justify"}, "frame": frame(120.0, 400.0)}),
+        ] {
+            let text: koharu_scene::Text = serde_json::from_value(text)?;
+            let families = ["Arial", "Segoe UI", "Noto Sans", "DejaVu Sans"].map(String::from);
+            let layout = crate::text::layout(&text, |style, characters| {
+                crate::fonts::chain(style, &families, characters, &text.language)
+            })?
+            .expect("a layout");
+            assert!(!layout.resolved.hyphens.is_empty());
+        }
+        Ok(())
     }
 
     #[test]
