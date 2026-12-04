@@ -1,3 +1,15 @@
+## [0.108.0](https://github.com/koharu-rs/koharu/compare/0.107.1..0.108.0) - 2026-12-04
+
+### ⛰️  Features
+
+- Distort a text by Ctrl-dragging a corner, or put it in perspective with Ctrl+Alt+Shift, still editable, in project format 1.4.0 ([#433](https://github.com/koharu-rs/koharu/issues/433)) - ([1c4d689](https://github.com/koharu-rs/koharu/commit/1c4d689a516a5782e4cb4727ffb7dad61b99d449))
+- Skew a layer by Ctrl-dragging a side, as Photoshop's Free Transform does (part of #433) - ([e233c71](https://github.com/koharu-rs/koharu/commit/e233c71199a02303841b7b2f00df2b8a349d743c))
+
+### 🐛 Bug Fixes
+
+- Keep a perspective drag on the side it started along, stop a distort before a side collapses, and outline a steep frame through its corners ([#433](https://github.com/koharu-rs/koharu/issues/433)) - ([8986abb](https://github.com/koharu-rs/koharu/commit/8986abb7273e43b81496a3426d85eba7770f2417))
+- Take an OpenAI-compatible server's context window from its model list when none is set - ([7a07880](https://github.com/koharu-rs/koharu/commit/7a07880ec89d83ba5052d7404046b94ba8007739))
+
 ## [0.107.1](https://github.com/koharu-rs/koharu/compare/0.107.0..0.107.1) - 2026-12-03
 
 ### 🐛 Bug Fixes
