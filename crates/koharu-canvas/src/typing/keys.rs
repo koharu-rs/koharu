@@ -81,20 +81,20 @@ impl Typing {
             }
             // With Shift, only Redo is typing's, so the type bar's keys, such
             // as Ctrl+Shift+C to centre, reach the host.
-            Key::Character(text) if chord && shift => match text.to_lowercase().as_str() {
-                "z" => {
+            Key::Character(text) if chord && shift => match letter(text, event.code) {
+                Some('z') => {
                     self.undo(true)?;
                     taken
                 }
                 _ => Keyed::Pass,
             },
-            Key::Character(text) if chord => match text.to_lowercase().as_str() {
-                "a" => {
+            Key::Character(text) if chord => match letter(text, event.code) {
+                Some('a') => {
                     self.select_all();
                     taken
                 }
-                "c" => Keyed::Taken(self.copied()),
-                "x" => {
+                Some('c') => Keyed::Taken(self.copied()),
+                Some('x') => {
                     let copied = self.copied();
                     // A caret has nothing to cut; `delete` there would take
                     // the grapheme before it.
@@ -103,14 +103,14 @@ impl Typing {
                     }
                     Keyed::Taken(copied)
                 }
-                "v" => Keyed::Taken(vec![Effect::Paste]),
+                Some('v') => Keyed::Taken(vec![Effect::Paste]),
                 // Undo and Redo take the text typed back and on, not the
                 // project's history, which would change the text under it.
-                "z" => {
+                Some('z') => {
                     self.undo(false)?;
                     taken
                 }
-                "y" => {
+                Some('y') => {
                     self.undo(true)?;
                     taken
                 }
@@ -152,4 +152,26 @@ impl Typing {
             false => vec![Effect::Copy(text)],
         }
     }
+}
+
+/// The letter of a chord typing takes, `text` typed by the key at `code`:
+/// the one it types, or, on a layout whose key types no Latin letter, such as
+/// Russian, the one it types on a US layout, as Windows takes a shortcut by
+/// its virtual key there. AZERTY's and QWERTZ's Z stays the key that types Z.
+fn letter(text: &str, code: Code) -> Option<char> {
+    if text.is_ascii() {
+        return text
+            .chars()
+            .next()
+            .map(|letter| letter.to_ascii_lowercase());
+    }
+    Some(match code {
+        Code::KeyA => 'a',
+        Code::KeyC => 'c',
+        Code::KeyV => 'v',
+        Code::KeyX => 'x',
+        Code::KeyY => 'y',
+        Code::KeyZ => 'z',
+        _ => return None,
+    })
 }

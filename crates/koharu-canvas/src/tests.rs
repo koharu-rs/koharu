@@ -2256,6 +2256,33 @@ fn type_text(canvas: &mut Canvas, text: &str) {
     }
 }
 
+#[test]
+fn shortcuts_while_typing_take_the_typed_letter_or_its_us_key_without_latin_letters() {
+    let Some(mut fixture) = unscaled(Vec::new()) else {
+        return;
+    };
+    fixture.canvas.set_tool(Tool::Text);
+    gesture(&mut fixture.canvas, (30.0, 40.0), (30.0, 40.0));
+    type_text(&mut fixture.canvas, "Hi");
+    let mut chord = |key: &str, code: Code| {
+        let pressed = key_down(Key::Character(key.into()), code, CONTROL);
+        let taken = fixture.canvas.key(&pressed).expect("a key");
+        taken.map(|effects| match &effects[..] {
+            [Effect::Copy(text)] => text.clone(),
+            _ => String::new(),
+        })
+    };
+    // Russian: Ф selects all, С copies and Я is undo, by their US keys.
+    assert_eq!(chord("ф", Code::KeyA).as_deref(), Some(""));
+    assert_eq!(chord("с", Code::KeyC).as_deref(), Some("Hi"));
+    assert_eq!(chord("я", Code::KeyZ).as_deref(), Some(""));
+    // AZERTY's W sits on the US Z key and isn't undo; its Z is.
+    assert_eq!(chord("w", Code::KeyZ), None);
+    assert_eq!(chord("z", Code::KeyW).as_deref(), Some(""));
+    // Spanish Ñ has no US letter key.
+    assert_eq!(chord("ñ", Code::Semicolon), None);
+}
+
 /// A 40-pixel point text of `content` with its origin at (100, 200).
 fn typed_text(content: Value) -> Vec<Value> {
     vec![
