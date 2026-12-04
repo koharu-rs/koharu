@@ -457,6 +457,21 @@
       "signedIn": "Connecté en tant que {{name}}",
       "title": "Galerie"
     },
+    "keyboard": {
+      "description": "La touche de chaque commande et de chaque outil, celles de Photoshop au départ. Cliquez sur une touche, puis appuyez sur celle à utiliser à la place.",
+      "layers": "Calques et Histoire",
+      "move": "Déplacer",
+      "moveDescription": "{{key}} est pour l’instant la touche de {{holder}}, qui n’en aura plus.",
+      "moveTitle": "Déplacer {{key}} vers {{command}} ?",
+      "noMatch": "Aucune commande ne correspond.",
+      "none": "Aucune",
+      "press": "Appuyez sur une touche…",
+      "resetAll": "Tout réinitialiser",
+      "search": "Rechercher une commande",
+      "text": "Texte",
+      "title": "Clavier",
+      "tools": "Outils"
+    },
     "loading": "Chargement des préférences…",
     "pipeline": {
       "advanced": "Avancé",
@@ -532,6 +547,7 @@
       "appearance": "Apparence",
       "canvas": "Zone de travail",
       "gallery": "Galerie",
+      "keyboard": "Clavier",
       "pipeline": "Pipeline",
       "providers": "Fournisseurs",
       "typesetting": "Moteur de rendu"

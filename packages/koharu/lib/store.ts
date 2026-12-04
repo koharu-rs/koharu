@@ -3,6 +3,7 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 
+import type { Keys } from '@/lib/shortcuts'
 import type {
   Bounds,
   Grid,
@@ -99,6 +100,8 @@ interface KoharuStore {
   canvasColor: CanvasColor
   /** The custom color, kept while another is picked, as Photoshop keeps its last one. */
   customCanvasColor: string
+  /** The keys the user gave commands and tools, as Settings → Keyboard sets them. */
+  shortcuts: Keys
   /** Whether the History window shows over the canvas. */
   historyOpen: boolean
   /** Whether the start view shows the gallery, not the projects. */
@@ -118,6 +121,7 @@ interface KoharuStore {
   setGrid: (grid: Partial<Grid>) => void
   setCanvasColor: (color: CanvasColor) => void
   setCustomCanvasColor: (color: string) => void
+  setShortcuts: (shortcuts: Keys) => void
   setHistoryOpen: (open: boolean) => void
   setGalleryOpen: (open: boolean) => void
   setReading: (reading: boolean) => void
@@ -154,6 +158,7 @@ export const useKoharuStore = create<KoharuStore>()(
       grid: { shown: false, snap: true, every: 100, subdivisions: 4 },
       canvasColor: 'default',
       customCanvasColor: '#808080',
+      shortcuts: {},
       historyOpen: false,
       galleryOpen: false,
       reading: false,
@@ -169,6 +174,7 @@ export const useKoharuStore = create<KoharuStore>()(
       setGrid: (grid) => set((state) => ({ grid: { ...state.grid, ...grid } })),
       setCanvasColor: (canvasColor) => set({ canvasColor }),
       setCustomCanvasColor: (customCanvasColor) => set({ customCanvasColor }),
+      setShortcuts: (shortcuts) => set({ shortcuts }),
       setHistoryOpen: (historyOpen) => set({ historyOpen }),
       setGalleryOpen: (galleryOpen) => set({ galleryOpen }),
       setReading: (reading) => set({ reading }),
@@ -191,7 +197,8 @@ export const useKoharuStore = create<KoharuStore>()(
     {
       name: 'koharu.workspace',
       // The choices a user makes once and expects again next time, as Photoshop keeps its tool,
-      // brush, rulers, grid, and canvas color; what's selected, running, or open starts afresh.
+      // brush, rulers, grid, canvas color, and keys; what's selected, running, or open starts
+      // afresh.
       partialize: ({
         tool,
         brush,
@@ -199,6 +206,7 @@ export const useKoharuStore = create<KoharuStore>()(
         grid,
         canvasColor,
         customCanvasColor,
+        shortcuts,
         processingScope,
         processingStages,
         galleryOpen,
@@ -209,6 +217,7 @@ export const useKoharuStore = create<KoharuStore>()(
         grid,
         canvasColor,
         customCanvasColor,
+        shortcuts,
         processingScope,
         processingStages,
         galleryOpen,

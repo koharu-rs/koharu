@@ -457,6 +457,21 @@
       "signedIn": "Conectado como {{name}}",
       "title": "Galeria"
     },
+    "keyboard": {
+      "description": "A tecla de cada comando e ferramenta, as do Photoshop para começar. Clique em uma tecla e pressione a que quer usar no lugar dela.",
+      "layers": "Camadas e História",
+      "move": "Mover",
+      "moveDescription": "{{key}} é de {{holder}} agora, que ficará sem tecla.",
+      "moveTitle": "Mover {{key}} para {{command}}?",
+      "noMatch": "Nenhum comando corresponde.",
+      "none": "Nenhuma",
+      "press": "Pressione uma tecla…",
+      "resetAll": "Redefinir tudo",
+      "search": "Pesquisar comandos",
+      "text": "Texto",
+      "title": "Teclado",
+      "tools": "Ferramentas"
+    },
     "loading": "Carregando preferências…",
     "pipeline": {
       "advanced": "Avançado",
@@ -532,6 +547,7 @@
       "appearance": "Aparência",
       "canvas": "Tela",
       "gallery": "Galeria",
+      "keyboard": "Teclado",
       "pipeline": "Pipeline",
       "providers": "Provedores",
       "typesetting": "Renderizador"

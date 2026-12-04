@@ -457,6 +457,21 @@
       "signedIn": "已登入為 {{name}}",
       "title": "圖庫"
     },
+    "keyboard": {
+      "description": "每個命令與工具的快速鍵，起初與 Photoshop 相同。按一下某個鍵，再按下要改用的鍵。",
+      "layers": "圖層與故事",
+      "move": "移動",
+      "moveDescription": "{{key}} 目前是「{{holder}}」的快速鍵，移走後它將沒有快速鍵。",
+      "moveTitle": "要將 {{key}} 移到「{{command}}」嗎？",
+      "noMatch": "沒有符合的命令。",
+      "none": "無",
+      "press": "請按鍵…",
+      "resetAll": "全部重設",
+      "search": "搜尋命令",
+      "text": "文字",
+      "title": "鍵盤",
+      "tools": "工具"
+    },
     "loading": "正在載入偏好設定…",
     "pipeline": {
       "advanced": "進階",
@@ -532,6 +547,7 @@
       "appearance": "外觀",
       "canvas": "畫布",
       "gallery": "圖庫",
+      "keyboard": "鍵盤",
       "pipeline": "流程",
       "providers": "提供者",
       "typesetting": "渲染器"

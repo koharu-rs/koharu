@@ -457,6 +457,21 @@
       "signedIn": "{{name}} olarak giriş yapıldı",
       "title": "Galeri"
     },
+    "keyboard": {
+      "description": "Her komutun ve aracın tuşu; başlangıçta Photoshop'unkiler. Bir tuşa tıklayın, sonra yerine kullanılacak tuşa basın.",
+      "layers": "Katmanlar ve Hikâye",
+      "move": "Taşı",
+      "moveDescription": "{{key}} şu anda \"{{holder}}\" için kullanılıyor; onun tuşu kalmayacak.",
+      "moveTitle": "{{key}} tuşu \"{{command}}\" için kullanılsın mı?",
+      "noMatch": "Eşleşen komut yok.",
+      "none": "Yok",
+      "press": "Bir tuşa basın…",
+      "resetAll": "Tümünü sıfırla",
+      "search": "Komut ara",
+      "text": "Metin",
+      "title": "Klavye",
+      "tools": "Araçlar"
+    },
     "loading": "Tercihler yükleniyor…",
     "pipeline": {
       "advanced": "Gelişmiş",
@@ -532,6 +547,7 @@
       "appearance": "Görünüm",
       "canvas": "Tuval",
       "gallery": "Galeri",
+      "keyboard": "Klavye",
       "pipeline": "İşlem hattı",
       "providers": "Sağlayıcılar",
       "typesetting": "Oluşturucu"

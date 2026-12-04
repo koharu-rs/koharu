@@ -8,7 +8,7 @@ import { Choice } from '@/components/controls/Choice'
 import { ContextBar } from '@/components/editor/ContextBar'
 import { inpainters } from '@/lib/models'
 import { send, usePreferences, useSavePreferences } from '@/lib/queries'
-import { shortcutLabel, shortcuts } from '@/lib/shortcuts'
+import { useKeyboard } from '@/lib/shortcuts'
 import { useKoharuStore, type CanvasTool } from '@/lib/store'
 import { commands } from '@koharu/ipc/protocol'
 import { Button } from '@koharu/ui/components/button'
@@ -30,6 +30,7 @@ export function FillBar() {
   const tool = useKoharuStore((state) => state.tool)
   const preferences = usePreferences().data
   const save = useSavePreferences()
+  const keyboard = useKeyboard()
   // Kept after Generate, to fill again with it, as Photoshop keeps it.
   const [prompt, setPrompt] = useState('')
   if (!area || !preferences || !TOOLS.includes(tool)) return null
@@ -89,7 +90,7 @@ export function FillBar() {
         </TooltipTrigger>
         <TooltipContent side='bottom'>
           {t('fill.deselect')}
-          <span className='ml-2 opacity-60'>{shortcutLabel(shortcuts.deselect)}</span>
+          <span className='ml-2 opacity-60'>{keyboard.label('deselect')}</span>
         </TooltipContent>
       </Tooltip>
     </ContextBar>

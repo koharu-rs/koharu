@@ -457,6 +457,21 @@
       "signedIn": "Đã đăng nhập với tên {{name}}",
       "title": "Thư viện truyện"
     },
+    "keyboard": {
+      "description": "Phím của từng lệnh và công cụ, ban đầu giống Photoshop. Bấm vào một phím, rồi nhấn phím muốn dùng thay thế.",
+      "layers": "Lớp và Lời thoại",
+      "move": "Chuyển",
+      "moveDescription": "{{key}} hiện là phím của {{holder}}, mục này sẽ không còn phím nào.",
+      "moveTitle": "Chuyển {{key}} sang {{command}}?",
+      "noMatch": "Không có lệnh nào khớp.",
+      "none": "Không có",
+      "press": "Nhấn một phím…",
+      "resetAll": "Đặt lại tất cả",
+      "search": "Tìm lệnh",
+      "text": "Văn bản",
+      "title": "Bàn phím",
+      "tools": "Công cụ"
+    },
     "loading": "Đang tải cài đặt…",
     "pipeline": {
       "advanced": "Nâng cao",
@@ -532,6 +547,7 @@
       "appearance": "Giao diện",
       "canvas": "Trang vẽ",
       "gallery": "Thư viện truyện",
+      "keyboard": "Bàn phím",
       "pipeline": "Quy trình xử lý",
       "providers": "Nhà cung cấp",
       "typesetting": "Phông chữ cho bản dịch"

@@ -14,7 +14,7 @@ import { TypeBar } from '@/components/editor/TypeBar'
 import { toRgba } from '@/lib/color'
 import { send, usePage, usePaste, useProject } from '@/lib/queries'
 import { deleteSelection } from '@/lib/scene'
-import { shortcuts, toolKeys, useKeyboard } from '@/lib/shortcuts'
+import { toolKeys, useShortcut } from '@/lib/shortcuts'
 import { useKoharuStore, type CanvasTool } from '@/lib/store'
 import { commands, type Rgba } from '@koharu/ipc/protocol'
 
@@ -27,10 +27,8 @@ const besideMenus = {
     target instanceof Element &&
     (target.closest('[role="menu"]') !== null || target.getAttribute('aria-expanded') === 'true'),
 } as const
-/** A command's shortcut matches the letter its key types, and keeps the key from the webview. */
-const command = { ...besideMenus, preventDefault: true, useKey: true } as const
-/** One on a digit or punctuation key matches the key, by its `KeyboardEvent.code`. */
-const key = { ...besideMenus, preventDefault: true } as const
+/** A command's shortcut keeps the key from the webview. */
+const command = { ...besideMenus, preventDefault: true } as const
 const tools = Object.keys(toolKeys) as CanvasTool[]
 
 /** Photoshop's canvas colors besides the theme's and a custom one; the medium gray is the 50% gray
@@ -190,36 +188,32 @@ export function CanvasWorkspace() {
   // Photoshop's shortcuts, which leave a focused field's or control's keys to it.
   const selectedLayers = useKoharuStore((state) => state.selectedLayers)
   const { selectLayers, setOriginal, setRulers, setGrid, setTool } = useKoharuStore.getState()
-  const keyboard = useKeyboard()
   const paste = usePaste()
-  useHotkeys(shortcuts.undo, () => send(commands.undo), command)
-  useHotkeys(shortcuts.redo, () => send(commands.redo), command)
-  useHotkeys(shortcuts.paste, () => paste.run(), command)
-  useHotkeys(
-    shortcuts.selectAll,
+  useShortcut('undo', () => send(commands.undo), command)
+  useShortcut('redo', () => send(commands.redo), command)
+  useShortcut('paste', () => paste.run(), command)
+  useShortcut(
+    'selectAll',
     () => page && selectLayers(page.layers.map((layer) => layer.id)),
     command,
   )
-  useHotkeys(shortcuts.deselect, () => send(commands.deselect), command)
-  useHotkeys(shortcuts.fit, () => send(commands.fit), key)
-  useHotkeys(shortcuts.actualSize, () => send(commands.setZoom, 1), key)
-  useHotkeys(keyboard.place(shortcuts.zoomIn), () => zoomStep(1), key)
-  useHotkeys(keyboard.place(shortcuts.zoomOut), () => zoomStep(-1), key)
-  useHotkeys(keyboard.place(shortcuts.original), () => setOriginal(!original), key)
-  useHotkeys(shortcuts.rulers, () => setRulers(!rulers), command)
-  useHotkeys(keyboard.place(shortcuts.grid), () => setGrid({ shown: !grid.shown }), key)
+  useShortcut('deselect', () => send(commands.deselect), command)
+  useShortcut('fit', () => send(commands.fit), command)
+  useShortcut('actualSize', () => send(commands.setZoom, 1), command)
+  useShortcut('zoomIn', () => zoomStep(1), command)
+  useShortcut('zoomOut', () => zoomStep(-1), command)
+  useShortcut('original', () => setOriginal(!original), command)
+  useShortcut('rulers', () => setRulers(!rulers), command)
+  useShortcut('grid', () => setGrid({ shown: !grid.shown }), command)
   // Photoshop snaps to the grid only while it shows.
-  useHotkeys(keyboard.place(shortcuts.snap), () => setGrid({ snap: !grid.snap }), {
-    ...key,
-    enabled: grid.shown,
-  })
-  useHotkeys(
-    [shortcuts.delete, 'backspace'],
-    () => {
-      if (selectedLayers.length) send(deleteSelection, selectedLayers, page?.layers ?? [])
-    },
-    { ...besideMenus, preventDefault: () => selectedLayers.length > 0 },
-  )
+  useShortcut('snap', () => setGrid({ snap: !grid.snap }), { ...command, enabled: grid.shown })
+  // Backspace deletes too, the key macOS's keyboards call delete.
+  const deleteLayers = () => {
+    if (selectedLayers.length) send(deleteSelection, selectedLayers, page?.layers ?? [])
+  }
+  const deleting = { ...besideMenus, preventDefault: () => selectedLayers.length > 0 }
+  useShortcut('delete', deleteLayers, deleting)
+  useHotkeys('backspace', deleteLayers, deleting)
   // Photoshop's Move tool nudges the selection a pixel, and ten with Shift; the canvas moves what
   // a drag would. A focused control that took the key, such as a slider, keeps it.
   useHotkeys(
@@ -243,14 +237,7 @@ export function CanvasWorkspace() {
     },
     besideMenus,
   )
-  useHotkeys(
-    Object.values(toolKeys),
-    (_, { keys }) => {
-      const tool = tools.find((tool) => toolKeys[tool] === keys?.[0])
-      if (tool) setTool(tool)
-    },
-    { ...besideMenus, useKey: true },
-  )
+  useShortcut(tools, setTool, besideMenus)
   // Alt alone would hand the keys to the window's menu, wherever the focus is.
   useHotkeys('alt', () => undefined, {
     keydown: true,

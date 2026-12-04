@@ -23,7 +23,6 @@ import {
   type CSSProperties,
   type ReactNode,
 } from 'react'
-import { useHotkeys } from 'react-hotkeys-hook'
 import { useTranslation } from 'react-i18next'
 
 import { Choice } from '@/components/controls/Choice'
@@ -41,7 +40,7 @@ import {
 } from '@/lib/document'
 import { readPage, send, useFonts, usePage, useProject } from '@/lib/queries'
 import { setFit, setStyle, updateLayer, updateStyle } from '@/lib/scene'
-import { shortcutLabel, shortcuts } from '@/lib/shortcuts'
+import { useKeyboard, useShortcut } from '@/lib/shortcuts'
 import { useKoharuStore, type CanvasTool } from '@/lib/store'
 import {
   BOLD,
@@ -242,9 +241,10 @@ export function TypeBar() {
   }
   const toggleBold = () => applyChars({ weight: bold ? 400 : BOLD })
   const toggleItalic = () => applyChars({ italic: !italic })
-  const styling = { enabled: shown !== null, preventDefault: true, useKey: true }
-  useHotkeys(shortcuts.bold, toggleBold, styling)
-  useHotkeys(shortcuts.italic, toggleItalic, styling)
+  const styling = { enabled: shown !== null, preventDefault: true }
+  useShortcut('bold', toggleBold, styling)
+  useShortcut('italic', toggleItalic, styling)
+  const keyboard = useKeyboard()
   if (!shown) return null
 
   // Two rows, in the order of Photoshop's type options bar: the style, the font, its weight, and its
@@ -391,14 +391,14 @@ export function TypeBar() {
           {(
             [
               [
-                shortcuts.bold,
+                'bold',
                 Bold,
                 faux.bold ? t('inspector.fontStyles.fauxBold') : t('inspector.fontStyles.bold'),
                 bold,
                 toggleBold,
               ],
               [
-                shortcuts.italic,
+                'italic',
                 Italic,
                 faux.italic
                   ? t('inspector.fontStyles.fauxItalic')
@@ -424,7 +424,7 @@ export function TypeBar() {
               </TooltipTrigger>
               <TooltipContent>
                 {label}
-                <span className='ml-2 opacity-60'>{shortcutLabel(shortcut)}</span>
+                <span className='ml-2 opacity-60'>{keyboard.label(shortcut)}</span>
               </TooltipContent>
             </Tooltip>
           ))}

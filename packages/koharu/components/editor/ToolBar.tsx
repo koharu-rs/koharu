@@ -19,7 +19,7 @@ import { useTranslation } from 'react-i18next'
 
 import { ColorWell } from '@/components/controls/ColorWell'
 import { usePage } from '@/lib/queries'
-import { shortcutLabel, toolKeys } from '@/lib/shortcuts'
+import { useKeyboard } from '@/lib/shortcuts'
 import { maxBrushDiameter, MIN_BRUSH_DIAMETER, useKoharuStore, type CanvasTool } from '@/lib/store'
 import { Button } from '@koharu/ui/components/button'
 import {
@@ -86,6 +86,7 @@ export function ToolBar() {
   const brush = useKoharuStore((state) => state.brush)
   const setTool = useKoharuStore((state) => state.setTool)
   const setBrush = useKoharuStore((state) => state.setBrush)
+  const keyboard = useKeyboard()
   // Clear of the canvas's rulers, 16 pixels along its top and left, while they show.
   const rulers = useKoharuStore((state) => state.rulers)
 
@@ -116,7 +117,7 @@ export function ToolBar() {
               </TooltipTrigger>
               <TooltipContent side='right'>
                 {t(`tools.${tool}`)}
-                <span className='ml-2 opacity-60'>{shortcutLabel(toolKeys[tool])}</span>
+                <span className='ml-2 opacity-60'>{keyboard.label(tool)}</span>
               </TooltipContent>
             </Tooltip>
           </div>

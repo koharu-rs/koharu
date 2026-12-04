@@ -457,6 +457,21 @@
       "signedIn": "{{name}}(으)로 로그인됨",
       "title": "갤러리"
     },
+    "keyboard": {
+      "description": "각 명령과 도구의 키입니다. 처음에는 Photoshop과 같습니다. 키를 클릭한 다음 대신 쓸 키를 누르세요.",
+      "layers": "레이어 및 스토리",
+      "move": "옮기기",
+      "moveDescription": "{{key}} 키는 지금 \"{{holder}}\"의 키이며, 옮기면 \"{{holder}}\"에는 키가 없어집니다.",
+      "moveTitle": "{{key}} 키를 \"{{command}}\"(으)로 옮길까요?",
+      "noMatch": "일치하는 명령이 없습니다.",
+      "none": "없음",
+      "press": "키를 누르세요…",
+      "resetAll": "모두 재설정",
+      "search": "명령 검색",
+      "text": "텍스트",
+      "title": "키보드",
+      "tools": "도구"
+    },
     "loading": "환경 설정 불러오는 중…",
     "pipeline": {
       "advanced": "고급",
@@ -532,6 +547,7 @@
       "appearance": "모양",
       "canvas": "캔버스",
       "gallery": "갤러리",
+      "keyboard": "키보드",
       "pipeline": "파이프라인",
       "providers": "제공자",
       "typesetting": "렌더러"

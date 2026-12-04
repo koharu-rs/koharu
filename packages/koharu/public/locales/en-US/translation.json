@@ -457,6 +457,21 @@
       "signedIn": "Signed in as {{name}}",
       "title": "Gallery"
     },
+    "keyboard": {
+      "description": "Each command's and tool's key, Photoshop's to begin with. Click a key, then press the one to use instead.",
+      "layers": "Layers and Story",
+      "move": "Move",
+      "moveDescription": "{{key}} belongs to {{holder}} now, which will be left without a key.",
+      "moveTitle": "Move {{key}} to {{command}}?",
+      "noMatch": "No command matches.",
+      "none": "None",
+      "press": "Press a key…",
+      "resetAll": "Reset all",
+      "search": "Search commands",
+      "text": "Text",
+      "title": "Keyboard",
+      "tools": "Tools"
+    },
     "loading": "Loading preferences…",
     "pipeline": {
       "advanced": "Advanced",
@@ -532,6 +547,7 @@
       "appearance": "Appearance",
       "canvas": "Canvas",
       "gallery": "Gallery",
+      "keyboard": "Keyboard",
       "pipeline": "Pipeline",
       "providers": "Providers",
       "typesetting": "Renderer"

@@ -457,6 +457,21 @@
       "signedIn": "{{name}} でログイン中",
       "title": "ギャラリー"
     },
+    "keyboard": {
+      "description": "各コマンドとツールのキーです。初めは Photoshop と同じです。キーをクリックし、代わりに使うキーを押してください。",
+      "layers": "レイヤーとストーリー",
+      "move": "移す",
+      "moveDescription": "{{key}} は現在「{{holder}}」のキーです。移すと「{{holder}}」にはキーがなくなります。",
+      "moveTitle": "{{key}} を「{{command}}」に移しますか？",
+      "noMatch": "一致するコマンドはありません。",
+      "none": "なし",
+      "press": "キーを押してください…",
+      "resetAll": "すべてリセット",
+      "search": "コマンドを検索",
+      "text": "テキスト",
+      "title": "キーボード",
+      "tools": "ツール"
+    },
     "loading": "設定を読み込み中…",
     "pipeline": {
       "advanced": "詳細設定",
@@ -532,6 +547,7 @@
       "appearance": "外観",
       "canvas": "キャンバス",
       "gallery": "ギャラリー",
+      "keyboard": "キーボード",
       "pipeline": "パイプライン",
       "providers": "プロバイダー",
       "typesetting": "レンダラー"

@@ -457,6 +457,21 @@
       "signedIn": "已登录为 {{name}}",
       "title": "图库"
     },
+    "keyboard": {
+      "description": "每个命令和工具的快捷键，初始与 Photoshop 相同。点击一个键，再按下要改用的键。",
+      "layers": "图层和故事",
+      "move": "移动",
+      "moveDescription": "{{key}} 目前是“{{holder}}”的快捷键，移走后它将没有快捷键。",
+      "moveTitle": "要将 {{key}} 移到“{{command}}”吗？",
+      "noMatch": "没有匹配的命令。",
+      "none": "无",
+      "press": "请按键…",
+      "resetAll": "全部重置",
+      "search": "搜索命令",
+      "text": "文本",
+      "title": "键盘",
+      "tools": "工具"
+    },
     "loading": "正在加载偏好设置…",
     "pipeline": {
       "advanced": "高级",
@@ -532,6 +547,7 @@
       "appearance": "外观",
       "canvas": "画布",
       "gallery": "图库",
+      "keyboard": "键盘",
       "pipeline": "流水线",
       "providers": "提供商",
       "typesetting": "渲染器"

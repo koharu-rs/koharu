@@ -457,6 +457,21 @@
       "signedIn": "已经用 {{name}} 登录",
       "title": "图库"
     },
+    "keyboard": {
+      "description": "每只命令搭工具个键，一开始搭 Photoshop 一样。点一只键，再揿侬要换上去个键。",
+      "layers": "图层搭故事",
+      "move": "移过去",
+      "moveDescription": "{{key}} 现在是“{{holder}}”个键，移脱以后伊就呒没键了。",
+      "moveTitle": "要拿 {{key}} 移到“{{command}}”哦？",
+      "noMatch": "呒没对得上个命令。",
+      "none": "呒没",
+      "press": "揿一只键…",
+      "resetAll": "统统重置",
+      "search": "搜命令",
+      "text": "文本",
+      "title": "键盘",
+      "tools": "工具"
+    },
     "loading": "来勒加载偏好设置…",
     "pipeline": {
       "advanced": "高级",
@@ -532,6 +547,7 @@
       "appearance": "外观",
       "canvas": "画布",
       "gallery": "图库",
+      "keyboard": "键盘",
       "pipeline": "处理流程",
       "providers": "提供商",
       "typesetting": "渲染器"
