@@ -20,8 +20,9 @@ pub(crate) const PROVIDER_NAME: &str = "openai-compatible";
 
 /// The server at `base_url`, which ends where OpenAI's `/v1` does, such as
 /// `https://example.com/v1`, with the key stored for it if any.
-fn client(base_url: String) -> Result<OpenAI> {
-    Ok(OpenAIConfig::new(key(PROVIDER_NAME)?.unwrap_or_default())
+async fn client(base_url: String) -> Result<OpenAI> {
+    let key = key(PROVIDER_NAME).await?.unwrap_or_default();
+    Ok(OpenAIConfig::new(key)
         .with_base_url(base_url)
         .connect(Http::default()))
 }
@@ -34,7 +35,7 @@ pub(super) async fn connect(
     context_window: Option<u32>,
 ) -> Result<DynModel<Completion>> {
     let base_url = base_url.context("the OpenAI-compatible server has no base URL")?;
-    let client = client(base_url)?;
+    let client = client(base_url).await?;
     let context_window = match context_window {
         Some(tokens) => Some(tokens),
         // A server whose list fails can still answer; its window stays unknown.
@@ -69,7 +70,8 @@ pub(super) async fn models(
         return Ok(Vec::new());
     };
     let vendor = ProviderId::declare(PROVIDER_NAME)?;
-    Ok(client(base_url)?
+    Ok(client(base_url)
+        .await?
         .list_models()
         .await?
         .into_iter()

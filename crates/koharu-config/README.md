@@ -36,6 +36,7 @@ differently.
 | file | `~/.koharu/secrets.age`: API keys and sign-in tokens, encrypted with age to an X25519 key | age's X25519 recipients [age] |
 | key | the only thing in the operating system's credential store, made with the first secret, so a secret can be any length, though a store may limit an entry's size | Electron's safeStorage encrypts with a key the system keeps: in Keychain Access on macOS, and in a secret store such as KWallet on Linux [Electron safeStorage] |
 | no fallback | without a credential store there are no secrets: no environment variable, plain-text file, or passphrase stands in. On Linux the store is a Secret Service, such as GNOME Keyring, KWallet, or KeePassXC | |
+| calls | async, each on a blocking thread, as the file lock and the credential store can wait, a locked store until the user unlocks it; one at a time in the order made, a stopped caller's call finishing before the next | |
 
 | Situation | What happens |
 |---|---|

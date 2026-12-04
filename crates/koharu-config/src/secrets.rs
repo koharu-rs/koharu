@@ -2,12 +2,14 @@
 //! `age` to an X25519 key that is the only thing kept in the OS credential
 //! store, so a value of any length fits.
 //!
-//! These calls take a file lock and ask the OS credential store, either of which
-//! can block, so async code should run them on a blocking thread.
+//! Each call takes a file lock and asks the OS credential store, either of
+//! which can block, waiting for the user to unlock it, so it runs on a
+//! blocking thread, never on the async worker that awaits it.
 
 use std::{collections::BTreeMap, path::Path, str::FromStr};
 
 use age::x25519::Identity;
+use tokio::sync::Mutex;
 
 use crate::{Error, Result, home, lock, read_file, save};
 
@@ -20,20 +22,43 @@ const ACCOUNT: &str = "secrets";
 type Secrets = BTreeMap<String, String>;
 
 /// The secret stored under `name`, or nothing when there's none.
-pub fn get(name: &str) -> Result<Option<SecretString>> {
-    read(&path()?, &CredentialStore, name)
+pub async fn get(name: &str) -> Result<Option<SecretString>> {
+    let name = name.to_owned();
+    blocking(move || read(&path()?, &CredentialStore, &name)).await
 }
 
 /// Stores `value` under `name`, replacing what was there.
-pub fn set(name: &str, value: &SecretString) -> Result<()> {
-    store(&path()?, &CredentialStore, name, value)
+pub async fn set(name: &str, value: SecretString) -> Result<()> {
+    let name = name.to_owned();
+    blocking(move || store(&path()?, &CredentialStore, &name, &value)).await
 }
 
 /// Forgets the secret under `name`; forgetting one that isn't stored succeeds.
-pub fn delete(name: &str) -> Result<()> {
-    edit(&path()?, &CredentialStore, |secrets| {
-        secrets.remove(name);
+pub async fn delete(name: &str) -> Result<()> {
+    let name = name.to_owned();
+    blocking(move || {
+        edit(&path()?, &CredentialStore, |secrets| {
+            secrets.remove(&name);
+        })
     })
+    .await
+}
+
+/// The calls' turns, in the order they're made.
+static TURN: Mutex<()> = Mutex::const_new(());
+
+/// `call` on a blocking thread, in its turn, which it keeps until it ends,
+/// even once its caller stops waiting: a stopped save still lands before the
+/// next call reads.
+async fn blocking<T: Send + 'static>(
+    call: impl FnOnce() -> Result<T> + Send + 'static,
+) -> Result<T> {
+    let turn = TURN.lock().await;
+    tokio::task::spawn_blocking(move || {
+        let _turn = turn;
+        call()
+    })
+    .await?
 }
 
 fn path() -> Result<std::path::PathBuf> {

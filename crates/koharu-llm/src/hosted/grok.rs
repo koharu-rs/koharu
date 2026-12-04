@@ -12,6 +12,7 @@ use anyhow::{Context as _, Result, bail};
 use base64::{Engine as _, prelude::BASE64_URL_SAFE_NO_PAD};
 use futures::future::BoxFuture;
 use http::{HeaderMap, HeaderValue, header::AUTHORIZATION, request::Parts};
+use koharu_config::secrets;
 use oauth2::{
     AccessToken, ClientId, DeviceAuthorizationUrl, EndpointNotSet, EndpointSet, HttpClientError,
     HttpRequest, HttpResponse, RefreshToken, RevocationUrl, Scope,
@@ -131,18 +132,21 @@ async fn send(request: HttpRequest) -> Result<HttpResponse, HttpClientError<reqw
     Ok(answer.body(response.bytes().await.map_err(Box::new)?.to_vec())?)
 }
 
-fn load() -> Result<Tokens> {
-    let record = koharu_config::secrets::get(PROVIDER_NAME)?.context("Grok isn't signed in")?;
+async fn load() -> Result<Tokens> {
+    let record = secrets::get(PROVIDER_NAME)
+        .await?
+        .context("Grok isn't signed in")?;
     Ok(serde_json::from_str(record.expose_secret())?)
 }
 
-fn save(tokens: &Tokens) -> Result<()> {
+async fn save(tokens: &Tokens) -> Result<()> {
     let record = SecretString::from(serde_json::to_string(tokens)?);
-    Ok(koharu_config::secrets::set(PROVIDER_NAME, &record)?)
+    Ok(secrets::set(PROVIDER_NAME, record).await?)
 }
 
 /// Signs in with the user's plan: `prompt` hears the page to enter a code
-/// on, and the code. A sign-in that outlasts the code fails.
+/// on, and the code. A sign-in that outlasts the code fails, and one stopped
+/// after xAI answered is kept, saved and in use together.
 pub(super) async fn sign_in(prompt: impl Fn(SignInPrompt) + Send + Sync) -> Result<()> {
     let client = client()?;
     let device: StandardDeviceAuthorizationResponse = client
@@ -166,9 +170,14 @@ pub(super) async fn sign_in(prompt: impl Fn(SignInPrompt) + Send + Sync) -> Resu
         .context("xAI didn't sign in")?;
     let tokens = Tokens::new(&response, None)?;
     let mut signed_in = SIGNED_IN.lock().await;
-    save(&tokens)?;
-    *signed_in = Some(tokens);
-    Ok(())
+    // A stop drops this future but not the save's blocking thread, so the
+    // save and the sign-in in use are set on a task of their own.
+    tokio::spawn(async move {
+        save(&tokens).await?;
+        *signed_in = Some(tokens);
+        Ok(())
+    })
+    .await?
 }
 
 /// Signs out: xAI revokes the sign-in, and it's deleted whether or not xAI
@@ -176,12 +185,12 @@ pub(super) async fn sign_in(prompt: impl Fn(SignInPrompt) + Send + Sync) -> Resu
 pub(super) async fn sign_out() -> Result<()> {
     let mut signed_in = SIGNED_IN.lock().await;
     *signed_in = None;
-    if let Ok(tokens) = load()
+    if let Ok(tokens) = load().await
         && let Err(error) = revoke(tokens).await
     {
         tracing::warn!("xAI didn't revoke Grok's sign-in: {error:#}");
     }
-    Ok(koharu_config::secrets::delete(PROVIDER_NAME)?)
+    Ok(secrets::delete(PROVIDER_NAME).await?)
 }
 
 /// Revokes the refresh token, which ends the access tokens it brought too,
@@ -195,28 +204,34 @@ async fn revoke(tokens: Tokens) -> Result<()> {
     Ok(())
 }
 
-/// The sign-in's access token, refreshed first when it's about to expire.
+/// The sign-in's access token, refreshed first when it's about to expire. A
+/// stopped request drops this future but not a refresh's blocking save, so
+/// the refresh and the sign-in in use are set on a task of their own: the
+/// next request can't load the old tokens and spend their refresh token again.
 async fn access_token() -> Result<String> {
-    let mut signed_in = SIGNED_IN.lock().await;
-    let mut tokens = match signed_in.take() {
-        Some(tokens) => tokens,
-        None => load()?,
-    };
-    if tokens.expires_at <= now() + SKEW.as_secs() {
-        let refresh_token = tokens
-            .refresh_token
-            .context("Grok's sign-in has expired; sign in again")?;
-        let response = client()?
-            .exchange_refresh_token(&RefreshToken::new(refresh_token.clone()))
-            .request_async(&send)
-            .await
-            .context("xAI didn't renew Grok's sign-in; sign in again")?;
-        tokens = Tokens::new(&response, Some(refresh_token))?;
-        save(&tokens)?;
-    }
-    let access_token = tokens.access_token.clone();
-    *signed_in = Some(tokens);
-    Ok(access_token)
+    tokio::spawn(async {
+        let mut signed_in = SIGNED_IN.lock().await;
+        let mut tokens = match signed_in.take() {
+            Some(tokens) => tokens,
+            None => load().await?,
+        };
+        if tokens.expires_at <= now() + SKEW.as_secs() {
+            let refresh_token = tokens
+                .refresh_token
+                .context("Grok's sign-in has expired; sign in again")?;
+            let response = client()?
+                .exchange_refresh_token(&RefreshToken::new(refresh_token.clone()))
+                .request_async(&send)
+                .await
+                .context("xAI didn't renew Grok's sign-in; sign in again")?;
+            tokens = Tokens::new(&response, Some(refresh_token))?;
+            save(&tokens).await?;
+        }
+        let access_token = tokens.access_token.clone();
+        *signed_in = Some(tokens);
+        Ok(access_token)
+    })
+    .await?
 }
 
 /// What the plan's endpoint requires of each request, as OpenClaw sends it:
@@ -266,8 +281,8 @@ fn spec(id: &str) -> Result<ModelSpec> {
 
 /// The plan's model `id`, on rig's xAI dialect at `base_url` or the plan's
 /// endpoint.
-pub(super) fn connect(id: &str, base_url: Option<String>) -> Result<DynModel<Completion>> {
-    if koharu_config::secrets::get(PROVIDER_NAME)?.is_none() {
+pub(super) async fn connect(id: &str, base_url: Option<String>) -> Result<DynModel<Completion>> {
+    if secrets::get(PROVIDER_NAME).await?.is_none() {
         bail!("Grok isn't signed in");
     }
     // The HTTP client puts the sign-in's token on each request.
@@ -282,7 +297,7 @@ pub(super) fn connect(id: &str, base_url: Option<String>) -> Result<DynModel<Com
 /// The plan's language models, from its endpoint's list, or none when
 /// nobody signed in.
 pub(super) async fn models(base_url: Option<String>) -> Result<Vec<ModelSpec>> {
-    if koharu_config::secrets::get(PROVIDER_NAME)?.is_none() {
+    if secrets::get(PROVIDER_NAME).await?.is_none() {
         return Ok(Vec::new());
     }
     let base_url = base_url.as_deref().unwrap_or(URL);

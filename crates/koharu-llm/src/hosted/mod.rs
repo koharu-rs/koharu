@@ -11,6 +11,7 @@ pub(crate) mod openai_compatible;
 use std::{collections::BTreeMap, num::NonZeroU32};
 
 use anyhow::{Context, Result, bail};
+use koharu_config::secrets;
 use rig_core::{
     catalog::{Catalog, ModelFacts, ModelSpec, ReasoningSupport},
     driver::{DynModel, Model, Transport},
@@ -95,7 +96,7 @@ pub async fn sign_in(
 pub async fn sign_out(vendor: &str) -> Result<()> {
     match vendor {
         chatgpt::PROVIDER_NAME => chatgpt::sign_out().await,
-        copilot::PROVIDER_NAME => copilot::sign_out(),
+        copilot::PROVIDER_NAME => copilot::sign_out().await,
         grok::PROVIDER_NAME => grok::sign_out().await,
         _ => bail!("{vendor} takes an API key, not a sign-in"),
     }
@@ -108,7 +109,9 @@ struct Secrets;
 impl TokenStore for Secrets {
     fn load<'a>(&'a self, key: &'a str) -> WasmBoxedFuture<'a, Result<Option<String>, BoxError>> {
         Box::pin(async move {
-            Ok(koharu_config::secrets::get(key)?.map(|record| record.expose_secret().to_owned()))
+            Ok(secrets::get(key)
+                .await?
+                .map(|record| record.expose_secret().to_owned()))
         })
     }
 
@@ -117,16 +120,11 @@ impl TokenStore for Secrets {
         key: &'a str,
         record: &'a str,
     ) -> WasmBoxedFuture<'a, Result<(), BoxError>> {
-        Box::pin(async move {
-            Ok(koharu_config::secrets::set(
-                key,
-                &SecretString::from(record),
-            )?)
-        })
+        Box::pin(async move { Ok(secrets::set(key, SecretString::from(record)).await?) })
     }
 
     fn delete<'a>(&'a self, key: &'a str) -> WasmBoxedFuture<'a, Result<(), BoxError>> {
-        Box::pin(async move { Ok(koharu_config::secrets::delete(key)?) })
+        Box::pin(async move { Ok(secrets::delete(key).await?) })
     }
 }
 
@@ -179,8 +177,10 @@ fn context_window(vendor: &str) -> Result<Option<u32>> {
 }
 
 /// The vendor's API key, stored under its rig name.
-fn key(vendor: &str) -> Result<Option<String>> {
-    Ok(koharu_config::secrets::get(vendor)?.map(|key| key.expose_secret().to_owned()))
+async fn key(vendor: &str) -> Result<Option<String>> {
+    Ok(secrets::get(vendor)
+        .await?
+        .map(|key| key.expose_secret().to_owned()))
 }
 
 /// The id rig's catalog files `vendor`'s models under.
@@ -194,7 +194,9 @@ fn catalog_id(vendor: &str) -> Result<ProviderId> {
 async fn access(vendor: &str, filed: ProviderId) -> Result<Option<(String, Http, Option<String>)>> {
     let base_url = base_url(vendor)?;
     Ok(match vendor {
-        chatgpt::PROVIDER_NAME => chatgpt::http()?.map(|http| (String::new(), http, base_url)),
+        chatgpt::PROVIDER_NAME => chatgpt::http()
+            .await?
+            .map(|http| (String::new(), http, base_url)),
         // A business or enterprise plan has an API root of its own.
         copilot::PROVIDER_NAME => copilot::http()
             .await?
@@ -202,7 +204,7 @@ async fn access(vendor: &str, filed: ProviderId) -> Result<Option<(String, Http,
         _ => {
             // Given a key, even an empty one, rig reads no environment
             // variable; an optional bearer then sends none.
-            let key = key(vendor)?;
+            let key = key(vendor).await?;
             (key.is_some() || !filed.requires_credential())
                 .then(|| (key.unwrap_or_default(), Http::default(), base_url))
         }
@@ -211,8 +213,8 @@ async fn access(vendor: &str, filed: ProviderId) -> Result<Option<(String, Http,
 
 pub(crate) async fn connect(vendor: &str, id: &str) -> Result<DynModel<Completion>> {
     match vendor {
-        grok::PROVIDER_NAME => return grok::connect(id, base_url(vendor)?),
-        lm_studio::PROVIDER_NAME => return lm_studio::connect(id, base_url(vendor)?),
+        grok::PROVIDER_NAME => return grok::connect(id, base_url(vendor)?).await,
+        lm_studio::PROVIDER_NAME => return lm_studio::connect(id, base_url(vendor)?).await,
         openai_compatible::PROVIDER_NAME => {
             return openai_compatible::connect(id, base_url(vendor)?, context_window(vendor)?)
                 .await;

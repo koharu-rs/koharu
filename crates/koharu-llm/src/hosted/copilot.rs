@@ -6,6 +6,7 @@
 use anyhow::Result;
 use futures::future::BoxFuture;
 use http::{HeaderValue, header::AUTHORIZATION, request::Parts};
+use koharu_config::secrets;
 use rig_core::providers::{
     auth::{DeviceCodeHandler, DeviceCodePrompt},
     copilot::auth::{AuthSource, Authenticator},
@@ -47,7 +48,7 @@ pub(super) async fn sign_in(prompt: impl Fn(SignInPrompt) + Send + Sync + 'stati
     {
         Ok(_) => Ok(()),
         Err(error) => {
-            koharu_config::secrets::delete(PROVIDER_NAME)?;
+            secrets::delete(PROVIDER_NAME).await?;
             Err(error.into())
         }
     }
@@ -55,8 +56,8 @@ pub(super) async fn sign_in(prompt: impl Fn(SignInPrompt) + Send + Sync + 'stati
 
 /// Signs out by deleting the sign-in. GitHub takes back an app's access only
 /// from the user, in their GitHub settings.
-pub(super) fn sign_out() -> Result<()> {
-    Ok(koharu_config::secrets::delete(PROVIDER_NAME)?)
+pub(super) async fn sign_out() -> Result<()> {
+    Ok(secrets::delete(PROVIDER_NAME).await?)
 }
 
 /// The current Copilot session's key on each request.
@@ -78,7 +79,7 @@ impl SignIn for Plan {
 /// The HTTP client for the signed-in plan's models and the API root its
 /// session names, or none while nobody is signed in.
 pub(super) async fn http() -> Result<Option<(Http, Option<String>)>> {
-    if koharu_config::secrets::get(PROVIDER_NAME)?.is_none() {
+    if secrets::get(PROVIDER_NAME).await?.is_none() {
         return Ok(None);
     }
     let plan = authenticator(None);

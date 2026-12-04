@@ -6,6 +6,7 @@ use std::sync::Arc;
 use anyhow::{Context, Result, bail};
 use futures::future::BoxFuture;
 use http::{HeaderValue, header::AUTHORIZATION, request::Parts};
+use koharu_config::secrets;
 use rig_core::{
     catalog::{Catalog, ModelSpec, ReasoningSupport},
     providers::auth::{DeviceCodeHandler, DeviceCodePrompt},
@@ -87,8 +88,9 @@ impl SignIn for Plan {
 
 /// The HTTP client for the signed-in plan's models, or none while nobody is
 /// signed in.
-pub(super) fn http() -> Result<Option<Http>> {
-    Ok(koharu_config::secrets::get(PROVIDER_NAME)?
+pub(super) async fn http() -> Result<Option<Http>> {
+    Ok(secrets::get(PROVIDER_NAME)
+        .await?
         .map(|_| Http::signed_in(Plan(authenticator(DeviceCodeHandler::default())))))
 }
 
@@ -96,7 +98,7 @@ pub(super) fn http() -> Result<Option<Http>> {
 /// each as rig's catalog describes it, and as Codex's list does when the
 /// catalog doesn't.
 pub(super) async fn models(client: &reqwest::Client) -> Result<Vec<ModelSpec>> {
-    if koharu_config::secrets::get(PROVIDER_NAME)?.is_none() {
+    if secrets::get(PROVIDER_NAME).await?.is_none() {
         return Ok(Vec::new());
     }
     let context = authenticator(DeviceCodeHandler::default())
