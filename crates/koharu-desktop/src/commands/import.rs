@@ -155,6 +155,8 @@ pub(crate) fn from_paths(app: &App, picked: Vec<PathBuf>) -> anyhow::Result<Opti
         .map(page_files)
         .collect::<io::Result<Vec<_>>>()?
         .concat();
+    // Pages copied from a Mac keep a `._` file beside each, which isn't one.
+    paths.retain(|path| path.file_name().is_none_or(|name| !METADATA.is_match(name)));
     // By the whole path, so two folders' pages don't interleave.
     alphanumeric_sort::sort_path_slice(&mut paths);
     let pages: Vec<Pages> = paths
