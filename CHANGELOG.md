@@ -1,3 +1,14 @@
+## [0.111.0](https://github.com/koharu-rs/koharu/compare/0.110.0..0.111.0) - 2026-12-04
+
+### ⛰️  Features
+
+- Mark an area by colour with the Magic Wand (W), and paint a clean spot of the page over a smear with the Clone Stamp (S) (#1727, #1726) - ([45049da](https://github.com/koharu-rs/koharu/commit/45049dac45c08237e921aa6bab5fc7c7c5dfcd66))
+
+### 📚 Documentation
+
+- Describe the Magic Wand and the Clone Stamp, and their keys (#1727, #1726) - ([65a905d](https://github.com/koharu-rs/koharu/commit/65a905d9815da237ec5632002f626ff954e83454))
+- List the rulers, grid, and snapping keys, and the Canvas settings (#979, #940) - ([e6c0f73](https://github.com/koharu-rs/koharu/commit/e6c0f73d8f90284df4ff98739052b896d707a569))
+
 ## [0.110.0](https://github.com/koharu-rs/koharu/compare/0.109.0..0.110.0) - 2026-12-04
 
 ### ⛰️  Features
