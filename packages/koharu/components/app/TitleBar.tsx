@@ -73,6 +73,10 @@ export function TitleBar() {
   const history = project?.history
   const original = useKoharuStore((state) => state.original)
   const setOriginal = useKoharuStore((state) => state.setOriginal)
+  const rulers = useKoharuStore((state) => state.rulers)
+  const setRulers = useKoharuStore((state) => state.setRulers)
+  const grid = useKoharuStore((state) => state.grid)
+  const setGrid = useKoharuStore((state) => state.setGrid)
   const historyOpen = useKoharuStore((state) => state.historyOpen)
   const setHistoryOpen = useKoharuStore((state) => state.setHistoryOpen)
   const selectedLayers = useKoharuStore((state) => state.selectedLayers)
@@ -280,7 +284,8 @@ export function TitleBar() {
 
           <MenubarMenu>
             <MenubarTrigger>{t('menu.view')}</MenubarTrigger>
-            <MenubarContent>
+            {/* As wide as its longest item, so a long label and its shortcut keep one line. */}
+            <MenubarContent className='w-max'>
               <MenubarItem disabled={!page} onClick={() => send(commands.fit)}>
                 {t('menu.fit')}
                 <MenubarShortcut>{shortcutLabel(shortcuts.fit)}</MenubarShortcut>
@@ -292,8 +297,38 @@ export function TitleBar() {
                 closeOnClick
               >
                 {t('menu.original')}
-                <KeyShortcut code={shortcuts.original} />
+                <KeyShortcut hotkey={shortcuts.original} />
               </MenubarCheckboxItem>
+              <MenubarSeparator />
+              <MenubarCheckboxItem
+                disabled={!page}
+                checked={rulers}
+                onCheckedChange={setRulers}
+                closeOnClick
+              >
+                {t('menu.rulers')}
+                <MenubarShortcut>{shortcutLabel(shortcuts.rulers)}</MenubarShortcut>
+              </MenubarCheckboxItem>
+              <MenubarCheckboxItem
+                disabled={!page}
+                checked={grid.shown}
+                onCheckedChange={(shown) => setGrid({ shown })}
+                closeOnClick
+              >
+                {t('menu.grid')}
+                <KeyShortcut hotkey={shortcuts.grid} />
+              </MenubarCheckboxItem>
+              {/* Photoshop snaps to the grid only while it shows. */}
+              <MenubarCheckboxItem
+                disabled={!page || !grid.shown}
+                checked={grid.snap}
+                onCheckedChange={(snap) => setGrid({ snap })}
+                closeOnClick
+              >
+                {t('menu.snapToGrid')}
+                <KeyShortcut hotkey={shortcuts.snap} />
+              </MenubarCheckboxItem>
+              <MenubarSeparator />
               <MenubarCheckboxItem
                 disabled={!page}
                 checked={historyOpen}
@@ -528,8 +563,8 @@ function ExportDialog({
 
 /** A shortcut on a punctuation key, named by what the user's layout types on the key standing for
  * it; the menu mounts it as it opens, which reads the layout again. */
-function KeyShortcut({ code }: { code: string }) {
-  return <MenubarShortcut>{useKeyboard().label(code)}</MenubarShortcut>
+function KeyShortcut({ hotkey }: { hotkey: string }) {
+  return <MenubarShortcut>{useKeyboard().label(hotkey)}</MenubarShortcut>
 }
 
 function MenubarTrigger({ className, ...props }: ComponentProps<typeof UiMenubarTrigger>) {

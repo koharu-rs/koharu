@@ -18,7 +18,9 @@ use ui_events::{
     },
 };
 
-use crate::{Brush, Canvas, CharKey, Colors, Effect, Notice, RubyEdit, Tool, control::Resize};
+use crate::{
+    Brush, Canvas, CharKey, Colors, Effect, Grid, Notice, RubyEdit, Tool, control::Resize,
+};
 
 /// One renderer for every test, as the app has one, setting text in
 /// installed fonts so no test downloads one.
@@ -539,6 +541,91 @@ fn box_text_resizes_both_ways_from_a_corner() {
         layer(&fixture, text)["frame"]["box"]["bounds"],
         json!({"x": 0.0, "y": 0.0, "width": 120.0, "height": 60.0})
     );
+}
+
+/// While the grid shows, a move puts the nearest of the text's sides or its
+/// middle on a line within 8 pixels, and not while Ctrl is held, as
+/// Photoshop's Move tool snaps; Shift turns it in 15° steps, as it holds
+/// Photoshop's Free Transform.
+#[test]
+fn a_move_snaps_to_the_grid_but_with_ctrl_and_shift_turns_in_steps() {
+    let Some(mut fixture) = unscaled(vec![json!({"op": "add_layer", "page": "$page", "index": 0,
+    "layer": {
+        "kind": "text", "content": "Hello",
+        "frame": {"box": {"bounds": {"x": 0, "y": 0, "width": 90, "height": 40}}},
+        "transform": [[1.0, 0.0, 50.0], [0.0, 1.0, 50.0]],
+    }})]) else {
+        return;
+    };
+    let text = layers(&fixture)[0];
+    let canvas = &mut fixture.canvas;
+    canvas.set_grid(Grid {
+        shown: true,
+        snap: true,
+        every: 100.0,
+        subdivisions: 4,
+    });
+    let mut effects = canvas
+        .input(down((100.0, 70.0), Modifiers::default()))
+        .expect("input");
+    effects.extend(canvas.input(up(1, (100.0, 70.0))).expect("input"));
+    assert_eq!(selections(&effects), [vec![text]]);
+    // A press, then a drag and a release holding `modifiers`.
+    let held = |canvas: &mut Canvas, from, to: (f64, f64), modifiers| {
+        let mut effects = canvas
+            .input(down(from, Modifiers::default()))
+            .expect("input");
+        let events = [
+            PointerEvent::Move(PointerUpdate {
+                pointer: mouse(1),
+                current: state(to, modifiers),
+                coalesced: Vec::new(),
+                predicted: Vec::new(),
+            }),
+            PointerEvent::Up(PointerButtonEvent {
+                button: Some(PointerButton::Primary),
+                pointer: mouse(1),
+                state: state(to, modifiers),
+            }),
+        ];
+        for event in events {
+            effects.extend(canvas.input(event).expect("input"));
+        }
+        effects
+    };
+
+    // 32 pixels right puts the middle 2 pixels past the line at 125.
+    let effects = held(
+        &mut fixture.canvas,
+        (100.0, 70.0),
+        (132.0, 70.0),
+        Modifiers::default(),
+    );
+    assert_eq!(apply(&mut fixture, effects), ["move"]);
+    let moved = affine(&layer(&fixture, text)["transform"]);
+    assert!(close(
+        moved.translation().to_point(),
+        Point::new(80.0, 50.0)
+    ));
+
+    let effects = held(&mut fixture.canvas, (120.0, 70.0), (152.0, 70.0), CONTROL);
+    assert_eq!(apply(&mut fixture, effects), ["move"]);
+    let moved = affine(&layer(&fixture, text)["transform"]);
+    assert!(close(
+        moved.translation().to_point(),
+        Point::new(112.0, 50.0)
+    ));
+
+    // The rotate handle stands 16 pixels above the top's middle, at
+    // (157, 34); the drag turns it 20° about the middle, at (157, 70).
+    let turn = Affine::rotate_about(20f64.to_radians(), Point::new(157.0, 70.0));
+    let to = turn * Point::new(157.0, 34.0);
+    let effects = held(&mut fixture.canvas, (157.0, 34.0), (to.x, to.y), SHIFT);
+    assert_eq!(apply(&mut fixture, effects), ["rotate"]);
+    let turned = affine(&layer(&fixture, text)["transform"]);
+    let across = turned * Point::new(1.0, 0.0) - turned * Point::ZERO;
+    let step = 15f64.to_radians();
+    assert!(close(across.to_point(), Point::new(step.cos(), step.sin())));
 }
 
 /// Ctrl on a side skews the text along that side, anywhere along it, the

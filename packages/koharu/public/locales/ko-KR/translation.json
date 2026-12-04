@@ -309,15 +309,18 @@
     "file": "파일",
     "fit": "창에 맞춤",
     "github": "GitHub",
+    "grid": "격자",
     "help": "도움말",
     "history": "작업 내역",
     "import": "페이지 가져오기",
     "original": "원본 보기",
     "paste": "붙여넣기",
     "redo": "다시 실행",
+    "rulers": "눈금자",
     "saveDefaultStyles": "서체를 기본값으로 저장",
     "selectAllLayers": "모든 레이어 선택",
     "settings": "설정",
+    "snapToGrid": "격자에 물리기",
     "undo": "실행 취소",
     "unloadModels": "모델 언로드",
     "useDefaultStyles": "기본 서체 사용",
@@ -419,6 +422,16 @@
       "title": "모양"
     },
     "backToEditor": "편집기로 돌아가기",
+    "canvas": {
+      "description": "각 페이지를 보고 편집하는 곳입니다.",
+      "grid": "격자",
+      "gridDescription": "보기 메뉴에서 표시하고 물릴 수 있습니다.",
+      "gridlineEvery": "격자선 간격(px)",
+      "spacing": "간격",
+      "spacingDescription": "페이지 왼쪽 위에서부터 선이 놓이는 위치입니다.",
+      "subdivisions": "세분",
+      "title": "캔버스"
+    },
     "gallery": {
       "accounts": "계정",
       "description": "사이트에 로그인하면 구매한 화 등 계정으로 볼 수 있는 내용을 읽을 수 있습니다.",
@@ -502,6 +515,7 @@
     },
     "tabs": {
       "appearance": "모양",
+      "canvas": "캔버스",
       "gallery": "갤러리",
       "pipeline": "파이프라인",
       "providers": "제공자",

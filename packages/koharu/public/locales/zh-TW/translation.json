@@ -309,15 +309,18 @@
     "file": "檔案",
     "fit": "適應視窗",
     "github": "GitHub",
+    "grid": "格點",
     "help": "說明",
     "history": "步驟記錄",
     "import": "匯入頁面",
     "original": "顯示原圖",
     "paste": "貼上",
     "redo": "重做",
+    "rulers": "尺標",
     "saveDefaultStyles": "將書體存為預設",
     "selectAllLayers": "選取所有圖層",
     "settings": "設定",
+    "snapToGrid": "靠齊格點",
     "undo": "復原",
     "unloadModels": "卸載模型",
     "useDefaultStyles": "使用預設書體",
@@ -419,6 +422,16 @@
       "title": "外觀"
     },
     "backToEditor": "返回編輯器",
+    "canvas": {
+      "description": "檢視與編輯每一頁的地方。",
+      "grid": "格點",
+      "gridDescription": "從「檢視」選單顯示格點並靠齊。",
+      "gridlineEvery": "格線間隔（像素）",
+      "spacing": "間距",
+      "spacingDescription": "格線從頁面左上角起的位置。",
+      "subdivisions": "細分",
+      "title": "畫布"
+    },
     "gallery": {
       "accounts": "帳號",
       "description": "登入網站後，可以閱讀帳號能看的內容，例如已購買的章節。",
@@ -502,6 +515,7 @@
     },
     "tabs": {
       "appearance": "外觀",
+      "canvas": "畫布",
       "gallery": "圖庫",
       "pipeline": "流程",
       "providers": "提供者",

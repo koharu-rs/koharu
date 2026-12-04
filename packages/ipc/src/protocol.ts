@@ -225,6 +225,10 @@ export type Colors = {
   workspace: Rgba
   /**  Outlines, handles, and the marquee. */
   selection: Rgba
+  /**  The rulers' ground. */
+  ruler: Rgba
+  /**  The rulers' ticks and numbers. */
+  ruler_ink: Rgba
 }
 
 /**
@@ -429,6 +433,24 @@ export type Frame =
         inset?: number
       }
     } & { box?: never })
+
+/**
+ *  Photoshop's grid, over the page and for a drag to snap to: a line every
+ *  `every` page pixels from the page's top left, each span cut into
+ *  `subdivisions`. Its spacing is the host's; until the host sets one there
+ *  is none.
+ */
+export type Grid = {
+  shown: boolean
+  /**
+   *  Whether a drag snaps to its lines, which it does only while they
+   *  show, as Photoshop's Snap To Grid.
+   */
+  snap: boolean
+  /**  In page pixels. */
+  every: number
+  subdivisions: number
+}
 
 /**  A folder of layers, drawn first to last. */
 export type Group = Record<string, never>
@@ -1481,6 +1503,12 @@ export const commands = {
   /** Whether the page shows its scan alone, as Lightroom's Before view shows a photo without its edits. */
   setOriginal: (original: boolean) =>
     runner('set_original', (options) => invoke<null>('set_original', { original }, options)),
+  /** Whether the rulers show along the canvas's top and left, as Photoshop's View → Rulers. */
+  setRulers: (rulers: boolean) =>
+    runner('set_rulers', (options) => invoke<null>('set_rulers', { rulers }, options)),
+  /** The grid over the page, and whether a drag snaps to it. */
+  setGrid: (grid: Grid) =>
+    runner('set_grid', (options) => invoke<null>('set_grid', { grid }, options)),
   /** The type bar's character settings for the text being typed: the selected characters take them, or at a caret the next ones typed. */
   styleTyping: (patch: CharStyle) =>
     runner('style_typing', (options) => invoke<null>('style_typing', { patch }, options)),

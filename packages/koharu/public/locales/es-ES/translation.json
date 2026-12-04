@@ -309,15 +309,18 @@
     "file": "Archivo",
     "fit": "Ajustar a la ventana",
     "github": "GitHub",
+    "grid": "Cuadrícula",
     "help": "Ayuda",
     "history": "Historia",
     "import": "Importar páginas",
     "original": "Mostrar original",
     "paste": "Pegar",
     "redo": "Rehacer",
+    "rulers": "Reglas",
     "saveDefaultStyles": "Guardar estilos como predeterminados",
     "selectAllLayers": "Seleccionar todas las capas",
     "settings": "Ajustes",
+    "snapToGrid": "Ajustar a la cuadrícula",
     "undo": "Deshacer",
     "unloadModels": "Liberar los modelos",
     "useDefaultStyles": "Usar estilos predeterminados",
@@ -419,6 +422,16 @@
       "title": "Apariencia"
     },
     "backToEditor": "Volver al editor",
+    "canvas": {
+      "description": "Donde ves y editas cada página.",
+      "grid": "Cuadrícula",
+      "gridDescription": "Muéstrala y ajusta a ella desde el menú Ver.",
+      "gridlineEvery": "Línea cada (px)",
+      "spacing": "Espaciado",
+      "spacingDescription": "Dónde caen sus líneas, desde la esquina superior izquierda de la página.",
+      "subdivisions": "Subdivisiones",
+      "title": "Lienzo"
+    },
     "gallery": {
       "accounts": "Cuentas",
       "description": "Inicia sesión en un sitio para leer lo que permite tu cuenta, como los capítulos que compraste.",
@@ -502,6 +515,7 @@
     },
     "tabs": {
       "appearance": "Apariencia",
+      "canvas": "Lienzo",
       "gallery": "Galería",
       "pipeline": "Canalización",
       "providers": "Proveedores",

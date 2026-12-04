@@ -17,6 +17,12 @@ export const shortcuts = {
   fit: 'mod+0',
   /** Lightroom's Before and After, on the key standing for US `\`: see `useKeyboard`. */
   original: 'Backslash',
+  /** Photoshop's View → Rulers. */
+  rulers: 'mod+r',
+  /** Photoshop's View → Show → Grid, on the key standing for US `'`. */
+  grid: 'mod+Quote',
+  /** Photoshop's View → Snap, on the key standing for US `;`. */
+  snap: 'mod+shift+Semicolon',
   /** Photoshop's Layers panel. */
   layers: 'f7',
   delete: 'delete',
@@ -50,15 +56,18 @@ const names: Record<string, string> = macOS
   ? { shift: '⇧', mod: '⌘', delete: '⌫' }
   : { mod: 'Ctrl', shift: 'Shift', delete: 'Del' }
 
-/** A shortcut as a menu or a tooltip shows it, such as ⇧⌘Z or Ctrl+Shift+Z. */
-export function shortcutLabel(hotkey: string): string {
+/** A shortcut as a menu or a tooltip shows it, such as ⇧⌘Z or Ctrl+Shift+Z; `key`, what the layout
+ * types, names its last key. */
+export function shortcutLabel(hotkey: string, key?: string): string {
   const order = Object.keys(names)
   const rank = (key: string) => (order.includes(key) ? order.indexOf(key) : order.length)
-  return hotkey
+  // The modifiers sort first, and the key last.
+  const keys = hotkey
     .split('+')
     .sort((left, right) => rank(left) - rank(right))
     .map((key) => names[key] ?? key.toUpperCase())
-    .join(macOS ? '' : '+')
+  if (key !== undefined) keys[keys.length - 1] = key
+  return keys.join(macOS ? '' : '+')
 }
 
 /** What the user's layout makes of a shortcut on a US punctuation key, named by its
@@ -72,10 +81,21 @@ export function useKeyboard() {
     queryFn: () => commands.getKeyboard(),
     staleTime: 0,
   })
+  // A hotkey's modifiers, and its last key: the code of a US key.
+  const split = (hotkey: string) => {
+    const at = hotkey.lastIndexOf('+') + 1
+    return [hotkey.slice(0, at), hotkey.slice(at)] as const
+  }
   return {
-    /** The code of the key standing for the US key at `code`. */
-    place: (code: string) => data?.[code]?.code ?? code,
-    /** What that key types, as a label shows it, once the layout is read. */
-    label: (code: string) => data?.[code]?.label.toUpperCase(),
+    /** `hotkey` on the key standing for its last key. */
+    place: (hotkey: string) => {
+      const [modifiers, code] = split(hotkey)
+      return modifiers + (data?.[code]?.code ?? code)
+    },
+    /** `hotkey` as a menu shows it, its last key as that key types, once the layout is read. */
+    label: (hotkey: string) => {
+      const key = data?.[split(hotkey)[1]]?.label.toUpperCase()
+      return key && shortcutLabel(hotkey, key)
+    },
   }
 }

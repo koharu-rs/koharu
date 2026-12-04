@@ -4,23 +4,26 @@
 use koharu_scene::{Bounds, Frame, LanguageIdentifier, RichText, Text, TextStyle};
 use kurbo::{Affine, Point, Rect};
 
+use super::transform::snapped;
 use crate::{draw::overlay::Overlay, gesture::Context, view::Sample};
 
 /// A drag shorter than this on both sides, in device-independent pixels, is a
 /// click, which makes point text, as the editor's was.
 const CLICK: f64 = 4.0;
 
-/// A text frame being dragged out, in page points.
+/// A text frame being dragged out, in page points, its corners on the grid
+/// while it snaps.
 pub(crate) struct Draft {
     start: Point,
     current: Point,
 }
 
 impl Draft {
-    pub fn new(sample: Sample) -> Self {
+    pub fn new(cx: &Context, sample: Sample) -> Self {
+        let start = snapped(cx, &sample);
         Self {
-            start: sample.page,
-            current: sample.page,
+            start,
+            current: start,
         }
     }
 
@@ -28,9 +31,9 @@ impl Draft {
         Rect::from_points(self.start, self.current)
     }
 
-    pub fn moved(&mut self, samples: &[Sample]) {
+    pub fn moved(&mut self, cx: &Context, samples: &[Sample]) {
         if let Some(last) = samples.last() {
-            self.current = last.page;
+            self.current = snapped(cx, last);
         }
     }
 

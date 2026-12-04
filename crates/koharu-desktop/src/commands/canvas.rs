@@ -4,7 +4,7 @@
 use std::{io::Cursor, sync::Arc};
 
 use image::ImageFormat;
-use koharu_canvas::{Brush, Colors, Rect, RubyEdit, Story, Tool, Vec2};
+use koharu_canvas::{Brush, Colors, Grid, Rect, RubyEdit, Story, Tool, Vec2};
 use koharu_scene::{CharStyle, LayerId};
 use serde::Deserialize;
 use specta::Type;
@@ -67,6 +67,21 @@ pub fn set_story(app: State<'_, Arc<App>>, story: Story) {
 #[specta::specta]
 pub fn set_original(app: State<'_, Arc<App>>, original: bool) {
     app.screen.set_original(original);
+}
+
+/// Whether the rulers show along the canvas's top and left, as Photoshop's
+/// View → Rulers.
+#[tauri::command]
+#[specta::specta]
+pub fn set_rulers(app: State<'_, Arc<App>>, rulers: bool) {
+    app.screen.set_rulers(rulers);
+}
+
+/// The grid over the page, and whether a drag snaps to it.
+#[tauri::command]
+#[specta::specta]
+pub fn set_grid(app: State<'_, Arc<App>>, grid: Grid) {
+    app.screen.set_grid(grid);
 }
 
 /// Fits the page in the canvas, as the fit shortcut does.

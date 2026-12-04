@@ -1,6 +1,17 @@
 'use client'
 
-import { ArrowLeft, Cpu, KeyRound, Library, Monitor, Moon, Palette, Sun, Type } from 'lucide-react'
+import {
+  ArrowLeft,
+  Cpu,
+  KeyRound,
+  Library,
+  Monitor,
+  Moon,
+  Palette,
+  Pencil,
+  Sun,
+  Type,
+} from 'lucide-react'
 import { useTheme } from 'next-themes'
 import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -9,6 +20,7 @@ import { Choice } from '@/components/controls/Choice'
 import { GalleryPreferences } from '@/components/preferences/GalleryPreferences'
 import { PipelinePreferences } from '@/components/preferences/PipelinePreferences'
 import {
+  NumberField,
   PreferencePage,
   PreferenceRow,
   PreferenceSection,
@@ -33,6 +45,7 @@ import { ToggleGroup, ToggleGroupItem } from '@koharu/ui/components/toggle-group
 
 const tabs = [
   ['appearance', Palette],
+  ['canvas', Pencil],
   ['pipeline', Cpu],
   ['providers', KeyRound],
   ['typesetting', Type],
@@ -93,6 +106,9 @@ export function SettingsPage() {
           <div className='mx-auto w-full max-w-4xl px-10 py-10'>
             <TabsContent value='appearance'>
               <AppearancePreferences />
+            </TabsContent>
+            <TabsContent value='canvas'>
+              <CanvasPreferences />
             </TabsContent>
             <TabsContent value='pipeline'>
               {preferences ? (
@@ -178,6 +194,53 @@ function AppearancePreferences() {
             label={t('settings.appearance.language')}
             onChange={(language) => void i18n.changeLanguage(language)}
           />
+        </PreferenceRow>
+      </PreferenceSection>
+    </PreferencePage>
+  )
+}
+
+/** The canvas's aids for placing text. Its grid's spacing is Photoshop's Guides, Grid & Slices
+ * preferences: a gridline's distance and its subdivisions; the View menu shows and snaps to it. */
+function CanvasPreferences() {
+  const { t } = useTranslation()
+  const grid = useKoharuStore((state) => state.grid)
+  const setGrid = useKoharuStore((state) => state.setGrid)
+
+  return (
+    <PreferencePage
+      title={t('settings.canvas.title')}
+      description={t('settings.canvas.description')}
+    >
+      <PreferenceSection
+        title={t('settings.canvas.grid')}
+        description={t('settings.canvas.gridDescription')}
+      >
+        <PreferenceRow
+          title={t('settings.canvas.spacing')}
+          description={t('settings.canvas.spacingDescription')}
+          align='start'
+        >
+          <div className='grid grid-cols-2 gap-2'>
+            <NumberField
+              label={t('settings.canvas.gridlineEvery')}
+              value={grid.every}
+              min={1}
+              max={10000}
+              step={1}
+              integer
+              onChange={(every) => every !== null && setGrid({ every })}
+            />
+            <NumberField
+              label={t('settings.canvas.subdivisions')}
+              value={grid.subdivisions}
+              min={1}
+              max={100}
+              step={1}
+              integer
+              onChange={(subdivisions) => subdivisions !== null && setGrid({ subdivisions })}
+            />
+          </div>
         </PreferenceRow>
       </PreferenceSection>
     </PreferencePage>

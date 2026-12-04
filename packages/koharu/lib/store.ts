@@ -5,6 +5,7 @@ import { persist } from 'zustand/middleware'
 
 import type {
   Bounds,
+  Grid,
   LayerId,
   Loading,
   PageId,
@@ -88,6 +89,10 @@ interface KoharuStore {
   settingsOpen: boolean
   /** Whether the canvas shows the page's scan alone. */
   original: boolean
+  /** Whether the canvas shows its rulers, as Photoshop's View → Rulers. */
+  rulers: boolean
+  /** The grid over the page, and whether a drag snaps to it. */
+  grid: Grid
   /** Whether the History window shows over the canvas. */
   historyOpen: boolean
   /** Whether the start view shows the gallery, not the projects. */
@@ -103,6 +108,8 @@ interface KoharuStore {
   setProcessingStages: (stages: Stage[]) => void
   setSettingsOpen: (open: boolean) => void
   setOriginal: (original: boolean) => void
+  setRulers: (rulers: boolean) => void
+  setGrid: (grid: Partial<Grid>) => void
   setHistoryOpen: (open: boolean) => void
   setGalleryOpen: (open: boolean) => void
   setReading: (reading: boolean) => void
@@ -135,6 +142,8 @@ export const useKoharuStore = create<KoharuStore>()(
       processingStages: [...pipelineStages],
       settingsOpen: false,
       original: false,
+      rulers: false,
+      grid: { shown: false, snap: true, every: 100, subdivisions: 4 },
       historyOpen: false,
       galleryOpen: false,
       reading: false,
@@ -146,6 +155,8 @@ export const useKoharuStore = create<KoharuStore>()(
       setProcessingStages: (processingStages) => set({ processingStages }),
       setSettingsOpen: (settingsOpen) => set({ settingsOpen }),
       setOriginal: (original) => set({ original }),
+      setRulers: (rulers) => set({ rulers }),
+      setGrid: (grid) => set((state) => ({ grid: { ...state.grid, ...grid } })),
       setHistoryOpen: (historyOpen) => set({ historyOpen }),
       setGalleryOpen: (galleryOpen) => set({ galleryOpen }),
       setReading: (reading) => set({ reading }),
@@ -167,11 +178,21 @@ export const useKoharuStore = create<KoharuStore>()(
     }),
     {
       name: 'koharu.workspace',
-      // The choices a user makes once and expects again next time, as Photoshop keeps its tool
-      // and brush; what's selected, running, or open starts afresh.
-      partialize: ({ tool, brush, processingScope, processingStages, galleryOpen }) => ({
+      // The choices a user makes once and expects again next time, as Photoshop keeps its tool,
+      // brush, rulers, and grid; what's selected, running, or open starts afresh.
+      partialize: ({
         tool,
         brush,
+        rulers,
+        grid,
+        processingScope,
+        processingStages,
+        galleryOpen,
+      }) => ({
+        tool,
+        brush,
+        rulers,
+        grid,
         processingScope,
         processingStages,
         galleryOpen,

@@ -29,8 +29,8 @@ use std::{
 use anyhow::{Context as _, Result};
 use image::{DynamicImage, RgbaImage, codecs::jpeg::JpegEncoder, imageops::FilterType};
 use koharu_canvas::{
-    Brush, Camera, Canvas, Colors, Effect, Facing, Rect, RubyEdit, Snapshot, Story, Tool, Typed,
-    Vec2,
+    Brush, Camera, Canvas, Colors, Effect, Facing, Grid, Rect, RubyEdit, Snapshot, Story, Tool,
+    Typed, Vec2,
 };
 use koharu_renderer::Gpu;
 use koharu_scene::{Bounds, CharStyle, LayerId, PageId};
@@ -283,6 +283,24 @@ impl Screen {
         });
     }
 
+    pub fn set_rulers(&self, rulers: bool) {
+        self.change(move |main| {
+            main.settings.rulers = rulers;
+            if let Some(canvas) = &mut main.canvas {
+                canvas.set_rulers(rulers);
+            }
+        });
+    }
+
+    pub fn set_grid(&self, grid: Grid) {
+        self.change(move |main| {
+            main.settings.grid = grid;
+            if let Some(canvas) = &mut main.canvas {
+                canvas.set_grid(grid);
+            }
+        });
+    }
+
     /// Fits the page in the canvas.
     pub fn fit(&self) {
         self.change(|main| {
@@ -453,6 +471,8 @@ struct Settings {
     colors: Colors,
     story: Story,
     original: bool,
+    rulers: bool,
+    grid: Grid,
 }
 
 impl Main {
@@ -491,6 +511,8 @@ impl Main {
             canvas.set_colors(settings.colors);
             canvas.set_story(settings.story);
             canvas.set_original(settings.original);
+            canvas.set_rulers(settings.rulers);
+            canvas.set_grid(settings.grid);
             canvas
         });
     }

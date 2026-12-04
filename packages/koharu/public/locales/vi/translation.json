@@ -309,15 +309,18 @@
     "file": "Tệp",
     "fit": "Vừa cửa sổ",
     "github": "GitHub",
+    "grid": "Lưới",
     "help": "Trợ giúp",
     "history": "Lịch sử",
     "import": "Nhập trang",
     "original": "Hiện bản gốc",
     "paste": "Dán",
     "redo": "Làm lại",
+    "rulers": "Thước",
     "saveDefaultStyles": "Lưu kiểu chữ làm mặc định",
     "selectAllLayers": "Chọn tất cả các lớp",
     "settings": "Cài đặt",
+    "snapToGrid": "Bắt dính vào lưới",
     "undo": "Hoàn tác",
     "unloadModels": "Gỡ mô hình khỏi bộ nhớ",
     "useDefaultStyles": "Dùng kiểu chữ mặc định",
@@ -419,6 +422,16 @@
       "title": "Giao diện"
     },
     "backToEditor": "Về trình biên tập",
+    "canvas": {
+      "description": "Nơi bạn xem và chỉnh sửa từng trang.",
+      "grid": "Lưới",
+      "gridDescription": "Bật lưới và bắt dính trong menu Hiển thị.",
+      "gridlineEvery": "Đường lưới mỗi (px)",
+      "spacing": "Khoảng cách",
+      "spacingDescription": "Vị trí các đường lưới, tính từ góc trên bên trái của trang.",
+      "subdivisions": "Số phần chia nhỏ",
+      "title": "Trang vẽ"
+    },
     "gallery": {
       "accounts": "Tài khoản",
       "description": "Đăng nhập để đọc truyện bằng tài khoản của bạn, kể cả những chương bạn đã mua.",
@@ -502,6 +515,7 @@
     },
     "tabs": {
       "appearance": "Giao diện",
+      "canvas": "Trang vẽ",
       "gallery": "Thư viện truyện",
       "pipeline": "Quy trình xử lý",
       "providers": "Nhà cung cấp",

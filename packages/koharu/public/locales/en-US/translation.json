@@ -309,15 +309,18 @@
     "file": "File",
     "fit": "Fit Window",
     "github": "GitHub",
+    "grid": "Grid",
     "help": "Help",
     "history": "History",
     "import": "Import Pages",
     "original": "Show Original",
     "paste": "Paste",
     "redo": "Redo",
+    "rulers": "Rulers",
     "saveDefaultStyles": "Save Styles as Default",
     "selectAllLayers": "Select All Layers",
     "settings": "Settings",
+    "snapToGrid": "Snap to Grid",
     "undo": "Undo",
     "unloadModels": "Unload Models",
     "useDefaultStyles": "Use Default Styles",
@@ -419,6 +422,16 @@
       "title": "Appearance"
     },
     "backToEditor": "Back to editor",
+    "canvas": {
+      "description": "Where you view and edit each page.",
+      "grid": "Grid",
+      "gridDescription": "Show it, and snap to it, from the View menu.",
+      "gridlineEvery": "Gridline every (px)",
+      "spacing": "Spacing",
+      "spacingDescription": "Where its lines fall, from the page's top-left corner.",
+      "subdivisions": "Subdivisions",
+      "title": "Canvas"
+    },
     "gallery": {
       "accounts": "Accounts",
       "description": "Sign in to a site to read what your account can, such as chapters you bought.",
@@ -502,6 +515,7 @@
     },
     "tabs": {
       "appearance": "Appearance",
+      "canvas": "Canvas",
       "gallery": "Gallery",
       "pipeline": "Pipeline",
       "providers": "Providers",

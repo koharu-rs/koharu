@@ -309,15 +309,18 @@
     "file": "文件",
     "fit": "适应窗口",
     "github": "GitHub",
+    "grid": "网格",
     "help": "帮助",
     "history": "历史记录",
     "import": "导入页面",
     "original": "显示原图",
     "paste": "粘贴",
     "redo": "重做",
+    "rulers": "标尺",
     "saveDefaultStyles": "将书体存为默认",
     "selectAllLayers": "选择所有图层",
     "settings": "设置",
+    "snapToGrid": "对齐到网格",
     "undo": "撤销",
     "unloadModels": "卸载模型",
     "useDefaultStyles": "使用默认书体",
@@ -419,6 +422,16 @@
       "title": "外观"
     },
     "backToEditor": "返回编辑器",
+    "canvas": {
+      "description": "查看和编辑每一页的地方。",
+      "grid": "网格",
+      "gridDescription": "在“视图”菜单中显示网格并对齐到网格。",
+      "gridlineEvery": "网格线间隔（像素）",
+      "spacing": "间距",
+      "spacingDescription": "网格线从页面左上角起的位置。",
+      "subdivisions": "子网格",
+      "title": "画布"
+    },
     "gallery": {
       "accounts": "账号",
       "description": "登录网站后，可以阅读账号能看的内容，例如已购买的章节。",
@@ -502,6 +515,7 @@
     },
     "tabs": {
       "appearance": "外观",
+      "canvas": "画布",
       "gallery": "图库",
       "pipeline": "流水线",
       "providers": "提供商",

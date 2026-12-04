@@ -98,6 +98,16 @@ export function CanvasWorkspace() {
     send(commands.setOriginal, original)
     return () => send(commands.setOriginal, false)
   }, [original])
+  const rulers = useKoharuStore((state) => state.rulers)
+  useEffect(() => {
+    send(commands.setRulers, rulers)
+    return () => send(commands.setRulers, false)
+  }, [rulers])
+  const grid = useKoharuStore((state) => state.grid)
+  useEffect(() => {
+    send(commands.setGrid, grid)
+    return () => send(commands.setGrid, { ...grid, shown: false })
+  }, [grid])
 
   useEffect(
     () =>
@@ -113,6 +123,8 @@ export function CanvasWorkspace() {
       send(commands.setColors, {
         workspace: themeColor('--surface-canvas'),
         selection: themeColor('--canvas-selection'),
+        ruler: themeColor('--surface-toolbar'),
+        ruler_ink: themeColor('--muted-foreground'),
       })
     sendColors()
     const theme = new MutationObserver(sendColors)
@@ -134,7 +146,7 @@ export function CanvasWorkspace() {
 
   // Photoshop's shortcuts, which leave a focused field's or control's keys to it.
   const selectedLayers = useKoharuStore((state) => state.selectedLayers)
-  const { selectLayers, setOriginal, setTool } = useKoharuStore.getState()
+  const { selectLayers, setOriginal, setRulers, setGrid, setTool } = useKoharuStore.getState()
   const keyboard = useKeyboard()
   const paste = usePaste()
   useHotkeys(shortcuts.undo, () => send(commands.undo), command)
@@ -148,6 +160,13 @@ export function CanvasWorkspace() {
   useHotkeys(shortcuts.deselect, () => send(commands.deselect), command)
   useHotkeys(shortcuts.fit, () => send(commands.fit), key)
   useHotkeys(keyboard.place(shortcuts.original), () => setOriginal(!original), key)
+  useHotkeys(shortcuts.rulers, () => setRulers(!rulers), command)
+  useHotkeys(keyboard.place(shortcuts.grid), () => setGrid({ shown: !grid.shown }), key)
+  // Photoshop snaps to the grid only while it shows.
+  useHotkeys(keyboard.place(shortcuts.snap), () => setGrid({ snap: !grid.snap }), {
+    ...key,
+    enabled: grid.shown,
+  })
   useHotkeys(
     [shortcuts.delete, 'backspace'],
     () => {

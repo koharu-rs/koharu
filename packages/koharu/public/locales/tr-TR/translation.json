@@ -309,15 +309,18 @@
     "file": "Dosya",
     "fit": "Pencereye Sığdır",
     "github": "GitHub",
+    "grid": "Izgara",
     "help": "Yardım",
     "history": "Geçmiş",
     "import": "Sayfaları İçe Aktar",
     "original": "Orijinali Göster",
     "paste": "Yapıştır",
     "redo": "Yinele",
+    "rulers": "Cetveller",
     "saveDefaultStyles": "Stilleri Varsayılan Olarak Kaydet",
     "selectAllLayers": "Tüm Katmanları Seç",
     "settings": "Ayarlar",
+    "snapToGrid": "Izgaraya Yasla",
     "undo": "Geri Al",
     "unloadModels": "Modelleri bellekten kaldır",
     "useDefaultStyles": "Varsayılan Stilleri Kullan",
@@ -419,6 +422,16 @@
       "title": "Görünüm"
     },
     "backToEditor": "Düzenleyiciye dön",
+    "canvas": {
+      "description": "Her sayfayı görüntüleyip düzenlediğiniz yer.",
+      "grid": "Izgara",
+      "gridDescription": "Görünüm menüsünden gösterin ve yaslayın.",
+      "gridlineEvery": "Kılavuz çizgisi aralığı (px)",
+      "spacing": "Aralık",
+      "spacingDescription": "Çizgilerin sayfanın sol üst köşesinden itibaren konumu.",
+      "subdivisions": "Alt bölümler",
+      "title": "Tuval"
+    },
     "gallery": {
       "accounts": "Hesaplar",
       "description": "Hesabınızın erişebildiklerini, örneğin satın aldığınız bölümleri okumak için bir siteye giriş yapın.",
@@ -502,6 +515,7 @@
     },
     "tabs": {
       "appearance": "Görünüm",
+      "canvas": "Tuval",
       "gallery": "Galeri",
       "pipeline": "İşlem hattı",
       "providers": "Sağlayıcılar",

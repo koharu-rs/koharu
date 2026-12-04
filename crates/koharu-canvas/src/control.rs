@@ -414,12 +414,45 @@ impl Control {
     /// The turn about its centre that takes the pointer from `from` to `to`,
     /// as the editor's `rotateFrame` turned.
     pub fn turn(&self, from: Point, to: Point) -> Affine {
-        let center = self.page(self.local.center());
+        self.angle(from, to).map_or(Affine::IDENTITY, |angle| {
+            Affine::rotate_about(angle, self.center())
+        })
+    }
+
+    /// The pointer at `to` moved about its centre so the turn from `from`
+    /// leaves its top side at a multiple of `step` radians on the page, and
+    /// a text set at a slant turns back level.
+    pub fn turned_to_step(&self, from: Point, to: Point, step: f64) -> Point {
+        let Some(angle) = self.angle(from, to) else {
+            return to;
+        };
+        let [nw, ne, ..] = self.corners();
+        let top = (ne - nw).atan2();
+        let stepped = ((top + angle) / step).round() * step - top;
+        Affine::rotate_about(stepped, self.center()) * from
+    }
+
+    /// Its centre on the page.
+    fn center(&self) -> Point {
+        self.page(self.local.center())
+    }
+
+    /// The angle about its centre from `from` to `to`; `None` when either is
+    /// on the centre, which gives no direction.
+    fn angle(&self, from: Point, to: Point) -> Option<f64> {
+        let center = self.center();
         let (from, to) = (from - center, to - center);
-        if from.hypot() <= 1e-6 || to.hypot() <= 1e-6 {
-            return Affine::IDENTITY;
-        }
-        Affine::rotate_about(from.cross(to).atan2(from.dot(to)), center)
+        (from.hypot() > 1e-6 && to.hypot() > 1e-6).then(|| from.cross(to).atan2(from.dot(to)))
+    }
+
+    /// Whether its sides run along the page's axes: it isn't skewed or
+    /// distorted, and it's level or turned a quarter.
+    pub fn upright(&self) -> bool {
+        self.transform.affine().is_some_and(|affine| {
+            let [a, b, c, d, ..] = affine.as_coeffs();
+            let level = |value: f64| value.abs() < 1e-9;
+            (level(b) && level(c)) || (level(a) && level(d))
+        })
     }
 
     /// It carried along the page-space map `by`.

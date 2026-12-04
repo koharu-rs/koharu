@@ -309,15 +309,18 @@
     "file": "Arquivo",
     "fit": "Ajustar à janela",
     "github": "GitHub",
+    "grid": "Grade",
     "help": "Ajuda",
     "history": "Histórico",
     "import": "Importar páginas",
     "original": "Mostrar original",
     "paste": "Colar",
     "redo": "Refazer",
+    "rulers": "Réguas",
     "saveDefaultStyles": "Salvar estilos como padrão",
     "selectAllLayers": "Selecionar todas as camadas",
     "settings": "Configurações",
+    "snapToGrid": "Ajustar à grade",
     "undo": "Desfazer",
     "unloadModels": "Descarregar modelos",
     "useDefaultStyles": "Usar estilos padrão",
@@ -419,6 +422,16 @@
       "title": "Aparência"
     },
     "backToEditor": "Voltar ao editor",
+    "canvas": {
+      "description": "Onde você vê e edita cada página.",
+      "grid": "Grade",
+      "gridDescription": "Mostre a grade e ajuste a ela pelo menu Exibir.",
+      "gridlineEvery": "Linha a cada (px)",
+      "spacing": "Espaçamento",
+      "spacingDescription": "Onde as linhas ficam, a partir do canto superior esquerdo da página.",
+      "subdivisions": "Subdivisões",
+      "title": "Tela"
+    },
     "gallery": {
       "accounts": "Contas",
       "description": "Entre em um site para ler o que sua conta permite, como capítulos que você comprou.",
@@ -502,6 +515,7 @@
     },
     "tabs": {
       "appearance": "Aparência",
+      "canvas": "Tela",
       "gallery": "Galeria",
       "pipeline": "Pipeline",
       "providers": "Provedores",

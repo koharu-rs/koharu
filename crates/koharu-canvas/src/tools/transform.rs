@@ -1,14 +1,17 @@
 //! Moving, resizing, turning, skewing, and distorting selected layers: the
 //! drag, its preview, and the ops it leaves. `transform_layer` moves each
 //! kind of layer by its own values, and a text's frame resizes as the
-//! scene's own `Frame`.
+//! scene's own `Frame`. A move and a resize snap to the grid, and Shift
+//! turns in steps.
+
+use std::f64::consts::PI;
 
 use cursor_icon::CursorIcon;
 use koharu_renderer::Frame;
 use koharu_scene::{
     Bounds, Content, Edit, Frame as TextFrame, LayerId, Op, Path, Projection, Ref, Text,
 };
-use kurbo::{Affine, BezPath, Point, Rect, Vec2};
+use kurbo::{Affine, BezPath, Point, Rect, Shape as _, Vec2};
 use serde_json::{Value, json};
 
 use crate::{
@@ -17,12 +20,21 @@ use crate::{
     draw::overlay::Overlay,
     gesture::Context,
     snapshot::Snapshot,
+    tools::command,
     view::Sample,
 };
 
 /// The shortest side a resize leaves, in a layer's own units: a page pixel
 /// for every layer the canvas resizes but a scaled image.
 const MINIMUM: f64 = 1.0;
+
+/// How near a gridline a drag snaps to it, in device-independent pixels, as
+/// Photoshop snaps within 8 pixels.
+const SNAP: f64 = 8.0;
+
+/// The angle Shift turns a layer in, as it holds Photoshop's Free Transform
+/// to 15° steps.
+const TURN: f64 = PI / 12.0;
 
 /// What a drag on selected layers does.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -68,12 +80,16 @@ impl Mode {
 }
 
 /// Selected layers dragged, by their body or one's handle, from `start` to
-/// `current` in page points.
+/// `current` in page points: the pointer, or where snapping or Shift's steps
+/// put it.
 pub(crate) struct Transform {
     mode: Mode,
     start: Point,
     current: Point,
     controls: Vec<Control>,
+    /// The controls' bounds on the page when the drag started, whose sides
+    /// and middle a move snaps to the grid.
+    bounds: Rect,
     /// What a distort or a perspective does to its one control so far: the
     /// last drag that left its corners a quad `Control::onto` takes.
     shaped: Projection,
@@ -116,11 +132,17 @@ impl Transform {
             .map(|(index, _)| controls[*index].layer)
             .collect();
         let under = (!lifted.is_empty()).then(|| frame.without(&lifted));
+        let bounds = controls
+            .iter()
+            .map(|control| control.outline().bounding_box())
+            .reduce(|all, bounds| all.union(bounds))
+            .unwrap_or_default();
         Self {
             mode,
             start,
             current: start,
             controls,
+            bounds,
             shaped: Projection::default(),
             mirror: None,
             reach: cx.view.page_length(REACH),
@@ -142,11 +164,33 @@ impl Transform {
         self.under.as_ref()
     }
 
-    pub fn moved(&mut self, samples: &[Sample]) {
+    pub fn moved(&mut self, cx: &Context, samples: &[Sample]) {
         let Some(last) = samples.last() else {
             return;
         };
-        self.current = last.page;
+        let snap = Snap::of(cx, last);
+        let first = self.controls.first();
+        self.current = match (self.mode, snap) {
+            // The moved bounds' nearest side or middle on each axis.
+            (Mode::Move, Some(snap)) => {
+                let moved = self.bounds + (last.page - self.start);
+                let Point { x, y } = moved.center();
+                last.page
+                    + Vec2::new(
+                        snap.by(&[moved.x0, x, moved.x1]),
+                        snap.by(&[moved.y0, y, moved.y1]),
+                    )
+            }
+            // A side a resize drags goes where the pointer goes, on the
+            // page's axes while the layer's sides run along them.
+            (Mode::Resize(_), Some(snap)) if first.is_some_and(Control::upright) => {
+                snap.point(last.page)
+            }
+            (Mode::Rotate, _) if last.modifiers.shift() => first.map_or(last.page, |control| {
+                control.turned_to_step(self.start, last.page, TURN)
+            }),
+            _ => last.page,
+        };
         let by = self.current - self.start;
         // Nothing, exactly, back where the drag started: the corners solved
         // again would leave a click rounding error to write.
@@ -242,6 +286,50 @@ impl Transform {
             Mode::Resize(_) => Projection::default(),
         }
     }
+}
+
+/// The grid's lines a drag snaps to: one every `step` page pixels from the
+/// page's top left, caught within `reach`.
+#[derive(Clone, Copy, Debug)]
+struct Snap {
+    step: f64,
+    reach: f64,
+}
+
+impl Snap {
+    /// While the grid shows and snaps, but not while `sample` holds Ctrl or
+    /// Command, as Photoshop's Move tool lets go of snapping while Ctrl is.
+    fn of(cx: &Context, sample: &Sample) -> Option<Self> {
+        let grid = cx.grid;
+        if !grid.shown || !grid.snap || command(sample.modifiers) {
+            return None;
+        }
+        Some(Self {
+            step: grid.step()?,
+            reach: cx.view.page_length(SNAP),
+        })
+    }
+
+    /// The least shift on one axis that puts one of `values` on a line
+    /// within reach; none without one.
+    fn by(self, values: &[f64]) -> f64 {
+        values
+            .iter()
+            .map(|&value| (value / self.step).round() * self.step - value)
+            .filter(|shift| shift.abs() <= self.reach)
+            .min_by(|a, b| a.abs().total_cmp(&b.abs()))
+            .unwrap_or(0.0)
+    }
+
+    /// `point` with each axis on its nearest line within reach.
+    fn point(self, point: Point) -> Point {
+        Point::new(point.x + self.by(&[point.x]), point.y + self.by(&[point.y]))
+    }
+}
+
+/// `sample`'s page point, on the grid's nearest lines while it snaps.
+pub(crate) fn snapped(cx: &Context, sample: &Sample) -> Point {
+    Snap::of(cx, sample).map_or(sample.page, |snap| snap.point(sample.page))
 }
 
 /// The op that carries `control`'s layer along `by`, a page-space map. A

@@ -1,6 +1,12 @@
-//! The canvas's own drawing over the page, in viewport pixels: outlines,
-//! handles, the marquee, and what gestures preview. Callers give page
-//! geometry; lines and handles keep their size on screen at any zoom.
+//! The canvas's own drawing over the page, in viewport pixels: the grid,
+//! outlines, handles, the marquee, what gestures preview, and the rulers.
+//! Callers give page geometry; lines and handles keep their size on screen at
+//! any zoom.
+
+use std::{
+    collections::{HashMap, hash_map::Entry},
+    f64::consts::FRAC_PI_2,
+};
 
 use koharu_renderer::{Drawing, Frame, Label};
 use koharu_scene::{Projection, Rgba};
@@ -8,7 +14,7 @@ use kurbo::{Affine, BezPath, Circle, Line, Point, Rect, RoundedRect, Shape, Stro
 use vello_gpu::peniko::{BlendMode, Color, Compose, Fill, Mix};
 
 use crate::{
-    Colors,
+    Colors, Grid,
     control::{Control, Handle, Resize},
     draw::color,
     view::View,
@@ -16,6 +22,20 @@ use crate::{
 
 /// A handle's side, in device-independent pixels.
 const HANDLE: f64 = 6.0;
+
+/// How close a level of the grid's lines may come, in device-independent
+/// pixels, before it isn't drawn, so the grid never washes the page grey.
+const DENSEST: f64 = 8.0;
+
+/// The least distance between a ruler's numbers, in device-independent
+/// pixels.
+const LABELLED: f64 = 50.0;
+
+/// A ruler number's height, in device-independent pixels.
+const MARK: f64 = 9.0;
+
+/// How many ruler numbers stay laid out before they're laid out afresh.
+const MARKS: usize = 512;
 
 /// A Story number's height, in device-independent pixels, as the Story
 /// panel's.
@@ -322,6 +342,186 @@ impl<'a, 'g> Overlay<'a, 'g> {
             self.drawing,
         )
     }
+
+    /// Photoshop's grid over `page`: a hairline every subdivision, in a grey
+    /// that shows on a page in either theme, fainter but at a gridline. A
+    /// level whose lines would come closer than `DENSEST` isn't drawn.
+    pub fn grid(&mut self, page: Rect, grid: &Grid) {
+        let Some(step) = grid.step() else {
+            return;
+        };
+        let camera = self.view.camera();
+        let shown = page.intersect(camera.inverse() * self.view.size().to_rect());
+        let densest = DENSEST * self.view.scale();
+        if shown.width() <= 0.0
+            || shown.height() <= 0.0
+            || step * f64::from(grid.subdivisions) * camera.scale < densest
+        {
+            return;
+        }
+        let (screen, width) = (camera * shown, hairline(self.view.scale()));
+        let Vec2 { x: left, y: top } = camera.translation;
+        let across = lines((screen.x0, screen.x1), left, camera.scale, step, width)
+            .map(|(index, x)| (index, Rect::new(x, screen.y0, x + width, screen.y1)));
+        let down = lines((screen.y0, screen.y1), top, camera.scale, step, width)
+            .map(|(index, y)| (index, Rect::new(screen.x0, y, screen.x1, y + width)));
+        let every = i64::from(grid.subdivisions);
+        let (gridlines, subdivisions): (Vec<_>, Vec<_>) = across
+            .chain(down)
+            .partition(|(index, _)| index.rem_euclid(every) == 0);
+        if step * camera.scale >= densest {
+            let faint = Color::from_rgba8(128, 128, 128, 64);
+            self.filled(
+                Affine::IDENTITY,
+                faint,
+                &rects(subdivisions.into_iter().map(|(_, line)| line)),
+            );
+        }
+        let grey = Color::from_rgba8(128, 128, 128, 128);
+        self.filled(
+            Affine::IDENTITY,
+            grey,
+            &rects(gridlines.into_iter().map(|(_, line)| line)),
+        );
+    }
+
+    /// Photoshop's rulers, `breadth` across, along the viewport's top and
+    /// left, in page pixels from the page's top left. A number stands at the
+    /// least step of 1, 2, or 5 × 10ⁿ pixels that puts numbers `LABELLED`
+    /// apart, with ten ticks to a step, the middle one longer. The left
+    /// ruler's numbers read up it. A marker on each follows `pointer`.
+    /// `marks` keeps the numbers laid out.
+    pub fn rulers(
+        &mut self,
+        breadth: f64,
+        marks: &mut HashMap<i64, Label>,
+        pointer: Option<Point>,
+    ) -> anyhow::Result<()> {
+        let (scale, size, camera) = (self.view.scale(), self.view.size(), self.view.camera());
+        let (ink, width) = (color(self.colors.ruler_ink), hairline(scale));
+        let grounds = [
+            Rect::new(0.0, 0.0, size.width, breadth),
+            Rect::new(0.0, 0.0, breadth, size.height),
+        ];
+        self.filled(Affine::IDENTITY, color(self.colors.ruler), &rects(grounds));
+        let edges = [
+            Rect::new(0.0, breadth - width, size.width, breadth),
+            Rect::new(breadth - width, 0.0, breadth, size.height),
+        ];
+        self.filled(Affine::IDENTITY, ink.with_alpha(0.3), &rects(edges));
+        let step = numbered(LABELLED * scale / camera.scale);
+        let (mut ticks, mut numbers) = (Vec::new(), Vec::new());
+        for (up, extent, offset) in [
+            (false, size.width, camera.translation.x),
+            (true, size.height, camera.translation.y),
+        ] {
+            let tenths = lines((breadth, extent), offset, camera.scale, step / 10.0, width);
+            for (index, at) in tenths.filter(|&(_, at)| at >= breadth) {
+                let length = match index.rem_euclid(10) {
+                    0 => breadth,
+                    5 => breadth * 0.5,
+                    _ => breadth * 0.25,
+                };
+                ticks.push(match up {
+                    false => Rect::new(at, breadth - length, at + width, breadth),
+                    true => Rect::new(breadth - length, at, breadth, at + width),
+                });
+                if index.rem_euclid(10) == 0 {
+                    numbers.push((index / 10 * step as i64, at, up));
+                }
+            }
+        }
+        self.filled(Affine::IDENTITY, ink, &rects(ticks));
+        if marks.len() > MARKS {
+            marks.clear();
+        }
+        for (value, at, up) in numbers {
+            let label = match marks.entry(value) {
+                Entry::Occupied(laid) => laid.into_mut(),
+                Entry::Vacant(place) => {
+                    match Label::new(&value.to_string(), MARK, 400, self.colors.ruler_ink)? {
+                        Some(label) => place.insert(label),
+                        None => continue,
+                    }
+                }
+            };
+            // A device-independent pixel off the ruler's edge, and two past
+            // its tick.
+            let text = label.bounds();
+            let place = match up {
+                false => {
+                    Affine::translate((at + scale * (2.0 - text.x0), scale * (1.0 - text.y0)))
+                        * Affine::scale(scale)
+                }
+                true => {
+                    Affine::translate((scale * (1.0 - text.y0), at + scale * (2.0 + text.x1)))
+                        * Affine::scale(scale)
+                        * Affine::rotate(-FRAC_PI_2)
+                }
+            };
+            label.draw(self.drawing, place)?;
+        }
+        if let Some(pointer) = pointer {
+            let (x, y) = (crisp(pointer.x, width), crisp(pointer.y, width));
+            let markers = [
+                (x >= breadth).then(|| Rect::new(x, 0.0, x + width, breadth)),
+                (y >= breadth).then(|| Rect::new(0.0, y, breadth, y + width)),
+            ];
+            let selection = color(self.colors.selection);
+            self.filled(
+                Affine::IDENTITY,
+                selection,
+                &rects(markers.into_iter().flatten()),
+            );
+        }
+        Ok(())
+    }
+}
+
+/// `rects` as one path, to fill at once.
+fn rects(rects: impl IntoIterator<Item = Rect>) -> BezPath {
+    rects
+        .into_iter()
+        .flat_map(|rect| rect.path_elements(0.0))
+        .collect()
+}
+
+/// The lines `step` page pixels apart on one of the viewport's axes, from
+/// `span.0` to `span.1` on it, where the page's origin is at `offset` and a
+/// page pixel is `zoom` physical ones: each line's index from the origin, and
+/// where a hairline `width` wide on it starts.
+fn lines(
+    span: (f64, f64),
+    offset: f64,
+    zoom: f64,
+    step: f64,
+    width: f64,
+) -> impl Iterator<Item = (i64, f64)> {
+    let index = |at: f64| (at - offset) / (zoom * step);
+    (index(span.0).ceil() as i64..=index(span.1).floor() as i64)
+        .map(move |index| (index, crisp(index as f64 * step * zoom + offset, width)))
+}
+
+/// A hairline's width in whole physical pixels, a device-independent pixel
+/// rounded, so it lands on the pixel grid sharp.
+fn hairline(scale: f64) -> f64 {
+    scale.round().max(1.0)
+}
+
+/// Where a hairline `width` wide centred on `at` starts, on a whole pixel.
+fn crisp(at: f64, width: f64) -> f64 {
+    (at - width * 0.5).round()
+}
+
+/// The least of 1, 2, or 5 × 10ⁿ whole page pixels at least `least` long.
+fn numbered(least: f64) -> f64 {
+    let least = least.max(1.0);
+    let power = 10f64.powi(least.log10().floor() as i32);
+    [1.0, 2.0, 5.0]
+        .into_iter()
+        .map(|digit| digit * power)
+        .find(|&step| step >= least)
+        .unwrap_or(10.0 * power)
 }
 
 /// `line` through `map`, which keeps it a line; `None` when an end reaches

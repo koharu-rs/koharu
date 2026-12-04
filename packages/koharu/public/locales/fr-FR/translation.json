@@ -309,15 +309,18 @@
     "file": "Fichier",
     "fit": "Ajuster à la fenêtre",
     "github": "GitHub",
+    "grid": "Grille",
     "help": "Aide",
     "history": "Historique",
     "import": "Importer des pages",
     "original": "Afficher l’original",
     "paste": "Coller",
     "redo": "Rétablir",
+    "rulers": "Règles",
     "saveDefaultStyles": "Enregistrer les styles par défaut",
     "selectAllLayers": "Sélectionner tous les calques",
     "settings": "Paramètres",
+    "snapToGrid": "Magnétisme de la grille",
     "undo": "Annuler",
     "unloadModels": "Décharger les modèles",
     "useDefaultStyles": "Utiliser les styles par défaut",
@@ -419,6 +422,16 @@
       "title": "Apparence"
     },
     "backToEditor": "Retour à l’éditeur",
+    "canvas": {
+      "description": "L’endroit où vous affichez et modifiez chaque page.",
+      "grid": "Grille",
+      "gridDescription": "Affichez-la et activez son magnétisme depuis le menu Affichage.",
+      "gridlineEvery": "Pas (px)",
+      "spacing": "Espacement",
+      "spacingDescription": "L’emplacement de ses lignes, depuis le coin supérieur gauche de la page.",
+      "subdivisions": "Subdivisions",
+      "title": "Zone de travail"
+    },
     "gallery": {
       "accounts": "Comptes",
       "description": "Connectez-vous à un site pour lire ce que votre compte permet, comme les chapitres achetés.",
@@ -502,6 +515,7 @@
     },
     "tabs": {
       "appearance": "Apparence",
+      "canvas": "Zone de travail",
       "gallery": "Galerie",
       "pipeline": "Pipeline",
       "providers": "Fournisseurs",
