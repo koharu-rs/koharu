@@ -1,10 +1,10 @@
 ---
 title: 'Drawing the page'
-description: 'One renderer for the canvas and every export, how text is laid out, vertical text, ruby, faux styles, and where fonts come from.'
+description: "One renderer for the canvas and every export, a page's colour, how text is laid out, vertical text, ruby, faux styles, and where fonts come from."
 sidebarTitle: 'Drawing the page'
 ---
 
-Koharu has one renderer. The canvas, PNG, PSD, CBZ, and PDF export, page thumbnails, and the page a **Remove** stroke reads all draw through the same painter, with vello on the GPU. So an export shows what the editor shows, and Koharu needs a working GPU even to open a project.
+Koharu has one renderer. The canvas, PNG, JPEG, WebP, PSD, CBZ, and PDF export, page thumbnails, and the page a **Remove** stroke reads all draw through the same painter, with vello on the GPU. So an export shows what the editor shows, and Koharu needs a working GPU even to open a project.
 
 ## Every draw works the text out
 
@@ -13,6 +13,12 @@ A text's size, its line breaks, and its place in its frame are worked out each t
 Redrawing stays fast because a layer's drawing is kept by what it depends on, such as its text and its fonts, so a draw after an edit reuses every layer the edit didn't touch. A view draws only the part of the page it shows, at its zoom's level of detail.
 
 A page, or an imported image, can be up to 32,768 pixels on a side and 268,435,456 pixels in all. A PSD export is limited to 30,000 pixels on a side, Photoshop's own limit.
+
+## Colour
+
+Every page is drawn, read by the models, and exported in sRGB, the colour space a browser takes an image to be in when the image doesn't say. An image whose file embeds a colour profile, such as Adobe RGB or a print greyscale profile, is converted from it to sRGB as it's imported, as a browser or Photoshop shows it. Read as sRGB instead, an Adobe RGB page would look duller, and a print greyscale page lighter or darker. A page loaded from the gallery is converted the same way.
+
+An image with no profile, or with one that isn't valid, is taken as sRGB. A page tagged sRGB, or one whose conversion would move no colour more than one level in 255, keeps its file as it was; any other is stored converted, as an 8-bit PNG.
 
 ## Laying out a line
 

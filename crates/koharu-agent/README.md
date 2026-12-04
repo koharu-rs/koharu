@@ -26,7 +26,7 @@ can't. The scene and the pipeline know nothing of tools.
 | `wait` | waits up to 30 seconds for a run to end, and answers what it told so far | yes |
 | `stop` | stops every run, running and queued; what they finished stays | no |
 | `unload` | queues clearing the pipeline's model cache after the GPU worker's current call. Runs continue and reload models as needed | no |
-| `view_page` | the page as the editor draws it, or its scan alone, whole or a region of it, as a JPEG 1,280 pixels on its longer side | yes |
+| `view` | the page as the editor draws it, or its scan alone, whole or a region of it, as a JPEG 1,280 pixels on its longer side | yes |
 
 - **Schemas** inline every subschema, because some providers refuse one that
   refers to definitions. `edit`'s schema leaves out what an agent never sends,
@@ -59,6 +59,10 @@ can't. The scene and the pipeline know nothing of tools.
   do something else meanwhile, and followed by `wait`, which waits up to 30
   seconds, as Codex's command tool waits for a running command before it
   answers [Codex unified exec].
+- **The app adds its own tools.** The agent and the MCP server call the tool
+  set they're given: these, and the app's tools on what the app owns, such as
+  its import and export. An app tool finds the open project as these do, and
+  makes its schema with the same inlining.
 
 ## 2. Runs
 
@@ -80,7 +84,7 @@ can't. The scene and the pipeline know nothing of tools.
 | transport | Streamable HTTP at `/mcp`, on this machine only | MCP's Streamable HTTP transport [MCP transports] |
 | browsers | a request with an `Origin` is refused, since a browser sends one and an MCP client doesn't | MCP asks a server to validate `Origin` and a local one to bind to localhost only [MCP transports] |
 | calls | checked against the tool's schema before they run, and run through the same tools as the app's agent on whichever project is open | |
-| answers | text and JSON as text, `view_page` as an image | |
+| answers | text and JSON as text, `view` as an image | |
 
 ## 4. Settings
 

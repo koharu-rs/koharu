@@ -1,13 +1,21 @@
 'use client'
 
 import { ArrowLeftRight, BookOpen } from 'lucide-react'
-import { useEffect, useRef, useState, type PointerEvent, type WheelEvent } from 'react'
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type PointerEvent,
+  type WheelEvent,
+} from 'react'
 import { useHotkeys } from 'react-hotkeys-hook'
 import { useTranslation } from 'react-i18next'
 
 import { useCanvasViewport } from '@/components/editor/CanvasWorkspace'
 import { useGallery } from '@/lib/gallery'
 import { send, useProject } from '@/lib/queries'
+import { pressesSpace } from '@/lib/shortcuts'
 import { commands, type FacingPage, type PageId, type PageSide } from '@koharu/ipc/protocol'
 import { Button } from '@koharu/ui/components/button'
 import { cn } from '@koharu/ui/lib/utils'
@@ -68,12 +76,16 @@ export function Reader() {
 
   // Two pages show side by side while the reader is wider than tall, except a webtoon's strip.
   const [wide, setWide] = useState(false)
-  useEffect(() => {
+  // Measured before the reader first paints, so it asks for its spread with its layout.
+  useLayoutEffect(() => {
     const element = surface.current
     if (!element) return
-    const observer = new ResizeObserver(([entry]) => {
-      if (entry) setWide(entry.contentRect.width > entry.contentRect.height)
-    })
+    const measure = () => {
+      const { width, height } = element.getBoundingClientRect()
+      setWide(width > height)
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
     observer.observe(element)
     return () => observer.disconnect()
   }, [])
@@ -111,7 +123,8 @@ export function Reader() {
     if (first === project.page && wantedKey === shownFacing) return
     show(spread)
   })
-  // Leaving, the canvas shows the page alone again, as the editor does.
+  // Leaving, the project shows the page alone again, as the editor does; the canvas dropped the
+  // facing page with this element.
   useEffect(
     () => () => {
       const shown = sent.current
@@ -126,9 +139,8 @@ export function Reader() {
 
   const forwardKey = direction === 'rtl' ? 'arrowleft' : 'arrowright'
   const backwardKey = direction === 'rtl' ? 'arrowright' : 'arrowleft'
-  useHotkeys([forwardKey, 'arrowdown', 'pagedown', 'space'], () => turn(1), {
-    preventDefault: true,
-  })
+  useHotkeys([forwardKey, 'arrowdown', 'pagedown'], () => turn(1), { preventDefault: true })
+  useHotkeys('space', () => turn(1), { preventDefault: true, ignoreEventWhen: pressesSpace })
   useHotkeys([backwardKey, 'arrowup', 'pageup'], () => turn(-1), { preventDefault: true })
   useHotkeys('home', () => show(spreadsShown[0]), { preventDefault: true })
   useHotkeys('end', () => show(spreadsShown.at(-1)), { preventDefault: true })

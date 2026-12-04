@@ -91,8 +91,11 @@ impl Typing {
                 "z" | "y" => taken,
                 _ => Keyed::Pass,
             },
-            // Alt alone opens a menu by its letter.
-            Key::Character(_) if modifiers.alt() && !word => Keyed::Pass,
+            // Alt alone opens a menu by its letter, except on macOS, where
+            // Option types the layout's other characters, such as … and ç.
+            Key::Character(_) if modifiers.alt() && !word && !cfg!(target_os = "macos") => {
+                Keyed::Pass
+            }
             Key::Character(text) => {
                 self.insert(text)?;
                 taken

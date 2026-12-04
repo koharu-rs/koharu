@@ -1,13 +1,12 @@
 'use client'
 
 import { BookOpenText, Bot, Layers3 } from 'lucide-react'
-import { useHotkeys } from 'react-hotkeys-hook'
 import { useTranslation } from 'react-i18next'
 
 import { AgentPanel } from '@/components/editor/AgentPanel'
 import { LayersPanel } from '@/components/editor/LayersPanel'
 import { StoryPanel } from '@/components/editor/StoryPanel'
-import { shortcutLabel, shortcuts } from '@/lib/shortcuts'
+import { useKeyboard, useShortcut } from '@/lib/shortcuts'
 import { useKoharuStore, type Panel } from '@/lib/store'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@koharu/ui/components/tabs'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@koharu/ui/components/tooltip'
@@ -27,11 +26,8 @@ export function RightSidebar() {
   // Photoshop's key for Layers, which shows Story in its place when it's in front. It works from a
   // field too, where it types nothing: an input method's own F7 doesn't come as that key.
   const next = panel === 'layers' ? 'story' : 'layers'
-  useHotkeys(shortcuts.layers, () => showPanel(next), {
-    preventDefault: true,
-    useKey: true,
-    enableOnFormTags: true,
-  })
+  useShortcut('layers', () => showPanel(next), { preventDefault: true, enableOnFormTags: true })
+  const keyboard = useKeyboard()
   // The shown tab in the accent colour, hovered or not, its underline too.
   const tab =
     'h-7 flex-none gap-1 px-1.5 text-[10px] font-semibold after:bg-primary data-active:text-primary data-active:hover:text-primary [&_svg]:size-3'
@@ -53,7 +49,7 @@ export function RightSidebar() {
               </TooltipTrigger>
               <TooltipContent side='bottom'>
                 {t(`${value}.title`)}
-                <span className='ml-2 opacity-60'>{shortcutLabel(shortcuts.layers)}</span>
+                <span className='ml-2 opacity-60'>{keyboard.label('layers')}</span>
               </TooltipContent>
             </Tooltip>
           ))}

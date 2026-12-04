@@ -6,50 +6,19 @@ use std::sync::Arc;
 use anyhow::{Context, Result, bail};
 use futures::future::BoxFuture;
 use http::{HeaderValue, header::AUTHORIZATION, request::Parts};
+use koharu_config::secrets;
 use rig_core::{
     catalog::{Catalog, ModelSpec, ReasoningSupport},
-    error::BoxError,
-    providers::auth::{DeviceCodeHandler, DeviceCodePrompt, TokenStore},
+    providers::auth::{DeviceCodeHandler, DeviceCodePrompt},
     providers::chatgpt::auth::{self, AuthSource, Authenticator, SignInMethod},
     providers::registry::ProviderId,
-    wasm_compat::WasmBoxedFuture,
 };
 use rig_reqwest::ReqwestClient;
-use secrecy::{ExposeSecret, SecretString};
 use serde_json::Value;
 
-use super::{Http, SignIn, SignInPrompt};
+use super::{Http, Secrets, SignIn, SignInPrompt};
 
 pub(super) use rig_core::providers::chatgpt::PROVIDER_NAME;
-
-/// rig's sign-in record, kept as a secret under the key rig names,
-/// `chatgpt`.
-struct Secrets;
-
-impl TokenStore for Secrets {
-    fn load<'a>(&'a self, key: &'a str) -> WasmBoxedFuture<'a, Result<Option<String>, BoxError>> {
-        Box::pin(async move {
-            Ok(koharu_config::secrets::get(key)?.map(|record| record.expose_secret().to_owned()))
-        })
-    }
-
-    fn save<'a>(
-        &'a self,
-        key: &'a str,
-        record: &'a str,
-    ) -> WasmBoxedFuture<'a, Result<(), BoxError>> {
-        Box::pin(async move {
-            Ok(koharu_config::secrets::set(
-                key,
-                &SecretString::from(record),
-            )?)
-        })
-    }
-
-    fn delete<'a>(&'a self, key: &'a str) -> WasmBoxedFuture<'a, Result<(), BoxError>> {
-        Box::pin(async move { Ok(koharu_config::secrets::delete(key)?) })
-    }
-}
 
 fn authenticator(device_code: DeviceCodeHandler) -> Authenticator {
     Authenticator::new(AuthSource::OAuth, Secrets, device_code, true).with_app_name("Koharu")
@@ -117,21 +86,19 @@ impl SignIn for Plan {
     }
 }
 
-/// The HTTP client for the signed-in plan's models.
-pub(super) fn http() -> Result<Http> {
-    if koharu_config::secrets::get(PROVIDER_NAME)?.is_none() {
-        bail!("ChatGPT isn't signed in");
-    }
-    Ok(Http::signed_in(Plan(authenticator(
-        DeviceCodeHandler::default(),
-    ))))
+/// The HTTP client for the signed-in plan's models, or none while nobody is
+/// signed in.
+pub(super) async fn http() -> Result<Option<Http>> {
+    Ok(secrets::get(PROVIDER_NAME)
+        .await?
+        .map(|_| Http::signed_in(Plan(authenticator(DeviceCodeHandler::default())))))
 }
 
 /// Codex's model list for the signed-in plan, or none when nobody signed in,
 /// each as rig's catalog describes it, and as Codex's list does when the
 /// catalog doesn't.
 pub(super) async fn models(client: &reqwest::Client) -> Result<Vec<ModelSpec>> {
-    if koharu_config::secrets::get(PROVIDER_NAME)?.is_none() {
+    if secrets::get(PROVIDER_NAME).await?.is_none() {
         return Ok(Vec::new());
     }
     let context = authenticator(DeviceCodeHandler::default())

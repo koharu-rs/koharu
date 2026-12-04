@@ -15,18 +15,10 @@ use crate::{
 /// A press starts a shape, which replaces the area, adds to it with Shift
 /// held, or takes from it with Alt held.
 pub(crate) fn press(cx: &Context, sample: Sample) -> Press {
-    let modifiers = sample.modifiers;
-    let mode = if modifiers.shift() {
-        Mode::Add
-    } else if modifiers.alt() {
-        Mode::Subtract
-    } else {
-        Mode::Replace
-    };
     Press::starts(Gesture::Mark(Mark {
         lasso: cx.tool == Tool::Lasso,
         points: vec![sample.page],
-        mode,
+        mode: Mode::held(sample.modifiers),
     }))
 }
 

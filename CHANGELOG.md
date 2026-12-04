@@ -1,3 +1,237 @@
+## [0.114.0](https://github.com/koharu-rs/koharu/compare/0.113.2..0.114.0) - 2026-12-04
+
+### ⛰️  Features
+
+- List OpenCode and the other vendors rig connects, and sign in to GitHub Copilot ([#1884](https://github.com/koharu-rs/koharu/issues/1884)) - ([42f43ab](https://github.com/koharu-rs/koharu/commit/42f43abda978d04c660db2607f40cccfdde94b33))
+
+### 🐛 Bug Fixes
+
+- Wrap and copy errors in the activity popover, which now collapses to its title, and give error toasts its size and layout - ([a8677ba](https://github.com/koharu-rs/koharu/commit/a8677ba9ee537ba7c6918660be0354b452c2b500))
+
+## [0.113.2](https://github.com/koharu-rs/koharu/compare/0.113.1..0.113.2) - 2026-12-04
+
+### 🐛 Bug Fixes
+
+- Give back libtorch's cached memory on Macs too, which kept every run's peak held after it ended - ([ef05a53](https://github.com/koharu-rs/koharu/commit/ef05a5379ee3600e0bd6e1116bb773dbe3608dbc))
+
+## [0.113.1](https://github.com/koharu-rs/koharu/compare/0.113.0..0.113.1) - 2026-12-04
+
+### 🐛 Bug Fixes
+
+- Leave a background's region out of the agent's tool schemas, which it pushed past the 32,000 characters they may take - ([d9e6286](https://github.com/koharu-rs/koharu/commit/d9e628661d60813e1d681d1f11a22c928574aea9))
+
+## [0.113.0](https://github.com/koharu-rs/koharu/compare/0.112.0..0.113.0) - 2026-12-04
+
+### ⛰️  Features
+
+- Keep an imported long strip as one file whose pages show regions of it, and export them as that strip again ([#1867](https://github.com/koharu-rs/koharu/issues/1867)) - ([9e31899](https://github.com/koharu-rs/koharu/commit/9e31899419451fd3ca6f23b5b1b4fecb26d30b9e))
+
+### 🐛 Bug Fixes
+
+- Name the app Koharu in Windows menus and installers, keeping the MSI upgrade code - ([ae75091](https://github.com/koharu-rs/koharu/commit/ae75091270ceb266ba04d94088fa90c2c74d0bc3))
+
+### 📚 Documentation
+
+- Double-quote the rendering page's description, whose apostrophe broke its front matter and the Mintlify deployment - ([bda4530](https://github.com/koharu-rs/koharu/commit/bda45309eb30b3e442f1be7a8e30ee6034f81302))
+- List the arrow-key nudge and Ctrl+V, JPEG and WebP export everywhere, and the type bar in the quickstart - ([4361bc0](https://github.com/koharu-rs/koharu/commit/4361bc06b361351a1ad84aa3666beb6a34d93692))
+- Describe skewing, distorting, and perspective on the canvas ([#1865](https://github.com/koharu-rs/koharu/issues/1865)) - ([26e2eb4](https://github.com/koharu-rs/koharu/commit/26e2eb458a140e26fa34293587e039b3300e768f))
+- Say a pen's pressure sets the brush width and its eraser end erases ([#1864](https://github.com/koharu-rs/koharu/issues/1864)) - ([e5ca373](https://github.com/koharu-rs/koharu/commit/e5ca373f092da9c209419ca57afac35452e4fa00))
+
+## New Contributors ❤️
+
+* @mintlify[bot] made their first contribution in [#1865](https://github.com/koharu-rs/koharu/pull/1865)
+
+## [0.112.0](https://github.com/koharu-rs/koharu/compare/0.111.0..0.112.0) - 2026-12-04
+
+### ⛰️  Features
+
+- *(llm)* Add Qwen 4 35B A3B - ([8f2d5cb](https://github.com/koharu-rs/koharu/commit/8f2d5cbdf379ae547ea6238524d3594294dc60f4))
+
+### 🐛 Bug Fixes
+
+- *(llama)* Load llama.cpp b12973 - ([d84762c](https://github.com/koharu-rs/koharu/commit/d84762ccb8c232512b8acca2d755060da3fbf16a))
+
+## [0.111.0](https://github.com/koharu-rs/koharu/compare/0.110.0..0.111.0) - 2026-12-04
+
+### ⛰️  Features
+
+- Mark an area by colour with the Magic Wand (W), and paint a clean spot of the page over a smear with the Clone Stamp (S) (#1727, #1726) - ([45049da](https://github.com/koharu-rs/koharu/commit/45049dac45c08237e921aa6bab5fc7c7c5dfcd66))
+
+### 📚 Documentation
+
+- Describe the Magic Wand and the Clone Stamp, and their keys (#1727, #1726) - ([65a905d](https://github.com/koharu-rs/koharu/commit/65a905d9815da237ec5632002f626ff954e83454))
+- List the rulers, grid, and snapping keys, and the Canvas settings (#979, #940) - ([e6c0f73](https://github.com/koharu-rs/koharu/commit/e6c0f73d8f90284df4ff98739052b896d707a569))
+
+## [0.110.0](https://github.com/koharu-rs/koharu/compare/0.109.0..0.110.0) - 2026-12-04
+
+### ⛰️  Features
+
+- Change any command's or tool's key in Settings → Keyboard, which asks before taking a key another has and resets to Photoshop's, and show the keys as set in the menus and tooltips ([#1737](https://github.com/koharu-rs/koharu/issues/1737)) - ([d57f93c](https://github.com/koharu-rs/koharu/commit/d57f93cad33a5d3e96b122871a36ba0c30a05003))
+- Zoom in, zoom out, and show the page at 100% on Photoshop's keys, Ctrl+=, Ctrl+-, and Ctrl+1, also in the View menu ([#1767](https://github.com/koharu-rs/koharu/issues/1767)) - ([a74acb7](https://github.com/koharu-rs/koharu/commit/a74acb7d5d0e89c0080908ceef676265cea4de39))
+- Open a double-clicked .khr where it is, and import an image, CBZ, CBR, or PDF opened with Koharu, also while it runs ([#1775](https://github.com/koharu-rs/koharu/issues/1775)) - ([e863014](https://github.com/koharu-rs/koharu/commit/e8630149c018f0bbe8076d2c2dfb4512f0b30669))
+- Keep the computer awake while a run or a download goes on ([#1752](https://github.com/koharu-rs/koharu/issues/1752)) - ([311e17a](https://github.com/koharu-rs/koharu/commit/311e17acb7e52548c01af5eeed50f9b269ca0981))
+- Draw as wide as a pen presses, erase with its eraser end whatever the tool, and end a pen's stroke on the button its press held ([#147](https://github.com/koharu-rs/koharu/issues/147)) - ([5881c8c](https://github.com/koharu-rs/koharu/commit/5881c8c0cbf0e0170fd90d4babf6cacc3bfe6858))
+
+### 🐛 Bug Fixes
+
+- Name a key's holder once in Settings → Keyboard's Japanese and Korean move prompt ([#1737](https://github.com/koharu-rs/koharu/issues/1737)) - ([3677efb](https://github.com/koharu-rs/koharu/commit/3677efbe4f74456335038a3be13cd4a0202b333a))
+- Convert an imported page from its embedded colour profile to sRGB, so an Adobe RGB or print grey page comes in as a browser shows it ([#1783](https://github.com/koharu-rs/koharu/issues/1783)) - ([4c333eb](https://github.com/koharu-rs/koharu/commit/4c333eb7702997e52d89be409dd05c54a0de6155))
+- Import a scanned PDF's pages at the scan's own size ([#1776](https://github.com/koharu-rs/koharu/issues/1776)) - ([9c0f18a](https://github.com/koharu-rs/koharu/commit/9c0f18a9b8f28a82c3bd0ba57f9aefbb7937b723))
+
+### 📚 Documentation
+
+- Say how to give a tool or command another key in Settings → Keyboard ([#1737](https://github.com/koharu-rs/koharu/issues/1737)) - ([f0df99b](https://github.com/koharu-rs/koharu/commit/f0df99bb45f024bf9ec0b2d1aad51c8604ef9cb8))
+- List the zoom keys, Ctrl+=, Ctrl+-, and Ctrl+1 ([#1767](https://github.com/koharu-rs/koharu/issues/1767)) - ([cfbd43b](https://github.com/koharu-rs/koharu/commit/cfbd43b3cb267860dc2dd20dcef510c05d1a0e49))
+- Keep the computer awake while a run or a download goes on - ([a122ca2](https://github.com/koharu-rs/koharu/commit/a122ca22167fbe6b6f01f3fa1cac701f88b74e65))
+- Say a scanned PDF's page comes in at the scan's own size ([#1776](https://github.com/koharu-rs/koharu/issues/1776)) - ([a10861f](https://github.com/koharu-rs/koharu/commit/a10861f2c18d73d16a4a7e95db9327484f868506))
+- Explain how an imported page's colour profile becomes sRGB ([#1783](https://github.com/koharu-rs/koharu/issues/1783)) - ([b1adf6c](https://github.com/koharu-rs/koharu/commit/b1adf6c61b079aac5d058ab3790c9215bb7127dc))
+
+## [0.109.0](https://github.com/koharu-rs/koharu/compare/0.108.0..0.109.0) - 2026-12-04
+
+### ⛰️  Features
+
+- Pick the color around the page in Settings → Canvas, as Photoshop's canvas color, so a dark or a light page's edges show ([#940](https://github.com/koharu-rs/koharu/issues/940)) - ([b0d8e4b](https://github.com/koharu-rs/koharu/commit/b0d8e4b35f495fb8944a62897089c8eb46ea256e))
+- Show rulers and a grid on the canvas, snap moves, resizes, and new boxes to the grid, and turn in 15° steps with Shift ([#979](https://github.com/koharu-rs/koharu/issues/979)) - ([104bac6](https://github.com/koharu-rs/koharu/commit/104bac69a00238b03b53f1d30eb4992fbf1a4a8f))
+
+### 🐛 Bug Fixes
+
+- Translate each page after the project's earlier pages as they are now, so a corrected name carries on and reopening the project loses nothing - ([0949be2](https://github.com/koharu-rs/koharu/commit/0949be2c0ee8cf174979ffdca08e81747670c2f0))
+
+## [0.108.0](https://github.com/koharu-rs/koharu/compare/0.107.1..0.108.0) - 2026-12-04
+
+### ⛰️  Features
+
+- Distort a text by Ctrl-dragging a corner, or put it in perspective with Ctrl+Alt+Shift, still editable, in project format 1.4.0 ([#433](https://github.com/koharu-rs/koharu/issues/433)) - ([1c4d689](https://github.com/koharu-rs/koharu/commit/1c4d689a516a5782e4cb4727ffb7dad61b99d449))
+- Skew a layer by Ctrl-dragging a side, as Photoshop's Free Transform does (part of #433) - ([e233c71](https://github.com/koharu-rs/koharu/commit/e233c71199a02303841b7b2f00df2b8a349d743c))
+
+### 🐛 Bug Fixes
+
+- Keep a perspective drag on the side it started along, stop a distort before a side collapses, and outline a steep frame through its corners ([#433](https://github.com/koharu-rs/koharu/issues/433)) - ([8986abb](https://github.com/koharu-rs/koharu/commit/8986abb7273e43b81496a3426d85eba7770f2417))
+- Take an OpenAI-compatible server's context window from its model list when none is set - ([7a07880](https://github.com/koharu-rs/koharu/commit/7a07880ec89d83ba5052d7404046b94ba8007739))
+
+## [0.107.1](https://github.com/koharu-rs/koharu/compare/0.107.0..0.107.1) - 2026-12-03
+
+### 🐛 Bug Fixes
+
+- Switch between reading and editing, open, and close a project without black flashes, a squeezed or late spread, or a stale zoom - ([48d3a45](https://github.com/koharu-rs/koharu/commit/48d3a452901ae03a5c3e56079c9dc1be3100a5cb))
+
+## [0.107.0](https://github.com/koharu-rs/koharu/compare/0.106.3..0.107.0) - 2026-12-03
+
+### ⛰️  Features
+
+- Add pages by dropping files and folders on the window or pasting an image, and keep the editor's shortcuts working after a menu closes - ([dd544a5](https://github.com/koharu-rs/koharu/commit/dd544a5e026db2c29c5b9a4550f631b6bc6515a2))
+- Cut webtoon strips into pages at their gutters, for vertical gallery chapters and long imported images - ([83164b6](https://github.com/koharu-rs/koharu/commit/83164b6d8f02143dbd49261a49a33020efbd841c))
+
+## [0.106.3](https://github.com/koharu-rs/koharu/compare/0.106.2..0.106.3) - 2026-12-03
+
+### 🐛 Bug Fixes
+
+- *(diffusion)* Load stable-diffusion.cpp master-1175, which moves text-encoder weights to RAM instead of rereading them - ([8ec75de](https://github.com/koharu-rs/koharu/commit/8ec75deb55f4e465b00ca85ae119d7f10cc27cb8))
+- *(feedback)* Attach the window, canvas included, and keep typed keys from the editor's shortcuts - ([ae2bb9c](https://github.com/koharu-rs/koharu/commit/ae2bb9c0d3a35352107c91dadf8775e900991725))
+- *(llama)* Load llama.cpp b12939 - ([e9cec9c](https://github.com/koharu-rs/koharu/commit/e9cec9c96438b6f0ad7625da435716b71d0f828d))
+
+### 📚 Documentation
+
+- Link each LLM family's Hugging Face collection instead of every model in the README - ([0335d65](https://github.com/koharu-rs/koharu/commit/0335d65fd9f2456f14b45f6498b27484242b3e94))
+
+## [0.106.2](https://github.com/koharu-rs/koharu/compare/0.106.1..0.106.2) - 2026-12-03
+
+### 🐛 Bug Fixes
+
+- Show long model names whole in the model list and the translator setting - ([cdf601e](https://github.com/koharu-rs/koharu/commit/cdf601e8d9d767e453820788e214f205608c5a37))
+
+## [0.106.1](https://github.com/koharu-rs/koharu/compare/0.106.0..0.106.1) - 2026-12-03
+
+### 🐛 Bug Fixes
+
+- Stop the launch crash on older Intel GPUs on Windows, on a wgpu pin with the fix for gfx-rs/wgpu#9845 - ([b0214ae](https://github.com/koharu-rs/koharu/commit/b0214ae86ea221c670ba5ffa15870d89df72494f))
+
+### ⚙️ Miscellaneous Tasks
+
+- Retry a failed release build or asset upload once - ([2216d21](https://github.com/koharu-rs/koharu/commit/2216d21c44d780cf29befd33e6a67a14cf9f00b1))
+
+## [0.106.0](https://github.com/koharu-rs/koharu/compare/0.105.2..0.106.0) - 2026-12-02
+
+### ⛰️  Features
+
+- *(llm)* Add Hy-MT3 1.8B, 7B, and 30B A3B as translation models - ([97d2132](https://github.com/koharu-rs/koharu/commit/97d213274f93ead6add770070a5808cf19a1896a))
+
+## [0.105.2](https://github.com/koharu-rs/koharu/compare/0.105.1..0.105.2) - 2026-12-02
+
+### 🐛 Bug Fixes
+
+- *(inpaint)* Match a removal's tone under the mask and the drawing's colour, carrying local corrections across lettering - ([dae94eb](https://github.com/koharu-rs/koharu/commit/dae94eb90842ab3e5f25252d9550cd4262a8d939))
+- *(inpaint)* Match a redraw's levels on luminance and its local tone past screentone, so grey pages stay grey - ([780364e](https://github.com/koharu-rs/koharu/commit/780364e51b90dca94aa548fbe9fe5cb55e5eb0f0))
+- *(pipeline)* Make onomatopoeia and style detection opt-in, with mask dilation and the lettering thresholds under Advanced - ([6403f34](https://github.com/koharu-rs/koharu/commit/6403f34665b6371b9a96e4183e446efd573917ad))
+
+## [0.105.1](https://github.com/koharu-rs/koharu/compare/0.105.0..0.105.1) - 2026-12-02
+
+### 🐛 Bug Fixes
+
+- *(inpaint)* Align edit models' drawings to their window and match its levels with tone curves ([#1651](https://github.com/koharu-rs/koharu/issues/1651)) - ([8671154](https://github.com/koharu-rs/koharu/commit/8671154ae0a0467c4d5d95c10eaa0296844e7650))
+
+## New Contributors ❤️
+
+* @lanseningfeng made their first contribution in [#1651](https://github.com/koharu-rs/koharu/pull/1651)
+
+## [0.105.0](https://github.com/koharu-rs/koharu/compare/0.104.0..0.105.0) - 2026-12-02
+
+### ⛰️  Features
+
+- *(ui)* Copy an error toast's message - ([cec7c76](https://github.com/koharu-rs/koharu/commit/cec7c7662b60ae4d2128143965c748bc0d1a1449))
+
+### 🐛 Bug Fixes
+
+- *(diffusion)* Load stable-diffusion.cpp master-1171 - ([b64a7e4](https://github.com/koharu-rs/koharu/commit/b64a7e45a8f1ab814c2e3b5641d7a2555b4fcbc6))
+- *(diffusion)* Show what stable-diffusion.cpp logged when a generation fails - ([a885677](https://github.com/koharu-rs/koharu/commit/a88567761ab9ee253c864bab8698f2a170dc3943))
+- *(llama)* Load llama.cpp b12914 - ([e37b6fc](https://github.com/koharu-rs/koharu/commit/e37b6fc2c40478501a97c78257a4bb6d4b3c7253))
+- *(ui)* Wrap long tooltip labels and show tooltips only while their trigger is hovered ([#1649](https://github.com/koharu-rs/koharu/issues/1649)) - ([25d7376](https://github.com/koharu-rs/koharu/commit/25d73765b966548598d23a582a34eb61cdcbbc49))
+- *(ui)* Wrap long unbroken words in toast messages - ([abe71ea](https://github.com/koharu-rs/koharu/commit/abe71eaba803f6a48b00ec6d0388f65918fa9c97))
+
+### 🚜 Refactor
+
+- *(diffusion)* Set sd.cpp's options by chained setters and generate on a shared model - ([ec32728](https://github.com/koharu-rs/koharu/commit/ec327281ef7aea3db4d9f12e038fe602835a1b50))
+
+### ⚡ Performance
+
+- *(diffusion)* Run FLUX.3 Klein's and Qwen-Image's denoisers in INT8 - ([b3256e1](https://github.com/koharu-rs/koharu/commit/b3256e16a1352a5c50e77c7920c93e756e5cfa60))
+- *(llm)* Draft local replies with a model's multi-token-prediction layers - ([801bdfe](https://github.com/koharu-rs/koharu/commit/801bdfeda28d67932417807098fac57ac800ca15))
+
+### ⚙️ Miscellaneous Tasks
+
+- *(llm)* Let the prompt example set the sampling temperature - ([32a8cfb](https://github.com/koharu-rs/koharu/commit/32a8cfb973a00fa84c2eb32919bca3a22c86db8d))
+- *(llm)* Add a CLI example that prompts a model - ([ed4335d](https://github.com/koharu-rs/koharu/commit/ed4335dbd31e2ebf2a8414afa23343440d347fc7))
+
+## New Contributors ❤️
+
+* @aneek0 made their first contribution in [#1649](https://github.com/koharu-rs/koharu/pull/1649)
+
+## [0.104.0](https://github.com/koharu-rs/koharu/compare/0.103.1..0.104.0) - 2026-12-02
+
+### ⛰️  Features
+
+- *(ui)* Show download speed, amount done and time left under the progress bar ([#1645](https://github.com/koharu-rs/koharu/issues/1645)) - ([c7d6fb8](https://github.com/koharu-rs/koharu/commit/c7d6fb85e38ab52e0a5438062db3a210756a7efc))
+
+### 🐛 Bug Fixes
+
+- *(llm)* Give the agent's local model its whole trained context, as far as free memory holds - ([8f83e96](https://github.com/koharu-rs/koharu/commit/8f83e96e6d359d8a7b4d430d1b35ba09463a9999))
+
+## [0.103.1](https://github.com/koharu-rs/koharu/compare/0.103.0..0.103.1) - 2026-12-01
+
+### 🐛 Bug Fixes
+
+- *(build)* Install the tauri CLI whose AppImage AppRun is 0755, which appimagetool now requires - ([57dc415](https://github.com/koharu-rs/koharu/commit/57dc415c5b61a19682dc1533bd74c31a6ff214bb))
+
+## [0.103.0](https://github.com/koharu-rs/koharu/compare/0.102.2..0.103.0) - 2026-12-01
+
+### ⛰️  Features
+
+- *(i18n)* Add Vietnamese UI translation ([#1599](https://github.com/koharu-rs/koharu/issues/1599)) - ([a2781ed](https://github.com/koharu-rs/koharu/commit/a2781edeedd693298078d2cd61277a1ae4190e0e))
+
+### 🐛 Bug Fixes
+
+- *(ui)* Show hover styles where Chromium reports no hover-capable pointer - ([9380f7b](https://github.com/koharu-rs/koharu/commit/9380f7b3327879b36b3a35db2bcf34d507af5428))
+
 ## [0.102.2](https://github.com/koharu-rs/koharu/compare/0.102.1..0.102.2) - 2026-11-27
 
 ### 🐛 Bug Fixes

@@ -18,9 +18,9 @@ pub(super) const PROVIDER_NAME: &str = "lmstudio";
 const URL: &str = "http://localhost:1234";
 
 /// A model on LM Studio's server, which rig's registry can't configure.
-pub(super) fn connect(id: &str, base_url: Option<String>) -> Result<DynModel<Completion>> {
+pub(super) async fn connect(id: &str, base_url: Option<String>) -> Result<DynModel<Completion>> {
     let base_url = base_url.as_deref().unwrap_or(URL);
-    let mut model = OpenAIConfig::new(key(PROVIDER_NAME)?.unwrap_or_default())
+    let mut model = OpenAIConfig::new(key(PROVIDER_NAME).await?.unwrap_or_default())
         .with_base_url(format!("{base_url}/v1"))
         .connect(Http::default())
         .chat(id);
@@ -35,7 +35,7 @@ pub(super) async fn models(base_url: Option<String>) -> Result<Vec<ModelSpec>> {
     // https://lmstudio.ai/docs/developer/rest/list
     let base_url = base_url.as_deref().unwrap_or(URL);
     let mut request = reqwest()?.get(format!("{base_url}/api/v1/models"));
-    if let Some(key) = key(PROVIDER_NAME)? {
+    if let Some(key) = key(PROVIDER_NAME).await? {
         request = request.bearer_auth(key);
     }
     let response = request.send().await?;

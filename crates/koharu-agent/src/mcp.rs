@@ -40,12 +40,12 @@ pub struct McpServer {
 }
 
 impl McpServer {
-    /// Serves on 127.0.0.1 at `port`, or a free port for 0, with no project
-    /// open.
-    pub async fn start(port: u16) -> anyhow::Result<Self> {
+    /// Serves `toolset`'s tools on 127.0.0.1 at `port`, or a free port for
+    /// 0, with no project open.
+    pub async fn start(port: u16, toolset: ToolSet) -> anyhow::Result<Self> {
         let listener = tokio::net::TcpListener::bind((Ipv4Addr::LOCALHOST, port)).await?;
         let address = listener.local_addr()?;
-        let handler = Handler::new();
+        let handler = Handler::new(toolset);
         let project = Arc::clone(&handler.project);
         let cancel = CancellationToken::new();
         // A browser sends an `Origin` and an MCP client doesn't, so refusing
@@ -101,10 +101,10 @@ struct Handler {
 }
 
 impl Handler {
-    fn new() -> Self {
+    fn new(tools: ToolSet) -> Self {
         Self {
             project: Arc::default(),
-            tools: Tools::toolset(),
+            tools,
         }
     }
 
@@ -206,7 +206,9 @@ mod tests {
 
     #[tokio::test]
     async fn a_request_with_an_origin_is_refused() {
-        let server = McpServer::start(0).await.expect("a server");
+        let server = McpServer::start(0, Tools::toolset())
+            .await
+            .expect("a server");
         let response = reqwest::Client::new()
             .post(format!("http://{}/mcp", server.address()))
             .header("Origin", "http://example.com")
@@ -234,14 +236,16 @@ mod tests {
 
     #[tokio::test]
     async fn a_call_with_no_project_open_fails() {
-        let result = Handler::new().answer("get_project", json!({})).await;
+        let result = Handler::new(Tools::toolset())
+            .answer("get_project", json!({}))
+            .await;
         assert_eq!(result.is_error, Some(true));
         assert_eq!(text(&result), "no project is open");
     }
 
     #[tokio::test]
     async fn unload_is_listed_with_an_empty_object_schema_and_needs_a_project() {
-        let handler = Handler::new();
+        let handler = Handler::new(Tools::toolset());
         let definitions = handler.tools.tool_definitions();
         let definition = definitions
             .iter()
@@ -266,7 +270,9 @@ mod tests {
     #[tokio::test]
     async fn a_call_that_does_not_fit_its_tool_is_refused() {
         let arguments = json!({"label": "x", "ops": [{"op": "add_file", "bytes": []}]});
-        let result = Handler::new().answer("edit", arguments).await;
+        let result = Handler::new(Tools::toolset())
+            .answer("edit", arguments)
+            .await;
         assert_eq!(result.is_error, Some(true));
         assert!(text(&result).contains("schema"), "{}", text(&result));
     }

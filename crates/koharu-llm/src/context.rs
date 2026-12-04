@@ -4,34 +4,19 @@
 use std::{slice, sync::Arc};
 
 use anyhow::{Context as _, Result};
-use indoc::formatdoc;
 use rig_core::{
     catalog::ModelSpec,
-    completion::{CompletionRequest, Message, UnsupportedOption, Usage},
+    completion::{Message, Usage},
     conversation::Conversation,
     driver::DynModel,
     operation::Completion,
 };
 use rig_memory::{
     CompactionPreparation, CompactionSettings, SummaryState, apply_summary, estimate_tokens,
-    find_cut_point, prepare_compaction, serialize_conversation, summarization_request,
-    summary_author, summary_request, summary_text,
+    find_cut_point, prepare_compaction, summary_author, summary_request, summary_text,
 };
 
 use crate::TRANSLATION;
-
-/// What a model is asked for a summary in place of rig's prompts, which are
-/// written for a coding agent.
-#[derive(Clone, Copy, Debug)]
-pub struct SummaryPrompts {
-    pub system: &'static str,
-    /// The request for a first summary, after the conversation.
-    pub initial: &'static str,
-    /// The request to fold the conversation into `<previous-summary>`.
-    pub update: &'static str,
-    /// The summary's format, after either request.
-    pub format: &'static str,
-}
 
 /// A conversation that fits the model it's sent to.
 ///
@@ -39,8 +24,6 @@ pub struct SummaryPrompts {
 #[derive(Clone, Debug, Default)]
 pub struct Context {
     conversation: Conversation,
-    /// rig's own when unset.
-    prompts: Option<SummaryPrompts>,
     /// The tokens a provider last reported, and how many messages they cover.
     /// rig's estimate of 4 characters a token undercounts Japanese and Chinese,
     /// so it only stands in for what comes after them.
@@ -48,15 +31,6 @@ pub struct Context {
 }
 
 impl Context {
-    /// An empty conversation, summarized as `prompts` ask.
-    #[must_use]
-    pub fn new(prompts: SummaryPrompts) -> Self {
-        Self {
-            prompts: Some(prompts),
-            ..Self::default()
-        }
-    }
-
     /// What the next request sends as its history.
     #[must_use]
     pub fn messages(&self) -> &[Arc<Message>] {
@@ -88,7 +62,7 @@ impl Context {
         let tokens = self.tokens() + estimate_tokens(slice::from_ref(next));
         let over = spec
             .input_limit()
-            .is_some_and(|limit| settings(spec).should_compact(tokens, limit.into()));
+            .is_some_and(|limit| compaction(spec).should_compact(tokens, limit.into()));
         if over && let Err(error) = self.compact_with(model, spec, false).await {
             tracing::warn!("{error:#}");
         }
@@ -100,12 +74,6 @@ impl Context {
             .spec()
             .context("the model says nothing of its limits")?;
         self.compact_with(model, spec, true).await
-    }
-
-    /// Drops the older half, for a model that filled its window, which it may
-    /// not say, and a summary might not fit either.
-    pub fn halve(&mut self) {
-        self.drop_turns(estimate_tokens(self.messages()) / 2, true);
     }
 
     /// Summarizes older messages, or, for a model whose spec says it only
@@ -124,7 +92,7 @@ impl Context {
         let Some(plan) = prepare_compaction(&self.conversation, keep, refused) else {
             return Ok(());
         };
-        let summary = summarize(self.prompts.as_ref(), &plan, model, spec)
+        let summary = summarize(&plan, model, spec)
             .await
             .context("couldn't summarize the conversation")?;
         if apply_summary(&mut self.conversation, &plan.replaces, &summary).is_some() {
@@ -154,7 +122,7 @@ impl Context {
     /// as the provider counted.
     fn keep(&self, spec: &ModelSpec, refused: bool) -> u64 {
         let estimate = estimate_tokens(self.messages());
-        let keep = settings(spec).keep_recent_tokens;
+        let keep = compaction(spec).keep_recent_tokens;
         let keep = (keep * estimate / self.tokens().max(1)).clamp(keep / 4, keep);
         // What the model refused gets shorter, even if it would all be kept.
         if refused {
@@ -179,7 +147,7 @@ impl Context {
 /// rig's defaults, which assume a large window (16,384 tokens reserved and
 /// 20,000 of the newest kept), capped at a quarter of this model's, so a small
 /// local model still works.
-fn settings(spec: &ModelSpec) -> CompactionSettings {
+pub fn compaction(spec: &ModelSpec) -> CompactionSettings {
     let mut settings = CompactionSettings::default();
     if let Some(limit) = spec.input_limit() {
         let quarter = u64::from(limit) / 4;
@@ -192,7 +160,6 @@ fn settings(spec: &ModelSpec) -> CompactionSettings {
 /// What `plan` summarizes, in one call, the earlier part of a turn it splits
 /// included.
 async fn summarize(
-    prompts: Option<&SummaryPrompts>,
     plan: &CompactionPreparation,
     model: &DynModel<Completion>,
     spec: &ModelSpec,
@@ -204,43 +171,12 @@ async fn summarize(
         .cloned()
         .collect();
     let previous = plan.previous.as_ref();
-    let request = match prompts {
-        Some(prompts) => prompted_request(prompts, &older, previous, spec)?,
-        None => summary_request(&older, (previous, ""), spec, None)?,
-    };
+    let request = summary_request(&older, (previous, ""), spec, None)?;
     let response = model.stream(request)?.finish().await?;
     Ok(SummaryState {
         summary: summary_text(&response, "the summary")?,
         ..SummaryState::default()
     })
-}
-
-/// rig's request for a summary of `older`, asked as `prompts` ask.
-fn prompted_request(
-    prompts: &SummaryPrompts,
-    older: &[Arc<Message>],
-    previous: Option<&SummaryState>,
-    spec: &ModelSpec,
-) -> Result<CompletionRequest, UnsupportedOption> {
-    let conversation = serialize_conversation(older);
-    let ask = match previous.and_then(SummaryState::previous_summary) {
-        Some(previous) => formatdoc! {"
-            <previous-summary>
-            {previous}
-            </previous-summary>
-
-            {}", prompts.update},
-        None => prompts.initial.to_owned(),
-    };
-    let prompt = formatdoc! {"
-        <conversation>
-        {conversation}
-        </conversation>
-
-        {ask}
-
-        {}", prompts.format};
-    summarization_request((prompts.system, prompt), spec, None, None)
 }
 
 #[cfg(test)]
@@ -359,10 +295,10 @@ mod tests {
             let vendor = rig_core::providers::registry::ProviderId::declare("test").unwrap();
             ModelSpec::new(vendor, "test").with_context_window(tokens)
         };
-        let small = settings(&window(4000));
+        let small = compaction(&window(4000));
         assert_eq!(small.reserve_tokens, 1000);
         assert_eq!(small.keep_recent_tokens, 1000);
-        let large = settings(&window(1_000_000));
+        let large = compaction(&window(1_000_000));
         assert_eq!(large.reserve_tokens, 16_384);
     }
 }

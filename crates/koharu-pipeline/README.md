@@ -52,7 +52,7 @@ more. Only a stage knows its models.
 
 | Stage | Default model | Reads | Writes |
 |---|---|---|---|
-| detect | Koharu Layout HighRes, with YuzuMarker.FontDetection | the scan | panels, balloons with outlines, and blocks in reading order, in place of the ones there; each block's source frame, tilt, direction, and mask, and the kind of face its text is lettered in |
+| detect | Koharu Layout HighRes, and YuzuMarker.FontDetection with `detector.style` | the scan | panels, balloons with outlines, and blocks in reading order, in place of the ones there; each block's source frame, tilt, direction, and mask, and with `detector.style`, the kind of face its text is lettered in |
 | recognize | Manga OCR AR | the scan inside each block's source frame, with other blocks' glyphs blanked | the source's wording and its language |
 | inpaint | LaMa | the scan, each block's mask, its balloon, and its panel; for an area, the page as drawn without its lettering | the block's clean-up under its mask; for an area, that part of the raster or the clean-up it names, whose mask opens there, or a new raster limited to it by a layer mask |
 | translate | Index-Translate 9B | the page's sources in reading order, and with vision the scan | each block's translation: wording, language, and placement |
@@ -64,7 +64,8 @@ outlined, such as in white around black, and the outline, the tone that lies
 all around what it encloses, isn't its ink: on 28 pages of four works, at most
 half of plain lettering's ink lies so around its counters.
 
-Detection also reads each text's and sound effect's face: how likely each
+With `detector.style`, detection also reads each text's and sound effect's
+face: how likely each
 kernel of CJK font is,
 such as antique, gothic, rounded, or mincho, the probabilities of
 YuzuMarker.FontDetection's 6,150 fonts summed by the kernel table published
@@ -197,7 +198,7 @@ nothing else of its font:
 
 ## 3. Inpainting
 
-A block's mask reaches 3 pixels past its glyphs, or slivers of letter outlines
+A block's mask reaches 3 pixels past its glyphs by default, or slivers of letter outlines
 stay outside it, but never into another lettering's box, where its clean-up
 would cover the neighbour's translation. A glyph two masks take in is the one's
 whose box is nearer it, and the smaller box's inside both, or it would be in
@@ -235,13 +236,16 @@ more of it [Photoshop combine variations].
 
 ## 4. Translation
 
-Translation is one conversation per open project, a turn per page in page
-order, and translating blocks is a turn of the same conversation. Changing the
-model, the target, or the instructions starts a new one.
+Translation is a turn per page in page order, and translating blocks is a turn
+of their page. Each turn goes after a history of the project's earlier pages as
+they are now: each page's texts that have a translation into the target, typed
+or the model's, and those translations as its answer. A name the user fixes is
+what the model reads from the next page on, and reopening the project, or
+changing the model or the instructions, loses nothing.
 
 - **A page** is its unlocked texts as a JSON object keyed by reading order, and
   the answer must keep the keys. One still without an answer after it's asked
-  again, or with a blank translation, fails and never enters the history.
+  again, or with a blank translation, fails.
 - **A page that got no answer** is asked again by why:
 
   | Why | Asked again |
@@ -259,16 +263,18 @@ model, the target, or the instructions starts a new one.
   at the model's own level unless set, or off. On 16 pages with Index-Translate
   9B, neither read better and both cost time, so vision is off and reasoning the
   model's own unless set.
-- **The history** keeps each page's texts and answer, not its image or the
-  model's reasoning, so it grows as it does without them, and a local model
-  reuses it from turn to turn.
+- **The history** holds each page's texts and translations, not its image or
+  the model's reasoning, and starts where it started for the page before, so a
+  local model reuses what it read.
 - **The system prompt** is Index-Translate's structured-data template
   [Index-Translate] in English, fixed, naming the target by its plain English
   name from CLDR [CLDR]. It keeps the JSON the answer is parsed by, which a
   user's edit could otherwise drop. The user's instructions, in any language
   and form, follow it as written.
-- **A full conversation** is recycled: a general model summarizes older pages,
-  and a translation model, which can't, drops them.
+- **A full history** starts again from as many of the newest pages as a
+  compaction keeps, and it does so for the first page translated after the
+  project opens. Its tokens are counted by how the provider counted the last
+  request against rig's estimate, which undercounts Japanese and Chinese.
 
 ## 5. Running
 
@@ -301,13 +307,17 @@ model, the target, or the instructions starts a new one.
 
 ## 6. Settings
 
-The section fails to parse when a threshold isn't between 0 and 1 or the target
-is a language CLDR doesn't name in English.
+The section fails to parse when a threshold isn't between 0 and 1, the dilation
+isn't a whole number of pixels up to 255, or the target is a language CLDR
+doesn't name in English.
 
 | Key | Default |
 |---|---|
 | `detector.model` | `koharu-layout-highres` |
-| `detector.text`, `onomatopoeia`, `bubble`, `panel` | the model's own thresholds |
+| `detector.onomatopoeia` | `false`, which keeps none, as a threshold of 1 does, since the model keeps only scores above it |
+| `detector.style` | `false`, which loads no font model and letters every text in antique |
+| `detector.dilation` | 3 pixels |
+| `detector.thresholds.text`, `onomatopoeia` | the model's own; balloons and panels always take the model's |
 | `recognizer.model` | `hayai-ocr`, or `manga-ocr-ar` or `baberu-ocr` |
 | `inpainter.model` | `lama`, or `flux3-klein` or `qwen-image` |
 | `inpainter.fill` | `flux3-klein`, or another inpainter, the one Generative Fill's bar picks and keeps, as Photoshop's Generative Fill keeps its own model [Photoshop Generative Fill] |

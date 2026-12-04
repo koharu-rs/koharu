@@ -1,11 +1,15 @@
 'use client'
 
+import { getCurrentWindow } from '@tauri-apps/api/window'
+import { useEffect, useEffectEvent } from 'react'
+
 import { ColorSamplingProvider } from '@/components/controls/ColorSampling'
 import { ActivityCenter } from '@/components/editor/ActivityCenter'
 import { CanvasWorkspace } from '@/components/editor/CanvasWorkspace'
 import { PageRail } from '@/components/editor/PageRail'
 import { Reader } from '@/components/editor/Reader'
 import { RightSidebar } from '@/components/editor/RightSidebar'
+import { useImportPages } from '@/lib/queries'
 import { useKoharuStore } from '@/lib/store'
 import {
   ResizableHandle,
@@ -19,6 +23,16 @@ import {
  * drags to are remembered. Reading shows the reader alone, without either. */
 export function Editor() {
   const reading = useKoharuStore((state) => state.reading)
+  const { importPages } = useImportPages()
+  // The interface renders off-screen, so the page never sees a drag from the system: the window
+  // takes the files and folders dropped on it and tells their paths.
+  const drop = useEffectEvent((paths: string[]) => importPages({ paths }))
+  useEffect(() => {
+    const unlisten = getCurrentWindow().onDragDropEvent(({ payload }) => {
+      if (payload.type === 'drop') drop(payload.paths)
+    })
+    return () => void unlisten.then((stop) => stop())
+  }, [])
   const layout = useDefaultLayout({
     id: 'editor',
     storage: typeof window === 'undefined' ? undefined : window.localStorage,

@@ -2,6 +2,7 @@
 
 import * as Sentry from '@sentry/nextjs'
 import { useIsMutating, useMutation } from '@tanstack/react-query'
+import { invoke } from '@tauri-apps/api/core'
 import { openUrl } from '@tauri-apps/plugin-opener'
 import { BookOpen, FilePlus2, FolderOpen, LoaderCircle, PenLine } from 'lucide-react'
 import Image from 'next/image'
@@ -12,17 +13,19 @@ import { AboutDialog } from '@/components/app/AboutDialog'
 import { checkForUpdates } from '@/components/app/Updater'
 import { useMacOS, WindowControls } from '@/components/app/WindowChrome'
 import { Choice } from '@/components/controls/Choice'
+import { zoomStep } from '@/components/editor/CanvasWorkspace'
 import {
   send,
   useCommand,
   useImportPages,
   usePage,
+  usePaste,
   usePreferences,
   useProject,
   useSavePreferences,
 } from '@/lib/queries'
 import { applyDefaultStyles, deleteSelection } from '@/lib/scene'
-import { shortcutLabel, shortcuts, useKeyboard } from '@/lib/shortcuts'
+import { useKeyboard, type Shortcut } from '@/lib/shortcuts'
 import { useKoharuStore } from '@/lib/store'
 import { commands, type ImageFormat, type PageId } from '@koharu/ipc/protocol'
 import { Button } from '@koharu/ui/components/button'
@@ -71,6 +74,10 @@ export function TitleBar() {
   const history = project?.history
   const original = useKoharuStore((state) => state.original)
   const setOriginal = useKoharuStore((state) => state.setOriginal)
+  const rulers = useKoharuStore((state) => state.rulers)
+  const setRulers = useKoharuStore((state) => state.setRulers)
+  const grid = useKoharuStore((state) => state.grid)
+  const setGrid = useKoharuStore((state) => state.setGrid)
   const historyOpen = useKoharuStore((state) => state.historyOpen)
   const setHistoryOpen = useKoharuStore((state) => state.setHistoryOpen)
   const selectedLayers = useKoharuStore((state) => state.selectedLayers)
@@ -80,15 +87,35 @@ export function TitleBar() {
   const settingsOpen = useKoharuStore((state) => state.settingsOpen)
   const reading = useKoharuStore((state) => state.reading)
   const setReading = useKoharuStore((state) => state.setReading)
+  // Undo, Redo, Select All Layers and Delete act on the editor's page, Paste shows the page it
+  // adds there, and the View menu changes how the editor shows it, so, as their shortcuts, only
+  // while it shows. The reader draws its pages on the same canvas, fit and as they are.
+  const editing = !settingsOpen && !reading
   const { importPages, importing } = useImportPages()
+  const paste = usePaste()
   const updateCheck = useMutation({ mutationFn: () => checkForUpdates(true) })
-  // The selection keeps a page an undo or an agent took away.
   const exportable = pages.map(({ id }) => id).filter((id) => selectedPages.includes(id))
 
   /** Sentry's feedback form, in the interface's language; it leaves the page when it closes. */
   const sendFeedback = async () => {
     const feedback = Sentry.getFeedback()
     if (!feedback) return
+    // The window, its native canvas included, goes with the feedback: the form's own
+    // screenshot asks for a screen capture, which CEF refuses. The capture waits for the Help
+    // menu to close and for CEF to paint the page without it, two frames after that.
+    for (let frame = 0, clear = 0; frame < 30 && clear < 4; frame++) {
+      await new Promise((resolve) => requestAnimationFrame(resolve))
+      clear = document.querySelector('[role="menu"]') ? 0 : clear + 1
+    }
+    const image = new Uint8Array(await invoke<ArrayBuffer>('capture'))
+    const attach = Sentry.getClient()?.on('preprocessEvent', (event, hint) => {
+      if (event.type === 'feedback' && hint) {
+        hint.attachments = [
+          ...(hint.attachments ?? []),
+          { filename: 'screenshot.png', data: image },
+        ]
+      }
+    })
     const form = await feedback.createForm({
       formTitle: t('feedback.title'),
       nameLabel: t('feedback.name'),
@@ -100,20 +127,29 @@ export function TitleBar() {
       isRequiredLabel: t('feedback.required'),
       submitButtonLabel: t('feedback.submit'),
       cancelButtonLabel: t('feedback.cancel'),
-      confirmButtonLabel: t('feedback.confirm'),
-      addScreenshotButtonLabel: t('feedback.addScreenshot'),
-      removeScreenshotButtonLabel: t('feedback.removeScreenshot'),
-      highlightToolText: t('feedback.highlight'),
-      hideToolText: t('feedback.hide'),
-      removeHighlightText: t('feedback.removeHighlight'),
       successMessageText: t('feedback.sent'),
       errorEmptyMessageText: t('feedback.emptyMessage'),
       errorNoClientText: t('feedback.noClient'),
       errorTimeoutText: t('feedback.timeout'),
       errorForbiddenText: t('feedback.forbidden'),
       errorGenericText: t('feedback.failed'),
-      onFormClose: () => form.removeFromDom(),
+      onFormClose: () => {
+        release()
+        form.removeFromDom()
+      },
+      onFormSubmitted: () => release(),
     })
+    // Keys typed in the form stay in it: the editor's shortcuts can't see into its shadow DOM
+    // and would take them for the page's, deleting the selection on Backspace.
+    const host = document.getElementById('sentry-feedback')
+    const keep = (event: Event) => event.stopPropagation()
+    host?.addEventListener('keydown', keep)
+    host?.addEventListener('keyup', keep)
+    const release = () => {
+      attach?.()
+      host?.removeEventListener('keydown', keep)
+      host?.removeEventListener('keyup', keep)
+    }
     form.appendToDom()
     form.open()
   }
@@ -208,34 +244,39 @@ export function TitleBar() {
             <MenubarTrigger>{t('menu.edit')}</MenubarTrigger>
             <MenubarContent>
               <MenubarItem
-                disabled={!history || history.current === 0}
+                disabled={!editing || !history || history.current === 0}
                 onClick={() => send(commands.undo)}
               >
                 {t('menu.undo')}
-                <MenubarShortcut>{shortcutLabel(shortcuts.undo)}</MenubarShortcut>
+                <KeyShortcut shortcut='undo' />
               </MenubarItem>
               <MenubarItem
-                disabled={!history || history.current >= history.steps.length}
+                disabled={!editing || !history || history.current >= history.steps.length}
                 onClick={() => send(commands.redo)}
               >
                 {t('menu.redo')}
-                <MenubarShortcut>{shortcutLabel(shortcuts.redo)}</MenubarShortcut>
+                <KeyShortcut shortcut='redo' />
+              </MenubarItem>
+              <MenubarSeparator />
+              <MenubarItem disabled={!editing || !project || importing} onClick={() => paste.run()}>
+                {t('menu.paste')}
+                <KeyShortcut shortcut='paste' />
               </MenubarItem>
               <MenubarSeparator />
               <MenubarItem
-                disabled={!page}
+                disabled={!editing || !page}
                 onClick={() => selectLayers(page?.layers.map((layer) => layer.id) ?? [])}
               >
                 {t('menu.selectAllLayers')}
-                <MenubarShortcut>{shortcutLabel(shortcuts.selectAll)}</MenubarShortcut>
+                <KeyShortcut shortcut='selectAll' />
               </MenubarItem>
               <MenubarItem
-                disabled={selectedLayers.length === 0}
+                disabled={!editing || selectedLayers.length === 0}
                 variant='destructive'
                 onClick={() => send(deleteSelection, selectedLayers, page?.layers ?? [])}
               >
                 {t('menu.delete')}
-                <MenubarShortcut>{shortcutLabel(shortcuts.delete)}</MenubarShortcut>
+                <KeyShortcut shortcut='delete' />
               </MenubarItem>
               <MenubarSeparator />
               {/* Frees the GPU, as Photoshop's Edit → Purge frees memory. */}
@@ -247,22 +288,65 @@ export function TitleBar() {
 
           <MenubarMenu>
             <MenubarTrigger>{t('menu.view')}</MenubarTrigger>
-            <MenubarContent>
-              <MenubarItem disabled={!page} onClick={() => send(commands.fit)}>
+            {/* As wide as its longest item, so a long label and its shortcut keep one line. */}
+            <MenubarContent className='w-max'>
+              <MenubarItem disabled={!editing || !page} onClick={() => zoomStep(1)}>
+                {t('menu.zoomIn')}
+                <KeyShortcut shortcut='zoomIn' />
+              </MenubarItem>
+              <MenubarItem disabled={!editing || !page} onClick={() => zoomStep(-1)}>
+                {t('menu.zoomOut')}
+                <KeyShortcut shortcut='zoomOut' />
+              </MenubarItem>
+              <MenubarItem disabled={!editing || !page} onClick={() => send(commands.fit)}>
                 {t('menu.fit')}
-                <MenubarShortcut>{shortcutLabel(shortcuts.fit)}</MenubarShortcut>
+                <KeyShortcut shortcut='fit' />
+              </MenubarItem>
+              <MenubarItem disabled={!editing || !page} onClick={() => send(commands.setZoom, 1)}>
+                {t('menu.actualSize')}
+                <KeyShortcut shortcut='actualSize' />
               </MenubarItem>
               <MenubarCheckboxItem
-                disabled={!page}
+                disabled={!editing || !page}
                 checked={original}
                 onCheckedChange={setOriginal}
                 closeOnClick
               >
                 {t('menu.original')}
-                <KeyShortcut code={shortcuts.original} />
+                <KeyShortcut shortcut='original' />
+              </MenubarCheckboxItem>
+              <MenubarSeparator />
+              <MenubarCheckboxItem
+                disabled={!editing || !page}
+                checked={rulers}
+                onCheckedChange={setRulers}
+                closeOnClick
+              >
+                {t('menu.rulers')}
+                <KeyShortcut shortcut='rulers' />
               </MenubarCheckboxItem>
               <MenubarCheckboxItem
-                disabled={!page}
+                disabled={!editing || !page}
+                checked={grid.shown}
+                onCheckedChange={(shown) => setGrid({ shown })}
+                closeOnClick
+              >
+                {t('menu.grid')}
+                <KeyShortcut shortcut='grid' />
+              </MenubarCheckboxItem>
+              {/* Photoshop snaps to the grid only while it shows. */}
+              <MenubarCheckboxItem
+                disabled={!editing || !page || !grid.shown}
+                checked={grid.snap}
+                onCheckedChange={(snap) => setGrid({ snap })}
+                closeOnClick
+              >
+                {t('menu.snapToGrid')}
+                <KeyShortcut shortcut='snap' />
+              </MenubarCheckboxItem>
+              <MenubarSeparator />
+              <MenubarCheckboxItem
+                disabled={!editing || !page}
                 checked={historyOpen}
                 onCheckedChange={setHistoryOpen}
                 closeOnClick
@@ -493,10 +577,10 @@ function ExportDialog({
   )
 }
 
-/** A shortcut on a punctuation key, named by what the user's layout types on the key standing for
- * it; the menu mounts it as it opens, which reads the layout again. */
-function KeyShortcut({ code }: { code: string }) {
-  return <MenubarShortcut>{useKeyboard().label(code)}</MenubarShortcut>
+/** A shortcut's key as the user set it, named by what the user's layout types on it; the menu
+ * mounts it as it opens, which reads the layout again. */
+function KeyShortcut({ shortcut }: { shortcut: Shortcut }) {
+  return <MenubarShortcut>{useKeyboard().label(shortcut)}</MenubarShortcut>
 }
 
 function MenubarTrigger({ className, ...props }: ComponentProps<typeof UiMenubarTrigger>) {

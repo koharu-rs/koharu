@@ -30,13 +30,13 @@ Detection builds the tree in reading order, so a page reads like this, first to 
   </Tree.Folder>
 </Tree>
 
-| Layer         | What it is                                                                                                                                             |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Background    | The imported scan, kept byte for byte and drawn under everything. Nothing ever paints on it, so hiding or deleting what's above shows the original     |
-| Panel         | A panel's outline, holding the balloons and texts read in it. It clips nothing, so a balloon that crosses the border stays with the panel it's read in |
-| Balloon       | A balloon's outline, holding its texts. Its line and fill are part of the scan, so the outline itself is never drawn                                   |
-| Text block    | One text of the page, in its balloon or free in its panel or on the page: see below                                                                    |
-| Ordinary kind | Groups, images, rasters, shapes, text, and masks, each with visibility, lock, opacity, and blend mode, as in Photoshop                                 |
+| Layer         | What it is                                                                                                                                                                                                                        |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Background    | The imported scan, kept byte for byte unless import [converted its colours to sRGB](/how-it-works/rendering#colour), and drawn under everything. Nothing ever paints on it, so hiding or deleting what's above shows the original |
+| Panel         | A panel's outline, holding the balloons and texts read in it. It clips nothing, so a balloon that crosses the border stays with the panel it's read in                                                                            |
+| Balloon       | A balloon's outline, holding its texts. Its line and fill are part of the scan, so the outline itself is never drawn                                                                                                              |
+| Text block    | One text of the page, in its balloon or free in its panel or on the page: see below                                                                                                                                               |
+| Ordinary kind | Groups, images, rasters, shapes, text, and masks, each with visibility, lock, opacity, and blend mode, as in Photoshop                                                                                                            |
 
 The tree's order is the reading order. **Story** lists texts in it; **Layers** lists the tree frontmost first, as Photoshop's layer panel does, so the last text read is the top row. Dragging a row in **Layers** moves it in reading order too.
 

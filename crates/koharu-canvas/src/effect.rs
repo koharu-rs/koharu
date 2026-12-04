@@ -41,4 +41,8 @@ pub enum Effect {
 #[serde(rename_all = "snake_case")]
 pub enum Notice {
     EraserNeedsRaster,
+    /// The clone stamp has no source until an Alt-click sets one.
+    CloneNeedsSource,
+    /// The clone stamp paints only a selected raster, clean-up, or block.
+    CloneNeedsLayer,
 }

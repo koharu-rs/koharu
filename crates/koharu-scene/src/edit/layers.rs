@@ -10,8 +10,8 @@ use kurbo::{Affine, BezPath};
 
 use super::{Place, Run};
 use crate::{
-    Content, Created, Error, Layer, LayerId, LayerKind, NewLayer, Offset, Path, Ref, Result,
-    Transform, Uuid,
+    Content, Created, Error, Layer, LayerId, LayerKind, NewLayer, Offset, Path, Projection, Ref,
+    Result, Transform, Uuid,
     project::{ids, locked_inside, may_hold},
 };
 
@@ -262,12 +262,13 @@ impl Run<'_, '_> {
     }
 
     /// Puts `transform` on a layer's own geometry. Pixels never resample,
-    /// so a picture takes only a whole-pixel translation.
+    /// so a picture takes only a whole-pixel translation, and only a text,
+    /// drawn from its glyphs' outlines, takes a perspective.
     pub(super) fn transform_layer(
         &mut self,
         op: usize,
         layer: &Ref,
-        transform: Transform,
+        transform: Projection,
     ) -> Result<()> {
         let id = LayerId(self.resolve(layer)?);
         let picture = self.project.picture(id);
@@ -285,14 +286,29 @@ impl Run<'_, '_> {
         if picture.is_some_and(|picture| picture.locked) {
             return Err(Error::Locked { op, layer: id });
         }
-        let affine = Affine::from(transform);
-        let turned = |old: &mut Transform| *old = (affine * Affine::from(*old)).into();
-        let reshaped = |old: &mut Path| {
+        let affine = || {
+            transform.affine().ok_or_else(|| {
+                Error::invalid(
+                    op,
+                    format!("layer {id} isn't a text, so it takes no perspective"),
+                )
+            })
+        };
+        let projected = |old: &mut Projection| -> Result<()> {
+            *old = (transform * *old)
+                .checked()
+                .map_err(|error| Error::invalid(op, error))?;
+            Ok(())
+        };
+        let turned = |old: &mut Transform, affine: Affine| {
+            *old = (affine * Affine::from(*old)).into();
+        };
+        let reshaped = |old: &mut Path, affine: Affine| {
             let mut path = BezPath::from(&*old);
             path.apply_affine(affine);
             *old = Path::try_from(path.to_svg()).expect("kurbo writes path data it reads");
         };
-        let moved = |offset: &mut Offset| {
+        let moved = |offset: &mut Offset, affine: Affine| {
             let [a, b, c, d, x, y] = affine.as_coeffs();
             let by = |at: i32, by: f64| {
                 let to = f64::from(at) + by;
@@ -314,21 +330,23 @@ impl Run<'_, '_> {
         let old = self.get(&place).own();
         let mut new = old.clone();
         match &mut new.content {
-            Content::Block(block) if block.mask.id == id => moved(&mut block.mask.content.offset)?,
+            Content::Block(block) if block.mask.id == id => {
+                moved(&mut block.mask.content.offset, affine()?)?;
+            }
             Content::Block(block) if block.cleanup.id == id => {
-                moved(&mut block.cleanup.content.offset)?;
+                moved(&mut block.cleanup.content.offset, affine()?)?;
             }
             Content::Block(block) => {
                 let text = block.translation.as_mut().unwrap_or(&mut block.source);
-                turned(&mut text.transform);
+                projected(&mut text.transform)?;
             }
-            Content::Text(text) => turned(&mut text.transform),
-            Content::Image(image) => turned(&mut image.transform),
-            Content::Shape(shape) => reshaped(&mut shape.path),
-            Content::Panel(panel) => reshaped(&mut panel.outline),
-            Content::Balloon(balloon) => reshaped(&mut balloon.outline),
-            Content::Raster(raster) => moved(&mut raster.offset)?,
-            Content::Mask(mask) => moved(&mut mask.offset)?,
+            Content::Text(text) => projected(&mut text.transform)?,
+            Content::Image(image) => turned(&mut image.transform, affine()?),
+            Content::Shape(shape) => reshaped(&mut shape.path, affine()?),
+            Content::Panel(panel) => reshaped(&mut panel.outline, affine()?),
+            Content::Balloon(balloon) => reshaped(&mut balloon.outline, affine()?),
+            Content::Raster(raster) => moved(&mut raster.offset, affine()?)?,
+            Content::Mask(mask) => moved(&mut mask.offset, affine()?)?,
             Content::Group(_) => {
                 return Err(Error::invalid(op, "a group has no geometry of its own"));
             }

@@ -3,7 +3,8 @@
 //! scene's ops, the pipeline's run, wait, stop, and unload, and a look at a
 //! page. The in-app agent registers them with rig, and the MCP server serves
 //! the same set to outside agents. A call finds the open project in the tool
-//! context it runs with.
+//! context it runs with. The app adds its own tools to the set, which find
+//! the project the same way.
 
 use std::{collections::BTreeSet, io::Cursor, sync::Arc, time::Duration};
 
@@ -34,7 +35,7 @@ use serde_json::{Value, json};
 /// up to 30 seconds before it answers.
 const WAIT: Duration = Duration::from_secs(30);
 
-/// The longer side of what `view_page` shows, as translation's sight is.
+/// The longer side of what `view` shows, as translation's sight is.
 const SIGHT: u32 = 1280;
 
 /// What the tools work on: one open project, with the pipeline that runs its
@@ -57,7 +58,7 @@ impl Tools {
         }
     }
 
-    /// Every tool, the same whichever project is open.
+    /// The agent's own tools, the same whichever project is open.
     pub fn toolset() -> ToolSet {
         let mut tools = ToolSet::default();
         tools.add_tool(GetProject);
@@ -68,8 +69,16 @@ impl Tools {
         tools.add_tool(Wait);
         tools.add_tool(Stop);
         tools.add_tool(Unload);
-        tools.add_tool(ViewPage);
+        tools.add_tool(View);
         tools
+    }
+
+    pub fn session(&self) -> &Arc<Mutex<Session>> {
+        &self.session
+    }
+
+    pub fn renderer(&self) -> &Renderer {
+        &self.renderer
     }
 
     /// The context a call on this project runs with.
@@ -376,10 +385,10 @@ impl Tool for Wait {
     }
 }
 
-struct ViewPage;
+struct View;
 
-impl Tool for ViewPage {
-    const NAME: &'static str = "view_page";
+impl Tool for View {
+    const NAME: &'static str = "view";
     type Args = ViewArgs;
     type Output = ToolResultContent;
     type Error = ToolExecutionError;
@@ -436,7 +445,7 @@ impl Tool for ViewPage {
 }
 
 /// The open project the call runs on.
-fn project(context: &ToolContext) -> Result<Arc<Tools>, ToolExecutionError> {
+pub fn project(context: &ToolContext) -> Result<Arc<Tools>, ToolExecutionError> {
     context
         .scope::<Tools>()
         .ok_or_else(|| ToolExecutionError::other("no project is open"))
@@ -504,7 +513,7 @@ fn sparse(value: &mut Value) {
 
 /// `error` as the model sees it, word for word: rig shows a model only the
 /// kind of an error it wasn't handed as a tool error.
-fn failed(error: impl ToString) -> ToolExecutionError {
+pub fn failed(error: impl ToString) -> ToolExecutionError {
     ToolExecutionError::other(error.to_string())
 }
 
@@ -523,7 +532,7 @@ pub(crate) fn refusal(schema: &Value, arguments: &Value) -> Option<String> {
 
 /// `T`'s schema with every subschema inlined: some providers refuse a tool
 /// schema that refers to definitions.
-fn schema<T: JsonSchema>() -> Value {
+pub fn schema<T: JsonSchema>() -> Value {
     let schema = SchemaSettings::draft2020_12()
         .with(|settings| settings.inline_subschemas = true)
         .into_generator()
@@ -799,7 +808,7 @@ mod tests {
 
     async fn view(tools: &Tools, args: Value) -> Result<DynamicImage, ToolExecutionError> {
         let args = serde_json::from_value(args).expect("a view's arguments");
-        let view = ViewPage.call(&mut tools.tool_context(), args).await?;
+        let view = View.call(&mut tools.tool_context(), args).await?;
         let ToolResultContent::Image(image) = view else {
             panic!("{view:?}");
         };
@@ -842,6 +851,7 @@ mod tests {
         let background = Background {
             file: Hash::of(&bytes),
             visible: true,
+            region: None,
         };
         let layer = json!({"op": "add_layer", "page": page, "index": 0, "layer": {
             "kind": "shape", "path": "M0 0 H200 V100 H0 Z", "fill": [1.0, 0.0, 0.0, 1.0],

@@ -124,6 +124,7 @@ jobs:
           tauriScript: cargo tauri
           releaseId: ${{ steps.release.outputs.id }}
           releaseBody: ${{ steps.release.outputs.body }}
+          retryAttempts: 1
           args: >-
             ${{ matrix.args }}
             --config '{"build":{"beforeBundleCommand":"bash .github/sentry.sh"}}'

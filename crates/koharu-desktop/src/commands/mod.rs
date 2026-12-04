@@ -1,13 +1,13 @@
 //! The commands the React interface calls.
 
-mod agent;
+pub(crate) mod agent;
 mod canvas;
 #[cfg(debug_assertions)]
 mod debug;
 mod export;
 mod fonts;
 mod gallery;
-mod import;
+pub(crate) mod import;
 mod keyboard;
 mod pages;
 mod preferences;
@@ -103,9 +103,13 @@ pub fn handler() -> impl Fn(Invoke<CefRuntime>) -> bool + Send + Sync + 'static 
         canvas::set_viewport,
         canvas::set_tool,
         canvas::set_brush,
+        canvas::set_wand,
+        canvas::set_stamp,
         canvas::set_colors,
         canvas::set_story,
         canvas::set_original,
+        canvas::set_rulers,
+        canvas::set_grid,
         canvas::style_typing,
         canvas::annotate_typing,
         canvas::fit,
@@ -114,8 +118,7 @@ pub fn handler() -> impl Fn(Invoke<CefRuntime>) -> bool + Send + Sync + 'static 
         canvas::nudge,
         processing::fill,
         canvas::deselect,
-        #[cfg(debug_assertions)]
-        debug::capture,
+        canvas::capture,
         #[cfg(debug_assertions)]
         debug::debug_pointer,
     ];
@@ -187,9 +190,13 @@ pub fn bindings(types: &mut Types) -> Vec<Function> {
         canvas::set_viewport,
         canvas::set_tool,
         canvas::set_brush,
+        canvas::set_wand,
+        canvas::set_stamp,
         canvas::set_colors,
         canvas::set_story,
         canvas::set_original,
+        canvas::set_rulers,
+        canvas::set_grid,
         canvas::style_typing,
         canvas::annotate_typing,
         canvas::fit,

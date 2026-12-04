@@ -64,6 +64,7 @@ lines centred on one axis in a balloon, or started together on it.
 | right to left | a line's runs show in the order the bidirectional algorithm gives, and a right-to-left paragraph's lines start on the right | [UAX 9] |
 | ruby | half its base's size, over a line or on the right of a column, its em box on its base's; whichever of the two is shorter is spread to the other's length, full-width characters taking equal shares with half a share at each end and other text staying together, so they're centred and a ruby never reaches over its base's neighbours; a base never breaks; a line with ruby opens as far as its ruby and base need, and a path's lines, which share one pitch, all open with it | W3C's rules for simple ruby, which centre the two, space them 1-2-1, keep Western letters together, and let no ruby overhang [Simple ruby]; CSS's `ruby-align: space-around`, and the leading it adds so that equal lines of ruby don't overlap [CSS ruby]; JLREQ's half size [JLREQ] |
 | strokes | under every fill, so a stroke never covers a neighbouring letter | |
+| perspective | a text whose map has a perspective, which vello_gpu's glyph runs can't draw through, draws its glyphs' outlines: placed, stroked, and grown before their squeeze, lean, or sideways turn, as glifo does them, then mapped onto the page, flattened to a tenth of an output pixel; a glyph that reaches the horizon, and a colour bitmap glyph, which has no outline, draw nothing | Skia maps paths through a matrix's perspective row [Skia matrix] |
 | overflow | text that nothing holds still draws, past its frame: in a path, in as many lines as its widest span holds, past its top and foot rather than its sides, a long word split over lines rather than one line running far past; a centred line on both sides alike, any other past its end | a box's text runs past its foot |
 | typing | a text laid out as a render lays it out says where a caret before any character stands, what a selection covers, which character a point lands nearest, and each line's characters; a ligature's characters share its width evenly, and an empty text has a caret a line tall where its first line would start | |
 
@@ -102,11 +103,13 @@ Read in November 2026.
   [CSS text decoration], [CSS font synthesis], [JLREQ], [CLREQ]
 - OpenType: [OpenType OS/2]
 - Adobe: [Photoshop hyphenation], [Photoshop text in shapes]
+- Skia: [Skia matrix]
 - Clip Studio Paint: [CSP font]
 - Lettering: [Comicraft glossary], [Manga font kinds]
 - Scanlation font guides: [QSS font cards], [Gemelli font guide], [Vorbis fonts]
 
 [vello]: https://github.com/linebender/vello
+[Skia matrix]: https://api.skia.org/classSkMatrix.html
 [HarfRust]: https://github.com/harfbuzz/harfrust
 [HarfBuzz fonts]: https://github.com/harfbuzz/harfbuzz/blob/main/src/hb-font.hh
 [ICU4X]: https://github.com/unicode-org/icu4x

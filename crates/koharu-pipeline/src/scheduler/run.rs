@@ -9,6 +9,7 @@ use std::{
     sync::Arc,
 };
 
+use koharu_runtime::{Awake, keep_awake};
 use koharu_scene::{Content, LayerId, PageId, Project, ProjectId, Session};
 use parking_lot::Mutex;
 use petgraph::stable_graph::{NodeIndex, StableDiGraph};
@@ -26,6 +27,7 @@ pub(crate) struct Run {
     pub(super) area: Option<Arc<AreaWork>>,
     pub(super) graph: StableDiGraph<Job, ()>,
     pub(super) cancel: CancellationToken,
+    _awake: Awake,
 }
 
 pub(super) struct Job {
@@ -184,6 +186,7 @@ impl Run {
             area: plan.area,
             graph,
             cancel: CancellationToken::new(),
+            _awake: keep_awake(),
         }
     }
 }

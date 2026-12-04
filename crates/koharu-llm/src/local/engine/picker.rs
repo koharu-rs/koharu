@@ -24,7 +24,7 @@ pub(super) enum Picker {
     /// reply's start, so a reply whose first text past whitespace can't open
     /// it is answer from that token on, as llama.cpp's Gemma 4 grammar holds
     /// an optional thought and then the schema
-    /// (common/parsers/gemma4.cpp at b12565).
+    /// (common/parsers/gemma4.cpp at b12914).
     Reasoning {
         first: Box<Picker>,
         /// The marker the reply opens its reasoning with, until it has.

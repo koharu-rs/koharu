@@ -1,20 +1,37 @@
-//! What the interface sets on the canvas. The screen tells the camera when
-//! one of them moves it.
+//! What the interface sets on the canvas, and the window as it's composited.
+//! The screen tells the camera when one of them moves it.
 
-use std::sync::Arc;
+use std::{io::Cursor, sync::Arc};
 
-use koharu_canvas::{Brush, Colors, Rect, RubyEdit, Story, Tool, Vec2};
+use image::ImageFormat;
+use koharu_canvas::{Brush, Colors, Grid, Rect, RubyEdit, Stamp, Story, Tool, Vec2, Wand};
 use koharu_scene::{CharStyle, LayerId};
-use tauri::State;
+use serde::Deserialize;
+use specta::Type;
+use tauri::{State, ipc::Response};
 
 use crate::app::App;
 
-/// The canvas element's rectangle, in CSS pixels from the window's corner.
+/// A canvas element's rectangle, in CSS pixels from the window's corner.
+#[derive(Clone, Copy, Debug, Deserialize, Type)]
+pub struct Viewport {
+    pub x: f64,
+    pub y: f64,
+    pub width: f64,
+    pub height: f64,
+}
+
+/// The canvas element's rectangle, or none while the interface lays out no
+/// canvas element.
 #[tauri::command]
 #[specta::specta]
-pub fn set_viewport(app: State<'_, Arc<App>>, x: f64, y: f64, width: f64, height: f64) {
-    app.screen
-        .set_viewport(Rect::new(x, y, x + width.max(0.0), y + height.max(0.0)));
+pub fn set_viewport(app: State<'_, Arc<App>>, viewport: Option<Viewport>) {
+    app.screen.set_viewport(viewport.map(|element| {
+        Rect::from_origin_size(
+            (element.x, element.y),
+            (element.width.max(0.0), element.height.max(0.0)),
+        )
+    }));
 }
 
 #[tauri::command]
@@ -28,6 +45,18 @@ pub fn set_tool(app: State<'_, Arc<App>>, tool: Tool) {
 #[specta::specta]
 pub fn set_brush(app: State<'_, Arc<App>>, brush: Brush) {
     app.screen.set_brush(brush);
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn set_wand(app: State<'_, Arc<App>>, wand: Wand) {
+    app.screen.set_wand(wand);
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn set_stamp(app: State<'_, Arc<App>>, stamp: Stamp) {
+    app.screen.set_stamp(stamp);
 }
 
 #[tauri::command]
@@ -50,6 +79,21 @@ pub fn set_story(app: State<'_, Arc<App>>, story: Story) {
 #[specta::specta]
 pub fn set_original(app: State<'_, Arc<App>>, original: bool) {
     app.screen.set_original(original);
+}
+
+/// Whether the rulers show along the canvas's top and left, as Photoshop's
+/// View → Rulers.
+#[tauri::command]
+#[specta::specta]
+pub fn set_rulers(app: State<'_, Arc<App>>, rulers: bool) {
+    app.screen.set_rulers(rulers);
+}
+
+/// The grid over the page, and whether a drag snaps to it.
+#[tauri::command]
+#[specta::specta]
+pub fn set_grid(app: State<'_, Arc<App>>, grid: Grid) {
+    app.screen.set_grid(grid);
 }
 
 /// Fits the page in the canvas, as the fit shortcut does.
@@ -82,8 +126,8 @@ pub fn nudge(app: State<'_, Arc<App>>, dx: f64, dy: f64) {
     app.screen.nudge(Arc::clone(&app), Vec2::new(dx, dy));
 }
 
-/// Drops the area the marquee and the lasso marked, as Photoshop's Deselect
-/// does.
+/// Drops the area the marquee, the lasso, and the magic wand marked, as
+/// Photoshop's Deselect does.
 #[tauri::command]
 #[specta::specta]
 pub fn deselect(app: State<'_, Arc<App>>) {
@@ -105,4 +149,21 @@ pub fn style_typing(app: State<'_, Arc<App>>, patch: CharStyle) {
 #[specta::specta]
 pub fn annotate_typing(app: State<'_, Arc<App>>, edit: RubyEdit) {
     app.screen.annotate_typing(edit);
+}
+
+/// The window as it's composited, as PNG bytes: the canvas and CEF's paint
+/// together, which a screenshot of the page alone can't show. A feedback
+/// carries it, and checks from outside take it.
+#[tauri::command]
+pub async fn capture(app: State<'_, Arc<App>>) -> Result<Response, String> {
+    let image = app
+        .screen
+        .capture()
+        .await
+        .map_err(|_| "the window closed before it drew".to_owned())?;
+    let mut png = Cursor::new(Vec::new());
+    image
+        .write_to(&mut png, ImageFormat::Png)
+        .map_err(|error| error.to_string())?;
+    Ok(Response::new(png.into_inner()))
 }

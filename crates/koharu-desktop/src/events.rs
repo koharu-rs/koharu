@@ -54,8 +54,8 @@ pub const SELECTION: Event<Vec<LayerId>> = Event::new("selection");
 /// Where the selection lies on the page as it's laid out, once that
 /// changes; none while nothing selected shows.
 pub const SELECTION_BOUNDS: Event<Option<Bounds>> = Event::new("selection_bounds");
-/// Where the area the marquee and the lasso marked lies on the page, once
-/// that changes; none while there's none.
+/// Where the area the marquee, the lasso, and the magic wand marked lies
+/// on the page, once that changes; none while there's none.
 pub const AREA: Event<Option<Bounds>> = Event::new("area");
 pub const CAMERA: Event<Camera> = Event::new("camera");
 /// The text being typed into on the canvas and its selection's character

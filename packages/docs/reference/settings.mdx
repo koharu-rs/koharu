@@ -1,6 +1,6 @@
 ---
 title: 'Settings'
-description: 'Find the controls for appearance, models, providers, translation, fonts, and site sign-ins.'
+description: 'Find the controls for appearance, the canvas, keyboard shortcuts, models, providers, translation, fonts, and site sign-ins.'
 ---
 
 Open **File → Settings**, the settings button in the page list, or the one on the start screen. Changes save automatically after a short delay; choose **Back to editor** to return.
@@ -9,9 +9,17 @@ Open **File → Settings**, the settings button in the page list, or the one on 
 
 Choose **Light**, **Dark**, or **System**, and the interface language. These settings do not change page rendering or the translation target language.
 
+## Canvas
+
+**Background** picks the color around the page, as Photoshop's canvas color does: **Theme**, the theme's own, **Black**, **Dark gray**, **Medium gray**, **Light gray**, or a **Custom** color. Pick one that sets a dark or a light page's edges apart. **Grid** places the grid's lines from the page's top-left corner: one every **Gridline every (px)** pixels, 100 unless you change it, with the space between two split into **Subdivisions**, 4 unless you change it, drawn fainter. Snapping takes the finer lines too. Show the grid and snap to it from the **View** menu; see [the canvas](/guides/canvas). These settings are saved on this device, not in `config.toml`.
+
+## Keyboard
+
+Lists every tool's and command's key, grouped as the menus group them, with a search by name or key. Click a key and press another to change it. A key another command has moves after Koharu asks, and **Reset all** brings back Photoshop's keys. See [keyboard shortcuts](/reference/shortcuts#changing-keys). Your keys are saved on this device, not in `config.toml`.
+
 ## Pipeline
 
-Choose a model for each stage: the detector, recognizer, inpainter, and translator. The detector has text, SFX, bubble, and panel thresholds; the inpainter has the prompt the generative models follow; the translator has **Vision**, **Reasoning**, the target language, and **Additional instructions**. The processing selector also sets the translation model and target language. See [vision and inpainting models](/models/vision) and [translation settings](/models/translation).
+Choose a model for each stage: the detector, recognizer, inpainter, and translator. The detector has **Onomatopoeia**, **Style detection**, and, under **Advanced**, **Mask dilation** and text and onomatopoeia thresholds; the inpainter has the prompt the generative models follow; the translator has **Vision**, **Reasoning**, the target language, and **Additional instructions**. The processing selector also sets the translation model and target language. See [vision and inpainting models](/models/vision) and [translation settings](/models/translation).
 
 ## Providers
 
@@ -45,8 +53,19 @@ context_window = 32768
 <ResponseField name='model' type='string' default='koharu-layout-highres'>
   The detector.
 </ResponseField>
-<ResponseField name='text, onomatopoeia, bubble, panel' type='number'>
-  Each kind's lowest confidence a detection keeps, from 0 to 1. Left out, the model's own.
+<ResponseField name='onomatopoeia' type='boolean' default={false}>
+  Whether sound effects get text blocks.
+</ResponseField>
+<ResponseField name='style' type='boolean' default={false}>
+  Whether YuzuMarker.FontDetection reads each text's style, which translation letters it in. Off,
+  every text takes Antique.
+</ResponseField>
+<ResponseField name='dilation' type='integer'>
+  How many pixels, from 0 to 255, each text's mask reaches past its glyphs. Left out, 3.
+</ResponseField>
+<ResponseField name='thresholds' type='table'>
+  `text` and `onomatopoeia`, each kind's lowest confidence a detection keeps, from 0 to 1, such as
+  `thresholds.text = 0.5`. Left out, the model's own, which balloons and panels always use.
 </ResponseField>
 
 ### `[pipeline.recognizer]`
@@ -99,7 +118,8 @@ One table per provider that has a server address: `ollama`, `lmstudio`, and `ope
 </ResponseField>
 <ResponseField name='context_window' type='integer'>
   The context, in tokens, an OpenAI-compatible server runs its model with, such as llama.cpp's
-  `--ctx-size`. See [translation](/how-it-works/translation#what-the-conversation-keeps).
+  `--ctx-size`. Left out, the one the server's model list gives, if any. See
+  [translation](/how-it-works/translation#what-the-history-keeps).
 </ResponseField>
 
 ### `[renderer]`

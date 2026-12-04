@@ -61,6 +61,9 @@ pub struct Painted {
     pub popup_frame: Option<wgpu::Texture>,
     /// The page's transparency, where CEF shares its frames.
     pub mask: Option<Mask>,
+    /// Which of the page's frames shows, counted from the first CEF
+    /// painted.
+    pub frame: u64,
 }
 
 impl Painted {
@@ -239,6 +242,8 @@ wrap_render_handler! {
                 let slot = if type_ == PaintElementType::POPUP {
                     &mut main.painted.popup
                 } else {
+                    // Shown as it arrives.
+                    main.painted.frame = main.lockstep.arrive();
                     &mut main.painted.view
                 };
                 update(slot, buffer, width, height, dirty);

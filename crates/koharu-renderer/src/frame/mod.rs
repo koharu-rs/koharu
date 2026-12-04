@@ -5,7 +5,7 @@ use std::{fmt, sync::Arc};
 
 use anyhow::Result;
 use image::RgbaImage;
-use koharu_scene::{Blend, LayerId, MaskMode, Offset, PageId, Revision};
+use koharu_scene::{Blend, LayerId, MaskMode, Offset, PageId, Projection, Revision};
 use kurbo::{Affine, Rect, Shape as _};
 
 use crate::{Drawing, Gpu, pixels::check_size, text::ResolvedText};
@@ -139,7 +139,7 @@ impl<'a> Drawn<'a> {
                     true,
                     Some((
                         Content::Coverage(Arc::new(area.to_path(0.0))),
-                        Affine::IDENTITY,
+                        Affine::IDENTITY.into(),
                     )),
                 )
             },
@@ -262,6 +262,107 @@ impl Frame {
             revision: self.0.revision.clone(),
             area: self.0.area,
             nodes: keep(&self.0.nodes, layers),
+        }))
+    }
+
+    /// The same frame without its lettering: each text layer and each block's
+    /// translation, as Clip Studio Paint's tools that refer to other layers
+    /// can leave out text layers. What reads the page this way, a clean-up or
+    /// a tool, doesn't bake in lettering that changes after.
+    #[must_use]
+    pub fn unlettered(&self) -> Frame {
+        fn keep(nodes: &[Node]) -> Vec<Node> {
+            nodes
+                .iter()
+                .filter(|node| node.text().is_none())
+                .map(|node| Node {
+                    children: keep(&node.children),
+                    ..node.clone()
+                })
+                .collect()
+        }
+        Self(Arc::new(FrameData {
+            page: self.0.page,
+            revision: self.0.revision.clone(),
+            area: self.0.area,
+            nodes: keep(&self.0.nodes),
+        }))
+    }
+
+    /// The same frame with only what draws over `layer`: what follows it in
+    /// the page's order, in the groups holding it too, as a block's
+    /// translation follows its clean-up. A stroke painted into `layer` shows
+    /// under it. Nothing when the frame doesn't draw `layer`.
+    #[must_use]
+    pub fn above(&self, layer: LayerId) -> Frame {
+        /// `nodes` once `passed`, else what follows `layer` among them. A
+        /// node holding `layer` is a group, which draws only its children.
+        fn keep(nodes: &[Node], layer: LayerId, passed: &mut bool) -> Vec<Node> {
+            let mut kept = Vec::new();
+            for node in nodes {
+                if *passed {
+                    kept.push(node.clone());
+                } else if node.layer == Some(layer) {
+                    *passed = true;
+                } else {
+                    let children = keep(&node.children, layer, passed);
+                    if *passed {
+                        kept.push(Node {
+                            children,
+                            ..node.clone()
+                        });
+                    }
+                }
+            }
+            kept
+        }
+        Self(Arc::new(FrameData {
+            page: self.0.page,
+            revision: self.0.revision.clone(),
+            area: self.0.area,
+            nodes: keep(&self.0.nodes, layer, &mut false),
+        }))
+    }
+
+    /// The same frame with what each node draws carried along `by`, a map
+    /// in page space, as a drag previews it: a text through any map, and
+    /// anything else through an affine. Masks stay where they are, as a
+    /// layer's own drawing has none. Its area is the box of what it then
+    /// draws.
+    #[must_use]
+    pub fn transformed(&self, by: Projection) -> Frame {
+        fn carry(nodes: &[Node], by: Projection) -> Vec<Node> {
+            nodes
+                .iter()
+                .map(|node| {
+                    let children = carry(&node.children, by);
+                    let content =
+                        (node.content.as_ref()).map(|(content, map)| (content.clone(), by * *map));
+                    let bounds = match &content {
+                        Some((content, map)) => content.bounds(*map),
+                        None => children
+                            .iter()
+                            .filter_map(|child| child.bounds)
+                            .reduce(|a, b| a.union(b)),
+                    };
+                    Node {
+                        content,
+                        children,
+                        bounds,
+                        ..node.clone()
+                    }
+                })
+                .collect()
+        }
+        let nodes = carry(&self.0.nodes, by);
+        let area = (nodes.iter().filter_map(|node| node.bounds))
+            .reduce(|a, b| a.union(b))
+            .map_or(Rect::ZERO, Rect::expand);
+        Self(Arc::new(FrameData {
+            page: self.0.page,
+            revision: self.0.revision.clone(),
+            area,
+            nodes,
         }))
     }
 
