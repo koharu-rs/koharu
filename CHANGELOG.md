@@ -1,3 +1,38 @@
+## [0.115.0](https://github.com/koharu-rs/koharu/compare/0.114.0..0.115.0) - 2026-12-04
+
+### ⛰️  Features
+
+- *(agent)* Let the agent and MCP clients unload models, as Edit → Unload Models does ([#1590](https://github.com/koharu-rs/koharu/issues/1590)) - ([90fda9f](https://github.com/koharu-rs/koharu/commit/90fda9fafc51ff50c47eae40d84cd34f091c7656))
+- *(agent)* Let the agent and MCP clients import files and export pages, and rename view_page to view ([#1631](https://github.com/koharu-rs/koharu/issues/1631)) - ([48c2c7e](https://github.com/koharu-rs/koharu/commit/48c2c7ecb2190b2367071a80f85459e813d11ede))
+
+### 🐛 Bug Fixes
+
+- *(canvas)* Type the characters Option makes on macOS, as the Alt menu rule passed them on and they were lost ([#1789](https://github.com/koharu-rs/koharu/issues/1789)) - ([1921bb5](https://github.com/koharu-rs/koharu/commit/1921bb513d65b5e8c7eb91aee7aa65b1cc5f47d0))
+- *(config)* Read and write secrets on a blocking thread, one at a time, as a keyring waiting to be unlocked held up the async workers ([#1788](https://github.com/koharu-rs/koharu/issues/1788)) - ([2d22ab8](https://github.com/koharu-rs/koharu/commit/2d22ab8be7e3b85d897297cac72bdfc786e68492))
+- *(desktop)* Skip the ._ files a Mac leaves beside pages when importing files and folders, as archives already do, where one failed the whole import ([#1887](https://github.com/koharu-rs/koharu/issues/1887)) - ([bd35416](https://github.com/koharu-rs/koharu/commit/bd354166991d1c31b26c732085e2d6b03773929d))
+- *(desktop)* Keep one clipboard handle for canvas copy and paste, as X11 lost copied text when each copy dropped its own ([#1719](https://github.com/koharu-rs/koharu/issues/1719)) - ([79ef844](https://github.com/koharu-rs/koharu/commit/79ef844e837003a777f90231eef08484f9bfe97b))
+- *(pages)* Shrink a very wide page's thumbnail to WebP's width limit, as encoding past it panicked ([#1717](https://github.com/koharu-rs/koharu/issues/1717)) - ([71c289e](https://github.com/koharu-rs/koharu/commit/71c289e1e3f1050aae82b909fdaa762087a6e868))
+- *(pipeline)* Don't panic telling a scheduler the runtime already shut down as Koharu quits ([#1721](https://github.com/koharu-rs/koharu/issues/1721)) - ([cf77a6b](https://github.com/koharu-rs/koharu/commit/cf77a6b7aba20b9fc5b0e538416154ad720a9d78))
+- *(renderer)* Decode an image as large as the renderer draws, as image's 512 MiB default refused pages it accepts ([#1886](https://github.com/koharu-rs/koharu/issues/1886)) - ([09151c3](https://github.com/koharu-rs/koharu/commit/09151c3c069e4e1b61f097c723f17910bccbd5c2))
+- *(renderer)* Place a hyphen on its last letter's first byte, as one after a letter of two bytes panicked in vertical and justified text ([#1790](https://github.com/koharu-rs/koharu/issues/1790)) - ([40f3ef1](https://github.com/koharu-rs/koharu/commit/40f3ef1b1b945a0fadbecf3c792275cafd9dd584))
+- *(runtime)* Keep a removed version's lock file, as a process waiting on it and the next to open the path could both hold the lock ([#1720](https://github.com/koharu-rs/koharu/issues/1720)) - ([f446f36](https://github.com/koharu-rs/koharu/commit/f446f361ff388cafcb7b289879819982f6c224a8))
+- *(sentry)* Send an interface envelope that doesn't parse straight to the transport, as the client's client report made it print to stderr and panic ([#1718](https://github.com/koharu-rs/koharu/issues/1718)) - ([e54c1d7](https://github.com/koharu-rs/koharu/commit/e54c1d75a0420e7a6410a30046e10a38019eebcc))
+- *(ui)* Disable Edit's Undo, Redo, Paste, Select All Layers and Delete, and the View menu, while Settings or the reader shows, as their shortcuts are, where they acted on a page nobody could see ([#1888](https://github.com/koharu-rs/koharu/issues/1888)) - ([7c90600](https://github.com/koharu-rs/koharu/commit/7c90600f118e2c7c070022b55ad7eb9257543204))
+- *(ui)* Leave Space to a button, check box or switch the keyboard focused, in the editor and the reader ([#1759](https://github.com/koharu-rs/koharu/issues/1759)) - ([f71a2b2](https://github.com/koharu-rs/koharu/commit/f71a2b2e117e0d0089a65ebb319e116cfd21bfee))
+- *(ui)* Let go of selected pages an undo or an agent took away, so a run on selected pages and the selected counts see only pages there are ([#1723](https://github.com/koharu-rs/koharu/issues/1723)) - ([353f1dc](https://github.com/koharu-rs/koharu/commit/353f1dcc1bc38a1af3bd674f451ab8174319c9f2))
+- *(ui)* Close and retry the update dialog after a Windows install that couldn't start its installer, which already let go of the update ([#1722](https://github.com/koharu-rs/koharu/issues/1722)) - ([48a52a6](https://github.com/koharu-rs/koharu/commit/48a52a690b33a15b91026dd267da7e463a8ff817))
+- *(ui)* Keep Story's focused page by its id, so removing pages doesn't crash the list ([#1802](https://github.com/koharu-rs/koharu/issues/1802)) - ([439fd5e](https://github.com/koharu-rs/koharu/commit/439fd5eb6acb779ebec4e0ae45a054f24454f618))
+
+### ⚡ Performance
+
+- Draw thumbnails and exports without filling the renderer's cache - ([18b519d](https://github.com/koharu-rs/koharu/commit/18b519d854e8865802edb2eeb493cdf75e1b6fa8))
+
+## New Contributors ❤️
+
+* @ibrahimmaq14 made their first contribution in [#1590](https://github.com/koharu-rs/koharu/pull/1590)
+* @PBandDev made their first contribution in [#1631](https://github.com/koharu-rs/koharu/pull/1631)
+* @Mittalnew made their first contribution in [#1802](https://github.com/koharu-rs/koharu/pull/1802)
+
 ## [0.114.0](https://github.com/koharu-rs/koharu/compare/0.113.2..0.114.0) - 2026-12-04
 
 ### ⛰️  Features
