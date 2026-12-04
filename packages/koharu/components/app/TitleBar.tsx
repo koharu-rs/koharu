@@ -87,8 +87,9 @@ export function TitleBar() {
   const settingsOpen = useKoharuStore((state) => state.settingsOpen)
   const reading = useKoharuStore((state) => state.reading)
   const setReading = useKoharuStore((state) => state.setReading)
-  // Undo, Redo, Select All Layers and Delete act on the editor's page, and Paste shows the page
-  // it adds there, so, as their shortcuts, only while it shows.
+  // Undo, Redo, Select All Layers and Delete act on the editor's page, Paste shows the page it
+  // adds there, and the View menu changes how the editor shows it, so, as their shortcuts, only
+  // while it shows. The reader draws its pages on the same canvas, fit and as they are.
   const editing = !settingsOpen && !reading
   const { importPages, importing } = useImportPages()
   const paste = usePaste()
@@ -290,24 +291,24 @@ export function TitleBar() {
             <MenubarTrigger>{t('menu.view')}</MenubarTrigger>
             {/* As wide as its longest item, so a long label and its shortcut keep one line. */}
             <MenubarContent className='w-max'>
-              <MenubarItem disabled={!page} onClick={() => zoomStep(1)}>
+              <MenubarItem disabled={!editing || !page} onClick={() => zoomStep(1)}>
                 {t('menu.zoomIn')}
                 <KeyShortcut shortcut='zoomIn' />
               </MenubarItem>
-              <MenubarItem disabled={!page} onClick={() => zoomStep(-1)}>
+              <MenubarItem disabled={!editing || !page} onClick={() => zoomStep(-1)}>
                 {t('menu.zoomOut')}
                 <KeyShortcut shortcut='zoomOut' />
               </MenubarItem>
-              <MenubarItem disabled={!page} onClick={() => send(commands.fit)}>
+              <MenubarItem disabled={!editing || !page} onClick={() => send(commands.fit)}>
                 {t('menu.fit')}
                 <KeyShortcut shortcut='fit' />
               </MenubarItem>
-              <MenubarItem disabled={!page} onClick={() => send(commands.setZoom, 1)}>
+              <MenubarItem disabled={!editing || !page} onClick={() => send(commands.setZoom, 1)}>
                 {t('menu.actualSize')}
                 <KeyShortcut shortcut='actualSize' />
               </MenubarItem>
               <MenubarCheckboxItem
-                disabled={!page}
+                disabled={!editing || !page}
                 checked={original}
                 onCheckedChange={setOriginal}
                 closeOnClick
@@ -317,7 +318,7 @@ export function TitleBar() {
               </MenubarCheckboxItem>
               <MenubarSeparator />
               <MenubarCheckboxItem
-                disabled={!page}
+                disabled={!editing || !page}
                 checked={rulers}
                 onCheckedChange={setRulers}
                 closeOnClick
@@ -326,7 +327,7 @@ export function TitleBar() {
                 <KeyShortcut shortcut='rulers' />
               </MenubarCheckboxItem>
               <MenubarCheckboxItem
-                disabled={!page}
+                disabled={!editing || !page}
                 checked={grid.shown}
                 onCheckedChange={(shown) => setGrid({ shown })}
                 closeOnClick
@@ -336,7 +337,7 @@ export function TitleBar() {
               </MenubarCheckboxItem>
               {/* Photoshop snaps to the grid only while it shows. */}
               <MenubarCheckboxItem
-                disabled={!page || !grid.shown}
+                disabled={!editing || !page || !grid.shown}
                 checked={grid.snap}
                 onCheckedChange={(snap) => setGrid({ snap })}
                 closeOnClick
@@ -346,7 +347,7 @@ export function TitleBar() {
               </MenubarCheckboxItem>
               <MenubarSeparator />
               <MenubarCheckboxItem
-                disabled={!page}
+                disabled={!editing || !page}
                 checked={historyOpen}
                 onCheckedChange={setHistoryOpen}
                 closeOnClick
