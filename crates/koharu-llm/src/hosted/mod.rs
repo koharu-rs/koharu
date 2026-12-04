@@ -38,6 +38,10 @@ pub const VENDORS: &[&str] = &[
     deepseek::PROVIDER_NAME,
     minimax::PROVIDER_NAME,
     openrouter::PROVIDER_NAME,
+    // OpenCode's gateways, Zen and Go, which rig files under a dialect of the
+    // OpenAI family rather than under a provider module of its own.
+    openai::wire::OPENCODE.name,
+    openai::wire::OPENCODE_GO.name,
     chatgpt::PROVIDER_NAME,
     grok::PROVIDER_NAME,
     ollama::PROVIDER_NAME,
@@ -162,9 +166,13 @@ pub(crate) async fn connect(vendor: &str, id: &str) -> Result<DynModel<Completio
             (key.unwrap_or_default(), Http::default())
         }
     };
+    // The model's catalog row names the family its vendor reaches it by,
+    // which is the vendor's primary unless the row says otherwise: OpenCode's
+    // gateways serve a model on Chat Completions, Responses or Messages.
+    let spec = spec(filed, id);
     Ok(model(
-        config(filed, key, base_url)?,
-        spec(filed, id),
+        config(spec.provider, key, base_url)?,
+        spec,
         DynHttpClient::new(http),
     ))
 }

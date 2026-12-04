@@ -28,6 +28,8 @@ const vendorNames: Record<string, string> = {
   deepseek: 'DeepSeek',
   minimax: 'MiniMax',
   openrouter: 'OpenRouter',
+  opencode: 'OpenCode',
+  'opencode-go': 'OpenCode Go',
   chatgpt: 'ChatGPT',
   grok: 'Grok',
   ollama: 'Ollama',
