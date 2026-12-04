@@ -11,6 +11,7 @@ pub(crate) mod openai_compatible;
 use std::{collections::BTreeMap, num::NonZeroU32};
 
 use anyhow::{Context, Result, bail};
+use koharu_config::secrets;
 use rig_core::{
     catalog::{Catalog, ModelFacts, ModelSpec, ReasoningSupport},
     driver::{DynModel, Model, Transport},
@@ -180,30 +181,6 @@ async fn key(vendor: &str) -> Result<Option<String>> {
     Ok(secrets::get(vendor)
         .await?
         .map(|key| key.expose_secret().to_owned()))
-}
-
-/// Koharu's secrets, each asked on a blocking thread: one takes a file lock
-/// and asks the OS credential store, which may wait for the user to unlock it,
-/// and on an async worker that would hold up every task the worker runs.
-mod secrets {
-    use anyhow::Result;
-    use secrecy::SecretString;
-    use tokio::task::spawn_blocking;
-
-    pub(super) async fn get(name: &str) -> Result<Option<SecretString>> {
-        let name = name.to_owned();
-        Ok(spawn_blocking(move || koharu_config::secrets::get(&name)).await??)
-    }
-
-    pub(super) async fn set(name: &str, value: SecretString) -> Result<()> {
-        let name = name.to_owned();
-        Ok(spawn_blocking(move || koharu_config::secrets::set(&name, &value)).await??)
-    }
-
-    pub(super) async fn delete(name: &str) -> Result<()> {
-        let name = name.to_owned();
-        Ok(spawn_blocking(move || koharu_config::secrets::delete(&name)).await??)
-    }
 }
 
 /// The id rig's catalog files `vendor`'s models under.

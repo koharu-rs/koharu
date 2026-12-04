@@ -6,13 +6,14 @@
 use anyhow::Result;
 use futures::future::BoxFuture;
 use http::{HeaderValue, header::AUTHORIZATION, request::Parts};
+use koharu_config::secrets;
 use rig_core::providers::{
     auth::{DeviceCodeHandler, DeviceCodePrompt},
     copilot::auth::{AuthSource, Authenticator},
 };
 use rig_reqwest::ReqwestClient;
 
-use super::{Http, Secrets, SignIn, SignInPrompt, secrets};
+use super::{Http, Secrets, SignIn, SignInPrompt};
 
 pub(super) use rig_core::providers::copilot::PROVIDER_NAME;
 
@@ -56,7 +57,7 @@ pub(super) async fn sign_in(prompt: impl Fn(SignInPrompt) + Send + Sync + 'stati
 /// Signs out by deleting the sign-in. GitHub takes back an app's access only
 /// from the user, in their GitHub settings.
 pub(super) async fn sign_out() -> Result<()> {
-    secrets::delete(PROVIDER_NAME).await
+    Ok(secrets::delete(PROVIDER_NAME).await?)
 }
 
 /// The current Copilot session's key on each request.

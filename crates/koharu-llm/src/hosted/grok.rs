@@ -12,6 +12,7 @@ use anyhow::{Context as _, Result, bail};
 use base64::{Engine as _, prelude::BASE64_URL_SAFE_NO_PAD};
 use futures::future::BoxFuture;
 use http::{HeaderMap, HeaderValue, header::AUTHORIZATION, request::Parts};
+use koharu_config::secrets;
 use oauth2::{
     AccessToken, ClientId, DeviceAuthorizationUrl, EndpointNotSet, EndpointSet, HttpClientError,
     HttpRequest, HttpResponse, RefreshToken, RevocationUrl, Scope,
@@ -29,7 +30,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tokio::sync::Mutex;
 
-use super::{Http, SignIn, reqwest, secrets, unlisted, untimed};
+use super::{Http, SignIn, reqwest, unlisted, untimed};
 use crate::SignInPrompt;
 
 pub(super) const PROVIDER_NAME: &str = "grok";
@@ -140,7 +141,7 @@ async fn load() -> Result<Tokens> {
 
 async fn save(tokens: &Tokens) -> Result<()> {
     let record = SecretString::from(serde_json::to_string(tokens)?);
-    secrets::set(PROVIDER_NAME, record).await
+    Ok(secrets::set(PROVIDER_NAME, record).await?)
 }
 
 /// Signs in with the user's plan: `prompt` hears the page to enter a code
@@ -189,7 +190,7 @@ pub(super) async fn sign_out() -> Result<()> {
     {
         tracing::warn!("xAI didn't revoke Grok's sign-in: {error:#}");
     }
-    secrets::delete(PROVIDER_NAME).await
+    Ok(secrets::delete(PROVIDER_NAME).await?)
 }
 
 /// Revokes the refresh token, which ends the access tokens it brought too,

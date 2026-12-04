@@ -5671,6 +5671,7 @@ dependencies = [
  "serde_path_to_error",
  "tempfile",
  "thiserror 2.0.21",
+ "tokio",
  "toml 1.2.3+spec-1.1.0",
  "toml_edit",
  "tracing",

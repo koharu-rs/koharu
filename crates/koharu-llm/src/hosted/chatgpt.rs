@@ -6,6 +6,7 @@ use std::sync::Arc;
 use anyhow::{Context, Result, bail};
 use futures::future::BoxFuture;
 use http::{HeaderValue, header::AUTHORIZATION, request::Parts};
+use koharu_config::secrets;
 use rig_core::{
     catalog::{Catalog, ModelSpec, ReasoningSupport},
     providers::auth::{DeviceCodeHandler, DeviceCodePrompt},
@@ -15,7 +16,7 @@ use rig_core::{
 use rig_reqwest::ReqwestClient;
 use serde_json::Value;
 
-use super::{Http, Secrets, SignIn, SignInPrompt, secrets};
+use super::{Http, Secrets, SignIn, SignInPrompt};
 
 pub(super) use rig_core::providers::chatgpt::PROVIDER_NAME;
 
