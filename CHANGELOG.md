@@ -1,3 +1,13 @@
+## [0.112.0](https://github.com/koharu-rs/koharu/compare/0.111.0..0.112.0) - 2026-12-04
+
+### ⛰️  Features
+
+- *(llm)* Add Qwen 4 35B A3B - ([8f2d5cb](https://github.com/koharu-rs/koharu/commit/8f2d5cbdf379ae547ea6238524d3594294dc60f4))
+
+### 🐛 Bug Fixes
+
+- *(llama)* Load llama.cpp b12973 - ([d84762c](https://github.com/koharu-rs/koharu/commit/d84762ccb8c232512b8acca2d755060da3fbf16a))
+
 ## [0.111.0](https://github.com/koharu-rs/koharu/compare/0.110.0..0.111.0) - 2026-12-04
 
 ### ⛰️  Features
