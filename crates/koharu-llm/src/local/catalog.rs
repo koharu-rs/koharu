@@ -31,12 +31,35 @@ pub(crate) struct Entry {
 pub(crate) struct Quantization {
     pub(crate) id: &'static str,
     pub(crate) name: &'static str,
+    /// The file llama.cpp opens: the whole model, or a split GGUF's first part.
     pub(crate) file: &'static str,
+    /// A split GGUF's other parts, which llama.cpp reads from beside the
+    /// first.
+    pub(crate) parts: &'static [&'static str],
 }
 
 impl Quantization {
     const fn new(id: &'static str, name: &'static str, file: &'static str) -> Self {
-        Self { id, name, file }
+        Self::split(id, name, file, &[])
+    }
+
+    const fn split(
+        id: &'static str,
+        name: &'static str,
+        file: &'static str,
+        parts: &'static [&'static str],
+    ) -> Self {
+        Self {
+            id,
+            name,
+            file,
+            parts,
+        }
+    }
+
+    /// Every file it needs, the one llama.cpp opens first.
+    pub(crate) fn files(&self) -> impl Iterator<Item = &'static str> {
+        std::iter::once(self.file).chain(self.parts.iter().copied())
     }
 }
 
@@ -608,6 +631,149 @@ pub(crate) static MODELS: &[Entry] = &[
         languages: None,
     },
     Entry {
+        id: "qwen4-35b-a3b",
+        name: "Qwen 4 35B A3B",
+        repository: Repository::model(
+            "unsloth/Qwen4-35B-A3B-GGUF",
+            "742bc191ff171a5678cc369d5d82436612426e23",
+        ),
+        // Each quantization's second part holds only the n-gram embedding
+        // table, which llama.cpp keeps in system memory.
+        quantizations: &[
+            Quantization::split(
+                "Q4_K_XL",
+                "Q4_K XL",
+                "UD-Q4_K_XL/Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf",
+                &["UD-Q4_K_XL/Qwen4-35B-A3B-UD-Q4_K_XL-00002-of-00002.gguf"],
+            ),
+            Quantization::split(
+                "IQ1_M",
+                "IQ1 M",
+                "UD-IQ1_M/Qwen4-35B-A3B-UD-IQ1_M-00001-of-00002.gguf",
+                &["UD-IQ1_M/Qwen4-35B-A3B-UD-IQ1_M-00002-of-00002.gguf"],
+            ),
+            Quantization::split(
+                "IQ1_S",
+                "IQ1 S",
+                "UD-IQ1_S/Qwen4-35B-A3B-UD-IQ1_S-00001-of-00002.gguf",
+                &["UD-IQ1_S/Qwen4-35B-A3B-UD-IQ1_S-00002-of-00002.gguf"],
+            ),
+            Quantization::split(
+                "IQ2_M",
+                "IQ2 M",
+                "UD-IQ2_M/Qwen4-35B-A3B-UD-IQ2_M-00001-of-00002.gguf",
+                &["UD-IQ2_M/Qwen4-35B-A3B-UD-IQ2_M-00002-of-00002.gguf"],
+            ),
+            Quantization::split(
+                "IQ2_S",
+                "IQ2 S",
+                "UD-IQ2_S/Qwen4-35B-A3B-UD-IQ2_S-00001-of-00002.gguf",
+                &["UD-IQ2_S/Qwen4-35B-A3B-UD-IQ2_S-00002-of-00002.gguf"],
+            ),
+            Quantization::split(
+                "IQ2_XS",
+                "IQ2 XS",
+                "UD-IQ2_XS/Qwen4-35B-A3B-UD-IQ2_XS-00001-of-00002.gguf",
+                &["UD-IQ2_XS/Qwen4-35B-A3B-UD-IQ2_XS-00002-of-00002.gguf"],
+            ),
+            Quantization::split(
+                "IQ2_XXS",
+                "IQ2 XXS",
+                "UD-IQ2_XXS/Qwen4-35B-A3B-UD-IQ2_XXS-00001-of-00002.gguf",
+                &["UD-IQ2_XXS/Qwen4-35B-A3B-UD-IQ2_XXS-00002-of-00002.gguf"],
+            ),
+            Quantization::split(
+                "IQ3_S",
+                "IQ3 S",
+                "UD-IQ3_S/Qwen4-35B-A3B-UD-IQ3_S-00001-of-00002.gguf",
+                &["UD-IQ3_S/Qwen4-35B-A3B-UD-IQ3_S-00002-of-00002.gguf"],
+            ),
+            Quantization::split(
+                "IQ3_XXS",
+                "IQ3 XXS",
+                "UD-IQ3_XXS/Qwen4-35B-A3B-UD-IQ3_XXS-00001-of-00002.gguf",
+                &["UD-IQ3_XXS/Qwen4-35B-A3B-UD-IQ3_XXS-00002-of-00002.gguf"],
+            ),
+            Quantization::split(
+                "IQ4_NL",
+                "IQ4 NL",
+                "UD-IQ4_NL/Qwen4-35B-A3B-UD-IQ4_NL-00001-of-00002.gguf",
+                &["UD-IQ4_NL/Qwen4-35B-A3B-UD-IQ4_NL-00002-of-00002.gguf"],
+            ),
+            Quantization::split(
+                "IQ4_XS",
+                "IQ4 XS",
+                "UD-IQ4_XS/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf",
+                &["UD-IQ4_XS/Qwen4-35B-A3B-UD-IQ4_XS-00002-of-00002.gguf"],
+            ),
+            Quantization::split(
+                "Q2_K_XL",
+                "Q2_K XL",
+                "UD-Q2_K_XL/Qwen4-35B-A3B-UD-Q2_K_XL-00001-of-00002.gguf",
+                &["UD-Q2_K_XL/Qwen4-35B-A3B-UD-Q2_K_XL-00002-of-00002.gguf"],
+            ),
+            Quantization::split(
+                "Q3_K_XL",
+                "Q3_K XL",
+                "UD-Q3_K_XL/Qwen4-35B-A3B-UD-Q3_K_XL-00001-of-00002.gguf",
+                &["UD-Q3_K_XL/Qwen4-35B-A3B-UD-Q3_K_XL-00002-of-00002.gguf"],
+            ),
+            Quantization::split(
+                "Q4_K_M",
+                "Q4_K M",
+                "UD-Q4_K_M/Qwen4-35B-A3B-UD-Q4_K_M-00001-of-00002.gguf",
+                &["UD-Q4_K_M/Qwen4-35B-A3B-UD-Q4_K_M-00002-of-00002.gguf"],
+            ),
+            Quantization::split(
+                "Q4_K_S",
+                "Q4_K S",
+                "UD-Q4_K_S/Qwen4-35B-A3B-UD-Q4_K_S-00001-of-00002.gguf",
+                &["UD-Q4_K_S/Qwen4-35B-A3B-UD-Q4_K_S-00002-of-00002.gguf"],
+            ),
+            Quantization::split(
+                "Q5_K_M",
+                "Q5_K M",
+                "UD-Q5_K_M/Qwen4-35B-A3B-UD-Q5_K_M-00001-of-00002.gguf",
+                &["UD-Q5_K_M/Qwen4-35B-A3B-UD-Q5_K_M-00002-of-00002.gguf"],
+            ),
+            Quantization::split(
+                "Q5_K_S",
+                "Q5_K S",
+                "UD-Q5_K_S/Qwen4-35B-A3B-UD-Q5_K_S-00001-of-00002.gguf",
+                &["UD-Q5_K_S/Qwen4-35B-A3B-UD-Q5_K_S-00002-of-00002.gguf"],
+            ),
+            Quantization::split(
+                "Q5_K_XL",
+                "Q5_K XL",
+                "UD-Q5_K_XL/Qwen4-35B-A3B-UD-Q5_K_XL-00001-of-00002.gguf",
+                &["UD-Q5_K_XL/Qwen4-35B-A3B-UD-Q5_K_XL-00002-of-00002.gguf"],
+            ),
+            Quantization::split(
+                "Q6_K",
+                "Q6_K",
+                "UD-Q6_K/Qwen4-35B-A3B-UD-Q6_K-00001-of-00002.gguf",
+                &["UD-Q6_K/Qwen4-35B-A3B-UD-Q6_K-00002-of-00002.gguf"],
+            ),
+            Quantization::split(
+                "Q6_K_XL",
+                "Q6_K XL",
+                "UD-Q6_K_XL/Qwen4-35B-A3B-UD-Q6_K_XL-00001-of-00002.gguf",
+                &["UD-Q6_K_XL/Qwen4-35B-A3B-UD-Q6_K_XL-00002-of-00002.gguf"],
+            ),
+            Quantization::split(
+                "Q8_K_XL",
+                "Q8_K XL",
+                "UD-Q8_K_XL/Qwen4-35B-A3B-UD-Q8_K_XL-00001-of-00002.gguf",
+                &["UD-Q8_K_XL/Qwen4-35B-A3B-UD-Q8_K_XL-00002-of-00002.gguf"],
+            ),
+        ],
+        projector: Some("mmproj-F16.gguf"),
+        markup: Some(&markup::FUNCTION_TAGS),
+        kind: None,
+        sampling: sampling(0.2, 20, 0.8),
+        languages: None,
+    },
+    Entry {
         id: "qwen3.5-2b-uncensored",
         name: "Qwen 3.5 2B Uncensored",
         repository: Repository::model(
@@ -1101,7 +1267,7 @@ mod tests {
             assert!(!MODELS[..index].iter().any(|other| other.id == entry.id));
             assert!(!entry.quantizations.is_empty());
             for (index, quantization) in entry.quantizations.iter().enumerate() {
-                assert!(!quantization.file.is_empty());
+                assert!(quantization.files().all(|file| !file.is_empty()));
                 assert!(
                     !entry.quantizations[..index]
                         .iter()

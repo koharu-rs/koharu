@@ -110,6 +110,7 @@ Translation can use a local language model or a remote API.
 - [Qwen 3.5](https://huggingface.co/collections/unsloth/qwen35): 0.8B, 2B, 4B, 9B, 27B, 35B-A3B
 - [Qwen 3.6](https://huggingface.co/collections/unsloth/qwen36): 27B, 35B-A3B
 - [Qwen 3.8](https://huggingface.co/collections/unsloth/qwen38): 27B
+- [Qwen 4](https://huggingface.co/collections/unsloth/qwen4): 35B-A3B
 
 #### Uncensored Local Models
 
