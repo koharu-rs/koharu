@@ -54,6 +54,13 @@ export function Updater() {
     if (process.env.NODE_ENV !== 'development') void checkForUpdates(false)
   }, [])
 
+  const fail = (update: Update, error: unknown) =>
+    setState({
+      kind: 'error',
+      update,
+      message: error instanceof Error ? error.message : String(error),
+    })
+
   const install = (update: Update) => {
     let downloaded = 0
     let total: number | null = null
@@ -69,13 +76,21 @@ export function Updater() {
         setState({ kind: 'downloading', update, downloaded, total })
       })
       .then(() => relaunch())
-      .catch((error: unknown) => {
-        setState({
-          kind: 'error',
-          update,
-          message: error instanceof Error ? error.message : String(error),
-        })
+      .catch((error: unknown) => fail(update, error))
+  }
+
+  // A Windows install that can't start its installer, as when the user declines Windows'
+  // permission prompt, has already let go of every resource on its way to quitting, this update
+  // included, so Retry checks for the update again.
+  const retry = (failed: Update) => {
+    setState({ kind: 'downloading', update: failed, downloaded: 0, total: null })
+    void failed.close().catch(() => {})
+    void check()
+      .then(async (update) => {
+        if (update) install(update)
+        else setState({ kind: 'latest', version: await getVersion() })
       })
+      .catch((error: unknown) => fail(failed, error))
   }
 
   if (!state) return null
@@ -89,8 +104,7 @@ export function Updater() {
       open
       onOpenChange={(open) => {
         if (!open && !downloading) {
-          // A Windows install that can't start its installer has already let go of every
-          // resource, this update included, on its way to quitting.
+          // One a failed install already let go of, as `retry` says, has nothing left to free.
           if (state.kind !== 'latest') void state.update.close().catch(() => {})
           setState(null)
         }
@@ -170,7 +184,11 @@ export function Updater() {
               {state.kind === 'available' ? t('updater.later') : t('updater.close')}
             </AlertDialogCancel>
             {state.kind !== 'latest' && (
-              <AlertDialogAction onClick={() => install(state.update)}>
+              <AlertDialogAction
+                onClick={() =>
+                  state.kind === 'available' ? install(state.update) : retry(state.update)
+                }
+              >
                 {state.kind === 'available' ? t('updater.update') : t('updater.retry')}
               </AlertDialogAction>
             )}
