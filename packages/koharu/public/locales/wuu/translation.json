@@ -297,6 +297,7 @@
   },
   "menu": {
     "about": "关于",
+    "actualSize": "100%",
     "checkForUpdates": "检查更新",
     "closeProject": "关闭项目",
     "delete": "删除拣中个内容",
@@ -324,7 +325,9 @@
     "undo": "撤销",
     "unloadModels": "卸载模型",
     "useDefaultStyles": "使用默认书体",
-    "view": "视图"
+    "view": "视图",
+    "zoomIn": "放大",
+    "zoomOut": "缩小"
   },
   "model": {
     "baseUrl": "基础 URL",

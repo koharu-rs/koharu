@@ -297,6 +297,7 @@
   },
   "menu": {
     "about": "About",
+    "actualSize": "100%",
     "checkForUpdates": "Check for Updates",
     "closeProject": "Close Project",
     "delete": "Delete Selected",
@@ -324,7 +325,9 @@
     "undo": "Undo",
     "unloadModels": "Unload Models",
     "useDefaultStyles": "Use Default Styles",
-    "view": "View"
+    "view": "View",
+    "zoomIn": "Zoom In",
+    "zoomOut": "Zoom Out"
   },
   "model": {
     "baseUrl": "Base URL",

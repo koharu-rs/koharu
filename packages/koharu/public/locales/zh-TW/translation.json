@@ -297,6 +297,7 @@
   },
   "menu": {
     "about": "關於",
+    "actualSize": "100%",
     "checkForUpdates": "檢查更新",
     "closeProject": "關閉專案",
     "delete": "刪除所選項目",
@@ -324,7 +325,9 @@
     "undo": "復原",
     "unloadModels": "卸載模型",
     "useDefaultStyles": "使用預設書體",
-    "view": "檢視"
+    "view": "檢視",
+    "zoomIn": "放大",
+    "zoomOut": "縮小"
   },
   "model": {
     "baseUrl": "基礎 URL",

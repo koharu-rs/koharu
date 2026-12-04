@@ -297,6 +297,7 @@
   },
   "menu": {
     "about": "Koharuについて",
+    "actualSize": "100%",
     "checkForUpdates": "アップデートを確認",
     "closeProject": "プロジェクトを閉じる",
     "delete": "選択項目を削除",
@@ -324,7 +325,9 @@
     "undo": "元に戻す",
     "unloadModels": "モデルをアンロード",
     "useDefaultStyles": "既定の書体を使用",
-    "view": "表示"
+    "view": "表示",
+    "zoomIn": "ズームイン",
+    "zoomOut": "ズームアウト"
   },
   "model": {
     "baseUrl": "ベース URL",

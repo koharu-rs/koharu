@@ -297,6 +297,7 @@
   },
   "menu": {
     "about": "عن البرنامج",
+    "actualSize": "100%",
     "checkForUpdates": "التحقق من وجود تحديثات",
     "closeProject": "إغلاق المشروع",
     "delete": "حذف المحدّد",
@@ -324,7 +325,9 @@
     "undo": "تراجع",
     "unloadModels": "إلغاء تحميل النماذج",
     "useDefaultStyles": "استخدام الأنماط الافتراضية",
-    "view": "عرض"
+    "view": "عرض",
+    "zoomIn": "تكبير",
+    "zoomOut": "تصغير"
   },
   "model": {
     "baseUrl": "عنوان URL الأساسي",

@@ -297,6 +297,7 @@
   },
   "menu": {
     "about": "О программе",
+    "actualSize": "100%",
     "checkForUpdates": "Проверить обновления",
     "closeProject": "Закрыть проект",
     "delete": "Удалить выбранное",
@@ -324,7 +325,9 @@
     "undo": "Отменить",
     "unloadModels": "Выгрузить модели",
     "useDefaultStyles": "Использовать стили по умолчанию",
-    "view": "Вид"
+    "view": "Вид",
+    "zoomIn": "Увеличить",
+    "zoomOut": "Уменьшить"
   },
   "model": {
     "baseUrl": "Базовый URL",

@@ -297,6 +297,7 @@
   },
   "menu": {
     "about": "Hakkında",
+    "actualSize": "%100",
     "checkForUpdates": "Güncellemeleri denetle",
     "closeProject": "Projeyi Kapat",
     "delete": "Seçilenleri Sil",
@@ -324,7 +325,9 @@
     "undo": "Geri Al",
     "unloadModels": "Modelleri bellekten kaldır",
     "useDefaultStyles": "Varsayılan Stilleri Kullan",
-    "view": "Görünüm"
+    "view": "Görünüm",
+    "zoomIn": "Yakınlaştır",
+    "zoomOut": "Uzaklaştır"
   },
   "model": {
     "baseUrl": "Temel URL",

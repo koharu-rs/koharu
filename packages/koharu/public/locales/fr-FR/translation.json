@@ -297,6 +297,7 @@
   },
   "menu": {
     "about": "À propos",
+    "actualSize": "100 %",
     "checkForUpdates": "Rechercher des mises à jour",
     "closeProject": "Fermer le projet",
     "delete": "Supprimer la sélection",
@@ -324,7 +325,9 @@
     "undo": "Annuler",
     "unloadModels": "Décharger les modèles",
     "useDefaultStyles": "Utiliser les styles par défaut",
-    "view": "Affichage"
+    "view": "Affichage",
+    "zoomIn": "Zoom avant",
+    "zoomOut": "Zoom arrière"
   },
   "model": {
     "baseUrl": "URL de base",

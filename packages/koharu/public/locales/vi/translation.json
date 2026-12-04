@@ -297,6 +297,7 @@
   },
   "menu": {
     "about": "Giới thiệu",
+    "actualSize": "100%",
     "checkForUpdates": "Kiểm tra bản cập nhật",
     "closeProject": "Đóng dự án",
     "delete": "Xóa mục đã chọn",
@@ -324,7 +325,9 @@
     "undo": "Hoàn tác",
     "unloadModels": "Gỡ mô hình khỏi bộ nhớ",
     "useDefaultStyles": "Dùng kiểu chữ mặc định",
-    "view": "Hiển thị"
+    "view": "Hiển thị",
+    "zoomIn": "Phóng to",
+    "zoomOut": "Thu nhỏ"
   },
   "model": {
     "baseUrl": "URL cơ sở",

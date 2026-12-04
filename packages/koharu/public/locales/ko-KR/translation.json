@@ -297,6 +297,7 @@
   },
   "menu": {
     "about": "정보",
+    "actualSize": "100%",
     "checkForUpdates": "업데이트 확인",
     "closeProject": "프로젝트 닫기",
     "delete": "선택 항목 삭제",
@@ -324,7 +325,9 @@
     "undo": "실행 취소",
     "unloadModels": "모델 언로드",
     "useDefaultStyles": "기본 서체 사용",
-    "view": "보기"
+    "view": "보기",
+    "zoomIn": "확대",
+    "zoomOut": "축소"
   },
   "model": {
     "baseUrl": "기본 URL",

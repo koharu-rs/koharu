@@ -13,6 +13,7 @@ import { AboutDialog } from '@/components/app/AboutDialog'
 import { checkForUpdates } from '@/components/app/Updater'
 import { useMacOS, WindowControls } from '@/components/app/WindowChrome'
 import { Choice } from '@/components/controls/Choice'
+import { zoomStep } from '@/components/editor/CanvasWorkspace'
 import {
   send,
   useCommand,
@@ -286,9 +287,21 @@ export function TitleBar() {
             <MenubarTrigger>{t('menu.view')}</MenubarTrigger>
             {/* As wide as its longest item, so a long label and its shortcut keep one line. */}
             <MenubarContent className='w-max'>
+              <MenubarItem disabled={!page} onClick={() => zoomStep(1)}>
+                {t('menu.zoomIn')}
+                <KeyShortcut hotkey={shortcuts.zoomIn} />
+              </MenubarItem>
+              <MenubarItem disabled={!page} onClick={() => zoomStep(-1)}>
+                {t('menu.zoomOut')}
+                <KeyShortcut hotkey={shortcuts.zoomOut} />
+              </MenubarItem>
               <MenubarItem disabled={!page} onClick={() => send(commands.fit)}>
                 {t('menu.fit')}
                 <MenubarShortcut>{shortcutLabel(shortcuts.fit)}</MenubarShortcut>
+              </MenubarItem>
+              <MenubarItem disabled={!page} onClick={() => send(commands.setZoom, 1)}>
+                {t('menu.actualSize')}
+                <MenubarShortcut>{shortcutLabel(shortcuts.actualSize)}</MenubarShortcut>
               </MenubarItem>
               <MenubarCheckboxItem
                 disabled={!page}
