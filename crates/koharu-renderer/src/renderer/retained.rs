@@ -156,9 +156,16 @@ impl Renderer {
             let bytes = session.file(&file)?;
             let unsupported = || format!("file {file} is not a supported image");
             let reader = || {
-                ImageReader::new(Cursor::new(&bytes))
+                let mut reader = ImageReader::new(Cursor::new(&bytes))
                     .with_guessed_format()
-                    .with_context(unsupported)
+                    .with_context(unsupported)?;
+                // As much as `check_size` allows, a gigabyte, its largest
+                // image in RGBA, where image's default of 512 MiB refused
+                // images it allows.
+                let mut limits = image::Limits::default();
+                limits.max_alloc = Some(4 << 28);
+                reader.limits(limits);
+                anyhow::Ok(reader)
             };
             let (width, height) = reader()?.into_dimensions().with_context(unsupported)?;
             check_size(width, height)?;
