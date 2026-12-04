@@ -14,7 +14,7 @@ use specta::Type;
 use tokio_util::task::AbortOnDropHandle;
 use url::Url;
 
-use crate::{app::App, events, strip::Strip};
+use crate::{app::App, events, profile, strip::Strip};
 
 /// The most bytes of a series and title a project's name keeps, so its path
 /// stays under Windows' 260 characters, and its file's name under the 255
@@ -193,6 +193,7 @@ impl Placing {
     /// Places the chapter's next `image`, or the pages it finishes in the
     /// strip, and the rest after the `last`.
     fn add(&mut self, image: Vec<u8>, last: bool) -> Result<()> {
+        let image = profile::to_srgb(image)?;
         let pages = match &mut self.strip {
             None => vec![image],
             Some(strip) => {
@@ -239,6 +240,7 @@ fn place(session: &Mutex<Session>, bytes: Vec<u8>, previous: Option<PageId>) -> 
                 index,
                 size: None,
                 background: Some(hash),
+                region: None,
             },
         ],
     })?;

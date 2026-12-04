@@ -334,6 +334,35 @@ impl<'a, 'g> Overlay<'a, 'g> {
         self.stroked(ring, Color::WHITE, &Circle::new(at, radius));
     }
 
+    /// `frame` moved by `by` page pixels, showing only through the page path
+    /// `clip`, as a clone stamp's stroke shows what it copies.
+    pub fn through(&mut self, clip: &BezPath, frame: &Frame, by: Vec2) -> anyhow::Result<()> {
+        let to_screen = self.view.to_screen();
+        let clip = to_screen * clip.clone();
+        let scene = &mut self.drawing.scene;
+        scene.set_transform(Affine::IDENTITY);
+        scene.set_fill_rule(Fill::NonZero);
+        scene.push_layer(Some(&clip), None, None, None, None);
+        let viewport = self.view.size().to_rect();
+        frame.paint(to_screen * Affine::translate(by), viewport, self.drawing)?;
+        self.drawing.scene.pop_layer();
+        Ok(())
+    }
+
+    /// A cross at the page point `at`, as Photoshop marks the point its
+    /// clone stamp copies: white on black, so it shows on any page.
+    pub fn crosshair(&mut self, at: Point) {
+        let at = self.view.to_screen() * at;
+        let (scale, arm) = (self.view.scale(), HANDLE * self.view.scale());
+        let mut cross = BezPath::new();
+        cross.move_to(at - Vec2::new(arm, 0.0));
+        cross.line_to(at + Vec2::new(arm, 0.0));
+        cross.move_to(at - Vec2::new(0.0, arm));
+        cross.line_to(at + Vec2::new(0.0, arm));
+        self.stroked(Stroke::new(3.0 * scale), Color::BLACK, &cross);
+        self.stroked(Stroke::new(scale), Color::WHITE, &cross);
+    }
+
     /// `frame` painted through the camera, over what the viewport shows.
     pub fn frame(&mut self, frame: &Frame) -> anyhow::Result<()> {
         frame.paint(

@@ -7,7 +7,7 @@ mod debug;
 mod export;
 mod fonts;
 mod gallery;
-mod import;
+pub(crate) mod import;
 mod keyboard;
 mod pages;
 mod preferences;
@@ -103,6 +103,8 @@ pub fn handler() -> impl Fn(Invoke<CefRuntime>) -> bool + Send + Sync + 'static 
         canvas::set_viewport,
         canvas::set_tool,
         canvas::set_brush,
+        canvas::set_wand,
+        canvas::set_stamp,
         canvas::set_colors,
         canvas::set_story,
         canvas::set_original,
@@ -188,6 +190,8 @@ pub fn bindings(types: &mut Types) -> Vec<Function> {
         canvas::set_viewport,
         canvas::set_tool,
         canvas::set_brush,
+        canvas::set_wand,
+        canvas::set_stamp,
         canvas::set_colors,
         canvas::set_story,
         canvas::set_original,

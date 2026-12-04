@@ -3,6 +3,7 @@
 import {
   ArrowLeft,
   Cpu,
+  Keyboard,
   KeyRound,
   Library,
   Monitor,
@@ -19,6 +20,7 @@ import { useTranslation } from 'react-i18next'
 import { Choice } from '@/components/controls/Choice'
 import { ColorWell } from '@/components/controls/ColorWell'
 import { GalleryPreferences } from '@/components/preferences/GalleryPreferences'
+import { KeyboardPreferences } from '@/components/preferences/KeyboardPreferences'
 import { PipelinePreferences } from '@/components/preferences/PipelinePreferences'
 import {
   NumberField,
@@ -47,6 +49,7 @@ import { ToggleGroup, ToggleGroupItem } from '@koharu/ui/components/toggle-group
 const tabs = [
   ['appearance', Palette],
   ['canvas', Pencil],
+  ['keyboard', Keyboard],
   ['pipeline', Cpu],
   ['providers', KeyRound],
   ['typesetting', Type],
@@ -110,6 +113,9 @@ export function SettingsPage() {
             </TabsContent>
             <TabsContent value='canvas'>
               <CanvasPreferences />
+            </TabsContent>
+            <TabsContent value='keyboard'>
+              <KeyboardPreferences />
             </TabsContent>
             <TabsContent value='pipeline'>
               {preferences ? (

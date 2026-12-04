@@ -3,7 +3,7 @@ members = ["crates/*"]
 resolver = "3"
 
 [workspace.package]
-version = "0.109.0"
+version = "0.113.2"
 edition = "2024"
 description = "Manga translation tools"
 license = "MIT OR Apache-2.0"
@@ -91,6 +91,7 @@ indoc = "2.0.8"
 jieba-rs = "0.11.0"
 json-patch = { version = "5.0.0", default-features = false }
 jsonptr = "0.8.2"
+keepawake = "0.6.1"
 keyring = "4.2.0"
 koharu-extensions = { git = "https://github.com/koharu-rs/extensions", rev = "f5bb72d340c19c852d72a2598ab574cce8d6162f" }
 krilla = { version = "0.8.2", default-features = false, features = ["raster-images"] }
@@ -101,6 +102,7 @@ machine-uid = "0.6.0"
 memmap2 = "0.9.12"
 minijinja = { version = "3.1.0", features = ["json", "loop_controls", "preserve_order", "serde"] }
 minijinja-contrib = { version = "3.1.0", features = ["pycompat"] }
+moxcms = "0.8.1"
 nalgebra = { version = "0.35.0", default-features = false, features = ["std"] }
 # oauth2 sends its requests on an older reqwest; Koharu sends them on rig's.
 oauth2 = { version = "5.0.0", default-features = false }
@@ -171,25 +173,27 @@ static_assertions = "1.1.0"
 strum = { version = "0.28.0", features = ["derive"] }
 syn = { version = "3.0.10", features = ["full"] }
 tar = "0.4.46"
-# Tauri's v3 branch with a second launch exiting quietly and telling the
-# running instance (RUST-F0), a windowless browser's unhandled keys kept from
-# the macOS main menu, and the GLib work source that kept an idle main thread
-# spinning on Linux destroyed (#1535), until CEF ships crrev.com/c/8829952.
-tauri = { git = "https://github.com/mayocream/tauri", rev = "90717370f500f99e0c89c8a5798abac6738fc2a7", default-features = false, features = [
+# Tauri's v3 branch with a second launch exiting quietly and handing the
+# running instance its files (RUST-F0, #1775), an Alternate file association
+# only joining Windows' Open With list (#1775), a windowless browser's
+# unhandled keys kept from the macOS main menu, and the GLib work source that
+# kept an idle main thread spinning on Linux destroyed (#1535), until CEF
+# ships crrev.com/c/8829952.
+tauri = { git = "https://github.com/mayocream/tauri", rev = "79ee91bce469ef59eb177778353dbed36a53a340", default-features = false, features = [
     "compression",
     "dynamic-acl",
     "specta",
     "tracing",
 ] }
-tauri-build = { git = "https://github.com/mayocream/tauri", rev = "90717370f500f99e0c89c8a5798abac6738fc2a7" }
-tauri-plugin = { git = "https://github.com/mayocream/tauri", rev = "90717370f500f99e0c89c8a5798abac6738fc2a7", features = ["build"] }
+tauri-build = { git = "https://github.com/mayocream/tauri", rev = "79ee91bce469ef59eb177778353dbed36a53a340" }
+tauri-plugin = { git = "https://github.com/mayocream/tauri", rev = "79ee91bce469ef59eb177778353dbed36a53a340", features = ["build"] }
 tauri-plugin-log = { git = "https://github.com/tauri-apps/plugins-workspace", rev = "1069850effdbab17e13202c9762e93a6110ba52b" }
 tauri-plugin-opener = { git = "https://github.com/tauri-apps/plugins-workspace", rev = "1069850effdbab17e13202c9762e93a6110ba52b" }
 tauri-plugin-process = { git = "https://github.com/tauri-apps/plugins-workspace", rev = "1069850effdbab17e13202c9762e93a6110ba52b" }
 tauri-plugin-single-instance = { git = "https://github.com/tauri-apps/plugins-workspace", rev = "1069850effdbab17e13202c9762e93a6110ba52b" }
 tauri-plugin-updater = { git = "https://github.com/tauri-apps/plugins-workspace", rev = "1069850effdbab17e13202c9762e93a6110ba52b" }
 tauri-plugin-window-state = { git = "https://github.com/tauri-apps/plugins-workspace", rev = "1069850effdbab17e13202c9762e93a6110ba52b" }
-tauri-runtime-cef = { git = "https://github.com/mayocream/tauri", rev = "90717370f500f99e0c89c8a5798abac6738fc2a7", features = ["unstable"] }
+tauri-runtime-cef = { git = "https://github.com/mayocream/tauri", rev = "79ee91bce469ef59eb177778353dbed36a53a340", features = ["unstable"] }
 # The native window and event types of `Cef::on_window_event`: the runtime's
 # own winit fork, which it does not re-export.
 tauri-winit = { version = "=0.31.0-beta.3", default-features = false }
@@ -235,9 +239,9 @@ x11rb = { version = "0.14.0", features = ["shape"] }
 zip = { version = "9.5.0", features = ["deflate"] }
 
 [patch.crates-io]
-tauri = { git = "https://github.com/mayocream/tauri", rev = "90717370f500f99e0c89c8a5798abac6738fc2a7" }
-tauri-plugin = { git = "https://github.com/mayocream/tauri", rev = "90717370f500f99e0c89c8a5798abac6738fc2a7" }
-tauri-utils = { git = "https://github.com/mayocream/tauri", rev = "90717370f500f99e0c89c8a5798abac6738fc2a7" }
+tauri = { git = "https://github.com/mayocream/tauri", rev = "79ee91bce469ef59eb177778353dbed36a53a340" }
+tauri-plugin = { git = "https://github.com/mayocream/tauri", rev = "79ee91bce469ef59eb177778353dbed36a53a340" }
+tauri-utils = { git = "https://github.com/mayocream/tauri", rev = "79ee91bce469ef59eb177778353dbed36a53a340" }
 # The published 0.31.0-beta.3 with tauri-apps/winit-gtk4#5, which scales X11
 # windows by the font DPI as KDE's fractional scales set it (#1425), and the
 # fork's gtk4-ime branch, which gives the GTK 4 backend an input method, so

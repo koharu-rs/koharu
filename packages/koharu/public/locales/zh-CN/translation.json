@@ -45,6 +45,8 @@
   "canvas": {
     "empty": "请选择页面以开始。",
     "notice": {
+      "clone_needs_layer": "请先选择文本块、清理或栅格图层再仿制。",
+      "clone_needs_source": "请按住 {{alt}} 单击一处干净的地方，作为仿制源。",
       "eraser_needs_raster": "请先选择栅格图层再擦除。"
     }
   },
@@ -145,6 +147,7 @@
     "steps": {
       "add_layer": "新建图层",
       "add_text": "添加文字",
+      "clone_stamp": "仿制图章",
       "delete_layers": "删除图层",
       "delete_pages": "删除页面",
       "detect": "检测",
@@ -297,6 +300,7 @@
   },
   "menu": {
     "about": "关于",
+    "actualSize": "100%",
     "checkForUpdates": "检查更新",
     "closeProject": "关闭项目",
     "delete": "删除所选项",
@@ -324,7 +328,9 @@
     "undo": "撤销",
     "unloadModels": "卸载模型",
     "useDefaultStyles": "使用默认书体",
-    "view": "视图"
+    "view": "视图",
+    "zoomIn": "放大",
+    "zoomOut": "缩小"
   },
   "model": {
     "baseUrl": "基础 URL",
@@ -454,6 +460,21 @@
       "signedIn": "已登录为 {{name}}",
       "title": "图库"
     },
+    "keyboard": {
+      "description": "每个命令和工具的快捷键，初始与 Photoshop 相同。点击一个键，再按下要改用的键。",
+      "layers": "图层和故事",
+      "move": "移动",
+      "moveDescription": "{{key}} 目前是“{{holder}}”的快捷键，移走后它将没有快捷键。",
+      "moveTitle": "要将 {{key}} 移到“{{command}}”吗？",
+      "noMatch": "没有匹配的命令。",
+      "none": "无",
+      "press": "请按键…",
+      "resetAll": "全部重置",
+      "search": "搜索命令",
+      "text": "文本",
+      "title": "键盘",
+      "tools": "工具"
+    },
     "loading": "正在加载偏好设置…",
     "pipeline": {
       "advanced": "高级",
@@ -529,6 +550,7 @@
       "appearance": "外观",
       "canvas": "画布",
       "gallery": "图库",
+      "keyboard": "键盘",
       "pipeline": "流水线",
       "providers": "提供商",
       "typesetting": "渲染器"
@@ -622,23 +644,32 @@
     "weight": "{{name}}字重"
   },
   "tools": {
+    "aligned": "对齐",
+    "antialias": "消除锯齿",
     "block": "文本块",
     "brushSize": "画笔大小",
     "brushSizeInput": "画笔大小",
     "brushSizePixels": "画笔大小：{{size}} 像素",
     "brushSizeShort": "{{size}} 像素",
+    "clone_stamp": "仿制图章",
     "color_picker": "取色器",
+    "contiguous": "连续",
     "decreaseBrushSize": "减小画笔大小",
+    "decreaseTolerance": "减小容差",
     "direct_select": "直接选择",
     "draw": "绘画",
     "eraser": "橡皮擦",
     "increaseBrushSize": "增大画笔大小",
+    "increaseTolerance": "增大容差",
     "lasso": "套索",
+    "magic_wand": "魔棒",
     "marquee": "矩形选框",
     "pan": "平移",
     "remove": "移除",
     "select": "选择",
-    "text": "文本"
+    "text": "文本",
+    "tolerance": "容差",
+    "toleranceValue": "容差：{{tolerance}}"
   },
   "updater": {
     "available": {

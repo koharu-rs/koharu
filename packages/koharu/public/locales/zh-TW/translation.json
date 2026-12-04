@@ -45,6 +45,8 @@
   "canvas": {
     "empty": "請選擇頁面以開始。",
     "notice": {
+      "clone_needs_layer": "請先選擇文字區塊、清理或點陣圖層再仿製。",
+      "clone_needs_source": "請按住 {{alt}} 點按一處乾淨的地方，作為仿製來源。",
       "eraser_needs_raster": "請先選擇點陣圖層再擦除。"
     }
   },
@@ -145,6 +147,7 @@
     "steps": {
       "add_layer": "新增圖層",
       "add_text": "新增文字",
+      "clone_stamp": "仿製印章",
       "delete_layers": "刪除圖層",
       "delete_pages": "刪除頁面",
       "detect": "偵測",
@@ -297,6 +300,7 @@
   },
   "menu": {
     "about": "關於",
+    "actualSize": "100%",
     "checkForUpdates": "檢查更新",
     "closeProject": "關閉專案",
     "delete": "刪除所選項目",
@@ -324,7 +328,9 @@
     "undo": "復原",
     "unloadModels": "卸載模型",
     "useDefaultStyles": "使用預設書體",
-    "view": "檢視"
+    "view": "檢視",
+    "zoomIn": "放大",
+    "zoomOut": "縮小"
   },
   "model": {
     "baseUrl": "基礎 URL",
@@ -454,6 +460,21 @@
       "signedIn": "已登入為 {{name}}",
       "title": "圖庫"
     },
+    "keyboard": {
+      "description": "每個命令與工具的快速鍵，起初與 Photoshop 相同。按一下某個鍵，再按下要改用的鍵。",
+      "layers": "圖層與故事",
+      "move": "移動",
+      "moveDescription": "{{key}} 目前是「{{holder}}」的快速鍵，移走後它將沒有快速鍵。",
+      "moveTitle": "要將 {{key}} 移到「{{command}}」嗎？",
+      "noMatch": "沒有符合的命令。",
+      "none": "無",
+      "press": "請按鍵…",
+      "resetAll": "全部重設",
+      "search": "搜尋命令",
+      "text": "文字",
+      "title": "鍵盤",
+      "tools": "工具"
+    },
     "loading": "正在載入偏好設定…",
     "pipeline": {
       "advanced": "進階",
@@ -529,6 +550,7 @@
       "appearance": "外觀",
       "canvas": "畫布",
       "gallery": "圖庫",
+      "keyboard": "鍵盤",
       "pipeline": "流程",
       "providers": "提供者",
       "typesetting": "渲染器"
@@ -622,23 +644,32 @@
     "weight": "{{name}}字重"
   },
   "tools": {
+    "aligned": "對齊",
+    "antialias": "消除鋸齒",
     "block": "文字區塊",
     "brushSize": "筆刷大小",
     "brushSizeInput": "筆刷大小",
     "brushSizePixels": "筆刷大小：{{size}} 像素",
     "brushSizeShort": "{{size}} 像素",
+    "clone_stamp": "仿製印章",
     "color_picker": "取色器",
+    "contiguous": "連續的",
     "decreaseBrushSize": "減少筆刷大小",
+    "decreaseTolerance": "降低容許度",
     "direct_select": "直接選取",
     "draw": "繪圖",
     "eraser": "橡皮擦",
     "increaseBrushSize": "增加筆刷大小",
+    "increaseTolerance": "提高容許度",
     "lasso": "套索",
+    "magic_wand": "魔術棒",
     "marquee": "矩形選取畫面",
     "pan": "平移",
     "remove": "移除",
     "select": "選取",
-    "text": "文字"
+    "text": "文字",
+    "tolerance": "容許度",
+    "toleranceValue": "容許度：{{tolerance}}"
   },
   "updater": {
     "available": {

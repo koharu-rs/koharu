@@ -73,6 +73,12 @@ export type Area = {
 export type Background = {
   file: Hash
   visible: boolean
+  /**
+   *  The part of the file the page shows, of the page's size, when it shows
+   *  only part: one of the pages a long strip was cut into, which keep the
+   *  strip as one file.
+   */
+  region?: Rect | null
 }
 
 /**
@@ -137,7 +143,7 @@ export type Bounds = {
   height: number
 }
 
-/**  The brush the draw, eraser, and remove tools stroke with. */
+/**  The brush the draw, eraser, remove, and clone stamp tools stroke with. */
 export type Brush = {
   /**  In page pixels. */
   diameter: number
@@ -710,7 +716,12 @@ export type NewLayer = {
 } & Content
 
 /**  Why a gesture did nothing, for the app to say in the user's language. */
-export type Notice = 'eraser_needs_raster'
+export type Notice =
+  | 'eraser_needs_raster'
+  /**  The clone stamp has no source until an Alt-click sets one. */
+  | 'clone_needs_source'
+  /**  The clone stamp paints only a selected raster, clean-up, or block. */
+  | 'clone_needs_layer'
 
 export type Offset = {
   x: number
@@ -724,12 +735,20 @@ export type Offset = {
 export type Op =
   /**
    *  Add a page at `index`: of `size`, or made from an added file, which
-   *  becomes its background and gives it its size.
+   *  becomes its background and gives it its size, or from the `region` of
+   *  it, which gives it the region's.
    */
-  | { op: 'add_page'; id?: Ref | null; index: number; size?: Size | null; background?: Hash | null }
+  | {
+      op: 'add_page'
+      id?: Ref | null
+      index: number
+      size?: Size | null
+      background?: Hash | null
+      region?: Rect | null
+    }
   /**
-   *  Set or clear a page's background. A new file must be an image of the
-   *  page's size.
+   *  Set or clear a page's background. A new file, or the region of it the
+   *  background shows, must be the page's size.
    */
   | { op: 'set_background'; page: Ref; background: Background | null }
   /**  Move a page to `index`, counted after the page is taken out. */
@@ -1174,6 +1193,16 @@ export type Span = {
 /**  A stage, in the order a page's stages run. */
 export type Stage = 'detect' | 'recognize' | 'inpaint' | 'translate'
 
+/**  The clone stamp's options, as Photoshop's and with its defaults. */
+export type Stamp = {
+  /**
+   *  Whether the offset between the source and the first stroke holds for
+   *  every later stroke, rather than each stroke starting again from the
+   *  source.
+   */
+  aligned: boolean
+}
+
 export type State = 'Running' | 'Finished' | { Failed: string }
 
 /**
@@ -1268,6 +1297,11 @@ export type Tool =
   | 'marquee'
   /**  Photoshop's Lasso: marks a freehand shape of the page's pixels. */
   | 'lasso'
+  /**
+   *  Photoshop's Magic Wand: marks the page's pixels near the clicked
+   *  one's colour.
+   */
+  | 'magic_wand'
   | 'text'
   /**  Draws a text block, for a text detection missed. */
   | 'block'
@@ -1275,6 +1309,11 @@ export type Tool =
   | 'eraser'
   | 'color_picker'
   | 'remove'
+  /**
+   *  Photoshop's Clone Stamp: paints the page's pixels from the spot an
+   *  Alt-click set.
+   */
+  | 'clone_stamp'
   | 'pan'
 
 /**  One transfer's whole state. */
@@ -1364,6 +1403,19 @@ export type Viewport = {
   y: number
   width: number
   height: number
+}
+
+/**  The magic wand's options, as Photoshop's and with its defaults. */
+export type Wand = {
+  /**  How far a pixel's colour may be from the clicked one's, 0 to 255. */
+  tolerance: number
+  /**
+   *  Whether only the pixels connected to the clicked one count, rather
+   *  than every one on the page.
+   */
+  contiguous: boolean
+  /**  Whether the edge is soft. */
+  antialias: boolean
 }
 
 export const commands = {
@@ -1495,6 +1547,10 @@ export const commands = {
     runner('set_tool', (options) => invoke<null>('set_tool', { tool }, options)),
   setBrush: (brush: Brush) =>
     runner('set_brush', (options) => invoke<null>('set_brush', { brush }, options)),
+  setWand: (wand: Wand) =>
+    runner('set_wand', (options) => invoke<null>('set_wand', { wand }, options)),
+  setStamp: (stamp: Stamp) =>
+    runner('set_stamp', (options) => invoke<null>('set_stamp', { stamp }, options)),
   setColors: (colors: Colors) =>
     runner('set_colors', (options) => invoke<null>('set_colors', { colors }, options)),
   /** Whether the Story panel shows, and the text whose entry the pointer is on, which the canvas numbers and outlines. */
@@ -1526,10 +1582,10 @@ export const commands = {
   /** Moves the selection `dx` and `dy` page pixels with the Move tool, as Photoshop's arrow keys nudge it. */
   nudge: (dx: number, dy: number) =>
     runner('nudge', (options) => invoke<null>('nudge', { dx, dy }, options)),
-  /** Fills the area the marquee and the lasso marked with `model` after `prompt`, or the inpainter's own prompt when there's none, as Photoshop's Generative Fill does with the model its bar shows; `None` while no area is marked. The model is this run's only, in the settings' place. */
+  /** Fills the area the marquee, the lasso, and the magic wand marked with `model` after `prompt`, or the inpainter's own prompt when there's none, as Photoshop's Generative Fill does with the model its bar shows; `None` while no area is marked. The model is this run's only, in the settings' place. */
   fill: (prompt: string | null, model: Inpainter) =>
     runner('fill', (options) => invoke<RunId | null>('fill', { prompt, model }, options)),
-  /** Drops the area the marquee and the lasso marked, as Photoshop's Deselect does. */
+  /** Drops the area the marquee, the lasso, and the magic wand marked, as Photoshop's Deselect does. */
   deselect: () => runner('deselect', (options) => invoke<null>('deselect', {}, options)),
 }
 

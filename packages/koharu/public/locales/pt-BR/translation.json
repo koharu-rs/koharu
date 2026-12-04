@@ -45,6 +45,8 @@
   "canvas": {
     "empty": "Selecione uma página para começar.",
     "notice": {
+      "clone_needs_layer": "Selecione um bloco de texto, uma limpeza ou uma camada raster para clonar.",
+      "clone_needs_source": "Clique com {{alt}} em uma área limpa para copiá-la.",
       "eraser_needs_raster": "Selecione uma camada raster para apagar."
     }
   },
@@ -145,6 +147,7 @@
     "steps": {
       "add_layer": "Nova camada",
       "add_text": "Adicionar texto",
+      "clone_stamp": "Carimbo",
       "delete_layers": "Excluir camadas",
       "delete_pages": "Excluir páginas",
       "detect": "Detecção",
@@ -297,6 +300,7 @@
   },
   "menu": {
     "about": "Sobre",
+    "actualSize": "100%",
     "checkForUpdates": "Verificar atualizações",
     "closeProject": "Fechar projeto",
     "delete": "Excluir seleção",
@@ -324,7 +328,9 @@
     "undo": "Desfazer",
     "unloadModels": "Descarregar modelos",
     "useDefaultStyles": "Usar estilos padrão",
-    "view": "Exibir"
+    "view": "Exibir",
+    "zoomIn": "Aumentar zoom",
+    "zoomOut": "Diminuir zoom"
   },
   "model": {
     "baseUrl": "URL base",
@@ -454,6 +460,21 @@
       "signedIn": "Conectado como {{name}}",
       "title": "Galeria"
     },
+    "keyboard": {
+      "description": "A tecla de cada comando e ferramenta, as do Photoshop para começar. Clique em uma tecla e pressione a que quer usar no lugar dela.",
+      "layers": "Camadas e História",
+      "move": "Mover",
+      "moveDescription": "{{key}} é de {{holder}} agora, que ficará sem tecla.",
+      "moveTitle": "Mover {{key}} para {{command}}?",
+      "noMatch": "Nenhum comando corresponde.",
+      "none": "Nenhuma",
+      "press": "Pressione uma tecla…",
+      "resetAll": "Redefinir tudo",
+      "search": "Pesquisar comandos",
+      "text": "Texto",
+      "title": "Teclado",
+      "tools": "Ferramentas"
+    },
     "loading": "Carregando preferências…",
     "pipeline": {
       "advanced": "Avançado",
@@ -529,6 +550,7 @@
       "appearance": "Aparência",
       "canvas": "Tela",
       "gallery": "Galeria",
+      "keyboard": "Teclado",
       "pipeline": "Pipeline",
       "providers": "Provedores",
       "typesetting": "Renderizador"
@@ -622,23 +644,32 @@
     "weight": "Peso de {{name}}"
   },
   "tools": {
+    "aligned": "Alinhado",
+    "antialias": "Suavização de serrilhado",
     "block": "Bloco de texto",
     "brushSize": "Tamanho do pincel",
     "brushSizeInput": "Tamanho do pincel",
     "brushSizePixels": "Tamanho do pincel: {{size}} pixels",
     "brushSizeShort": "{{size}} px",
+    "clone_stamp": "Carimbo",
     "color_picker": "Seletor de cores",
+    "contiguous": "Contíguo",
     "decreaseBrushSize": "Diminuir tamanho do pincel",
+    "decreaseTolerance": "Diminuir tolerância",
     "direct_select": "Seleção direta",
     "draw": "Desenhar",
     "eraser": "Borracha",
     "increaseBrushSize": "Aumentar tamanho do pincel",
+    "increaseTolerance": "Aumentar tolerância",
     "lasso": "Laço",
+    "magic_wand": "Varinha mágica",
     "marquee": "Letreiro retangular",
     "pan": "Mover",
     "remove": "Remover",
     "select": "Selecionar",
-    "text": "Texto"
+    "text": "Texto",
+    "tolerance": "Tolerância",
+    "toleranceValue": "Tolerância: {{tolerance}}"
   },
   "updater": {
     "available": {

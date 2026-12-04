@@ -1,6 +1,9 @@
 //! The projects the start view lists: `.khr` files in one folder.
 
-use std::{path::PathBuf, time::SystemTime};
+use std::{
+    path::{Path, PathBuf},
+    time::SystemTime,
+};
 
 use anyhow::{Context as _, Result, bail, ensure};
 use koharu_renderer::RendererConfig;
@@ -53,8 +56,12 @@ impl Library {
     }
 
     pub fn open(&self, name: &str) -> Result<Session> {
-        let path = self.path(name)?;
-        Session::open(&path, preferred()?)
+        self.load(&self.path(name)?)
+    }
+
+    /// The project file at `path`, in this folder or not.
+    pub fn load(&self, path: &Path) -> Result<Session> {
+        Session::open(path, preferred()?)
             .with_context(|| format!("failed to open {}", path.display()))
     }
 

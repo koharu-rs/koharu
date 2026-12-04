@@ -86,6 +86,7 @@ pub struct Renderer(Arc<Inner>);
 
 struct Inner {
     cache: retained::Cache,
+    files: retained::Files,
 }
 
 impl Renderer {
@@ -114,6 +115,7 @@ impl Renderer {
         });
         Self(Arc::new(Inner {
             cache: retained::cache(),
+            files: retained::files(),
         }))
     }
 }
@@ -138,7 +140,7 @@ impl Renderer {
             || {
                 view.background
                     .map(|background| -> Result<Node> {
-                        let content = self.image(session, background.file)?;
+                        let content = self.background(session, background)?;
                         Ok(Node::new(
                             None,
                             background.visible,

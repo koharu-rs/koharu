@@ -1,7 +1,8 @@
 //! Pages from files: images, ZIP, CBZ, RAR, and CBR archives of them, and PDFs
 //! rendered with hayro, in name order; and from the clipboard's image. Each
 //! becomes a file of the project and a page made from it, except that a long
-//! strip, a webtoon's episode in one image, is cut into pages at its gutters.
+//! strip, a webtoon's episode in one image, is cut into pages at its gutters,
+//! each showing a region of the one file.
 
 use std::{
     cell::RefCell,
@@ -15,11 +16,19 @@ use anyhow::{Context as _, bail};
 use fs_err::File;
 use globset::{GlobBuilder, GlobSet, GlobSetBuilder};
 use hayro::{
-    PixmapSettings, RenderCache, RenderSettings,
-    hayro_interpret::InterpreterSettings,
+    RenderCache, RenderSettings,
+    hayro_interpret::{
+        BlendMode, ClipPath, Context, Device, DrawMode, DrawProps, Image, ImageDrawProps,
+        InterpreterCache, InterpreterSettings, SoftMask, TransformExt as _, font::GlyphRun,
+        interpret_page,
+    },
     hayro_syntax::Pdf,
-    render,
-    vello_cpu::{Pixels, color::palette::css::WHITE, peniko::ImageAlphaType},
+    kurbo::{Affine, BezPath, Rect},
+    render_into,
+    vello_cpu::{
+        Pixels, Pixmap, RasterizerSettings, RenderContext, Resources, TargetInit,
+        color::palette::css::WHITE, peniko::ImageAlphaType,
+    },
 };
 use image::{ExtendedColorType, ImageEncoder as _, ImageFormat, codecs::png::PngEncoder};
 use koharu_scene::{Edit, Hash, Op, PageId};
@@ -31,7 +40,11 @@ use tauri::{State, Window};
 use tauri_runtime_cef::CefRuntime;
 
 use super::Result;
-use crate::{app::App, strip};
+use crate::{app::App, profile, strip};
+
+/// An image as a file of the project, and the regions of it its pages show
+/// when it's a long strip.
+type Pages = (Vec<u8>, Option<Vec<koharu_scene::Rect>>);
 
 #[derive(Clone, Debug, Deserialize, Type)]
 #[serde(rename_all = "snake_case")]
@@ -50,9 +63,10 @@ const EXTENSIONS: [&str; 9] = [
     "png", "jpg", "jpeg", "webp", "zip", "cbz", "rar", "cbr", "pdf",
 ];
 
-/// PDF points to pixels at 300 DPI, which keeps fine lettering and line art.
-/// An A4 page is about 33 MiB of RGBA at this scale; each thread renders one
-/// page at a time, so its buffer goes before the thread's next.
+/// PDF points to pixels at 300 DPI, for a page that isn't a scan, which keeps
+/// fine lettering and line art. An A4 page is about 33 MiB of RGBA at this
+/// scale; each thread renders one page at a time, so its buffer goes before
+/// the thread's next.
 pub(super) const PDF_SCALE: f32 = 300.0 / 72.0;
 
 /// The files an OS leaves in a folder it archives, which aren't pages:
@@ -131,33 +145,37 @@ pub async fn import(
         }
     };
     let app = Arc::clone(&app);
-    Ok(tokio::task::spawn_blocking(move || -> anyhow::Result<_> {
-        let mut paths = picked
-            .into_iter()
-            .map(page_files)
-            .collect::<io::Result<Vec<_>>>()?
-            .concat();
-        // By the whole path, so two folders' pages don't interleave.
-        alphanumeric_sort::sort_path_slice(&mut paths);
-        let pages: Vec<Vec<u8>> = paths
-            .into_par_iter()
-            .map(|path| {
-                let read = reader(&path).with_context(|| {
-                    format!("{} isn't an image, an archive, or a PDF", path.display())
-                })?;
-                let mut pages = Vec::new();
-                for image in read(&path)? {
-                    pages.extend(strip::pages(image)?);
-                }
-                anyhow::Ok(pages)
-            })
-            .collect::<anyhow::Result<Vec<_>>>()?
-            .into_iter()
-            .flatten()
-            .collect();
-        add(&app, pages)
-    })
-    .await??)
+    Ok(tokio::task::spawn_blocking(move || from_paths(&app, picked)).await??)
+}
+
+/// Adds the pages of files and folders, as `import` does.
+pub(crate) fn from_paths(app: &App, picked: Vec<PathBuf>) -> anyhow::Result<Option<PageId>> {
+    let mut paths = picked
+        .into_iter()
+        .map(page_files)
+        .collect::<io::Result<Vec<_>>>()?
+        .concat();
+    // By the whole path, so two folders' pages don't interleave.
+    alphanumeric_sort::sort_path_slice(&mut paths);
+    let pages: Vec<Pages> = paths
+        .into_par_iter()
+        .map(|path| {
+            let read = reader(&path).with_context(|| {
+                format!("{} isn't an image, an archive, or a PDF", path.display())
+            })?;
+            let mut pages = Vec::new();
+            for image in read(&path)? {
+                let image = profile::to_srgb(image)?;
+                let regions = strip::regions(&image)?;
+                pages.push((image, regions));
+            }
+            anyhow::Ok(pages)
+        })
+        .collect::<anyhow::Result<Vec<_>>>()?
+        .into_iter()
+        .flatten()
+        .collect();
+    add(app, pages)
 }
 
 /// A file itself, or the page files directly in a folder.
@@ -171,24 +189,34 @@ fn page_files(path: PathBuf) -> io::Result<Vec<PathBuf>> {
         .collect())
 }
 
-/// Adds a page of each image after the project's last, as one undo step, and
-/// gives back the first; nothing when there are none.
-fn add(app: &App, pages: Vec<Vec<u8>>) -> anyhow::Result<Option<PageId>> {
+/// Adds each image as a file, and a page of it or of each region of it, after
+/// the project's last, as one undo step, and gives back the first page;
+/// nothing when there are none.
+fn add(app: &App, pages: Vec<Pages>) -> anyhow::Result<Option<PageId>> {
     if pages.is_empty() {
         return Ok(None);
     }
     let session = app.session()?;
     let start = session.lock().project().pages().count();
-    let mut ops = Vec::with_capacity(pages.len() * 2);
-    for (index, bytes) in pages.into_iter().enumerate() {
+    let mut ops = Vec::new();
+    let mut index = start;
+    for (bytes, regions) in pages {
         let background = Some(Hash::of(&bytes));
         ops.push(Op::AddFile { bytes });
-        ops.push(Op::AddPage {
-            id: None,
-            index: start + index,
-            size: None,
-            background,
-        });
+        let regions = match regions {
+            None => vec![None],
+            Some(regions) => regions.into_iter().map(Some).collect(),
+        };
+        for region in regions {
+            ops.push(Op::AddPage {
+                id: None,
+                index,
+                size: None,
+                background,
+                region,
+            });
+            index += 1;
+        }
     }
     app.edit(Edit {
         label: "import".to_owned(),
@@ -198,8 +226,9 @@ fn add(app: &App, pages: Vec<Vec<u8>>) -> anyhow::Result<Option<PageId>> {
     Ok(project.pages().nth(start).map(|page| page.id))
 }
 
-/// The pages the clipboard's image makes, as PNG; none when it holds no image.
-fn pasted() -> anyhow::Result<Vec<Vec<u8>>> {
+/// The clipboard's image as PNG, and the regions of it its pages show; none
+/// when it holds no image.
+fn pasted() -> anyhow::Result<Vec<Pages>> {
     let image = match arboard::Clipboard::new().and_then(|mut clipboard| clipboard.get_image()) {
         Ok(image) => image,
         Err(arboard::Error::ContentNotAvailable) => return Ok(Vec::new()),
@@ -214,7 +243,8 @@ fn pasted() -> anyhow::Result<Vec<Vec<u8>>> {
             ExtendedColorType::Rgba8,
         )
         .context("failed to encode the clipboard's image")?;
-    strip::pages(png)
+    let regions = strip::regions(&png)?;
+    Ok(vec![(png, regions)])
 }
 
 /// An archive's images in name order, numbers by value.
@@ -293,8 +323,70 @@ fn extract_rar(path: &Path) -> anyhow::Result<Vec<Vec<u8>>> {
     in_name_order(path, images.take())
 }
 
-/// A PDF's pages, each rendered with hayro, in parallel. hayro's cache isn't
-/// thread-safe, so each thread keeps its own.
+/// What a page draws, to tell a scan's: the pixels per point of the finest
+/// image that covers it, and whether it draws anything else.
+struct Scan {
+    /// The page's width and height in points.
+    size: (f64, f64),
+    scale: Option<(f64, f64)>,
+    /// A path, visible text, or an image that leaves part of the page bare.
+    /// A scan's OCR text is invisible.
+    other: bool,
+}
+
+impl<'a> Device<'a> for Scan {
+    fn draw_path(&mut self, _: &BezPath, _: DrawProps<'a>, _: &DrawMode) {
+        self.other = true;
+    }
+
+    fn push_clip_path(&mut self, _: &ClipPath) {}
+
+    fn push_transparency_group(&mut self, _: f32, _: Option<SoftMask<'a>>, _: BlendMode) {}
+
+    fn draw_glyph_run(&mut self, _: &GlyphRun<'_, 'a>, _: DrawProps<'a>, mode: &DrawMode) {
+        self.other |= !matches!(mode, DrawMode::Invisible);
+    }
+
+    fn draw_image(&mut self, image: Image<'a, '_>, props: ImageDrawProps<'a>) {
+        // The transform is from the image's pixels. Upright or turned a
+        // quarter, they run along the page's axes.
+        let scale = match props.transform.as_coeffs() {
+            [a, 0.0, 0.0, d, _, _] => (1.0 / a.abs(), 1.0 / d.abs()),
+            [0.0, b, c, 0.0, _, _] => (1.0 / c.abs(), 1.0 / b.abs()),
+            _ => {
+                self.other = true;
+                return;
+            }
+        };
+        // To within one of its pixels at each edge.
+        let (width, height) = (f64::from(image.width()), f64::from(image.height()));
+        let bounds = props
+            .transform
+            .transform_rect_bbox(Rect::new(0.0, 0.0, width, height));
+        let covers = bounds.x0 * scale.0 <= 1.0
+            && bounds.y0 * scale.1 <= 1.0
+            && (self.size.0 - bounds.x1) * scale.0 <= 1.0
+            && (self.size.1 - bounds.y1) * scale.1 <= 1.0;
+        if !covers {
+            self.other = true;
+            return;
+        }
+        self.scale = Some(
+            self.scale
+                .map_or(scale, |(x, y)| (x.max(scale.0), y.max(scale.1))),
+        );
+    }
+
+    fn pop_clip(&mut self) {}
+
+    fn pop_transparency_group(&mut self) {}
+}
+
+/// A PDF's pages, each rendered with hayro, in parallel. A page that draws
+/// nothing but images that cover it, as a scan's does, comes in at its finest
+/// image's own pixels, as Acrobat's Export All Images gives it; any other at
+/// `PDF_SCALE`. hayro's caches aren't thread-safe, so each thread keeps its
+/// own.
 fn render_pdf(path: &Path) -> anyhow::Result<Vec<Vec<u8>>> {
     let pdf = Pdf::new(fs_err::read(path)?)
         .map_err(|error| anyhow::anyhow!("failed to parse {}: {error:?}", path.display()))?;
@@ -302,34 +394,72 @@ fn render_pdf(path: &Path) -> anyhow::Result<Vec<Vec<u8>>> {
     if pages.is_empty() {
         bail!("{} has no pages", path.display());
     }
-    let pixmap = PixmapSettings {
-        x_scale: PDF_SCALE,
-        y_scale: PDF_SCALE,
-        bg_color: WHITE,
-    };
     pages
         .par_iter()
         .enumerate()
-        .map_init(RenderCache::new, |cache, (index, page)| {
-            let rendered = render(
-                page,
-                cache,
-                &InterpreterSettings::default(),
-                &RenderSettings::default(),
-                &pixmap,
-            );
-            let (width, height) = (rendered.width().into(), rendered.height().into());
-            let (pixels, color) = match rendered.try_take_rgb8(ImageAlphaType::Alpha) {
-                Pixels::Rgb8(pixels) => (pixels, ExtendedColorType::Rgb8),
-                Pixels::Rgba8(pixels) => (pixels, ExtendedColorType::Rgba8),
-            };
-            let mut png = Vec::new();
-            PngEncoder::new(&mut png)
-                .write_image(&pixels, width, height, color)
-                .with_context(|| {
-                    format!("failed to encode page {} of {}", index + 1, path.display())
-                })?;
-            Ok(png)
-        })
+        .map_init(
+            || (RenderCache::new(), InterpreterCache::new()),
+            |(cache, scans), (index, page)| {
+                let (width, height) = page.render_dimensions();
+                let (width, height) = (f64::from(width), f64::from(height));
+                let initial = page.initial_transform(true).to_kurbo();
+                let mut scan = Scan {
+                    size: (width, height),
+                    scale: None,
+                    other: false,
+                };
+                interpret_page(
+                    page,
+                    &mut Context::new(
+                        initial,
+                        Rect::new(0.0, 0.0, width, height),
+                        scans,
+                        page.xref(),
+                        InterpreterSettings::default(),
+                    ),
+                    &mut scan,
+                );
+                let (x_scale, y_scale) = scan
+                    .scale
+                    .filter(|_| !scan.other)
+                    .unwrap_or((f64::from(PDF_SCALE), f64::from(PDF_SCALE)));
+                // As `hayro::render`, but rounding the size where it truncates, so
+                // a scan's page keeps its last row and column of pixels.
+                let mut context = RenderContext::new(
+                    (width * x_scale).round().max(1.0) as u16,
+                    (height * y_scale).round().max(1.0) as u16,
+                );
+                render_into(
+                    page,
+                    cache,
+                    &InterpreterSettings::default(),
+                    &RenderSettings::default(),
+                    &mut context,
+                    Affine::scale_non_uniform(x_scale, y_scale) * initial,
+                );
+                context.flush();
+                let mut rendered = Pixmap::new(context.width(), context.height());
+                context.render_with(
+                    &mut rendered,
+                    &mut Resources::default(),
+                    RasterizerSettings {
+                        target_init: TargetInit::Clear(WHITE),
+                        ..Default::default()
+                    },
+                );
+                let (width, height) = (rendered.width().into(), rendered.height().into());
+                let (pixels, color) = match rendered.try_take_rgb8(ImageAlphaType::Alpha) {
+                    Pixels::Rgb8(pixels) => (pixels, ExtendedColorType::Rgb8),
+                    Pixels::Rgba8(pixels) => (pixels, ExtendedColorType::Rgba8),
+                };
+                let mut png = Vec::new();
+                PngEncoder::new(&mut png)
+                    .write_image(&pixels, width, height, color)
+                    .with_context(|| {
+                        format!("failed to encode page {} of {}", index + 1, path.display())
+                    })?;
+                Ok(png)
+            },
+        )
         .collect()
 }

@@ -5,6 +5,7 @@
 
 use std::{
     collections::BTreeSet,
+    path::PathBuf,
     sync::{Arc, OnceLock},
 };
 
@@ -14,7 +15,7 @@ use koharu_agent::{Agent, McpServer, Tools};
 use koharu_canvas::{Canvas, Effect, Facing, Side, Snapshot};
 use koharu_pipeline::{Area, Pipeline, PipelineConfig, Request, RunId, Stage, Target};
 use koharu_renderer::Renderer;
-use koharu_scene::{Change, Edit, PageId, Session};
+use koharu_scene::{Change, EXTENSION, Edit, PageId, Session};
 use parking_lot::Mutex;
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager as _};
@@ -23,6 +24,7 @@ use tokio::sync::broadcast::{Receiver, error::RecvError};
 use tokio_util::task::AbortOnDropHandle;
 
 use crate::{
+    commands::import,
     events::{self, Event},
     library::Library,
     screen::{self, Screen},
@@ -34,6 +36,8 @@ pub struct App {
     pub pipeline: Pipeline,
     pub screen: Screen,
     pub project: Mutex<Option<Project>>,
+    /// Held while it opens what the system asked, one request at a time.
+    opening: Mutex<()>,
     /// Set once the window's app starts, before anything is told.
     handle: OnceLock<AppHandle<CefRuntime>>,
     /// Set once it listens; serves the open project.
@@ -78,6 +82,7 @@ impl App {
             screen: Screen::default(),
             pipeline,
             project: Mutex::new(None),
+            opening: Mutex::new(()),
             handle: OnceLock::new(),
             mcp: OnceLock::new(),
         }
@@ -127,6 +132,52 @@ impl App {
         if let Some(handle) = self.handle.get() {
             event.tell(handle, payload);
         }
+    }
+
+    /// Opens `files`, which the system asked Koharu to open with a
+    /// double-click or Open With: the last project file where it is, unless
+    /// it's open, as Photoshop opens a document; the rest into the open
+    /// project, or the one named after the first. One request at a time, so
+    /// pages asked for together go into one project. A failure is only
+    /// logged: no command asked.
+    pub fn opened(self: &Arc<Self>, files: impl IntoIterator<Item = PathBuf>) {
+        let (projects, pages): (Vec<_>, Vec<_>) = files.into_iter().partition(|file| {
+            file.extension()
+                .is_some_and(|extension| extension.eq_ignore_ascii_case(EXTENSION))
+        });
+        let app = Arc::clone(self);
+        tauri::async_runtime::spawn_blocking(move || {
+            let _one_at_a_time = app.opening.lock();
+            let stem = |path: &PathBuf| {
+                path.file_stem()
+                    .unwrap_or_default()
+                    .to_string_lossy()
+                    .into_owned()
+            };
+            let open = || -> Result<()> {
+                if let Some(path) = projects.last()
+                    && !app
+                        .project
+                        .lock()
+                        .as_ref()
+                        .is_some_and(|project| project.session.lock().path() == path)
+                {
+                    app.open(stem(path), app.library.load(path)?)?;
+                }
+                if let Some(first) = pages.first() {
+                    if app.project.lock().is_none() {
+                        let name = stem(first);
+                        let session = app.library.open_or_create(&name)?;
+                        app.open(name, session)?;
+                    }
+                    import::from_paths(&app, pages)?;
+                }
+                Ok(())
+            };
+            if let Err(error) = open() {
+                tracing::warn!("couldn't open what the system asked: {error:#}");
+            }
+        });
     }
 
     /// Brings the window forward, for Koharu launched again while it runs.

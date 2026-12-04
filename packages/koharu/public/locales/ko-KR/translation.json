@@ -45,6 +45,8 @@
   "canvas": {
     "empty": "시작할 페이지를 선택하세요.",
     "notice": {
+      "clone_needs_layer": "복제할 텍스트 블록, 정리 또는 래스터 레이어를 선택하세요.",
+      "clone_needs_source": "{{alt}}+클릭으로 복제할 깨끗한 곳을 지정하세요.",
       "eraser_needs_raster": "지우려면 래스터 레이어를 선택하세요."
     }
   },
@@ -145,6 +147,7 @@
     "steps": {
       "add_layer": "새 레이어",
       "add_text": "텍스트 추가",
+      "clone_stamp": "복제 도장",
       "delete_layers": "레이어 삭제",
       "delete_pages": "페이지 삭제",
       "detect": "감지",
@@ -297,6 +300,7 @@
   },
   "menu": {
     "about": "정보",
+    "actualSize": "100%",
     "checkForUpdates": "업데이트 확인",
     "closeProject": "프로젝트 닫기",
     "delete": "선택 항목 삭제",
@@ -324,7 +328,9 @@
     "undo": "실행 취소",
     "unloadModels": "모델 언로드",
     "useDefaultStyles": "기본 서체 사용",
-    "view": "보기"
+    "view": "보기",
+    "zoomIn": "확대",
+    "zoomOut": "축소"
   },
   "model": {
     "baseUrl": "기본 URL",
@@ -454,6 +460,21 @@
       "signedIn": "{{name}}(으)로 로그인됨",
       "title": "갤러리"
     },
+    "keyboard": {
+      "description": "각 명령과 도구의 키입니다. 처음에는 Photoshop과 같습니다. 키를 클릭한 다음 대신 쓸 키를 누르세요.",
+      "layers": "레이어 및 스토리",
+      "move": "옮기기",
+      "moveDescription": "{{key}} 키는 지금 \"{{holder}}\"의 키이며, 옮기면 해당 항목에는 키가 없어집니다.",
+      "moveTitle": "{{key}} 키를 \"{{command}}\"(으)로 옮길까요?",
+      "noMatch": "일치하는 명령이 없습니다.",
+      "none": "없음",
+      "press": "키를 누르세요…",
+      "resetAll": "모두 재설정",
+      "search": "명령 검색",
+      "text": "텍스트",
+      "title": "키보드",
+      "tools": "도구"
+    },
     "loading": "환경 설정 불러오는 중…",
     "pipeline": {
       "advanced": "고급",
@@ -529,6 +550,7 @@
       "appearance": "모양",
       "canvas": "캔버스",
       "gallery": "갤러리",
+      "keyboard": "키보드",
       "pipeline": "파이프라인",
       "providers": "제공자",
       "typesetting": "렌더러"
@@ -622,23 +644,32 @@
     "weight": "{{name}} 굵기"
   },
   "tools": {
+    "aligned": "정렬",
+    "antialias": "앤티 앨리어스",
     "block": "텍스트 블록",
     "brushSize": "브러시 크기",
     "brushSizeInput": "브러시 크기",
     "brushSizePixels": "브러시 크기: {{size}}픽셀",
     "brushSizeShort": "{{size}} px",
+    "clone_stamp": "복제 도장",
     "color_picker": "색상 선택기",
+    "contiguous": "인접",
     "decreaseBrushSize": "브러시 크기 줄이기",
+    "decreaseTolerance": "허용치 줄이기",
     "direct_select": "직접 선택",
     "draw": "그리기",
     "eraser": "지우개",
     "increaseBrushSize": "브러시 크기 늘리기",
+    "increaseTolerance": "허용치 늘리기",
     "lasso": "올가미",
+    "magic_wand": "자동 선택",
     "marquee": "사각형 선택 윤곽",
     "pan": "이동",
     "remove": "제거",
     "select": "선택",
-    "text": "텍스트"
+    "text": "텍스트",
+    "tolerance": "허용치",
+    "toleranceValue": "허용치: {{tolerance}}"
   },
   "updater": {
     "available": {

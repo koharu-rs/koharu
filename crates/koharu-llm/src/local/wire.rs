@@ -263,11 +263,13 @@ impl ReplayTarget for Gguf {
     }
 }
 
-/// The names Qwen 3.8's template reads; the others ignore `reasoning_effort`.
+/// The names Qwen 3.8's and Qwen 4's templates read: Qwen 3.8's reads high as
+/// xhigh, and Qwen 4's refuses medium. The others ignore `reasoning_effort`.
 fn effort_name(effort: Effort) -> &'static str {
     match effort {
         Effort::Minimal | Effort::Low => "low",
         Effort::Medium => "medium",
+        Effort::High => "high",
         _ => "xhigh",
     }
 }

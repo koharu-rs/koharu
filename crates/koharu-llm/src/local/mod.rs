@@ -166,7 +166,8 @@ pub fn local(spec: &ModelSpec) -> Option<Local> {
             .map(|quantization| Quantization {
                 id: quantization.id,
                 name: quantization.name,
-                downloaded: std::iter::once(quantization.file)
+                downloaded: quantization
+                    .files()
                     .chain(entry.projector)
                     .all(|file| entry.repository.exists(file)),
             })
@@ -212,6 +213,9 @@ pub(crate) async fn connect(id: &str, size: Size) -> Result<DynModel<Completion>
     };
     let entry = catalog::entry(id)?;
     let quantization = entry.quantization(quantization)?;
+    for part in quantization.parts {
+        entry.repository.resolve([*part]).await?;
+    }
     let (model, projector) = match entry.projector.filter(|_| size.images) {
         Some(projector) => {
             let [model, projector] = entry

@@ -265,6 +265,65 @@ impl Frame {
         }))
     }
 
+    /// The same frame without its lettering: each text layer and each block's
+    /// translation, as Clip Studio Paint's tools that refer to other layers
+    /// can leave out text layers. What reads the page this way, a clean-up or
+    /// a tool, doesn't bake in lettering that changes after.
+    #[must_use]
+    pub fn unlettered(&self) -> Frame {
+        fn keep(nodes: &[Node]) -> Vec<Node> {
+            nodes
+                .iter()
+                .filter(|node| node.text().is_none())
+                .map(|node| Node {
+                    children: keep(&node.children),
+                    ..node.clone()
+                })
+                .collect()
+        }
+        Self(Arc::new(FrameData {
+            page: self.0.page,
+            revision: self.0.revision.clone(),
+            area: self.0.area,
+            nodes: keep(&self.0.nodes),
+        }))
+    }
+
+    /// The same frame with only what draws over `layer`: what follows it in
+    /// the page's order, in the groups holding it too, as a block's
+    /// translation follows its clean-up. A stroke painted into `layer` shows
+    /// under it. Nothing when the frame doesn't draw `layer`.
+    #[must_use]
+    pub fn above(&self, layer: LayerId) -> Frame {
+        /// `nodes` once `passed`, else what follows `layer` among them. A
+        /// node holding `layer` is a group, which draws only its children.
+        fn keep(nodes: &[Node], layer: LayerId, passed: &mut bool) -> Vec<Node> {
+            let mut kept = Vec::new();
+            for node in nodes {
+                if *passed {
+                    kept.push(node.clone());
+                } else if node.layer == Some(layer) {
+                    *passed = true;
+                } else {
+                    let children = keep(&node.children, layer, passed);
+                    if *passed {
+                        kept.push(Node {
+                            children,
+                            ..node.clone()
+                        });
+                    }
+                }
+            }
+            kept
+        }
+        Self(Arc::new(FrameData {
+            page: self.0.page,
+            revision: self.0.revision.clone(),
+            area: self.0.area,
+            nodes: keep(&self.0.nodes, layer, &mut false),
+        }))
+    }
+
     /// The same frame with what each node draws carried along `by`, a map
     /// in page space, as a drag previews it: a text through any map, and
     /// anything else through an affine. Masks stay where they are, as a

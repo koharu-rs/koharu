@@ -6,6 +6,7 @@ import {
   Eraser,
   Hand,
   Lasso,
+  Link,
   Minus,
   MousePointer2,
   Pipette,
@@ -13,15 +14,18 @@ import {
   ScanText,
   SplinePointer,
   SquareDashed,
+  Stamp,
   Type,
+  WandSparkles,
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { ColorWell } from '@/components/controls/ColorWell'
 import { usePage } from '@/lib/queries'
-import { shortcutLabel, toolKeys } from '@/lib/shortcuts'
+import { useKeyboard } from '@/lib/shortcuts'
 import { maxBrushDiameter, MIN_BRUSH_DIAMETER, useKoharuStore, type CanvasTool } from '@/lib/store'
 import { Button } from '@koharu/ui/components/button'
+import { Checkbox } from '@koharu/ui/components/checkbox'
 import {
   NumberField,
   NumberFieldDecrement,
@@ -36,6 +40,7 @@ import {
   PopoverTrigger,
 } from '@koharu/ui/components/popover'
 import { Slider } from '@koharu/ui/components/slider'
+import { Toggle } from '@koharu/ui/components/toggle'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@koharu/ui/components/tooltip'
 
 /** Photoshop's Remove tool icon, the Spot Healing Brush's band-aid across the corner with a
@@ -70,12 +75,14 @@ const tools = [
   ['direct_select', SplinePointer],
   ['marquee', SquareDashed],
   ['lasso', Lasso],
+  ['magic_wand', WandSparkles],
   ['text', Type],
   ['block', ScanText],
   ['draw', Brush],
   ['eraser', Eraser],
   ['color_picker', Pipette],
   ['remove', Remove],
+  ['clone_stamp', Stamp],
   ['pan', Hand],
 ] as const satisfies ReadonlyArray<readonly [CanvasTool, typeof MousePointer2]>
 
@@ -86,6 +93,7 @@ export function ToolBar() {
   const brush = useKoharuStore((state) => state.brush)
   const setTool = useKoharuStore((state) => state.setTool)
   const setBrush = useKoharuStore((state) => state.setBrush)
+  const keyboard = useKeyboard()
   // Clear of the canvas's rulers, 16 pixels along its top and left, while they show.
   const rulers = useKoharuStore((state) => state.rulers)
 
@@ -116,19 +124,30 @@ export function ToolBar() {
               </TooltipTrigger>
               <TooltipContent side='right'>
                 {t(`tools.${tool}`)}
-                <span className='ml-2 opacity-60'>{shortcutLabel(toolKeys[tool])}</span>
+                <span className='ml-2 opacity-60'>{keyboard.label(tool)}</span>
               </TooltipContent>
             </Tooltip>
           </div>
         ))}
       </div>
 
+      {/* The active tool's options, as Photoshop's options bar has them. */}
       <div className='flex flex-col items-center gap-1 border-t border-border/80 py-1.5'>
-        <ColorWell value={brush.color} onChange={(color) => setBrush({ ...brush, color })} />
-        <BrushSize
-          value={brush.diameter}
-          onChange={(diameter) => setBrush({ ...brush, diameter })}
-        />
+        {active === 'magic_wand' ? (
+          <WandOptions />
+        ) : (
+          <>
+            {/* The clone stamp copies its colours from the page. */}
+            {active !== 'clone_stamp' && (
+              <ColorWell value={brush.color} onChange={(color) => setBrush({ ...brush, color })} />
+            )}
+            <BrushSize
+              value={brush.diameter}
+              onChange={(diameter) => setBrush({ ...brush, diameter })}
+            />
+            {active === 'clone_stamp' && <Aligned />}
+          </>
+        )}
       </div>
     </aside>
   )
@@ -204,6 +223,117 @@ function BrushSize({ value, onChange }: { value: number; onChange: (value: numbe
         />
       </PopoverContent>
     </Popover>
+  )
+}
+
+/** The magic wand's options, as Photoshop's: its Tolerance, which the button shows, and
+ * Contiguous and Anti-alias. */
+function WandOptions() {
+  const { t } = useTranslation()
+  const wand = useKoharuStore((state) => state.wand)
+  const setWand = useKoharuStore((state) => state.setWand)
+  const tolerance = (value: number) => setWand({ tolerance: Math.round(clamp(value, 0, 255)) })
+
+  return (
+    <Popover>
+      <Tooltip>
+        <PopoverTrigger
+          render={
+            <TooltipTrigger
+              render={
+                <Button
+                  type='button'
+                  variant='ghost'
+                  size='icon'
+                  aria-label={t('tools.toleranceValue', { tolerance: wand.tolerance })}
+                  className='h-auto w-8 flex-col gap-1 rounded-lg py-1.5 font-sans text-[11px] leading-none font-medium tracking-[-0.02em] text-muted-foreground tabular-nums hover:bg-foreground/[0.06] hover:text-foreground'
+                />
+              }
+            >
+              <WandSparkles className='size-[18px]' />
+              {wand.tolerance}
+            </TooltipTrigger>
+          }
+        />
+        <TooltipContent side='right'>
+          {t('tools.toleranceValue', { tolerance: wand.tolerance })}
+        </TooltipContent>
+      </Tooltip>
+      <PopoverContent side='right' align='center' sideOffset={8} className='w-52'>
+        <div className='flex items-center justify-between gap-3'>
+          <PopoverTitle className='text-[11px]'>{t('tools.tolerance')}</PopoverTitle>
+          <NumberField
+            min={0}
+            max={255}
+            step={1}
+            value={wand.tolerance}
+            className='w-20'
+            onValueChange={(next) => {
+              if (next !== null) tolerance(next)
+            }}
+          >
+            <NumberFieldGroup className='h-7'>
+              <NumberFieldDecrement aria-label={t('tools.decreaseTolerance')}>
+                <Minus />
+              </NumberFieldDecrement>
+              <NumberFieldInput aria-label={t('tools.tolerance')} />
+              <NumberFieldIncrement aria-label={t('tools.increaseTolerance')}>
+                <Plus />
+              </NumberFieldIncrement>
+            </NumberFieldGroup>
+          </NumberField>
+        </div>
+        <Slider
+          aria-label={t('tools.tolerance')}
+          min={0}
+          max={255}
+          step={1}
+          value={wand.tolerance}
+          className='py-1 [&_[data-slot=slider-thumb]]:size-2.5'
+          onValueChange={tolerance}
+        />
+        <label className='flex items-center gap-2 text-[11px]'>
+          <Checkbox
+            checked={wand.contiguous}
+            onCheckedChange={(contiguous) => setWand({ contiguous })}
+          />
+          {t('tools.contiguous')}
+        </label>
+        <label className='flex items-center gap-2 text-[11px]'>
+          <Checkbox
+            checked={wand.antialias}
+            onCheckedChange={(antialias) => setWand({ antialias })}
+          />
+          {t('tools.antialias')}
+        </label>
+      </PopoverContent>
+    </Popover>
+  )
+}
+
+/** The clone stamp's Aligned, as Photoshop's: on, every stroke keeps the first one's offset from
+ * the source; off, each starts again from it. */
+function Aligned() {
+  const { t } = useTranslation()
+  const aligned = useKoharuStore((state) => state.stamp.aligned)
+  const setStamp = useKoharuStore((state) => state.setStamp)
+
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <Toggle
+            aria-label={t('tools.aligned')}
+            pressed={aligned}
+            onPressedChange={(pressed) => setStamp({ aligned: pressed })}
+            className='size-8 p-0 text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground aria-pressed:bg-accent aria-pressed:text-accent-foreground'
+          />
+        }
+      >
+        <Link className='size-4' />
+      </TooltipTrigger>
+      <TooltipContent side='right'>{t('tools.aligned')}</TooltipContent>
+    </Tooltip>
   )
 }
 

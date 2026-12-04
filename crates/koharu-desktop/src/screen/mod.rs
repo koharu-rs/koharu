@@ -29,8 +29,8 @@ use std::{
 use anyhow::{Context as _, Result};
 use image::{DynamicImage, RgbaImage, codecs::jpeg::JpegEncoder, imageops::FilterType};
 use koharu_canvas::{
-    Brush, Camera, Canvas, Colors, Effect, Facing, Grid, Rect, RubyEdit, Snapshot, Story, Tool,
-    Typed, Vec2,
+    Brush, Camera, Canvas, Colors, Effect, Facing, Grid, Rect, RubyEdit, Snapshot, Stamp, Story,
+    Tool, Typed, Vec2, Wand,
 };
 use koharu_renderer::Gpu;
 use koharu_scene::{Bounds, CharStyle, LayerId, PageId};
@@ -256,6 +256,24 @@ impl Screen {
         });
     }
 
+    pub fn set_wand(&self, wand: Wand) {
+        self.change(move |main| {
+            main.settings.wand = wand;
+            if let Some(canvas) = &mut main.canvas {
+                canvas.set_wand(wand);
+            }
+        });
+    }
+
+    pub fn set_stamp(&self, stamp: Stamp) {
+        self.change(move |main| {
+            main.settings.stamp = stamp;
+            if let Some(canvas) = &mut main.canvas {
+                canvas.set_stamp(stamp);
+            }
+        });
+    }
+
     pub fn set_colors(&self, colors: Colors) {
         self.change(move |main| {
             main.settings.colors = colors;
@@ -468,6 +486,8 @@ impl Shared {
 struct Settings {
     tool: Tool,
     brush: Brush,
+    wand: Wand,
+    stamp: Stamp,
     colors: Colors,
     story: Story,
     original: bool,
@@ -508,6 +528,8 @@ impl Main {
             canvas.set_viewport(viewport, scale);
             canvas.set_tool(settings.tool);
             canvas.set_brush(settings.brush);
+            canvas.set_wand(settings.wand);
+            canvas.set_stamp(settings.stamp);
             canvas.set_colors(settings.colors);
             canvas.set_story(settings.story);
             canvas.set_original(settings.original);
@@ -1033,19 +1055,17 @@ fn copy_frames() {
     });
 }
 
-/// Routes `pointer` as the main window would have, with Ctrl held for it when
-/// `ctrl`, since the window reports modifiers apart from the pointer. The
-/// debug build's `debug_pointer` calls it on the main thread.
+/// Routes `pointer` as the main window would have, with Ctrl and Alt held for
+/// it as `ctrl` and `alt` say, since the window reports modifiers apart from
+/// the pointer. The debug build's `debug_pointer` calls it on the main thread.
 #[cfg(debug_assertions)]
-pub fn feed(app: &Arc<App>, pointer: Pointer, ctrl: bool) {
+pub fn feed(app: &Arc<App>, pointer: Pointer, ctrl: bool, alt: bool) {
     let Some(window) = with(|main| main.window()).flatten() else {
         return;
     };
-    let modifiers = if ctrl {
-        winit::keyboard::ModifiersState::CONTROL
-    } else {
-        winit::keyboard::ModifiersState::empty()
-    };
+    let mut modifiers = winit::keyboard::ModifiersState::empty();
+    modifiers.set(winit::keyboard::ModifiersState::CONTROL, ctrl);
+    modifiers.set(winit::keyboard::ModifiersState::ALT, alt);
     let Some(held) = with(|main| std::mem::replace(&mut main.input.modifiers, modifiers)) else {
         return;
     };
