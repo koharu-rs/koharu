@@ -1,5 +1,6 @@
 {
   "$schema": "https://raw.githubusercontent.com/tauri-apps/tauri/17a527316d3aee46f7185c178d3b3122d8ebfd7b/crates/tauri-schema-generator/schemas/config.schema.json",
+  "productName": "Koharu",
   "identifier": "Koharu",
   "build": {
     "devUrl": "http://localhost:3000",
@@ -54,7 +55,10 @@
       { "ext": ["pdf"], "rank": "Alternate", "mimeType": "application/pdf" }
     ],
     "license": "MIT OR Apache-2.0",
-    "resources": ["../../LICENSE-MIT", "../../LICENSE-APACHE"]
+    "resources": ["../../LICENSE-MIT", "../../LICENSE-APACHE"],
+    "windows": {
+      "wix": { "upgradeCode": "9edb2399-2bd5-5b0c-a8fa-279971dbd365" }
+    }
   },
   "plugins": {
     "updater": {
