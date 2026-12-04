@@ -7,8 +7,9 @@
 //! - An event the typed parser refuses, for its source maps' debug images or
 //!   tags that aren't strings, is adapted and still goes through the scope
 //!   (`browser`).
-//! - An event that still doesn't parse goes raw to the transport, not
-//!   through the client, which can't add its client report to it.
+//! - An envelope that still doesn't parse goes raw, as upstream sends it, but
+//!   to the transport, past the client, whose client report a raw envelope
+//!   can't hold.
 
 use sentry::{Breadcrumb, Client, Envelope, Hub, protocol::EnvelopeItem};
 use serde::Deserialize;
@@ -42,60 +43,53 @@ pub async fn envelope<R: Runtime>(
             .and_then(|stripped| Envelope::from_slice(&stripped))
     });
 
-    // sentry-rust's typed envelope parser can't yet deserialize the `debug_meta`
-    // source-map images that @sentry/vite-plugin's debug-ID injection adds to
-    // every event (sentry's `DebugImage` enum has no `sourcemap` variant and no
-    // catch-all), so `from_slice` fails and the event would be silently dropped.
-    // Forward the raw envelope bytes instead — they reach Sentry with
-    // `debug_meta` intact, so server-side source-map symbolication still works.
-    //
-    // https://github.com/getsentry/sentry-rust/issues/1267
-    if parsed.is_err() {
+    // Upstream sends every envelope the typed parser refuses on raw
+    // (https://github.com/getsentry/sentry-rust/issues/1267); here only one
+    // `browser::adapt` can't fix does.
+    let Ok(envelope) = parsed else {
         transport::send_raw(buffer);
         return Ok(());
+    };
+
+    let Some(mut event) = envelope.event().cloned() else {
+        sentry_client.send_envelope(add_sdk_package(envelope, &tags));
+        return Ok(());
+    };
+    event.platform = "javascript".into();
+
+    // These come from the Rust config, so remove what came from the
+    // browser SDK
+    event.release = None;
+    event.environment = None;
+    event.dist = None;
+
+    // We delete the user agent header so Sentry doesn't display weird browsers
+    if let Some(ref mut req) = event.request {
+        req.headers.remove("User-Agent");
     }
 
-    if let Ok(envelope) = parsed {
-        if let Some(mut event) = envelope.event().cloned() {
-            event.platform = "javascript".into();
+    // We need to pull any attachments out of the envelope and add them
+    // to the scope when we capture the event.
+    let attachments = envelope
+        .items()
+        .filter_map(|item| match item {
+            EnvelopeItem::Attachment(attachment) => Some(attachment.clone()),
+            _ => None,
+        })
+        .collect::<Vec<_>>();
 
-            // These come from the Rust config, so remove what came from the
-            // browser SDK
-            event.release = None;
-            event.environment = None;
-            event.dist = None;
-
-            // We delete the user agent header so Sentry doesn't display weird browsers
-            if let Some(ref mut req) = event.request {
-                req.headers.remove("User-Agent");
+    let hub = Hub::main();
+    hub.with_scope(
+        |scope| {
+            tags.apply_to_scope(scope);
+            for attachment in attachments {
+                scope.add_attachment(attachment);
             }
-
-            // We need to pull any attachments out of the envelope and add them
-            // to the scope when we capture the event.
-            let attachments = envelope
-                .items()
-                .filter_map(|item| match item {
-                    EnvelopeItem::Attachment(attachment) => Some(attachment.clone()),
-                    _ => None,
-                })
-                .collect::<Vec<_>>();
-
-            let hub = Hub::main();
-            hub.with_scope(
-                |scope| {
-                    tags.apply_to_scope(scope);
-                    for attachment in attachments {
-                        scope.add_attachment(attachment);
-                    }
-                },
-                || {
-                    hub.capture_event(event);
-                },
-            )
-        } else {
-            sentry_client.send_envelope(add_sdk_package(envelope, &tags));
-        }
-    }
+        },
+        || {
+            hub.capture_event(event);
+        },
+    );
     Ok(())
 }
 
