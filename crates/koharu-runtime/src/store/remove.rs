@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 
 use anyhow::Result;
 
-use super::lock::{lock, lock_file};
+use super::lock::lock;
 
 /// Removes every other version beside each of `versions`, the version folders
 /// a start uses. A failure only logs, since models can still run: a version
@@ -37,11 +37,13 @@ fn beside(version: &Path) -> Vec<PathBuf> {
         .collect()
 }
 
+/// Removes `folder` under its lock, whose file stays: a process already
+/// waiting on that file would otherwise hold the lock alongside the next one
+/// to open the path anew.
 async fn remove(folder: &Path) -> Result<()> {
     let _lock = lock(folder).await?;
     let path = folder.to_owned();
     tokio::task::spawn_blocking(move || fs_err::remove_dir_all(path)).await??;
-    fs_err::remove_file(lock_file(folder)?)?;
     Ok(())
 }
 
@@ -100,7 +102,14 @@ mod tests {
         names.sort();
         assert_eq!(
             names,
-            [".kept.lock", ".stage-1", "a file", "kept", "kept too"]
+            [
+                ".kept.lock",
+                ".old.lock",
+                ".stage-1",
+                "a file",
+                "kept",
+                "kept too"
+            ]
         );
         assert!(other_package.join("old").is_dir());
     }
