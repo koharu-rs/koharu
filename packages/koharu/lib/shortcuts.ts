@@ -104,6 +104,13 @@ const names: Record<string, string> = macOS
 /** Alt's name as the platform writes it, for a notice that tells the user to hold it. */
 export const altLabel = names.alt
 
+/** Space presses a focused button, check box or switch, so a shortcut on Space leaves it that. A
+ * button a click focused isn't `:focus-visible` in Chromium, only one the keyboard did, so Space
+ * still holds the Hand tool after a click on a tool's button, as in Photoshop. */
+export const pressesSpace = ({ target }: KeyboardEvent) =>
+  target instanceof Element &&
+  target.matches(':is(button, [role="button"], [role="checkbox"], [role="switch"]):focus-visible')
+
 /** The shortcuts' keys as the user set them, read from and named in the user's layout, which a
  * US punctuation key's `KeyboardEvent.code` stands for: the key standing for it, and what that key
  * types. Windows apps take a shortcut's key by its virtual-key code, which a layout may give
