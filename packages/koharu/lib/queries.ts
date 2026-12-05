@@ -12,6 +12,7 @@ import {
   useQuery,
 } from '@tanstack/react-query'
 import type { ParseKeys } from 'i18next'
+import { useMemo } from 'react'
 import { useDebouncedCallback } from 'use-debounce'
 
 import {
@@ -32,7 +33,9 @@ import { useKoharuStore } from './store'
 
 export const projectKey = ['project'] as const
 export const pageKey = ['page'] as const
-/** Each page Story lists, by its id, whether or not the canvas shows it. */
+/** Canvas and Story share a page read within the open project. */
+export const pageDataKey = (name: string | null, page: PageId | null) =>
+  [...pageKey, name, page] as const
 export const pagesKey = ['pages'] as const
 /** Each page's thumbnails, by its id and what they show. */
 export const thumbnailKey = ['thumbnail'] as const
@@ -147,14 +150,14 @@ const projectQuery = queryOptions({
   },
 })
 
-const pageQuery = queryOptions({
-  queryKey: pageKey,
-  queryFn: async (): Promise<Page | null> => {
-    const page = await commands.getShownPage()
-    if (page === null) return null
-    return (await commands.query({ query: 'get_page', page })) as Page
-  },
-})
+const pageQuery = (name: string | null, page: PageId | null) =>
+  queryOptions({
+    queryKey: pageDataKey(name, page),
+    queryFn: async (): Promise<Page | null> =>
+      name === null || page === null
+        ? null
+        : ((await commands.query({ query: 'get_page', page })) as Page),
+  })
 
 const fontsQuery = queryOptions({
   queryKey: fontsKey,
@@ -173,22 +176,33 @@ export function usePages(enabled = true) {
 
 /** The page the editor shows, with its layers. */
 export function usePage(enabled = true) {
-  return useQuery({ ...pageQuery, enabled })
+  const { data: shown } = useQuery({
+    ...projectQuery,
+    enabled,
+    select: (project) => [project?.name ?? null, project?.page ?? null] as const,
+  })
+  const [name, page] = shown ?? [null, null]
+  return useQuery({ ...pageQuery(name, page), enabled: enabled && name !== null && page !== null })
 }
 
-/** A page with its layers, and its texts in the scene's reading order, as Story lists them. */
+/** Story shares the page read and still reads its order from the scene. */
 export function usePageStory(page: PageId, enabled = true) {
-  return useQuery({
-    queryKey: [...pagesKey, page],
-    queryFn: async () => {
-      const [layers, story] = await Promise.all([
-        commands.query({ query: 'get_page', page }),
-        commands.query({ query: 'get_story', page }),
-      ])
-      return { page: layers as Page, story: story as LayerId[] }
-    },
+  const { data: name = null } = useQuery({
+    ...projectQuery,
     enabled,
+    select: (project) => project?.name ?? null,
   })
+  const layers = useQuery({ ...pageQuery(name, page), enabled: enabled && name !== null }).data
+  const story = useQuery({
+    queryKey: [...pagesKey, name, page],
+    queryFn: async () => (await commands.query({ query: 'get_story', page })) as LayerId[],
+    enabled: enabled && name !== null,
+  }).data
+  const data = useMemo(
+    () => (layers && story ? { page: layers, story } : undefined),
+    [layers, story],
+  )
+  return { data }
 }
 
 export function useFonts(enabled = true) {
@@ -309,12 +323,13 @@ export function usePaste() {
   )
 }
 
-/** Resolves once the shown page has been read since the call: a read already under way, as a
- * change starts one, is joined rather than started again, and one a later change starts is waited
- * for too. An edit shown before it lands holds until then, so it doesn't flash back. */
+/** Joins a read already under way and waits for any newer read of the edited page. */
 export async function readPage(): Promise<void> {
-  do await queryClient.refetchQueries({ queryKey: pageKey }, { cancelRefetch: false })
-  while (queryClient.isFetching({ queryKey: pageKey }) > 0)
+  const project = queryClient.getQueryData<ProjectView | null>(projectKey)
+  if (!project?.page) return
+  const filters = { queryKey: pageDataKey(project.name, project.page), exact: true }
+  do await queryClient.refetchQueries(filters, { cancelRefetch: false })
+  while (queryClient.isFetching(filters) > 0)
 }
 
 export async function refresh(...keys: QueryKey[]): Promise<void> {

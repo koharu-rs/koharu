@@ -88,13 +88,16 @@ function receiveProject(name: string | null): void {
     useConversation.setState(useConversation.getInitialState())
     // A chapter loads only into the project that's open.
     useKoharuStore.setState({ loading: null })
-    queryClient.removeQueries({ queryKey: thumbnailKey })
   }
+  queryClient.removeQueries({ queryKey: pageKey })
+  queryClient.removeQueries({ queryKey: pagesKey })
+  queryClient.removeQueries({ queryKey: thumbnailKey })
+  const filters = { queryKey: projectKey, exact: true }
   if (name === null) {
+    void queryClient.cancelQueries(filters)
     queryClient.setQueryData(projectKey, null)
-    queryClient.setQueryData(pageKey, null)
   } else {
-    void refresh(projectKey, pageKey, thumbnailKey).catch(() => undefined)
+    void queryClient.resetQueries(filters).catch(() => undefined)
   }
 }
 

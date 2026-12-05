@@ -3,7 +3,7 @@ import { createElement, StrictMode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import Providers from '@/app/providers'
-import { useProject } from '@/lib/queries'
+import { usePage, usePageStory, useProject } from '@/lib/queries'
 import { useKoharuStore } from '@/lib/store'
 import { commands, events, type Preferences } from '@koharu/ipc/protocol'
 
@@ -103,6 +103,52 @@ describe('Tauri runtime', () => {
     expect(useKoharuStore.getState().downloads[7]).toMatchObject({ completed: 25, total: 100 })
     expect(useKoharuStore.getState().camera).toEqual({ zoom: 0.5, x: 12, y: 34 })
     expect(useKoharuStore.getState().selectedLayers).toEqual(['layer'])
+    view.unmount()
+  })
+
+  it('shares one page read between Canvas and Story', async () => {
+    desktop(() => 'Book')
+    vi.spyOn(commands, 'getShownPage').mockResolvedValue('a')
+    const query = vi.spyOn(commands, 'query').mockImplementation(async (request) => {
+      const size = { width: 100, height: 100 }
+      switch (request.query) {
+        case 'get_project':
+          return {
+            id: 'book',
+            version: '1',
+            meta: {},
+            pages: ['a', 'b', 'c'].map((id) => ({
+              id,
+              size,
+              background: null,
+              texts: 0,
+              translated: 0,
+            })),
+          }
+        case 'get_page':
+          return { id: request.page, size, background: null, layers: [] }
+        case 'get_story':
+          return []
+        default:
+          return { current: 0, steps: [] }
+      }
+    })
+    function Probe() {
+      const project = useProject().data
+      const shown = usePage().data
+      const a = usePageStory('a').data
+      const b = usePageStory('b').data
+      return createElement(
+        'span',
+        null,
+        [shown?.id, a?.page.size.width, b?.page.size.width, project?.history.current].join(':'),
+      )
+    }
+    const view = render(createElement(Providers, null, createElement(Probe)))
+    expect(await screen.findByText('a:100:100:0')).toBeInTheDocument()
+    expect(query.mock.calls.filter(([request]) => request.query === 'get_page')).toHaveLength(2)
+    expect(query.mock.calls.filter(([request]) => request.query === 'get_story')).toHaveLength(2)
+    expect(commands.getShownPage).toHaveBeenCalledTimes(1)
     view.unmount()
   })
 
