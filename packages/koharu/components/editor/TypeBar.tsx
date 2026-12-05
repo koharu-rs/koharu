@@ -260,6 +260,19 @@ export function TypeBar() {
     (shortcut) => paragraph && apply({ align: aligns[shortcut] }),
     styling,
   )
+  // Leading is a multiple of the size; Photoshop's keys step it 2 points, as many pixels of it.
+  const leading = style.line_height ?? AUTO_LEADING
+  const setLeading = (next: number) =>
+    paragraph &&
+    apply({
+      line_height: Math.round(Math.min(Math.max(next, MIN_LEADING), MAX_LEADING) * 1000) / 1000,
+    })
+  useShortcut(
+    ['tighterLeading', 'looserLeading'],
+    (shortcut) =>
+      setLeading(leading + (shortcut === 'looserLeading' ? 2 : -2) / (chars.size ?? 24)),
+    styling,
+  )
   const keyboard = useKeyboard()
   if (!shown) return null
 
@@ -393,6 +406,25 @@ export function TypeBar() {
               onPick: () => send(setFit, targets, 'best'),
             }}
             onChange={setSize}
+          />
+        </div>
+        {/* Beside the size, as Photoshop's Character panel sets leading. */}
+        <div className='w-12 shrink-0'>
+          <PresetField
+            name='leading'
+            value={Math.round(leading * 100)}
+            min={MIN_LEADING * 100}
+            max={MAX_LEADING * 100}
+            presets={leadings}
+            label={t('inspector.leading')}
+            menuLabel={t('inspector.chooseLeading')}
+            auto={{
+              label: t('inspector.auto'),
+              active: style.line_height == null,
+              available: paragraph,
+              onPick: () => paragraph && apply({ line_height: null }),
+            }}
+            onChange={(next) => setLeading(next / 100)}
           />
         </div>
       </div>
@@ -789,6 +821,13 @@ const fontSizes = [8, 9, 10, 12, 14, 16, 18, 20, 24, 28, 32, 36, 48, 64, 72, 96]
 /** The smallest size the field takes, and Photoshop's largest. */
 const MIN_SIZE = 0.5
 const MAX_SIZE = 1296
+/** Leading as a multiple of the size: the renderer's Auto, which is Photoshop's 120%, and the
+ * least and most the field takes. */
+const AUTO_LEADING = 1.2
+const MIN_LEADING = 0.5
+const MAX_LEADING = 5
+/** The leadings the field lists, in percent of the size. */
+const leadings = [80, 90, 100, 110, 120, 130, 140, 150, 175, 200]
 /** The alignment each alignment key sets. */
 const aligns = { alignStart: 'start', alignCenter: 'center', alignEnd: 'end' } as const
 /** The border widths the width field lists. */

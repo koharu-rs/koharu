@@ -222,6 +222,7 @@
     "borderWidth": "描边宽度",
     "chooseBorderWidth": "选择描边宽度",
     "chooseFontSize": "选择字体大小",
+    "chooseLeading": "选择行距",
     "emphasis": "着重号",
     "emphasisMarks": {
       "circle": "实心圆",
@@ -247,6 +248,7 @@
     },
     "fontWeight": "字体粗细",
     "horizontal": "横排",
+    "leading": "行距 (%)",
     "opacity": "不透明度",
     "orientation": "字符朝向",
     "orientations": {
@@ -465,6 +467,7 @@
       "biggerType": "增大字体",
       "description": "每个命令和工具的快捷键，初始与 Photoshop 相同。点击一个键，再按下要改用的键。",
       "layers": "图层和故事",
+      "looserLeading": "增大行距",
       "move": "移动",
       "moveDescription": "{{key}} 目前是“{{holder}}”的快捷键，移走后它将没有快捷键。",
       "moveTitle": "要将 {{key}} 移到“{{command}}”吗？",
@@ -475,6 +478,7 @@
       "search": "搜索命令",
       "smallerType": "减小字体",
       "text": "文本",
+      "tighterLeading": "减小行距",
       "title": "键盘",
       "tools": "工具"
     },

@@ -52,6 +52,8 @@ const names: Record<Shortcut, ParseKeys> = {
   alignStart: 'inspector.alignLeft',
   alignCenter: 'inspector.alignCenter',
   alignEnd: 'inspector.alignRight',
+  tighterLeading: 'settings.keyboard.tighterLeading',
+  looserLeading: 'settings.keyboard.looserLeading',
   smallerBrush: 'tools.decreaseBrushSize',
   biggerBrush: 'tools.increaseBrushSize',
   ...(Object.fromEntries(tools.map((tool) => [tool, `tools.${tool}`])) as Record<Tool, ParseKeys>),
@@ -66,7 +68,17 @@ const groups: [ParseKeys, Shortcut[]][] = [
   ],
   [
     'settings.keyboard.text',
-    ['bold', 'italic', 'biggerType', 'smallerType', 'alignStart', 'alignCenter', 'alignEnd'],
+    [
+      'bold',
+      'italic',
+      'biggerType',
+      'smallerType',
+      'tighterLeading',
+      'looserLeading',
+      'alignStart',
+      'alignCenter',
+      'alignEnd',
+    ],
   ],
   ['settings.keyboard.tools', [...tools, 'smallerBrush', 'biggerBrush']],
 ]

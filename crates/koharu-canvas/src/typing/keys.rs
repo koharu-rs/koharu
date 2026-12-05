@@ -49,6 +49,14 @@ impl Typing {
                 self.delete(true, word)?;
                 taken
             }
+            // Alt and an arrow are the type bar's, as Photoshop's tracking
+            // and leading keys are.
+            Key::Named(
+                NamedKey::ArrowLeft
+                | NamedKey::ArrowRight
+                | NamedKey::ArrowUp
+                | NamedKey::ArrowDown,
+            ) if modifiers.alt() && !chord => Keyed::Pass,
             // Along a column the caret runs down; across, columns run right
             // to left.
             Key::Named(arrow @ (NamedKey::ArrowLeft | NamedKey::ArrowRight)) => {

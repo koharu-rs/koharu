@@ -222,6 +222,7 @@
     "borderWidth": "Épaisseur du contour",
     "chooseBorderWidth": "Choisir l’épaisseur du contour",
     "chooseFontSize": "Choisir la taille de police",
+    "chooseLeading": "Choisir l’interlignage",
     "emphasis": "Marques d'emphase",
     "emphasisMarks": {
       "circle": "Cercle",
@@ -247,6 +248,7 @@
     },
     "fontWeight": "Graisse",
     "horizontal": "Horizontal",
+    "leading": "Interlignage (%)",
     "opacity": "Opacité",
     "orientation": "Orientation des caractères",
     "orientations": {
@@ -465,6 +467,7 @@
       "biggerType": "Augmenter la taille de police",
       "description": "La touche de chaque commande et de chaque outil, celles de Photoshop au départ. Cliquez sur une touche, puis appuyez sur celle à utiliser à la place.",
       "layers": "Calques et Histoire",
+      "looserLeading": "Augmenter l’interlignage",
       "move": "Déplacer",
       "moveDescription": "{{key}} est pour l’instant la touche de {{holder}}, qui n’en aura plus.",
       "moveTitle": "Déplacer {{key}} vers {{command}} ?",
@@ -475,6 +478,7 @@
       "search": "Rechercher une commande",
       "smallerType": "Réduire la taille de police",
       "text": "Texte",
+      "tighterLeading": "Réduire l’interlignage",
       "title": "Clavier",
       "tools": "Outils"
     },

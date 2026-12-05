@@ -222,6 +222,7 @@
     "borderWidth": "縁取り幅",
     "chooseBorderWidth": "縁取り幅を選択",
     "chooseFontSize": "フォントサイズを選択",
+    "chooseLeading": "行送りを選択",
     "emphasis": "傍点",
     "emphasisMarks": {
       "circle": "黒丸",
@@ -247,6 +248,7 @@
     },
     "fontWeight": "フォントの太さ",
     "horizontal": "横書き",
+    "leading": "行送り (%)",
     "opacity": "不透明度",
     "orientation": "文字の向き",
     "orientations": {
@@ -465,6 +467,7 @@
       "biggerType": "フォントサイズを大きく",
       "description": "各コマンドとツールのキーです。初めは Photoshop と同じです。キーをクリックし、代わりに使うキーを押してください。",
       "layers": "レイヤーとストーリー",
+      "looserLeading": "行送りを広く",
       "move": "移す",
       "moveDescription": "{{key}} は現在「{{holder}}」のキーです。移すと、そちらのキーはなくなります。",
       "moveTitle": "{{key}} を「{{command}}」に移しますか？",
@@ -475,6 +478,7 @@
       "search": "コマンドを検索",
       "smallerType": "フォントサイズを小さく",
       "text": "テキスト",
+      "tighterLeading": "行送りを狭く",
       "title": "キーボード",
       "tools": "ツール"
     },

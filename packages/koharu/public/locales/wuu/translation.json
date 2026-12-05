@@ -222,6 +222,7 @@
     "borderWidth": "描边宽度",
     "chooseBorderWidth": "选描边宽度",
     "chooseFontSize": "选字体大小",
+    "chooseLeading": "选行距",
     "emphasis": "着重号",
     "emphasisMarks": {
       "circle": "实心圆",
@@ -247,6 +248,7 @@
     },
     "fontWeight": "字体粗细",
     "horizontal": "横排",
+    "leading": "行距 (%)",
     "opacity": "不透明度",
     "orientation": "字符朝向",
     "orientations": {
@@ -465,6 +467,7 @@
       "biggerType": "放大字体",
       "description": "每只命令搭工具个键，一开始搭 Photoshop 一样。点一只键，再揿侬要换上去个键。",
       "layers": "图层搭故事",
+      "looserLeading": "放大行距",
       "move": "移过去",
       "moveDescription": "{{key}} 现在是“{{holder}}”个键，移脱以后伊就呒没键了。",
       "moveTitle": "要拿 {{key}} 移到“{{command}}”哦？",
@@ -475,6 +478,7 @@
       "search": "搜命令",
       "smallerType": "缩小字体",
       "text": "文本",
+      "tighterLeading": "缩小行距",
       "title": "键盘",
       "tools": "工具"
     },

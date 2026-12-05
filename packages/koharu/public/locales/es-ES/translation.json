@@ -222,6 +222,7 @@
     "borderWidth": "Ancho del contorno",
     "chooseBorderWidth": "Elegir ancho del contorno",
     "chooseFontSize": "Elegir tamaño de fuente",
+    "chooseLeading": "Elegir interlineado",
     "emphasis": "Marcas de énfasis",
     "emphasisMarks": {
       "circle": "Círculo",
@@ -247,6 +248,7 @@
     },
     "fontWeight": "Grosor de fuente",
     "horizontal": "Horizontal",
+    "leading": "Interlineado (%)",
     "opacity": "Opacidad",
     "orientation": "Orientación de los caracteres",
     "orientations": {
@@ -465,6 +467,7 @@
       "biggerType": "Aumentar tamaño de fuente",
       "description": "La tecla de cada comando y herramienta, las de Photoshop para empezar. Haz clic en una tecla y pulsa la que quieras usar en su lugar.",
       "layers": "Capas y Guion",
+      "looserLeading": "Aumentar interlineado",
       "move": "Mover",
       "moveDescription": "{{key}} es ahora de {{holder}}, que se quedará sin tecla.",
       "moveTitle": "¿Mover {{key}} a {{command}}?",
@@ -475,6 +478,7 @@
       "search": "Buscar comandos",
       "smallerType": "Reducir tamaño de fuente",
       "text": "Texto",
+      "tighterLeading": "Reducir interlineado",
       "title": "Teclado",
       "tools": "Herramientas"
     },

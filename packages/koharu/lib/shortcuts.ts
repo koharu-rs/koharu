@@ -45,6 +45,9 @@ export const commandKeys = {
   alignStart: 'mod+shift+l',
   alignCenter: 'mod+shift+c',
   alignEnd: 'mod+shift+r',
+  /** Photoshop's leading a step tighter and looser, its Alt+↑ and Alt+↓. */
+  tighterLeading: 'alt+ArrowUp',
+  looserLeading: 'alt+ArrowDown',
   /** Photoshop's [ and ], the brush a step smaller and larger. */
   smallerBrush: 'BracketLeft',
   biggerBrush: 'BracketRight',

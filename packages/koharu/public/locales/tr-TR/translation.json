@@ -222,6 +222,7 @@
     "borderWidth": "Kenarlık genişliği",
     "chooseBorderWidth": "Kenarlık genişliğini seç",
     "chooseFontSize": "Yazı tipi boyutunu seç",
+    "chooseLeading": "Satır aralığını seç",
     "emphasis": "Vurgu işaretleri",
     "emphasisMarks": {
       "circle": "Daire",
@@ -247,6 +248,7 @@
     },
     "fontWeight": "Yazı tipi kalınlığı",
     "horizontal": "Yatay",
+    "leading": "Satır aralığı (%)",
     "opacity": "Opaklık",
     "orientation": "Karakter yönü",
     "orientations": {
@@ -465,6 +467,7 @@
       "biggerType": "Yazı tipi boyutunu büyüt",
       "description": "Her komutun ve aracın tuşu; başlangıçta Photoshop'unkiler. Bir tuşa tıklayın, sonra yerine kullanılacak tuşa basın.",
       "layers": "Katmanlar ve Hikâye",
+      "looserLeading": "Satır aralığını artır",
       "move": "Taşı",
       "moveDescription": "{{key}} şu anda \"{{holder}}\" için kullanılıyor; onun tuşu kalmayacak.",
       "moveTitle": "{{key}} tuşu \"{{command}}\" için kullanılsın mı?",
@@ -475,6 +478,7 @@
       "search": "Komut ara",
       "smallerType": "Yazı tipi boyutunu küçült",
       "text": "Metin",
+      "tighterLeading": "Satır aralığını azalt",
       "title": "Klavye",
       "tools": "Araçlar"
     },
