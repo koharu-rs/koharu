@@ -34,12 +34,13 @@ import { toHex, toRgba } from '@/lib/color'
 import {
   expandLayerSelection,
   isBlockLayer,
+  isLockedLayer,
   isTextLayer,
   letteringOf,
   walkLayers,
 } from '@/lib/document'
 import { readPage, send, useFonts, usePage, useProject } from '@/lib/queries'
-import { setFit, setStyle, updateLayer, updateStyle } from '@/lib/scene'
+import { setFit, setStyle, updateLettering, updateStyle } from '@/lib/scene'
 import { useKeyboard, useShortcut } from '@/lib/shortcuts'
 import { useKoharuStore, type CanvasTool } from '@/lib/store'
 import {
@@ -67,7 +68,6 @@ import {
   type Orientation,
   type Text,
   type TextStyle,
-  type Value,
 } from '@koharu/ipc/protocol'
 import {
   DropdownMenu,
@@ -106,13 +106,20 @@ export function TypeBar() {
   const selectedIds = useKoharuStore((state) => state.selectedLayers)
   const styles = useProject().data?.meta.styles
   const availableFonts = useFonts().data
-  const targets = useMemo(() => {
+  const placed = useMemo(() => {
     if (!page) return []
     const leaves = expandLayerSelection(page.layers, selectedIds)
-    return walkLayers(page.layers)
-      .map(({ layer }) => layer)
-      .filter((layer) => leaves.includes(layer.id) && (isTextLayer(layer) || isBlockLayer(layer)))
+    return walkLayers(page.layers).filter(
+      ({ layer }) => leaves.includes(layer.id) && (isTextLayer(layer) || isBlockLayer(layer)),
+    )
   }, [page, selectedIds])
+  const targets = useMemo(() => placed.map(({ layer }) => layer), [placed])
+  // The scene refuses a whole edit that changes a locked layer, so a change goes only to the texts
+  // not locked, themselves or by a layer above them.
+  const editable = useMemo(
+    () => placed.filter((place) => !isLockedLayer(place)).map(({ layer }) => layer),
+    [placed],
+  )
   const current = targets[0]
   const lettering: Text | null = current ? letteringOf(current) : null
   // What the first text's kernel gives it where its own style sets nothing; a new text being typed
@@ -163,7 +170,7 @@ export function TypeBar() {
     restyle.mutate({
       layer: current.id,
       style: { ...style, ...patch, chars: { ...chars, ...patch.chars } },
-      targets,
+      targets: editable,
       patch,
     })
   }
@@ -175,13 +182,6 @@ export function TypeBar() {
     // A mark can't unset a value, so no border on some characters is a border no wide.
     const marked = patch.stroke === null ? { ...patch, stroke: undefined, stroke_width: 0 } : patch
     send(commands.styleTyping, marked)
-  }
-
-  /** Merges `patch` into each target's lettering: a text's own values, a block's translation's. */
-  const update = (patch: { [key in string]: Value }) => {
-    for (const layer of targets) {
-      send(updateLayer, layer.id, isBlockLayer(layer) ? { translation: patch } : patch)
-    }
   }
 
   const families = useMemo(() => {
@@ -235,7 +235,7 @@ export function TypeBar() {
     const script = scriptOfText(lettering)
     const style = cellOf(kernel, script, styles)
     const chars = lettering.style?.chars
-    send(updateStyle, targets, kernel, script, {
+    send(updateStyle, editable, kernel, script, {
       family: chars?.family ?? style?.family ?? null,
       weight: chars?.weight ?? style?.weight ?? null,
       italic: chars?.italic ?? style?.italic ?? null,
@@ -243,11 +243,12 @@ export function TypeBar() {
   }
   const toggleBold = () => applyChars({ weight: bold ? 400 : BOLD })
   const toggleItalic = () => applyChars({ italic: !italic })
-  /** A size typed or stepped is the size the text draws at, as in Photoshop and Clip Studio Paint,
-   * so a frame that shrinks or grows its text stops fitting it; a growing box keeps the size. */
+  /** A size typed or stepped, which `setStyle` makes the size the text draws at in the same step.
+   * While typing, the characters take it when the text is committed, and their frame stops
+   * fitting it now. */
   const setSize = (next: number) => {
     applyChars({ size: clamp(next, MIN_SIZE, MAX_SIZE) })
-    if (fitted) send(setFit, targets, 'none')
+    if (typing && fitted) send(setFit, editable, 'none')
   }
   // Leading is the paragraph's, a multiple of the size; tracking the characters' own, a mark where
   // they differ.
@@ -258,7 +259,10 @@ export function TypeBar() {
   const tracking = mixed.has('tracking') ? null : (chars.tracking ?? 0)
   const setTracking = (next: number) =>
     applyChars({ tracking: clamp(next, MIN_TRACKING, MAX_TRACKING) })
-  const styling = { enabled: shown !== null, preventDefault: true }
+  // With every selected text locked, themselves or by a layer above them, nothing can change: the
+  // bar shows their values dimmed and takes no input, as a disabled control does.
+  const locked = !typing && targets.length > 0 && editable.length === 0
+  const styling = { enabled: shown !== null && !locked, preventDefault: true }
   useShortcut('bold', toggleBold, styling)
   useShortcut('italic', toggleItalic, styling)
   useShortcut(
@@ -304,7 +308,12 @@ export function TypeBar() {
       bounds={shown}
       aria-label={t('inspector.type')}
       data-testid='type-bar'
-      className='flex-col items-stretch gap-1.5 [&_.lucide-chevron-down]:size-2.5!'
+      aria-disabled={locked}
+      inert={locked}
+      className={cn(
+        'flex-col items-stretch gap-1.5 [&_.lucide-chevron-down]:size-2.5!',
+        locked && '*:opacity-50',
+      )}
     >
       <div className='flex gap-1.5'>
         {/* The style, as Google Docs' style menu: pick one, or redefine it from this text, or clear
@@ -417,7 +426,7 @@ export function TypeBar() {
                 size !== null && fitScale !== null ? Math.round(size * fitScale * 10) / 10 : null,
               active: autoFit,
               available: fitted,
-              onPick: () => send(setFit, targets, 'best'),
+              onPick: () => send(setFit, editable, 'best'),
             }}
             onChange={setSize}
           />
@@ -536,7 +545,9 @@ export function TypeBar() {
                   disabled={!paragraph}
                   pressed={direction === 'vertical'}
                   onPressedChange={(vertical) =>
-                    update({ direction: vertical ? 'vertical' : 'horizontal' })
+                    send(updateLettering, editable, {
+                      direction: vertical ? 'vertical' : 'horizontal',
+                    })
                   }
                 />
               }
