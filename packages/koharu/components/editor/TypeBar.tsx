@@ -259,7 +259,10 @@ export function TypeBar() {
   const tracking = mixed.has('tracking') ? null : (chars.tracking ?? 0)
   const setTracking = (next: number) =>
     applyChars({ tracking: clamp(next, MIN_TRACKING, MAX_TRACKING) })
-  const styling = { enabled: shown !== null, preventDefault: true }
+  // With every selected text locked, themselves or by a layer above them, nothing can change: the
+  // bar shows their values dimmed and takes no input, as a disabled control does.
+  const locked = !typing && targets.length > 0 && editable.length === 0
+  const styling = { enabled: shown !== null && !locked, preventDefault: true }
   useShortcut('bold', toggleBold, styling)
   useShortcut('italic', toggleItalic, styling)
   useShortcut(
@@ -305,7 +308,12 @@ export function TypeBar() {
       bounds={shown}
       aria-label={t('inspector.type')}
       data-testid='type-bar'
-      className='flex-col items-stretch gap-1.5 [&_.lucide-chevron-down]:size-2.5!'
+      aria-disabled={locked}
+      inert={locked}
+      className={cn(
+        'flex-col items-stretch gap-1.5 [&_.lucide-chevron-down]:size-2.5!',
+        locked && '*:opacity-50',
+      )}
     >
       <div className='flex gap-1.5'>
         {/* The style, as Google Docs' style menu: pick one, or redefine it from this text, or clear
