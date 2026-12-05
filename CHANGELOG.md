@@ -1,3 +1,13 @@
+## [0.116.2](https://github.com/koharu-rs/koharu/compare/0.116.1..0.116.2) - 2026-12-05
+
+### 🐛 Bug Fixes
+
+- *(renderer)* Keep a vertical word of capitals upright when a colour or other style covers only some of its letters - ([4eb5b9b](https://github.com/koharu-rs/koharu/commit/4eb5b9bd94236bb5a27dd2a4ebe84564a5f1d816))
+
+### 🧪 Testing
+
+- *(renderer)* Set the sideways layout and drawing tests' capitals sideways, as the default now stands them upright - ([cac91b1](https://github.com/koharu-rs/koharu/commit/cac91b1ecf8e7edbce03c81667454a06b850024d))
+
 ## [0.116.1](https://github.com/koharu-rs/koharu/compare/0.116.0..0.116.1) - 2026-12-05
 
 ### 🐛 Bug Fixes
