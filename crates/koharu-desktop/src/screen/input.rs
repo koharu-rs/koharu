@@ -358,7 +358,7 @@ pub fn pointer(app: &Arc<App>, window: &dyn Window, pointer: Pointer) {
             let Some(side) = with(|main| {
                 main.input.position = at;
                 main.input.pen = pen;
-                main.input.drag.side().unwrap_or_else(|| main.under(at))
+                main.pointed()
             }) else {
                 return;
             };
@@ -462,13 +462,7 @@ pub fn pointer(app: &Arc<App>, window: &dyn Window, pointer: Pointer) {
             }
         }
         Pointer::Wheel { dx, dy, lines } => {
-            let Some(side) = with(|main| {
-                let input = &main.input;
-                input
-                    .drag
-                    .side()
-                    .unwrap_or_else(|| main.under(input.position))
-            }) else {
+            let Some(side) = with(|main| main.pointed()) else {
                 return;
             };
             match side {
@@ -526,14 +520,8 @@ pub fn pointer(app: &Arc<App>, window: &dyn Window, pointer: Pointer) {
         }
         Pointer::Pinch { delta } => {
             // The interface, which doesn't zoom, has no use for a pinch.
-            let on_canvas = with(|main| {
-                let input = &main.input;
-                let side = input
-                    .drag
-                    .side()
-                    .unwrap_or_else(|| main.under(input.position));
-                (side == Side::Canvas).then(|| main.pointer(scale, 0))
-            });
+            let on_canvas =
+                with(|main| (main.pointed() == Side::Canvas).then(|| main.pointer(scale, 0)));
             let Some((pointer, state)) = on_canvas.flatten() else {
                 return;
             };
@@ -689,6 +677,15 @@ fn canvas(app: &Arc<App>, window: &dyn Window, event: PointerEvent) {
 }
 
 impl Main {
+    /// The side the pointer goes to: the one a drag holds, or the one under
+    /// it.
+    fn pointed(&self) -> Side {
+        self.input
+            .drag
+            .side()
+            .unwrap_or_else(|| self.under(self.input.position))
+    }
+
     /// The side under a pointer at `at`.
     fn under(&self, at: Point) -> Side {
         if self.canvas.is_none() {
