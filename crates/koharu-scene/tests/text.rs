@@ -303,4 +303,7 @@ fn a_blocks_translation_comes_and_goes_with_its_own_ops() {
     assert!(matches!(error, Error::Locked { .. }), "{error}");
     let error = apply(&mut session, vec![set(json!(1))]).expect_err("locked");
     assert!(matches!(error, Error::Locked { .. }), "{error}");
+    // Its mask can still be hidden.
+    let hide = json!({"op": "update_layer", "layer": block, "patch": {"mask": {"visible": false}}});
+    apply(&mut session, vec![hide]).expect("a hide");
 }

@@ -247,12 +247,23 @@ impl Run<'_, '_> {
             return Ok(());
         }
         // A lock under a locked layer can't come off, but a layer's own lock
-        // can.
+        // can. Showing or hiding a layer, or a block's part, takes no lock,
+        // as in Photoshop.
         let only_lock = Layer {
             locked: old.locked,
             ..new.clone()
         } == old;
+        let mut unshown = Layer {
+            visible: old.visible,
+            ..new.clone()
+        };
+        if let (Content::Block(block), Content::Block(was)) = (&mut unshown.content, &old.content) {
+            block.mask.visible = was.mask.visible;
+            block.cleanup.visible = was.cleanup.visible;
+        }
+        let only_shown = unshown == old;
         match (only_lock, self.parent(&place)) {
+            _ if only_shown => {}
             (true, Some(parent)) => self.unlocked(op, parent)?,
             (true, None) => {}
             (false, _) => self.unlocked(op, old.id)?,

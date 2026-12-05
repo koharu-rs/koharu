@@ -177,8 +177,11 @@ fn moves_locks_and_invalid_edits() {
     let error = mv(&mut session, b, Some(c), 0).expect_err("a layer can't move inside itself");
     assert!(matches!(error, Error::Invalid { .. }), "{error}");
 
-    // A locked layer refuses edits inside it, but can be unlocked.
+    // A locked layer refuses edits inside it, but can be unlocked, and it
+    // and the layers inside it can be shown and hidden.
     update(&mut session, b, json!({"locked": true})).expect("a lock");
+    update(&mut session, c, json!({"visible": false})).expect("a hide");
+    update(&mut session, b, json!({"visible": false})).expect("a hide");
     let error = update(&mut session, c, json!({"name": "x"})).expect_err("locked");
     assert!(
         matches!(error, Error::Locked { layer, .. } if layer == b),
