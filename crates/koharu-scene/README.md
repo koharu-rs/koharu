@@ -546,7 +546,8 @@ Read from October to December 2026.
   [Photoshop Smart Object copies], [Photoshop artboards], [Photoshop Generative
   Fill], [Photoshop Content-Aware Fill], [Photoshop Content Credentials],
   [Photoshop leading], [Photoshop History panel], [Photoshop combine
-  variations], [Photoshop transform], [Photoshop layers guide], [Lightroom masking],
+  variations], [Photoshop transform], [Photoshop layers guide],
+  [Lightroom masking],
   [InDesign auto-size], [InDesign alignment], [InDesign characters], [InDesign
   character styles], [InDesign styles], [InDesign kenten], [Photoshop Asian
   type], [Acrobat OCR]

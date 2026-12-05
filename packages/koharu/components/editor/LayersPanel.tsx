@@ -285,7 +285,7 @@ function LayerRow({
   onPick: (part: Part, toggle: boolean) => void
   onToggle: () => void
   onLock: () => void
-  /** Whether a layer above it is locked, so it can't be dragged or faded, nor its lock change. */
+  /** Whether a layer above it is locked, so it can't be dragged or faded, nor its lock changed. */
   lockedAbove: boolean
   /** Whether the drag in progress carries it. */
   carried: boolean

@@ -272,7 +272,9 @@ export function TitleBar() {
                 <KeyShortcut shortcut='selectAll' />
               </MenubarItem>
               <MenubarItem
-                disabled={!editing || !removableLayers(page?.layers ?? [], selectedLayers).length}
+                disabled={
+                  !editing || removableLayers(page?.layers ?? [], selectedLayers).length === 0
+                }
                 variant='destructive'
                 onClick={() => send(deleteSelection, selectedLayers, page?.layers ?? [])}
               >
