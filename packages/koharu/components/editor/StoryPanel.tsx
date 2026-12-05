@@ -52,7 +52,7 @@ export function StoryPanel() {
     count: pages.length,
     getScrollElement: () => list.current,
     getItemKey: (index) => pages[index]?.id ?? index,
-    estimateSize: () => 160,
+    estimateSize: (index) => 36 + (pages[index]?.texts ?? 0) * 100,
     overscan: 2,
     rangeExtractor: (range) => {
       const indexes = defaultRangeExtractor(range)
@@ -112,8 +112,6 @@ export function StoryPanel() {
           return (
             <div
               key={item.key}
-              ref={virtualizer.measureElement}
-              data-index={item.index}
               className='absolute top-0 left-0 w-full'
               style={{ transform: `translateY(${item.start}px)` }}
               onFocus={() => setFocused(page.id)}
@@ -121,7 +119,12 @@ export function StoryPanel() {
                 if (!event.currentTarget.contains(event.relatedTarget)) setFocused(null)
               }}
             >
-              <StoryPage page={page.id} number={item.index + 1} shown={page.id === shown} />
+              <StoryPage
+                page={page.id}
+                number={item.index + 1}
+                shown={page.id === shown}
+                measure={virtualizer.measureElement}
+              />
             </div>
           )
         })}
@@ -144,7 +147,17 @@ function useShowPage() {
 }
 
 /** A page's heading, which shows the page, and its texts, read when the list first reaches it. */
-function StoryPage({ page, number, shown }: { page: PageId; number: number; shown: boolean }) {
+function StoryPage({
+  page,
+  number,
+  shown,
+  measure,
+}: {
+  page: PageId
+  number: number
+  shown: boolean
+  measure: (node: Element | null) => void
+}) {
   const { t } = useTranslation()
   const data = usePageStory(page).data
   const show = useShowPage()
@@ -164,7 +177,7 @@ function StoryPage({ page, number, shown }: { page: PageId; number: number; show
   )
 
   return (
-    <section className='grid gap-1 pb-3'>
+    <section ref={data ? measure : undefined} data-index={number - 1} className='grid gap-1 pb-3'>
       <h3 data-shown={shown} className='pt-1'>
         <Button
           type='button'
