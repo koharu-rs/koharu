@@ -176,6 +176,9 @@ function StoryPage({
     [data],
   )
 
+  // Measured once its texts are in, so their height is the page's first measurement, which the
+  // list makes up for above the fold whichever way it scrolls; a page measured again as it grows
+  // isn't while scrolling up, and would push the list down.
   return (
     <section ref={data ? measure : undefined} data-index={number - 1} className='grid gap-1 pb-3'>
       <h3 data-shown={shown} className='pt-1'>
