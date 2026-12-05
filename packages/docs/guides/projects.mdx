@@ -15,7 +15,9 @@ The start screen lists the projects in Koharu's projects folder, most recently c
 | macOS    | `~/Library/Application Support/Koharu/projects`                                                                                                                          |
 | Linux    | `~/.local/share/Koharu/projects`                                                                                                                                         |
 
-Create, open, or delete projects here. A project's name is its file name, so a name that is not a valid file name on every platform is refused. Choose **File → Close Project** to return to the start screen.
+Create, open, or delete projects here. A project's name is its file name, so a name that is not a valid file name on every platform is refused.
+
+Each open project is a tab under the menu bar, as a document is in Photoshop and Clip Studio Paint. Click a tab to bring its project forward, or press `Ctrl+Tab` and `Ctrl+Shift+Tab` to move to the next and the one before. The **+** after the last tab shows the start screen, to open another project beside the open ones. A tab's **×**, or **File → Close Project** for the one in front, closes a project; closing the last returns to the start screen. Runs from every open project share one queue, and a run goes on while its project's tab is behind another. The Agent and MCP clients work on the project in front.
 
 <Warning>
   Deleting a project permanently removes its file after you confirm. Undo cannot restore it.
