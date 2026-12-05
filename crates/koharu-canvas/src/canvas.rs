@@ -741,8 +741,10 @@ impl Canvas {
             return Ok(Vec::new());
         };
         // The Type tool types into the text it's pressed on, as a double
-        // click with the select tool does.
-        let types = self.tool == Tool::Text || (self.tool == Tool::Select && sample.clicks >= 2);
+        // click with the select tool does; with Shift it starts a new text
+        // over it, as Photoshop's does.
+        let types = (self.tool == Tool::Text && !sample.modifiers.shift())
+            || (self.tool == Tool::Select && sample.clicks >= 2);
         if let Some((layer, text)) = (primary && types)
             .then(|| text_at(&cx, sample.page))
             .flatten()

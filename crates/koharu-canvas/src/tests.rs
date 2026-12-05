@@ -2242,6 +2242,61 @@ fn typing_into_a_text_edits_it_at_the_click_in_one_step() {
     assert!(fixture.canvas.typing().is_none());
 }
 
+/// Three clicks on the text typed into select its line, and four its
+/// paragraph, as Photoshop's Type tool does; a Shift-click with the type tool
+/// starts a new text over it.
+#[test]
+fn clicks_select_a_line_and_a_paragraph_and_shift_starts_a_new_text() {
+    let Some(mut fixture) = unscaled(vec![json!({
+        "op": "add_layer", "page": "$page", "index": 0, "layer": {
+            "kind": "text", "content": "One two three",
+            "style": {"chars": {"size": 40}},
+            "frame": {"box": {"bounds": {"x": 0, "y": 0, "width": 100, "height": 40}, "fit": "grow"}},
+            "transform": [[1.0, 0.0, 100.0], [0.0, 1.0, 200.0]],
+        }
+    })]) else {
+        return;
+    };
+    fixture.canvas.set_tool(Tool::Text);
+    let selected = |canvas: &mut Canvas, clicks: u8| {
+        let press = PointerEvent::Down(PointerButtonEvent {
+            button: Some(PointerButton::Primary),
+            pointer: mouse(1),
+            state: PointerState {
+                count: clicks,
+                ..state((110.0, 220.0), Modifiers::default())
+            },
+        });
+        canvas.input(press).expect("input");
+        canvas.input(up(1, (110.0, 220.0))).expect("input");
+        let copy = key_down(Key::Character("c".into()), Code::KeyC, CONTROL);
+        let effects = canvas.key(&copy).expect("a key").expect("typing takes it");
+        effects.into_iter().find_map(|effect| match effect {
+            Effect::Copy(text) => Some(text),
+            _ => None,
+        })
+    };
+    assert_eq!(selected(&mut fixture.canvas, 1), None);
+    assert_eq!(selected(&mut fixture.canvas, 3).as_deref(), Some("One"));
+    assert_eq!(
+        selected(&mut fixture.canvas, 4).as_deref(),
+        Some("One two three")
+    );
+    gesture(&mut fixture.canvas, (300.0, 380.0), (300.0, 380.0));
+    let shifted = fixture
+        .canvas
+        .input(down((110.0, 220.0), SHIFT))
+        .expect("input");
+    assert!(selections(&shifted).is_empty());
+    fixture.canvas.input(up(1, (110.0, 220.0))).expect("input");
+    assert!(
+        fixture
+            .canvas
+            .typing()
+            .is_some_and(|typing| typing.layer.is_none())
+    );
+}
+
 /// A double click on a text with the select tool types into it with the
 /// type tool, and a press just outside it or one with Ctrl moves it, typing
 /// going on, as Photoshop's Move and Type tools do.

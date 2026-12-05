@@ -416,18 +416,21 @@ impl Typing {
     }
 
     /// A press at `page`: the caret there, the selection out to it when
-    /// `extend`, or on a double click the word there.
+    /// `extend`, or what Photoshop's Type tool selects at more clicks: the
+    /// word there at two, its line at three, and its paragraph at four.
     pub fn press(&mut self, page: Point, extend: bool, clicks: u8) {
         self.settle();
         let offset = self.hit(page);
         self.goal = None;
-        if clicks >= 2 {
-            let word = word_at(&self.content.text(), offset);
-            self.anchor = word.start;
-            self.place(word.end, true);
-        } else {
-            self.place(offset, extend);
-        }
+        let text = self.content.text();
+        let range = match clicks {
+            0 | 1 => return self.place(offset, extend),
+            2 => word_at(&text, offset),
+            3 => self.lettering.line_text(self.lettering.line(offset)),
+            _ => paragraph_at(&text, offset),
+        };
+        self.anchor = range.start;
+        self.place(range.end, true);
     }
 
     /// A drag across the text to `page`, the selection following it.
@@ -693,6 +696,14 @@ fn previous_word(text: &str, at: usize) -> usize {
         .rev()
         .find(|(segment, word)| *word && segment.start < at)
         .map_or(0, |(segment, _)| segment.start)
+}
+
+/// The paragraph `at` is in: from the line break before it to the one after,
+/// neither included.
+fn paragraph_at(text: &str, at: usize) -> Range<usize> {
+    let start = text[..at].rfind('\n').map_or(0, |found| found + 1);
+    let end = text[at..].find('\n').map_or(text.len(), |found| at + found);
+    start..end
 }
 
 /// The segment a double click at `at` selects: the one it's in, or the one
