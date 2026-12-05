@@ -12,12 +12,13 @@ use std::{
     any::Any,
     cmp::Ordering,
     collections::{BinaryHeap, HashMap, HashSet},
-    sync::mpsc,
+    sync::{Arc, mpsc},
 };
 
 use bytesize::ByteSize;
 use koharu_runtime::Device;
 use koharu_torch::Cuda;
+use parking_lot::Mutex;
 use tokio::runtime::Handle;
 use tokio_util::sync::CancellationToken;
 
@@ -42,10 +43,12 @@ pub(crate) struct Gpu(mpsc::Sender<(Turn, Work)>);
 impl Gpu {
     pub(crate) fn spawn(runtime: Handle) -> Self {
         let (sender, receiver) = mpsc::channel::<(Turn, Work)>();
-        // Cancelled when the runtime shuts down, which drops its tasks before
-        // it stops its timers.
         let shutdown = CancellationToken::new();
-        let guard = shutdown.clone().drop_guard();
+        let loading = Arc::new(Mutex::new(()));
+        let guard = Shutdown {
+            token: shutdown.clone(),
+            loading: Arc::clone(&loading),
+        };
         runtime.spawn(async move {
             let _guard = guard;
             std::future::pending::<()>().await;
@@ -56,6 +59,7 @@ impl Gpu {
                 let mut models = Models {
                     runtime,
                     shutdown,
+                    loading,
                     loaded: HashMap::new(),
                     device: None,
                 };
@@ -98,6 +102,22 @@ impl Gpu {
     }
 }
 
+/// Dropped when the runtime shuts down, which drops its tasks before it stops
+/// its timers: it stops a load, then waits for it to leave the runtime, as a
+/// load already polling doesn't see the stop until its next poll, and reaches
+/// a stopped timer in this one when its connections close under it.
+struct Shutdown {
+    token: CancellationToken,
+    loading: Arc<Mutex<()>>,
+}
+
+impl Drop for Shutdown {
+    fn drop(&mut self) {
+        self.token.cancel();
+        drop(self.loading.lock());
+    }
+}
+
 /// A queued call; `BinaryHeap` pops the greatest, so the order is reversed:
 /// the earliest turn, then the earliest sent.
 struct Call {
@@ -137,6 +157,8 @@ pub(crate) struct Key {
 pub(crate) struct Models {
     runtime: Handle,
     shutdown: CancellationToken,
+    /// Held while a load is on the runtime.
+    loading: Arc<Mutex<()>>,
     loaded: HashMap<Key, Box<dyn Any + Send>>,
     /// The runtime's device, once a model has loaded on it.
     device: Option<&'static Device>,
@@ -160,6 +182,7 @@ impl Models {
             // shutdown, and Tokio panics on a timer polled after, as a
             // download waiting to retry polls one.
             let shutdown = &self.shutdown;
+            let _loading = self.loading.lock();
             let (model, device) = self.runtime.block_on(async {
                 tokio::select! {
                     biased;
