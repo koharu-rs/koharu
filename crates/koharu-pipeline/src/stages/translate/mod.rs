@@ -150,13 +150,9 @@ pub(crate) async fn translate(
         }
     };
     let system = system(&translator)?;
-    // The target as PLaMo 3 Translate's template reads it: the language and
-    // the script it's named by, in lower case, such as `zh-hans`.
-    let mut target = named(&translator.target);
-    target.region = None;
     let turn = Turn::new(
         system,
-        target.to_string().to_ascii_lowercase(),
+        target_lang(&translator.target),
         &page.texts,
         page.image.as_deref(),
         translator.reasoning,
@@ -338,6 +334,14 @@ fn named(target: &LanguageIdentifier) -> LanguageIdentifier {
         expander.minimize(&mut target);
     }
     target
+}
+
+/// The target as PLaMo 3 Translate's chat template reads `target_lang`: the
+/// language and the script it's [`named`] by, in lower case, such as `zh-hans`.
+fn target_lang(target: &LanguageIdentifier) -> String {
+    let mut target = named(target);
+    target.region = None;
+    target.to_string().to_ascii_lowercase()
 }
 
 /// The target's plain English name from CLDR, such as Simplified Chinese, as

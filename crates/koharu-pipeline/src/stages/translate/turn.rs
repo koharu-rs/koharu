@@ -21,7 +21,7 @@ use crate::stages::Failed;
 
 pub(super) struct Turn<'a> {
     system: String,
-    /// The target, as PLaMo 3 Translate's template reads it.
+    /// The target, as [`super::target_lang`] writes it.
     target: String,
     page: String,
     keys: Vec<String>,
@@ -91,17 +91,17 @@ impl<'a> Turn<'a> {
         if let Some(reasoning) = self.reasoning {
             options = options.reasoning(reasoning);
         }
-        let mut agent = koharu_llm::answers(model, schema(&self.keys)?)
+        let builder = koharu_llm::answers(model, schema(&self.keys)?)
             .preamble(&self.system)
             .options(options);
-        // A hosted model would refuse the parameter.
-        if model
-            .spec()
-            .is_some_and(|spec| spec.provider.vendor() == KOHARU)
-        {
-            agent = agent.additional_params(json!({"target_lang": self.target}));
+        // Koharu's own models get the target as their chat template's
+        // `target_lang`, which PLaMo 3 Translate's reads; a hosted model would
+        // refuse the parameter.
+        let agent = match model.spec().map(|spec| spec.provider.vendor()) {
+            Some(KOHARU) => builder.additional_params(json!({"target_lang": self.target})),
+            _ => builder,
         }
-        let agent = agent.build();
+        .build();
         let request = |exchanges: &[Exchange]| {
             let history = exchanges.iter().flat_map(|it| it.messages.iter().cloned());
             agent.prompt(message.clone()).history(history)
