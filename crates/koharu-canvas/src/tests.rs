@@ -2442,6 +2442,10 @@ fn a_handle_of_a_box_being_typed_resizes_it() {
     fixture.canvas.set_tool(Tool::Text);
     gesture(&mut fixture.canvas, (110.0, 210.0), (110.0, 210.0));
     assert!(fixture.canvas.is_typing());
+    // The host's type bar keeps off the bottom handles, reached 7 around,
+    // not only off the text above them.
+    let bounds = fixture.canvas.selection_bounds().expect("bounds");
+    assert!(bounds.y1 >= 260.0 + 7.0 - 0.01, "{bounds:?}");
     // The right side, caught along its length.
     let effects = gesture(&mut fixture.canvas, (300.0, 230.0), (250.0, 230.0));
     assert_eq!(apply(&mut fixture, effects), ["resize"]);

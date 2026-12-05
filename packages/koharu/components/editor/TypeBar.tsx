@@ -203,11 +203,13 @@ export function TypeBar() {
   const stroke = chars.stroke ?? null
   const strokeEnabled = stroke !== null && stroke[3] > 0 && strokeWidth > 0
   const direction: Direction = lettering?.direction ?? 'horizontal'
-  const align: Align = style.align ?? (direction === 'vertical' ? 'start' : 'center')
+  // A text that sets none draws at the start, the scene's default, whichever way it runs.
+  const align: Align = style.align ?? 'start'
 
   // The bar sits by the selection as the canvas lays it out, a point text's lines and the text
   // being typed included.
   const selectionBounds = useKoharuStore((state) => state.selectionBounds)
+  const fitScale = useKoharuStore((state) => state.fitScale)
   // A new text being typed has no layer yet for its paragraph to go to.
   const paragraph = targets.length > 0
   const shown =
@@ -282,12 +284,13 @@ export function TypeBar() {
   const keyboard = useKeyboard()
   if (!shown) return null
 
-  // Two rows, in the order of Photoshop's type options bar: the style, the font, its weight, and its
-  // size above, the weight and the size as narrow as their numbers so the style's and the font's
+  // Two rows, in the order of Photoshop's type options bar: the style, the font, its weight, its
+  // size, and its leading above, the numbers as narrow as they are so the style's and the font's
   // names have room; below, bold, italic, and the text's colour, a letter over it as Word's font
   // colour button draws, then the edge, as Clip Studio Paint's Edge is a setting of its own with its
   // colour and width, the letter outlined over its colour, then the direction, how characters stand
-  // in a column, ruby, and emphasis marks, and the alignment.
+  // in a column, ruby, and emphasis marks, the alignment, and the tracking, so the rows are about as
+  // wide as each other.
   // Each button group is one cell, its buttons sharing its width, as Pages sets B, I, and U; the rows
   // are as wide as each other: the font menu takes what the upper one leaves, and the lower one
   // stretches its groups to fill it.
@@ -395,7 +398,9 @@ export function TypeBar() {
           className='w-12 shrink-0'
           onChange={(next) => applyChars({ weight: Number(next) })}
         />
-        <div className='w-12 shrink-0'>
+        {/* The size, leading, and tracking fields are as wide as the longest value they show:
+        size's 1295.5. */}
+        <div className='w-16 shrink-0'>
           <PresetField
             name='font-size'
             testId='type-size'
@@ -407,6 +412,9 @@ export function TypeBar() {
             menuLabel={t('inspector.chooseFontSize')}
             auto={{
               label: t('inspector.auto'),
+              // The size the canvas fits it at.
+              value:
+                size !== null && fitScale !== null ? Math.round(size * fitScale * 10) / 10 : null,
               active: autoFit,
               available: fitted,
               onPick: () => send(setFit, targets, 'best'),
@@ -415,7 +423,7 @@ export function TypeBar() {
           />
         </div>
         {/* Beside the size, as Photoshop's Character panel sets leading. */}
-        <div className='w-12 shrink-0'>
+        <div className='w-16 shrink-0'>
           <PresetField
             name='leading'
             value={Math.round(leading * 100)}
@@ -426,23 +434,12 @@ export function TypeBar() {
             menuLabel={t('inspector.chooseLeading')}
             auto={{
               label: t('inspector.auto'),
+              value: Math.round(AUTO_LEADING * 100),
               active: style.line_height == null,
               available: paragraph,
               onPick: () => paragraph && apply({ line_height: null }),
             }}
             onChange={(next) => setLeading(next / 100)}
-          />
-        </div>
-        <div className='w-12 shrink-0'>
-          <PresetField
-            name='tracking'
-            value={tracking}
-            min={MIN_TRACKING}
-            max={MAX_TRACKING}
-            presets={trackings}
-            label={t('inspector.tracking')}
-            menuLabel={t('inspector.chooseTracking')}
-            onChange={setTracking}
           />
         </div>
       </div>
@@ -627,6 +624,19 @@ export function TypeBar() {
               <TooltipContent>{label}</TooltipContent>
             </Tooltip>
           ))}
+        </div>
+        {/* Under the leading, as Photoshop's Character panel sets tracking. */}
+        <div className='w-16 shrink-0'>
+          <PresetField
+            name='tracking'
+            value={tracking}
+            min={MIN_TRACKING}
+            max={MAX_TRACKING}
+            presets={trackings}
+            label={t('inspector.tracking')}
+            menuLabel={t('inspector.chooseTracking')}
+            onChange={setTracking}
+          />
         </div>
       </div>
     </ContextBar>
@@ -880,8 +890,9 @@ const list = `min-w-fit [&_[data-slot=scroll-area-viewport]]:max-h-[min(20rem,va
 /** A number typed in, in half steps, or picked from `presets` behind the arrow beside it, as
  * Photoshop's options bar sets a font size. A typed number applies on Enter or on leaving the
  * field, and one outside `min` to `max` goes back. `auto` is a choice above the presets that the
- * field shows by its label. `className` restyles its field, as a member of a joined cell draws no
- * outline of its own. */
+ * field shows by the number it gives, in parentheses, as InDesign shows its auto leading, so it fits
+ * a narrow field in any language; by nothing where the selection doesn't share one. `className`
+ * restyles its field, as a member of a joined cell draws no outline of its own. */
 function PresetField({
   name,
   value,
@@ -903,7 +914,13 @@ function PresetField({
   presets: number[]
   label: string
   menuLabel: string
-  auto?: { label: string; active: boolean; available: boolean; onPick: () => void }
+  auto?: {
+    label: string
+    value: number | null
+    active: boolean
+    available: boolean
+    onPick: () => void
+  }
   testId?: string
   className?: string
   onChange: (value: number) => void
@@ -950,7 +967,7 @@ function PresetField({
           <NumberFieldInput
             data-testid={testId}
             aria-label={label}
-            placeholder={auto?.active ? auto.label : undefined}
+            placeholder={auto?.active && auto.value !== null ? `(${auto.value})` : undefined}
             className='px-1 text-left text-ellipsis'
           />
           <DropdownMenu>

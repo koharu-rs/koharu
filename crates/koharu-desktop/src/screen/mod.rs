@@ -91,11 +91,12 @@ fn change(change: impl FnOnce(&mut Main)) {
             main.handle.clone(),
             main.moved(),
             main.selection_moved(),
+            main.scale_moved(),
             main.area_moved(),
             main.typing_moved(),
         )
     });
-    let Some((handle, camera, selection, area, typing)) = moved else {
+    let Some((handle, camera, selection, scale, area, typing)) = moved else {
         return;
     };
     if let Some(camera) = camera {
@@ -103,6 +104,9 @@ fn change(change: impl FnOnce(&mut Main)) {
     }
     if let Some(bounds) = selection {
         events::SELECTION_BOUNDS.tell(&handle, bounds);
+    }
+    if let Some(scale) = scale {
+        events::FIT_SCALE.tell(&handle, scale);
     }
     if let Some(bounds) = area {
         events::AREA.tell(&handle, bounds);
@@ -447,6 +451,9 @@ struct Main {
     camera: Option<Camera>,
     /// Where the selection lies on the page, as the interface last heard it.
     selection: Option<Bounds>,
+    /// The scale fitting draws the selection's text at, as the interface last
+    /// heard it.
+    scale: Option<f64>,
     /// Where the canvas's area lies on the page, as the interface last heard
     /// it.
     area: Option<Bounds>,
@@ -582,6 +589,16 @@ impl Main {
         (self.selection != bounds).then(|| {
             self.selection = bounds;
             bounds
+        })
+    }
+
+    /// The scale fitting draws the selection's text at, if that changed since
+    /// the interface last heard it.
+    fn scale_moved(&mut self) -> Option<Option<f64>> {
+        let scale = self.canvas.as_ref().and_then(Canvas::fit_scale);
+        (self.scale != scale).then(|| {
+            self.scale = scale;
+            scale
         })
     }
 
@@ -929,6 +946,7 @@ pub fn open(
         settings: Settings::default(),
         camera: None,
         selection: None,
+        scale: None,
         area: None,
         typed: None,
         caret: None,

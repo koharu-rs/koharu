@@ -47,6 +47,7 @@ export function hear(active: () => boolean): Promise<void> {
     listen(events.selectionBounds, (selectionBounds) =>
       useKoharuStore.setState({ selectionBounds }),
     ),
+    listen(events.fitScale, (fitScale) => useKoharuStore.setState({ fitScale })),
     listen(events.area, (area) => useKoharuStore.setState({ area })),
     listen(events.typing, (typing) => useKoharuStore.setState({ typing })),
     listen(events.color, (color) => receivePickedColor(toHex(color))),

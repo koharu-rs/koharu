@@ -54,6 +54,9 @@ pub const SELECTION: Event<Vec<LayerId>> = Event::new("selection");
 /// Where the selection lies on the page as it's laid out, once that
 /// changes; none while nothing selected shows.
 pub const SELECTION_BOUNDS: Event<Option<Bounds>> = Event::new("selection_bounds");
+/// The scale fitting draws the selection's text at, 1 at its set size, once
+/// that changes; none while the selection shares none.
+pub const FIT_SCALE: Event<Option<f64>> = Event::new("fit_scale");
 /// Where the area the marquee, the lasso, and the magic wand marked lies
 /// on the page, once that changes; none while there's none.
 pub const AREA: Event<Option<Bounds>> = Event::new("area");
@@ -83,6 +86,7 @@ pub fn bindings(types: &mut Types) -> Vec<(&'static str, DataType)> {
         PAGE.binding(types),
         SELECTION.binding(types),
         SELECTION_BOUNDS.binding(types),
+        FIT_SCALE.binding(types),
         AREA.binding(types),
         CAMERA.binding(types),
         TYPING.binding(types),

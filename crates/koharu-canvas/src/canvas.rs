@@ -371,27 +371,55 @@ impl Canvas {
     /// places its own controls beside: its layers as they're laid out, a
     /// point text's lines included, and the handles drawn on them as far as
     /// a pointer reaches them, so the host's controls keep off those; `None`
-    /// while nothing selected shows. While typing, the text as typed.
+    /// while nothing selected shows. While typing, the text as typed, with a
+    /// box's frame and the handles on it.
     pub fn selection_bounds(&self) -> Option<Rect> {
-        if let Some(typing) = &self.typing {
-            return typing.transform().map_rect(typing.lettering().bounds());
-        }
         let reach = self.view.page_length(REACH);
+        let reached = |control: &Control| {
+            control
+                .handles()
+                .into_iter()
+                .map(|handle| control.handle_point(handle, &self.view))
+                .fold(control.outline().bounding_box(), |bounds, point| {
+                    bounds.union(Rect::from_center_size(point, (2.0 * reach, 2.0 * reach)))
+                })
+        };
+        if let Some(typing) = &self.typing {
+            let text = typing.transform().map_rect(typing.lettering().bounds());
+            return typing
+                .control()
+                .map(|control| reached(&control))
+                .into_iter()
+                .chain(text)
+                .reduce(|all, bounds| all.union(bounds));
+        }
         self.snapshot
             .as_ref()?
             .controls()
             .iter()
             .filter(|control| self.selection.contains(control.layer))
-            .map(|control| {
-                control
-                    .handles()
-                    .into_iter()
-                    .map(|handle| control.handle_point(handle, &self.view))
-                    .fold(control.outline().bounding_box(), |bounds, point| {
-                        bounds.union(Rect::from_center_size(point, (2.0 * reach, 2.0 * reach)))
-                    })
-            })
+            .map(reached)
             .reduce(|all, bounds| all.union(bounds))
+    }
+
+    /// The scale fitting draws the selection's text at, 1 at its set size,
+    /// for the host to show the size a text fitted to its frame is drawn at:
+    /// the text being typed's, or the selected texts' when they share one.
+    pub fn fit_scale(&self) -> Option<f64> {
+        if let Some(typing) = &self.typing {
+            return Some(f64::from(typing.lettering().scale()));
+        }
+        let frame = self.snapshot.as_ref()?.frame();
+        // A block's text is its translation's.
+        let mut scales = self.selection.ids().iter().filter_map(|&layer| {
+            let text = frame.layer(layer).and_then(|drawn| drawn.text());
+            text.or_else(|| frame.translation(layer)?.text())
+                .map(|text| text.scale)
+        });
+        let first = scales.next()?;
+        scales
+            .all(|scale| scale == first)
+            .then_some(f64::from(first))
     }
 
     /// Where the area the marquee, the lasso, and the magic wand marked lies

@@ -1611,6 +1611,8 @@ export const events = {
     listen<LayerId[]>('selection', (event) => handler(event.payload)),
   selectionBounds: (handler: (payload: Bounds | null) => void): Promise<UnlistenFn> =>
     listen<Bounds | null>('selection_bounds', (event) => handler(event.payload)),
+  fitScale: (handler: (payload: number | null) => void): Promise<UnlistenFn> =>
+    listen<number | null>('fit_scale', (event) => handler(event.payload)),
   area: (handler: (payload: Bounds | null) => void): Promise<UnlistenFn> =>
     listen<Bounds | null>('area', (event) => handler(event.payload)),
   camera: (handler: (payload: Camera) => void): Promise<UnlistenFn> =>
