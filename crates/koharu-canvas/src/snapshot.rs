@@ -297,7 +297,7 @@ fn outlines_of(layers: &[Layer], outlines: &mut HashMap<LayerId, BezPath>) {
 
 /// `text`'s frame on the page, its transform applied; `None` for point text,
 /// and for a frame that reaches its horizon.
-fn frame_outline(text: &Text) -> Option<BezPath> {
+pub(crate) fn frame_outline(text: &Text) -> Option<BezPath> {
     let path = match &text.frame {
         TextFrame::Point => return None,
         TextFrame::Box { bounds, .. } => Rect::from(*bounds).to_path(0.1),

@@ -220,6 +220,11 @@ impl Typing {
         self.base.direction == koharu_scene::Direction::Vertical
     }
 
+    /// The text as it was before typing, its frame and place as they stand.
+    pub fn text(&self) -> &Text {
+        &self.base
+    }
+
     /// From the text's own coordinates to the page.
     pub fn transform(&self) -> Projection {
         self.base.transform

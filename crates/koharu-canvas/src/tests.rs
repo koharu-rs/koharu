@@ -19,7 +19,7 @@ use ui_events::{
 };
 
 use crate::{
-    Brush, Canvas, CharKey, Colors, Effect, Grid, Notice, RubyEdit, Stamp, Tool, Wand,
+    Brush, Canvas, CharKey, Colors, Effect, Grid, Notice, RubyEdit, Stamp, Story, Tool, Wand,
     control::Resize,
 };
 
@@ -2730,4 +2730,67 @@ fn an_input_methods_composition_shows_until_it_commits() {
         panic!("one layer");
     };
     assert_eq!(layer(&fixture, added)["content"], json!([{"insert": "你"}]));
+}
+
+/// While type is edited, as in Photoshop, point text is underlined along its
+/// baseline, with no box around it, and a text box's frame is dashed.
+#[test]
+fn typed_point_text_shows_its_baseline_and_a_typed_box_its_frame_dashed() {
+    let Some(mut fixture) = unscaled(Vec::new()) else {
+        return;
+    };
+    let canvas = &mut fixture.canvas;
+    canvas.set_tool(Tool::Text);
+    // Some of the selection colour, over white or black.
+    let selection = |[r, _, b, _]: [u8; 4]| b > r.saturating_add(60);
+    gesture(canvas, (100.0, 200.0), (100.0, 200.0));
+    type_text(canvas, "Hello");
+    canvas.draw().expect("a draw");
+    let snapshot = canvas.snapshot().expect("pixels");
+    let marked = |ys: std::ops::RangeInclusive<u32>| {
+        ys.flat_map(|y| (102..150).map(move |x| (x, y)))
+            .filter(|&(x, y)| selection(snapshot.get_pixel(x, y).0))
+            .count()
+    };
+    // Under the letters, which stand on their baseline at 222, and nothing
+    // across their tops, where a box would run.
+    assert!(marked(222..=224) > 10, "{}", marked(222..=224));
+    assert_eq!(marked(195..=208), 0);
+    let effects = press_key(canvas, NamedKey::Escape, Code::Escape, Modifiers::default());
+    apply(&mut fixture, effects);
+
+    let canvas = &mut fixture.canvas;
+    gesture(canvas, (100.0, 60.0), (300.0, 120.0));
+    type_text(canvas, "Box");
+    canvas.draw().expect("a draw");
+    let snapshot = canvas.snapshot().expect("pixels");
+    assert!(canvas.is_typing());
+    // The bottom side between its handles, in dashes.
+    let along: Vec<bool> = (115..185)
+        .chain(215..285)
+        .map(|x| (119..=121).any(|y| selection(snapshot.get_pixel(x, y).0)))
+        .collect();
+    assert!(along.contains(&true) && along.contains(&false), "{along:?}");
+
+    // With Story shown, a text's frame, but not while it's typed into.
+    let Some(mut fixture) = unscaled(typed_text(json!("Hi"))) else {
+        return;
+    };
+    let canvas = &mut fixture.canvas;
+    canvas.set_tool(Tool::Text);
+    canvas.set_story(Story {
+        shown: true,
+        hovered: None,
+    });
+    let top = |canvas: &mut Canvas| {
+        canvas.draw().expect("a draw");
+        let snapshot = canvas.snapshot().expect("pixels");
+        (110..130)
+            .filter(|&x| (198..=202).any(|y| selection(snapshot.get_pixel(x, y).0)))
+            .count()
+    };
+    assert!(top(canvas) > 0);
+    gesture(canvas, (110.0, 220.0), (110.0, 220.0));
+    assert!(canvas.is_typing());
+    assert_eq!(top(canvas), 0);
 }

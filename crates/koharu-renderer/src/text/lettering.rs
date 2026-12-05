@@ -36,11 +36,14 @@ pub(crate) struct Cluster {
     /// Where its glyphs lie along the line.
     pub along: Range<f32>,
     pub rtl: bool,
+    /// Where its glyphs stand across the line in horizontal text: their
+    /// baseline, which a run's own size and font set.
+    pub baseline: f32,
 }
 
 /// A glyph as placing its line gave it: its cluster offset, where it lies
-/// along the line, and whether its run is right to left.
-pub(crate) type PlacedGlyph = (usize, Range<f32>, bool);
+/// along the line, whether its run is right to left, and its baseline.
+pub(crate) type PlacedGlyph = (usize, Range<f32>, bool, f32);
 
 impl LineMap {
     /// A line from the glyphs placing it gave.
@@ -53,7 +56,7 @@ impl LineMap {
     ) -> Self {
         glyphs.sort_by_key(|glyph| glyph.0);
         let mut clusters: Vec<Cluster> = Vec::new();
-        for (at, along, rtl) in glyphs {
+        for (at, along, rtl, baseline) in glyphs {
             match clusters.last_mut() {
                 Some(last) if last.text.start == at => {
                     last.along = last.along.start.min(along.start)..last.along.end.max(along.end);
@@ -62,6 +65,7 @@ impl LineMap {
                     text: at..at,
                     along,
                     rtl,
+                    baseline,
                 }),
             }
         }
@@ -266,6 +270,41 @@ impl Lettering {
         )
     }
 
+    /// The baselines of each line's characters, from its first character to
+    /// its last visible one, a span for each run of them that stands on the
+    /// same baseline, as characters of another size stand on their own:
+    /// where Photoshop underlines point type while it's typed. None for a
+    /// line, or a text, with no characters, nor for vertical text, whose
+    /// baseline would run through its characters.
+    #[must_use]
+    pub fn baselines(&self) -> Vec<Line> {
+        if self.empty || self.vertical {
+            return Vec::new();
+        }
+        let mut lines = Vec::new();
+        for line in &self.layout.lines {
+            let mut clusters: Vec<&Cluster> = line.clusters.iter().collect();
+            clusters.sort_by(|a, b| a.along.start.total_cmp(&b.along.start));
+            let mut spans: Vec<(Range<f32>, f32)> = Vec::new();
+            for cluster in clusters {
+                match spans.last_mut() {
+                    Some((along, baseline)) if *baseline == cluster.baseline => {
+                        along.end = along.end.max(cluster.along.end);
+                    }
+                    _ => spans.push((cluster.along.clone(), cluster.baseline)),
+                }
+            }
+            lines.extend(spans.into_iter().map(|(along, baseline)| {
+                let across = f64::from(baseline);
+                Line::new(
+                    Point::new(f64::from(along.start), across),
+                    Point::new(f64::from(along.end), across),
+                )
+            }));
+        }
+        lines
+    }
+
     /// The offset a press at `point` puts the caret at: on the line whose box
     /// it's across from, the nearest cluster edge.
     #[must_use]
@@ -340,7 +379,7 @@ impl Lettering {
 mod tests {
     use std::sync::Arc;
 
-    use koharu_scene::{Bounds, CharStyle, Direction, Frame, Text, TextStyle};
+    use koharu_scene::{Bounds, CharStyle, Direction, Frame, RichText, Span, Text, TextStyle};
     use kurbo::{Point, Rect};
 
     use super::Lettering;
@@ -348,7 +387,7 @@ mod tests {
 
     /// `content` in an installed sans-serif at 20 pixels, set as `frame` in
     /// `direction`, laid out as typing would see it.
-    fn lettering(content: &str, frame: Frame, direction: Direction) -> Lettering {
+    fn lettering(content: impl Into<RichText>, frame: Frame, direction: Direction) -> Lettering {
         let font = [
             "Arial",
             "Segoe UI",
@@ -438,6 +477,47 @@ mod tests {
         assert_eq!(first.p0.y, first.p1.y);
         assert!(second.p0.y > first.p0.y);
         assert_eq!(laid.hit(second.p0.midpoint(second.p1)), 1);
+    }
+
+    #[test]
+    fn each_line_has_a_baseline_from_its_first_character_to_its_last() {
+        let laid = lettering("ab\ncd", Frame::Point, Direction::Horizontal);
+        let baselines = laid.baselines();
+        assert_eq!(baselines.len(), 2);
+        for (baseline, (start, end)) in baselines.iter().zip([(0, 2), (3, 5)]) {
+            let (start, end) = (laid.caret(start), laid.caret(end));
+            assert_eq!(baseline.p0.y, baseline.p1.y);
+            assert_eq!((baseline.p0.x, baseline.p1.x), (start.p0.x, end.p0.x));
+            // Under the letters' middle, inside the line's box.
+            let middle = start.p0.midpoint(start.p1).y;
+            assert!(middle < baseline.p0.y && baseline.p0.y < start.p1.y);
+        }
+        // Characters of another size stand on a baseline of their own.
+        let sized = |insert: &str, size| Span {
+            insert: insert.into(),
+            attributes: CharStyle {
+                size: Some(size),
+                ..CharStyle::default()
+            },
+            ..Span::default()
+        };
+        let mixed = lettering(
+            RichText(vec![sized("ab", 20.0), sized("cd", 40.0)]),
+            Frame::Point,
+            Direction::Horizontal,
+        );
+        let [small, large] = mixed.baselines()[..] else {
+            panic!("a baseline for each size");
+        };
+        assert_eq!(small.p1.x, mixed.caret(2).p0.x);
+        assert_eq!(large.p0.x, small.p1.x);
+        assert!(small.p0.y != large.p0.y);
+        for none in [
+            lettering("AV", Frame::Point, Direction::Vertical),
+            lettering("", Frame::Point, Direction::Horizontal),
+        ] {
+            assert!(none.baselines().is_empty());
+        }
     }
 
     #[test]
