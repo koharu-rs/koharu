@@ -228,7 +228,8 @@ impl Sequence {
         let limit = self
             .max_tokens
             .is_some_and(|max| self.reply.len() as u64 >= max);
-        limit || self.position >= context as i32 || repeats(&self.reply)
+        let held = self.prompt_tokens + self.reply.len() as u64;
+        limit || held > u64::from(context) || repeats(&self.reply)
     }
 
     fn end(&self, length: bool) -> Step {
@@ -327,15 +328,15 @@ impl<'m> Engine<'m> {
             )?;
             (Some(chunks), bitmaps)
         };
+        // A token takes a cell of the sequence's cache, where an image's
+        // tokens outnumber the positions M-RoPE gives it, so tokens are what
+        // run out, and what llama-server counts (`n_tokens() >= slot.n_ctx`,
+        // tools/server/server-context.cpp at b12973).
         let prompt_tokens = head.len() + chunks.as_ref().map_or(0, MtmdInputChunks::total_tokens);
-        let prompt_positions = head.len() as i64
-            + chunks
-                .as_ref()
-                .map_or(0, |chunks| i64::from(chunks.total_positions()));
-        ensure!(prompt_positions > 0, "the prompt is empty");
-        if prompt_positions >= i64::from(self.size.context) {
+        ensure!(prompt_tokens > 0, "the prompt is empty");
+        if prompt_tokens >= self.size.context as usize {
             bail!(TooLong(format!(
-                "the prompt is too long: it takes {prompt_positions} positions, and the model has {} for each request",
+                "the prompt is too long: it takes {prompt_tokens} tokens, and the model has {} for each request",
                 self.size.context
             )));
         }
