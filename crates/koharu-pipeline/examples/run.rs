@@ -95,6 +95,7 @@ async fn main() -> Result<()> {
             size: None,
             background,
             region: None,
+            source: None,
         });
     }
     session.apply(Edit {

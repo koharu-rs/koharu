@@ -75,6 +75,7 @@
   "export": {
     "export": "Xuất",
     "imageFormat": "Định dạng ảnh",
+    "keepSourceNames": "Giữ tên tệp gốc",
     "quality": "Chất lượng",
     "title": "Xuất {{format}}"
   },

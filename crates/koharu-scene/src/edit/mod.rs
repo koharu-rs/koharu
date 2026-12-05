@@ -63,6 +63,10 @@ pub enum Op {
         background: Option<Hash>,
         #[serde(default)]
         region: Option<Rect>,
+        /// The name an export keeping source names writes, such as the
+        /// imported file's stem.
+        #[serde(default)]
+        source: Option<String>,
     },
     /// Set or clear a page's background. A new file, or the region of it the
     /// background shows, must be the page's size.
@@ -350,7 +354,28 @@ impl Run<'_, '_> {
                 size,
                 background,
                 region,
-            } => self.add_page(index, id.as_ref(), *at, *size, background.as_ref(), *region),
+                source,
+            } => {
+                let background = match (background, region) {
+                    (Some(file), region) => Some(Background {
+                        file: *file,
+                        visible: true,
+                        region: *region,
+                    }),
+                    (None, None) => None,
+                    (None, Some(_)) => {
+                        return Err(Error::invalid(index, "a region needs a background"));
+                    }
+                };
+                self.add_page(
+                    index,
+                    id.as_ref(),
+                    *at,
+                    *size,
+                    background,
+                    source.as_deref(),
+                )
+            }
             Op::SetBackground { page, background } => {
                 self.set_background(index, page, background.as_ref())
             }

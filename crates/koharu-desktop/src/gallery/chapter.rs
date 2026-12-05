@@ -75,6 +75,7 @@ pub async fn read(
         http,
         chapter,
         app.session()?,
+        name.clone(),
         move |loaded, error| {
             let loading = Loading {
                 loaded,
@@ -124,15 +125,18 @@ fn name(chapter: &Chapter, url: &Url) -> String {
 
 /// Loads `chapter`'s pages into `session` in order, through `extension` and
 /// `http`, telling `tell` how many are in after each, and why it stopped
-/// when one fails.
+/// when one fails. A page takes the chapter's name and its number as its
+/// source name.
 async fn load(
     extension: &'static dyn Extension,
     http: reqwest::Client,
     chapter: Chapter,
     session: Arc<Mutex<Session>>,
+    name: String,
     tell: impl Fn(u32, Option<String>) + Send,
 ) {
-    let mut placing = Placing::new(session, chapter.direction);
+    let digits = chapter.pages.len().to_string().len().max(3);
+    let mut placing = Placing::new(session, chapter.direction, name, digits);
     let mut loaded = 0;
     tell(loaded, None);
     for (index, page) in chapter.pages.iter().enumerate() {
@@ -177,16 +181,27 @@ struct Placing {
     session: Arc<Mutex<Session>>,
     previous: Option<PageId>,
     strip: Option<Strip>,
+    name: String,
+    digits: usize,
+    placed: usize,
 }
 
 impl Placing {
     /// Places pages in `session` from its start, through a strip when the
     /// chapter reads top to bottom.
-    fn new(session: Arc<Mutex<Session>>, direction: Option<ReadingDirection>) -> Self {
+    fn new(
+        session: Arc<Mutex<Session>>,
+        direction: Option<ReadingDirection>,
+        name: String,
+        digits: usize,
+    ) -> Self {
         Self {
             session,
             previous: None,
             strip: (direction == Some(ReadingDirection::Vertical)).then(Strip::default),
+            name,
+            digits,
+            placed: 0,
         }
     }
 
@@ -205,7 +220,9 @@ impl Placing {
             }
         };
         for page in pages {
-            self.previous = Some(place(&self.session, page, self.previous)?);
+            self.placed += 1;
+            let source = format!("{}-{:0width$}", self.name, self.placed, width = self.digits);
+            self.previous = Some(place(&self.session, page, self.previous, source)?);
         }
         Ok(())
     }
@@ -214,7 +231,12 @@ impl Placing {
 /// The page the image `bytes` is: the page already made from it, or else a
 /// new one, added as import adds one, right after `previous`, at the start
 /// when there's none, and at the end when it's gone.
-fn place(session: &Mutex<Session>, bytes: Vec<u8>, previous: Option<PageId>) -> Result<PageId> {
+fn place(
+    session: &Mutex<Session>,
+    bytes: Vec<u8>,
+    previous: Option<PageId>,
+    source: String,
+) -> Result<PageId> {
     let hash = Hash::of(&bytes);
     let mut session = session.lock();
     let project = session.project();
@@ -241,6 +263,7 @@ fn place(session: &Mutex<Session>, bytes: Vec<u8>, previous: Option<PageId>) -> 
                 size: None,
                 background: Some(hash),
                 region: None,
+                source: Some(source),
             },
         ],
     })?;
