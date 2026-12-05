@@ -38,6 +38,20 @@ export function walkLayers(layers: Layer[], ancestors: Layer[] = []): Placed[] {
   ])
 }
 
+/** Matches Project::story: visible texts and blocks, parents first, skipping hidden subtrees. */
+export function storyOrder(layers: Layer[]): LayerId[] {
+  const order: LayerId[] = []
+  const walk = (children: Layer[]) => {
+    for (const layer of children) {
+      if (!layer.visible) continue
+      if (isBlockLayer(layer) || isTextLayer(layer)) order.push(layer.id)
+      if (layer.children) walk(layer.children)
+    }
+  }
+  walk(layers)
+  return order
+}
+
 export function findLayer(layers: Layer[], id: LayerId): Placed | undefined {
   return walkLayers(layers).find((placed) => placed.layer.id === id)
 }

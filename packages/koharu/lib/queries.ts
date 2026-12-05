@@ -12,14 +12,12 @@ import {
   useQuery,
 } from '@tanstack/react-query'
 import type { ParseKeys } from 'i18next'
-import { useMemo } from 'react'
 import { useDebouncedCallback } from 'use-debounce'
 
 import {
   commands,
   type FontFamily,
   type History,
-  type LayerId,
   type Page,
   type PageId,
   type PageSummary,
@@ -28,6 +26,7 @@ import {
 } from '@koharu/ipc/protocol'
 import { toast } from '@koharu/ui/components/toast'
 
+import { storyOrder } from './document'
 import i18n from './i18n'
 import { useKoharuStore } from './store'
 
@@ -36,7 +35,6 @@ export const pageKey = ['page'] as const
 /** Canvas and Story share a page read within the open project. */
 export const pageDataKey = (name: string | null, page: PageId | null) =>
   [...pageKey, name, page] as const
-export const pagesKey = ['pages'] as const
 /** Each page's thumbnails, by its id and what they show. */
 export const thumbnailKey = ['thumbnail'] as const
 export const projectsKey = ['projects'] as const
@@ -185,24 +183,20 @@ export function usePage(enabled = true) {
   return useQuery({ ...pageQuery(name, page), enabled: enabled && name !== null && page !== null })
 }
 
-/** Story shares the page read and still reads its order from the scene. */
+/** A page with its layers, and its texts in the scene's reading order, as Story lists them. */
+const selectStory = (page: Page | null) => (page ? { page, story: storyOrder(page.layers) } : null)
+
 export function usePageStory(page: PageId, enabled = true) {
   const { data: name = null } = useQuery({
     ...projectQuery,
     enabled,
     select: (project) => project?.name ?? null,
   })
-  const layers = useQuery({ ...pageQuery(name, page), enabled: enabled && name !== null }).data
-  const story = useQuery({
-    queryKey: [...pagesKey, name, page],
-    queryFn: async () => (await commands.query({ query: 'get_story', page })) as LayerId[],
+  return useQuery({
+    ...pageQuery(name, page),
     enabled: enabled && name !== null,
-  }).data
-  const data = useMemo(
-    () => (layers && story ? { page: layers, story } : undefined),
-    [layers, story],
-  )
-  return { data }
+    select: selectStory,
+  })
 }
 
 export function useFonts(enabled = true) {

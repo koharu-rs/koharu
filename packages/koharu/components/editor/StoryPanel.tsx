@@ -148,8 +148,7 @@ function StoryPage({ page, number, shown }: { page: PageId; number: number; show
   const { t } = useTranslation()
   const data = usePageStory(page).data
   const show = useShowPage()
-  // The scene's order, each text found in the page as it shows; one the page doesn't have yet,
-  // between the two reads of a change, waits for the next.
+  // The reading order and its text layers come from the same page snapshot.
   const texts = useMemo(
     () =>
       data

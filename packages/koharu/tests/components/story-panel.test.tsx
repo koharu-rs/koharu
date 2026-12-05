@@ -3,7 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
 import { StoryPanel } from '@/components/editor/StoryPanel'
-import { pageDataKey, pagesKey, projectKey, queryClient, type ProjectView } from '@/lib/queries'
+import { pageDataKey, projectKey, queryClient, type ProjectView } from '@/lib/queries'
 import type { PageSummary } from '@koharu/ipc/protocol'
 
 function summary(id: string): PageSummary {
@@ -30,7 +30,6 @@ function show(ids: string[]) {
       background: null,
       layers: [],
     })
-    queryClient.setQueryData([...pagesKey, 'Book', id], [])
   }
 }
 

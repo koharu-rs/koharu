@@ -8,7 +8,6 @@ import { toHex } from './color'
 import i18n from './i18n'
 import {
   pageKey,
-  pagesKey,
   projectKey,
   queryClient,
   refresh,
@@ -90,7 +89,6 @@ function receiveProject(name: string | null): void {
     useKoharuStore.setState({ loading: null })
   }
   queryClient.removeQueries({ queryKey: pageKey })
-  queryClient.removeQueries({ queryKey: pagesKey })
   queryClient.removeQueries({ queryKey: thumbnailKey })
   const filters = { queryKey: projectKey, exact: true }
   if (name === null) {
@@ -139,5 +137,5 @@ function receiveChange(change: Change): void {
     type: 'inactive',
     predicate: ({ queryKey }) => named.includes(queryKey[1] as PageId),
   })
-  void refresh(projectKey, pageKey, pagesKey).catch(() => undefined)
+  void refresh(projectKey, pageKey).catch(() => undefined)
 }

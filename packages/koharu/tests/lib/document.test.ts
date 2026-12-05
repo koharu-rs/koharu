@@ -1,12 +1,25 @@
 import { describe, expect, it } from 'vitest'
 
-import { dropMoves } from '@/lib/document'
+import { dropMoves, storyOrder } from '@/lib/document'
 import type { Layer } from '@koharu/ipc/protocol'
 
 /** A shown, unlocked layer of `kind` holding `children`, with only what dropping reads. */
 function layer(id: string, kind: Layer['kind'], children: Layer[] = []): Layer {
   return { id, kind, visible: true, locked: false, opacity: 1, children } as unknown as Layer
 }
+
+it('lists visible block and text layers in the scene’s parent-first order', () => {
+  const hidden = layer('hidden', 'group', [layer('hidden-child', 'block')])
+  hidden.visible = false
+  const block = layer('block', 'block', [layer('mask', 'mask')])
+  const group = layer('group', 'group', [layer('text', 'text'), block])
+  const page = [group, hidden, layer('raster', 'raster'), layer('last', 'block')]
+
+  expect(storyOrder(page)).toEqual(['text', 'block', 'last'])
+  group.children!.reverse()
+  hidden.visible = true
+  expect(storyOrder(page)).toEqual(['block', 'text', 'hidden-child', 'last'])
+})
 
 describe('dropMoves', () => {
   it('counts each move after the ones before it, so dragged layers keep their order', () => {

@@ -147,7 +147,7 @@ describe('Tauri runtime', () => {
     const view = render(createElement(Providers, null, createElement(Probe)))
     expect(await screen.findByText('a:100:100:0')).toBeInTheDocument()
     expect(query.mock.calls.filter(([request]) => request.query === 'get_page')).toHaveLength(2)
-    expect(query.mock.calls.filter(([request]) => request.query === 'get_story')).toHaveLength(2)
+    expect(query.mock.calls.filter(([request]) => request.query === 'get_story')).toHaveLength(0)
     expect(commands.getShownPage).toHaveBeenCalledTimes(1)
     view.unmount()
   })
