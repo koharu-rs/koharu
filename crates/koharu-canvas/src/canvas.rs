@@ -510,6 +510,12 @@ impl Canvas {
         self.apply(effects)
     }
 
+    /// The project it edits, which a host letting it go commits its typing
+    /// into.
+    pub fn session(&self) -> &Arc<Mutex<Session>> {
+        &self.session
+    }
+
     /// Typing's commit, unapplied, for a press to answer.
     fn commit_typing(&mut self) -> Vec<Effect> {
         let (Some(typing), Some(snapshot)) = (self.typing.take(), &self.snapshot) else {
