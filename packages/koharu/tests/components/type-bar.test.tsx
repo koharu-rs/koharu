@@ -14,7 +14,7 @@ const base = { visible: true, locked: false, opacity: 1, blend: 'normal', attrib
 
 /** Selects a balloon's translation in a path and one outside balloons in a box, both fitted by
  * `fit`, then a growing box, point text, and a block not translated yet, and picks `choice` in
- * the type bar's font size menu. Returns the frame edits it sent. */
+ * the type bar's font size menu. Returns the frame ops of each edit it sent. */
 async function chooseSize(fit: 'none' | 'best', choice: string): Promise<() => Op[][]> {
   const layers: Layer[] = [
     {
@@ -69,7 +69,7 @@ async function chooseSize(fit: 'none' | 'best', choice: string): Promise<() => O
   fireEvent.click(screen.getByLabelText('Choose font size'))
   fireEvent.click(await screen.findByRole('menuitemradio', { name: choice }))
   return () =>
-    edit.mock.calls.filter(([{ label }]) => label === 'update_layer').map(([{ ops }]) => ops)
+    edit.mock.calls.map(([{ ops }]) => ops.filter((op) => JSON.stringify(op).includes('"frame"')))
 }
 
 const translated = (layer: string, frame: 'box' | 'path', fit: string): Op => ({
@@ -79,7 +79,7 @@ const translated = (layer: string, frame: 'box' | 'path', fit: string): Op => ({
 })
 
 describe('type bar font size', () => {
-  it('stops each fitted frame, a box or a path, fitting a chosen size, in one step', async () => {
+  it("stops each fitted frame, a box or a path, fitting a chosen size, in the size's step", async () => {
     const frameEdits = await chooseSize('best', '24')
     await waitFor(() =>
       expect(frameEdits()).toEqual([

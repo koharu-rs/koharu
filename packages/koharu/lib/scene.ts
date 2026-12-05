@@ -124,9 +124,15 @@ function restyled(layers: Layer[], style: TextStyle, marks: boolean): Op[] {
 }
 
 /** Merges `style` into each layer's lettering. A character value it sets is every character's, as
- * Photoshop styles a selected type layer, so the characters marked with their own drop it. */
+ * Photoshop styles a selected type layer, so the characters marked with their own drop it. A size
+ * it sets is the size the text draws at, as in Photoshop and Clip Studio Paint, so a frame that
+ * shrinks or grows its text stops fitting it, in the same step. */
 export function setStyle(layers: Layer[], style: TextStyle): Promise<Change> {
-  return edit('set_style', restyled(layers, style, true))
+  const sized = style.chars?.size != null
+  return edit('set_style', [
+    ...restyled(layers, style, true),
+    ...(sized ? refitted(layers, 'none') : []),
+  ])
 }
 
 /** Redefines this project's `kernel` in `script` as `face`, as Google Docs' Update 'Heading 1' to
@@ -154,31 +160,43 @@ export function applyDefaultStyles(styles: Faces): Promise<Change> {
   ])
 }
 
+/** The ops of `setFit`. */
+function refitted(layers: Layer[], fit: PathFit): Op[] {
+  return layers.flatMap((layer): Op[] => {
+    const frame = letteringOf(layer)?.frame
+    if (typeof frame !== 'object' || (fit === 'none' && frame.box?.fit === 'grow')) return []
+    const patch = { frame: { [frame.box ? 'box' : 'path']: { fit } } }
+    return [
+      {
+        op: 'update_layer',
+        layer: layer.id,
+        patch: isBlockLayer(layer) ? { translation: patch } : patch,
+      },
+    ]
+  })
+}
+
 /** Sets the fit of each layer's own frame, a box or a path: a text's, or a block's translation's.
  * Point text has no frame to fit, and a growing box draws its text at the set size already, so
  * `none` leaves it growing. */
 export function setFit(layers: Layer[], fit: PathFit): Promise<Change> {
-  return edit(
-    'update_layer',
-    layers.flatMap((layer): Op[] => {
-      const frame = letteringOf(layer)?.frame
-      if (typeof frame !== 'object' || (fit === 'none' && frame.box?.fit === 'grow')) return []
-      const patch = { frame: { [frame.box ? 'box' : 'path']: { fit } } }
-      return [
-        {
-          op: 'update_layer',
-          layer: layer.id,
-          patch: isBlockLayer(layer) ? { translation: patch } : patch,
-        },
-      ]
-    }),
-  )
+  return edit('update_layer', refitted(layers, fit))
 }
 
-/** A JSON Merge Patch of a layer's values, for the Inspector's frame, fit, anchor, direction, and
- * language. */
-export function updateLayer(layer: LayerId, patch: Value): Promise<Change> {
-  return edit('update_layer', [{ op: 'update_layer', layer, patch }])
+/** Merges `patch`, a JSON Merge Patch, into each layer's lettering in one step: a text's own
+ * values, a block's translation's. */
+export function updateLettering(
+  layers: Layer[],
+  patch: { [key in string]: Value },
+): Promise<Change> {
+  return edit(
+    'update_layer',
+    layers.map((layer) => ({
+      op: 'update_layer',
+      layer: layer.id,
+      patch: isBlockLayer(layer) ? { translation: patch } : patch,
+    })),
+  )
 }
 
 export function deletePages(pages: PageId[]): Promise<Change> {
