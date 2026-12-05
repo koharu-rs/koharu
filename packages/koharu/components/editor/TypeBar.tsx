@@ -23,7 +23,6 @@ import {
   type CSSProperties,
   type ReactNode,
 } from 'react'
-import { useHotkeys } from 'react-hotkeys-hook'
 import { useTranslation } from 'react-i18next'
 
 import { Choice } from '@/components/controls/Choice'
@@ -35,13 +34,14 @@ import { toHex, toRgba } from '@/lib/color'
 import {
   expandLayerSelection,
   isBlockLayer,
+  isLockedLayer,
   isTextLayer,
   letteringOf,
   walkLayers,
 } from '@/lib/document'
 import { readPage, send, useFonts, usePage, useProject } from '@/lib/queries'
-import { setFit, setStyle, updateLayer, updateStyle } from '@/lib/scene'
-import { shortcutLabel, shortcuts } from '@/lib/shortcuts'
+import { setFit, setStyle, updateLettering, updateStyle } from '@/lib/scene'
+import { useKeyboard, useShortcut } from '@/lib/shortcuts'
 import { useKoharuStore, type CanvasTool } from '@/lib/store'
 import {
   BOLD,
@@ -68,7 +68,6 @@ import {
   type Orientation,
   type Text,
   type TextStyle,
-  type Value,
 } from '@koharu/ipc/protocol'
 import {
   DropdownMenu,
@@ -83,7 +82,7 @@ import { NumberField, NumberFieldGroup, NumberFieldInput } from '@koharu/ui/comp
 import { ScrollArea } from '@koharu/ui/components/scroll-area'
 import { Toggle } from '@koharu/ui/components/toggle'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@koharu/ui/components/tooltip'
-import { cn } from '@koharu/ui/lib/utils'
+import { clamp, cn } from '@koharu/ui/lib/utils'
 
 /** The renderer's last font when no face names one. */
 const FALLBACK_FONT = 'Arial'
@@ -107,13 +106,20 @@ export function TypeBar() {
   const selectedIds = useKoharuStore((state) => state.selectedLayers)
   const styles = useProject().data?.meta.styles
   const availableFonts = useFonts().data
-  const targets = useMemo(() => {
+  const placed = useMemo(() => {
     if (!page) return []
     const leaves = expandLayerSelection(page.layers, selectedIds)
-    return walkLayers(page.layers)
-      .map(({ layer }) => layer)
-      .filter((layer) => leaves.includes(layer.id) && (isTextLayer(layer) || isBlockLayer(layer)))
+    return walkLayers(page.layers).filter(
+      ({ layer }) => leaves.includes(layer.id) && (isTextLayer(layer) || isBlockLayer(layer)),
+    )
   }, [page, selectedIds])
+  const targets = useMemo(() => placed.map(({ layer }) => layer), [placed])
+  // The scene refuses a whole edit that changes a locked layer, so a change goes only to the texts
+  // not locked, themselves or by a layer above them.
+  const editable = useMemo(
+    () => placed.filter((place) => !isLockedLayer(place)).map(({ layer }) => layer),
+    [placed],
+  )
   const current = targets[0]
   const lettering: Text | null = current ? letteringOf(current) : null
   // What the first text's kernel gives it where its own style sets nothing; a new text being typed
@@ -164,7 +170,7 @@ export function TypeBar() {
     restyle.mutate({
       layer: current.id,
       style: { ...style, ...patch, chars: { ...chars, ...patch.chars } },
-      targets,
+      targets: editable,
       patch,
     })
   }
@@ -176,13 +182,6 @@ export function TypeBar() {
     // A mark can't unset a value, so no border on some characters is a border no wide.
     const marked = patch.stroke === null ? { ...patch, stroke: undefined, stroke_width: 0 } : patch
     send(commands.styleTyping, marked)
-  }
-
-  /** Merges `patch` into each target's lettering: a text's own values, a block's translation's. */
-  const update = (patch: { [key in string]: Value }) => {
-    for (const layer of targets) {
-      send(updateLayer, layer.id, isBlockLayer(layer) ? { translation: patch } : patch)
-    }
   }
 
   const families = useMemo(() => {
@@ -204,11 +203,13 @@ export function TypeBar() {
   const stroke = chars.stroke ?? null
   const strokeEnabled = stroke !== null && stroke[3] > 0 && strokeWidth > 0
   const direction: Direction = lettering?.direction ?? 'horizontal'
-  const align: Align = style.align ?? (direction === 'vertical' ? 'start' : 'center')
+  // A text that sets none draws at the start, the scene's default, whichever way it runs.
+  const align: Align = style.align ?? 'start'
 
   // The bar sits by the selection as the canvas lays it out, a point text's lines and the text
   // being typed included.
   const selectionBounds = useKoharuStore((state) => state.selectionBounds)
+  const fitScale = useKoharuStore((state) => state.fitScale)
   // A new text being typed has no layer yet for its paragraph to go to.
   const paragraph = targets.length > 0
   const shown =
@@ -234,7 +235,7 @@ export function TypeBar() {
     const script = scriptOfText(lettering)
     const style = cellOf(kernel, script, styles)
     const chars = lettering.style?.chars
-    send(updateStyle, targets, kernel, script, {
+    send(updateStyle, editable, kernel, script, {
       family: chars?.family ?? style?.family ?? null,
       weight: chars?.weight ?? style?.weight ?? null,
       italic: chars?.italic ?? style?.italic ?? null,
@@ -242,17 +243,58 @@ export function TypeBar() {
   }
   const toggleBold = () => applyChars({ weight: bold ? 400 : BOLD })
   const toggleItalic = () => applyChars({ italic: !italic })
-  const styling = { enabled: shown !== null, preventDefault: true, useKey: true }
-  useHotkeys(shortcuts.bold, toggleBold, styling)
-  useHotkeys(shortcuts.italic, toggleItalic, styling)
+  /** A size typed or stepped, which `setStyle` makes the size the text draws at in the same step.
+   * While typing, the characters take it when the text is committed, and their frame stops
+   * fitting it now. */
+  const setSize = (next: number) => {
+    applyChars({ size: clamp(next, MIN_SIZE, MAX_SIZE) })
+    if (typing && fitted) send(setFit, editable, 'none')
+  }
+  // Leading is the paragraph's, a multiple of the size; tracking the characters' own, a mark where
+  // they differ.
+  const leading = style.line_height ?? AUTO_LEADING
+  const setLeading = (next: number) =>
+    paragraph &&
+    apply({ line_height: Math.round(clamp(next, MIN_LEADING, MAX_LEADING) * 1000) / 1000 })
+  const tracking = mixed.has('tracking') ? null : (chars.tracking ?? 0)
+  const setTracking = (next: number) =>
+    applyChars({ tracking: clamp(next, MIN_TRACKING, MAX_TRACKING) })
+  // With every selected text locked, themselves or by a layer above them, nothing can change: the
+  // bar shows their values dimmed and takes no input, as a disabled control does.
+  const locked = !typing && targets.length > 0 && editable.length === 0
+  const styling = { enabled: shown !== null && !locked, preventDefault: true }
+  useShortcut('bold', toggleBold, styling)
+  useShortcut('italic', toggleItalic, styling)
+  useShortcut(
+    ['biggerType', 'smallerType'],
+    (key) => size !== null && setSize(size + steps[key]),
+    styling,
+  )
+  useShortcut(
+    ['tighterLeading', 'looserLeading'],
+    (key) => setLeading(leading + steps[key] / (chars.size ?? 24)),
+    styling,
+  )
+  useShortcut(
+    ['tighterTracking', 'looserTracking'],
+    (key) => tracking !== null && setTracking(tracking + steps[key]),
+    styling,
+  )
+  useShortcut(
+    ['alignStart', 'alignCenter', 'alignEnd'],
+    (key) => paragraph && apply({ align: aligns[key] }),
+    styling,
+  )
+  const keyboard = useKeyboard()
   if (!shown) return null
 
-  // Two rows, in the order of Photoshop's type options bar: the style, the font, its weight, and its
-  // size above, the weight and the size as narrow as their numbers so the style's and the font's
+  // Two rows, in the order of Photoshop's type options bar: the style, the font, its weight, its
+  // size, and its leading above, the numbers as narrow as they are so the style's and the font's
   // names have room; below, bold, italic, and the text's colour, a letter over it as Word's font
   // colour button draws, then the edge, as Clip Studio Paint's Edge is a setting of its own with its
   // colour and width, the letter outlined over its colour, then the direction, how characters stand
-  // in a column, ruby, and emphasis marks, and the alignment.
+  // in a column, ruby, and emphasis marks, the alignment, and the tracking, so the rows are about as
+  // wide as each other.
   // Each button group is one cell, its buttons sharing its width, as Pages sets B, I, and U; the rows
   // are as wide as each other: the font menu takes what the upper one leaves, and the lower one
   // stretches its groups to fill it.
@@ -266,7 +308,12 @@ export function TypeBar() {
       bounds={shown}
       aria-label={t('inspector.type')}
       data-testid='type-bar'
-      className='flex-col items-stretch gap-1.5 [&_.lucide-chevron-down]:size-2.5!'
+      aria-disabled={locked}
+      inert={locked}
+      className={cn(
+        'flex-col items-stretch gap-1.5 [&_.lucide-chevron-down]:size-2.5!',
+        locked && '*:opacity-50',
+      )}
     >
       <div className='flex gap-1.5'>
         {/* The style, as Google Docs' style menu: pick one, or redefine it from this text, or clear
@@ -360,29 +407,48 @@ export function TypeBar() {
           className='w-12 shrink-0'
           onChange={(next) => applyChars({ weight: Number(next) })}
         />
-        <div className='w-12 shrink-0'>
+        {/* The size, leading, and tracking fields are as wide as the longest value they show:
+        size's 1295.5. */}
+        <div className='w-16 shrink-0'>
           <PresetField
             name='font-size'
             testId='type-size'
             value={size}
-            min={0.5}
-            // Photoshop's largest type size.
-            max={1296}
+            min={MIN_SIZE}
+            max={MAX_SIZE}
             presets={fontSizes}
             label={t('inspector.fontSize')}
             menuLabel={t('inspector.chooseFontSize')}
             auto={{
               label: t('inspector.auto'),
+              // The size the canvas fits it at.
+              value:
+                size !== null && fitScale !== null ? Math.round(size * fitScale * 10) / 10 : null,
               active: autoFit,
               available: fitted,
-              onPick: () => send(setFit, targets, 'best'),
+              onPick: () => send(setFit, editable, 'best'),
             }}
-            onChange={(next) => {
-              applyChars({ size: next })
-              // A typed size is the size the text draws at, as in Photoshop and Clip Studio Paint, so
-              // a frame that shrinks or grows its text stops fitting it; a growing box keeps the size.
-              if (fitted) send(setFit, targets, 'none')
+            onChange={setSize}
+          />
+        </div>
+        {/* Beside the size, as Photoshop's Character panel sets leading. */}
+        <div className='w-16 shrink-0'>
+          <PresetField
+            name='leading'
+            value={Math.round(leading * 100)}
+            min={MIN_LEADING * 100}
+            max={MAX_LEADING * 100}
+            presets={leadings}
+            label={t('inspector.leading')}
+            menuLabel={t('inspector.chooseLeading')}
+            auto={{
+              label: t('inspector.auto'),
+              value: Math.round(AUTO_LEADING * 100),
+              active: style.line_height == null,
+              available: paragraph,
+              onPick: () => paragraph && apply({ line_height: null }),
             }}
+            onChange={(next) => setLeading(next / 100)}
           />
         </div>
       </div>
@@ -391,14 +457,14 @@ export function TypeBar() {
           {(
             [
               [
-                shortcuts.bold,
+                'bold',
                 Bold,
                 faux.bold ? t('inspector.fontStyles.fauxBold') : t('inspector.fontStyles.bold'),
                 bold,
                 toggleBold,
               ],
               [
-                shortcuts.italic,
+                'italic',
                 Italic,
                 faux.italic
                   ? t('inspector.fontStyles.fauxItalic')
@@ -424,7 +490,7 @@ export function TypeBar() {
               </TooltipTrigger>
               <TooltipContent>
                 {label}
-                <span className='ml-2 opacity-60'>{shortcutLabel(shortcut)}</span>
+                <span className='ml-2 opacity-60'>{keyboard.label(shortcut)}</span>
               </TooltipContent>
             </Tooltip>
           ))}
@@ -479,7 +545,9 @@ export function TypeBar() {
                   disabled={!paragraph}
                   pressed={direction === 'vertical'}
                   onPressedChange={(vertical) =>
-                    update({ direction: vertical ? 'vertical' : 'horizontal' })
+                    send(updateLettering, editable, {
+                      direction: vertical ? 'vertical' : 'horizontal',
+                    })
                   }
                 />
               }
@@ -568,6 +636,19 @@ export function TypeBar() {
             </Tooltip>
           ))}
         </div>
+        {/* Under the leading, as Photoshop's Character panel sets tracking. */}
+        <div className='w-16 shrink-0'>
+          <PresetField
+            name='tracking'
+            value={tracking}
+            min={MIN_TRACKING}
+            max={MAX_TRACKING}
+            presets={trackings}
+            label={t('inspector.tracking')}
+            menuLabel={t('inspector.chooseTracking')}
+            onChange={setTracking}
+          />
+        </div>
       </div>
     </ContextBar>
   )
@@ -591,6 +672,7 @@ const CHAR_KEYS: CharKey[] = [
   'stroke_width',
   'orientation',
   'emphasis',
+  'tracking',
 ]
 
 const ORIENTATIONS: Orientation[] = ['mixed', 'upright', 'sideways', 'tate_chu_yoko']
@@ -776,6 +858,32 @@ function sameFont(left: string, right: string): boolean {
 
 /** The font sizes the size field lists, as Photoshop's options bar does. */
 const fontSizes = [8, 9, 10, 12, 14, 16, 18, 20, 24, 28, 32, 36, 48, 64, 72, 96]
+/** The smallest size the field takes, and Photoshop's largest. */
+const MIN_SIZE = 0.5
+const MAX_SIZE = 1296
+/** Leading as a multiple of the size: the renderer's Auto, which is Photoshop's 120%, and the
+ * least and most the field takes. */
+const AUTO_LEADING = 1.2
+const MIN_LEADING = 0.5
+const MAX_LEADING = 5
+/** The leadings the field lists, in percent of the size. */
+const leadings = [80, 90, 100, 110, 120, 130, 140, 150, 175, 200]
+/** Tracking in thousandths of an em: Photoshop's range, and the values its field lists. */
+const MIN_TRACKING = -1000
+const MAX_TRACKING = 10000
+const trackings = [-100, -75, -50, -25, -10, 0, 10, 25, 50, 75, 100, 200]
+/** How far each of Photoshop's type keys steps its value: the size a pixel, leading two pixels of
+ * the size, and tracking 20 thousandths of an em. */
+const steps = {
+  biggerType: 1,
+  smallerType: -1,
+  looserLeading: 2,
+  tighterLeading: -2,
+  looserTracking: 20,
+  tighterTracking: -20,
+} as const
+/** The alignment each alignment key sets. */
+const aligns = { alignStart: 'start', alignCenter: 'center', alignEnd: 'end' } as const
 /** The border widths the width field lists. */
 const borderWidths = [1, 2, 3, 4, 5, 6, 8, 10, 12, 16, 20, 24, 32]
 /** A bar's menu item that picks a value: the chosen one shows as a select's chosen item does, its
@@ -793,8 +901,9 @@ const list = `min-w-fit [&_[data-slot=scroll-area-viewport]]:max-h-[min(20rem,va
 /** A number typed in, in half steps, or picked from `presets` behind the arrow beside it, as
  * Photoshop's options bar sets a font size. A typed number applies on Enter or on leaving the
  * field, and one outside `min` to `max` goes back. `auto` is a choice above the presets that the
- * field shows by its label. `className` restyles its field, as a member of a joined cell draws no
- * outline of its own. */
+ * field shows by the number it gives, in parentheses, as InDesign shows its auto leading, so it fits
+ * a narrow field in any language; by nothing where the selection doesn't share one. `className`
+ * restyles its field, as a member of a joined cell draws no outline of its own. */
 function PresetField({
   name,
   value,
@@ -816,7 +925,13 @@ function PresetField({
   presets: number[]
   label: string
   menuLabel: string
-  auto?: { label: string; active: boolean; available: boolean; onPick: () => void }
+  auto?: {
+    label: string
+    value: number | null
+    active: boolean
+    available: boolean
+    onPick: () => void
+  }
   testId?: string
   className?: string
   onChange: (value: number) => void
@@ -863,7 +978,7 @@ function PresetField({
           <NumberFieldInput
             data-testid={testId}
             aria-label={label}
-            placeholder={auto?.active ? auto.label : undefined}
+            placeholder={auto?.active && auto.value !== null ? `(${auto.value})` : undefined}
             className='px-1 text-left text-ellipsis'
           />
           <DropdownMenu>

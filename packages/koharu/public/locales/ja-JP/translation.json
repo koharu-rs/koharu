@@ -45,6 +45,8 @@
   "canvas": {
     "empty": "ページを選択して開始します。",
     "notice": {
+      "clone_needs_layer": "コピーを描くテキストブロック、クリーンアップ、またはラスターレイヤーを選択してください。",
+      "clone_needs_source": "{{alt}}+クリックでコピー元のきれいな場所を指定してください。",
       "eraser_needs_raster": "消去するにはラスターレイヤーを選択してください。"
     }
   },
@@ -78,23 +80,17 @@
     "title": "{{format}}で書き出す"
   },
   "feedback": {
-    "addScreenshot": "スクリーンショットを追加",
     "cancel": "キャンセル",
-    "confirm": "確定",
     "email": "メールアドレス",
     "emailPlaceholder": "your.email@example.org",
     "emptyMessage": "何が起きたかを入力してください。",
     "failed": "フィードバックを送信できませんでした。もう一度お試しください。",
     "forbidden": "このビルドからはフィードバックを送信できません。",
-    "hide": "隠す",
-    "highlight": "強調",
     "message": "内容",
     "messagePlaceholder": "何が起きましたか？どうなることを期待していましたか？",
     "name": "名前",
     "namePlaceholder": "お名前",
     "noClient": "現在フィードバックは利用できません。",
-    "removeHighlight": "削除",
-    "removeScreenshot": "スクリーンショットを削除",
     "required": "（必須）",
     "sent": "フィードバックをありがとうございます！",
     "submit": "送信",
@@ -152,9 +148,12 @@
     "steps": {
       "add_layer": "新規レイヤー",
       "add_text": "テキストを追加",
+      "clone_stamp": "コピースタンプ",
       "delete_layers": "レイヤーを削除",
       "delete_pages": "ページを削除",
       "detect": "検出",
+      "distort": "自由な形に",
+      "duplicate_layers": "レイヤーを複製",
       "edit_frame": "フレームを編集",
       "erase": "消去",
       "import": "ページを読み込み",
@@ -163,6 +162,7 @@
       "move_layer": "レイヤーを移動",
       "move_page": "ページを移動",
       "paint": "ペイント",
+      "perspective": "遠近法",
       "recognize": "OCR",
       "resize": "サイズ変更",
       "rotate": "回転",
@@ -171,6 +171,7 @@
       "set_style": "書式を変更",
       "set_text": "テキストを編集",
       "set_visibility": "表示/非表示",
+      "skew": "ゆがみ",
       "translate": "翻訳",
       "update_layer": "レイヤーを変更",
       "update_style": "書体を更新",
@@ -222,6 +223,8 @@
     "borderWidth": "縁取り幅",
     "chooseBorderWidth": "縁取り幅を選択",
     "chooseFontSize": "フォントサイズを選択",
+    "chooseLeading": "行送りを選択",
+    "chooseTracking": "トラッキングを選択",
     "emphasis": "傍点",
     "emphasisMarks": {
       "circle": "黒丸",
@@ -247,6 +250,7 @@
     },
     "fontWeight": "フォントの太さ",
     "horizontal": "横書き",
+    "leading": "行送り (%)",
     "opacity": "不透明度",
     "orientation": "文字の向き",
     "orientations": {
@@ -261,6 +265,7 @@
     "text": "テキスト",
     "textColor": "文字色",
     "textDirection": "文字方向",
+    "tracking": "トラッキング (1/1000 em)",
     "translation": "翻訳",
     "type": "タイポグラフィ",
     "vertical": "縦書き"
@@ -301,6 +306,7 @@
   },
   "menu": {
     "about": "Koharuについて",
+    "actualSize": "100%",
     "checkForUpdates": "アップデートを確認",
     "closeProject": "プロジェクトを閉じる",
     "delete": "選択項目を削除",
@@ -313,18 +319,24 @@
     "file": "ファイル",
     "fit": "ウィンドウに合わせる",
     "github": "GitHub",
+    "grid": "グリッド",
     "help": "ヘルプ",
     "history": "ヒストリー",
     "import": "ページを読み込む",
     "original": "元の画像を表示",
+    "paste": "貼り付け",
     "redo": "やり直す",
+    "rulers": "定規",
     "saveDefaultStyles": "書体を既定として保存",
     "selectAllLayers": "すべてのレイヤーを選択",
     "settings": "設定",
+    "snapToGrid": "グリッドにスナップ",
     "undo": "元に戻す",
     "unloadModels": "モデルをアンロード",
     "useDefaultStyles": "既定の書体を使用",
-    "view": "表示"
+    "view": "表示",
+    "zoomIn": "ズームイン",
+    "zoomOut": "ズームアウト"
   },
   "model": {
     "baseUrl": "ベース URL",
@@ -344,7 +356,7 @@
     "delete": "削除",
     "deleteDescription": "「{{page}}」とそのレイヤーを削除します。元に戻せます。",
     "deleteTitle": "ページを削除しますか？",
-    "emptyDescription": "画像ファイルまたはフォルダーを読み込んでページを追加します。",
+    "emptyDescription": "画像ファイルやフォルダーを読み込むかドロップするか、画像を貼り付けてページを追加します。",
     "emptyTitle": "ページがまだありません",
     "importAction": "読み込む",
     "importFiles": "ファイル…",
@@ -422,6 +434,28 @@
       "title": "外観"
     },
     "backToEditor": "エディターに戻る",
+    "canvas": {
+      "background": "背景",
+      "backgroundDescription": "ページの周りの色です。暗いページや明るいページの端が見分けられる色を選びます。",
+      "color": "色",
+      "colors": {
+        "black": "ブラック",
+        "custom": "カスタム",
+        "darkGray": "ダークグレー",
+        "default": "テーマ",
+        "lightGray": "ライトグレー",
+        "mediumGray": "ミディアムグレー"
+      },
+      "customColor": "カスタムカラー",
+      "description": "各ページを表示して編集する場所です。",
+      "grid": "グリッド",
+      "gridDescription": "表示とスナップは表示メニューで切り替えます。",
+      "gridlineEvery": "グリッド線の間隔（px）",
+      "spacing": "間隔",
+      "spacingDescription": "ページの左上からの線の位置です。",
+      "subdivisions": "分割数",
+      "title": "キャンバス"
+    },
     "gallery": {
       "accounts": "アカウント",
       "description": "サイトにログインすると、購入した話など、アカウントで読めるものを読めます。",
@@ -431,6 +465,27 @@
       "signOutLabel": "{{site}}からサインアウト",
       "signedIn": "{{name}} でログイン中",
       "title": "ギャラリー"
+    },
+    "keyboard": {
+      "biggerType": "フォントサイズを大きく",
+      "description": "各コマンドとツールのキーです。初めは Photoshop と同じです。キーをクリックし、代わりに使うキーを押してください。",
+      "layers": "レイヤーとストーリー",
+      "looserLeading": "行送りを広く",
+      "looserTracking": "トラッキングを広く",
+      "move": "移す",
+      "moveDescription": "{{key}} は現在「{{holder}}」のキーです。移すと、そちらのキーはなくなります。",
+      "moveTitle": "{{key}} を「{{command}}」に移しますか？",
+      "noMatch": "一致するコマンドはありません。",
+      "none": "なし",
+      "press": "キーを押してください…",
+      "resetAll": "すべてリセット",
+      "search": "コマンドを検索",
+      "smallerType": "フォントサイズを小さく",
+      "text": "テキスト",
+      "tighterLeading": "行送りを狭く",
+      "tighterTracking": "トラッキングを狭く",
+      "title": "キーボード",
+      "tools": "ツール"
     },
     "loading": "設定を読み込み中…",
     "pipeline": {
@@ -505,7 +560,9 @@
     },
     "tabs": {
       "appearance": "外観",
+      "canvas": "キャンバス",
       "gallery": "ギャラリー",
+      "keyboard": "キーボード",
       "pipeline": "パイプライン",
       "providers": "プロバイダー",
       "typesetting": "レンダラー"
@@ -599,23 +656,33 @@
     "weight": "{{name}}の太さ"
   },
   "tools": {
+    "aligned": "調整あり",
+    "antialias": "アンチエイリアス",
     "block": "テキストブロック",
     "brushSize": "ブラシサイズ",
     "brushSizeInput": "ブラシサイズ",
     "brushSizePixels": "ブラシサイズ: {{size}}ピクセル",
     "brushSizeShort": "{{size}} px",
+    "clone_stamp": "コピースタンプ",
     "color_picker": "カラーピッカー",
+    "contiguous": "隣接",
     "decreaseBrushSize": "ブラシサイズを縮小",
+    "decreaseTolerance": "許容値を下げる",
     "direct_select": "パス選択",
     "draw": "描画",
     "eraser": "消しゴム",
     "increaseBrushSize": "ブラシサイズを拡大",
+    "increaseTolerance": "許容値を上げる",
     "lasso": "なげなわ",
+    "magic_wand": "自動選択",
     "marquee": "長方形選択",
     "pan": "移動",
     "remove": "削除",
+    "rotate": "回転ビュー",
     "select": "選択",
-    "text": "テキスト"
+    "text": "テキスト",
+    "tolerance": "許容値",
+    "toleranceValue": "許容値: {{tolerance}}"
   },
   "updater": {
     "available": {

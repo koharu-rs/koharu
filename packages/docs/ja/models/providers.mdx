@@ -7,25 +7,25 @@ description: 'ローカル GGUF、ホスト型サービス、互換モデルサ�
 
 ## 利用できる接続
 
-| 接続               | プロバイダー                                                         | 接続方法                                   |
-| ------------------ | -------------------------------------------------------------------- | ------------------------------------------ |
-| ローカル推論       | llama.cpp でプロセス内実行する Koharu の GGUF モデル                 | 不要                                       |
-| ホスト型 API       | OpenAI、Anthropic、Google Gemini、xAI、DeepSeek、MiniMax、OpenRouter | API キー                                   |
-| サブスクリプション | ChatGPT、および SuperGrok または X Premium プランの Grok             | サインイン                                 |
-| セルフホスト       | Ollama、LM Studio、OpenAI 互換サーバー 1 つ                          | ベース URL（サーバーが求める場合はキーも） |
+| 接続               | プロバイダー                                                                                                                                                                                             | 接続方法                                   |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| ローカル推論       | llama.cpp でプロセス内実行する Koharu の GGUF モデル                                                                                                                                                     | 不要                                       |
+| ホスト型 API       | OpenAI、Anthropic、Google Gemini、xAI、DeepSeek、MiniMax、Moonshot AI、Z.ai、Mistral AI、Xiaomi MiMo、Cohere、OpenRouter、OpenCode Zen、OpenCode Go、Groq、Together AI、Hugging Face、Venice、Doubleword | API キー                                   |
+| サブスクリプション | ChatGPT、GitHub Copilot、および SuperGrok または X Premium プランの Grok                                                                                                                                 | サインイン                                 |
+| セルフホスト       | Ollama、LM Studio、OpenAI 互換サーバー 1 つ                                                                                                                                                              | ベース URL（サーバーが求める場合はキーも） |
 
-Koharu のローカルモデルには、翻訳専用の Index-Translate（2B、9B、35B A3B プレビュー）と Hy-MT3（1.8B、7B、30B A3B）に加えて、Gemma 4、Qwen 3.5、Qwen 3.6、Qwen 3.8、LFM3 の各ファミリーの汎用モデル（一部は無検閲版あり）があります。既定の翻訳モデルは Index-Translate 9B です。各ローカルモデルは初めて実行するときに Hugging Face からダウンロードされます。
+Koharu のローカルモデルには、翻訳専用の Index-Translate（2B、9B、35B A3B プレビュー）と Hy-MT3（1.8B、7B、30B A3B）に加えて、Gemma 4、Qwen 3.5、Qwen 3.6、Qwen 3.8、Qwen 4、LFM3 の各ファミリーの汎用モデル（一部は無検閲版あり）があります。既定の翻訳モデルは Index-Translate 9B です。各ローカルモデルは初めて実行するときに Hugging Face からダウンロードされます。
 
 <Steps>
   <Step title='接続を保存する'>
-    **設定 → プロバイダー**を開きます。プロバイダーの API キーを**認証情報**欄に入力すると、フォーカスが外れたときに保存されます。ChatGPT
+    **設定 → プロバイダー**を開きます。プロバイダーの API キーを**認証情報**欄に入力すると、フォーカスが外れたときに保存されます。ChatGPT、GitHub Copilot
     や Grok は**サインイン**を選び、ブラウザーで開いたページでサインインを完了します。求められたら Koharu
     に表示されたコードを入力します。
 
     Ollama、LM Studio、OpenAI 互換サーバーは**ベース URL**を入力します。Ollama と LM Studio
     は空欄なら通常のローカルアドレスを使い、LM Studio の場合は `http://localhost:1234` です。OpenAI
     互換サーバーには、OpenAI の `/v1` と同じ位置で終わるベース URL（例: `https://example.com/v1`）が必要です。あわせて**コンテキスト長**に、サーバーがモデルを動かすコンテキスト（llama.cpp
-    の `--ctx-size` など）を入力します。翻訳は一貫性のために前のページを覚えており、いっぱいになる前に要約します。空欄だとページがたまり続け、サーバーがプロンプトを切り詰めて応答が失敗します。
+    の `--ctx-size` など）を入力します。翻訳は一貫性のために前のページを覚えており、いっぱいになる前に要約します。空欄ならサーバーのモデル一覧にある値を使い、どちらもないとページがたまり続け、サーバーがプロンプトを切り詰めて応答が失敗します。
 
   </Step>
   <Step title='モデルを選ぶ'>

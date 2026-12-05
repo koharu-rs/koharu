@@ -1,11 +1,11 @@
-//! Translation: one conversation per open project, kept in memory, a turn per
-//! page in page order. Changing the model, the target, or the prompt starts a
-//! new one. A page is its texts as a JSON object numbered in reading order, and
-//! its answer must keep the keys, held to a schema; a page that fails never
-//! enters the history, and an answer echoing the page before's is asked again
-//! without the history it copied. A text given back unchanged, such as a
-//! copyright line or a "!?", is in the target's script already, so it keeps
-//! its own lettering.
+//! Translation: a turn per page in page order, after a history of the
+//! project's earlier pages as they are now, so a fix the user made to a name is
+//! what the model reads next, and closing the project loses nothing. A page is
+//! its texts as a JSON object numbered in reading order, and its answer must
+//! keep the keys, held to a schema; an answer echoing the page before's is
+//! asked again without the history it copied. A text given back unchanged, such
+//! as a copyright line or a "!?", is in the target's script already, so it
+//! keeps its own lettering.
 
 mod conversation;
 mod model;
@@ -31,7 +31,7 @@ use tokio::sync::OwnedMutexGuard;
 use tracing::{Instrument as _, info_span};
 
 pub(crate) use self::conversation::{Conversation, Conversations};
-use self::turn::Turn;
+use self::{conversation::Exchange, turn::Turn};
 use super::{Member, Stopped, Task, action, key, writable};
 use crate::{PipelineConfig, Stage};
 
@@ -105,12 +105,14 @@ fn target<'de, D: Deserializer<'de>>(deserializer: D) -> Result<LanguageIdentifi
     Ok(target)
 }
 
-/// A page's texts, and the page as a JPEG in base 64 when the model sees it.
+/// A page's texts, the page as a JPEG in base 64 when the model sees it, and
+/// the pages before it.
 struct Page {
     /// Each block and its source's language.
     blocks: Vec<(LayerId, LanguageIdentifier)>,
     texts: Vec<String>,
     image: Option<String>,
+    history: Vec<Exchange>,
 }
 
 pub(crate) async fn translate(
@@ -120,17 +122,16 @@ pub(crate) async fn translate(
 ) -> Result<()> {
     let member = &task.members[0];
     let translator = config.translator.clone();
-    let (read, vision) = (member.clone(), translator.vision);
+    let (read, vision, target) = (member.clone(), translator.vision, translator.target.clone());
     let page = tokio::task::spawn_blocking(move || {
         let _span = info_span!("read", stage = %Stage::Translate, page = read.index + 1).entered();
-        page(&read, vision)
+        page(&read, vision, &target)
     })
     .await??;
     let Some(page) = page else {
         return Ok(());
     };
     let conversation = &mut *conversation;
-    conversation.keep(&translator);
     let model = match key(Stage::Translate, config) {
         // A local model loads on the GPU thread, which only hands it over:
         // its engine runs on a thread of its own, so the turn waits off the
@@ -156,7 +157,7 @@ pub(crate) async fn translate(
         translator.reasoning,
     );
     let answer = turn
-        .take(conversation, &model)
+        .take(conversation, &page.history, &model)
         .instrument(info_span!("llm", texts = page.texts.len()));
     let translations = tokio::select! {
         answer = answer => answer?,
@@ -189,9 +190,10 @@ pub(crate) async fn translate(
         .await
 }
 
-/// The page's texts the task works on, and the page itself when the model
-/// sees it; `None` when it has no text.
-fn page(member: &Member, vision: bool) -> Result<Option<Page>> {
+/// The page's texts the task works on, the page itself when the model sees
+/// it, and the pages before it translated into `target`; `None` when it has
+/// no text.
+fn page(member: &Member, vision: bool, target: &LanguageIdentifier) -> Result<Option<Page>> {
     // A page with no scan, such as a blank one with typed text, goes
     // without its image.
     let seen = if vision { member.scan()? } else { None };
@@ -208,10 +210,11 @@ fn page(member: &Member, vision: bool) -> Result<Option<Page>> {
         })
         .filter(|(_, text)| !text.trim().is_empty())
         .unzip();
-    Ok((!texts.is_empty()).then_some(Page {
+    Ok((!texts.is_empty()).then(|| Page {
         blocks,
         texts,
         image,
+        history: conversation::history(&project, member.page, target),
     }))
 }
 

@@ -10,7 +10,7 @@ use koharu_renderer::Renderer;
 use koharu_scene::{
     Direction, Fit, Frame, LanguageIdentifier, LayerId, PathFit, Project, Role, Text,
 };
-use kurbo::{Affine, BezPath, Line, ParamCurve as _, Point, Rect, Shape as _};
+use kurbo::{BezPath, Line, ParamCurve as _, Point, Rect, Shape as _};
 use rayon::prelude::*;
 
 use super::{Lettering, boxed};
@@ -511,7 +511,7 @@ pub(super) fn together(letterings: &mut [Lettering], sizes: &mut [Option<f64>]) 
 /// The boxes of `text`'s lines, block `id`'s, on the page, each grown by an
 /// eighth of the text's size for its outline or the air beside it.
 pub(super) fn lines(project: &Project, id: LayerId, text: &Text) -> Result<Vec<Rect>> {
-    let onto = Affine::from(text.transform);
+    let onto = text.transform;
     Ok(Renderer::get()
         .layout(project, id, text)?
         .map_or_else(Vec::new, |laid| {
@@ -522,7 +522,7 @@ pub(super) fn lines(project: &Project, id: LayerId, text: &Text) -> Result<Vec<R
                 .fold(0.0, f64::max);
             laid.lines
                 .iter()
-                .map(|line| onto.transform_rect_bbox(line.inflate(size / 8.0, size / 8.0)))
+                .filter_map(|line| onto.map_rect(line.inflate(size / 8.0, size / 8.0)))
                 .collect()
         }))
 }

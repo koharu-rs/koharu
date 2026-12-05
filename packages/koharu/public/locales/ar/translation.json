@@ -45,6 +45,8 @@
   "canvas": {
     "empty": "اختر صفحة للبدء.",
     "notice": {
+      "clone_needs_layer": "حدد كتلة نص أو تنظيفًا أو طبقة نقطية للنسخ عليها.",
+      "clone_needs_source": "انقر مع {{alt}} على موضع نظيف للنسخ منه.",
       "eraser_needs_raster": "حدد طبقة نقطية للمسح."
     }
   },
@@ -78,23 +80,17 @@
     "title": "تصدير {{format}}"
   },
   "feedback": {
-    "addScreenshot": "إضافة لقطة شاشة",
     "cancel": "إلغاء",
-    "confirm": "تأكيد",
     "email": "البريد الإلكتروني",
     "emailPlaceholder": "your.email@example.org",
     "emptyMessage": "يُرجى وصف ما حدث.",
     "failed": "تعذّر إرسال الملاحظات. يُرجى المحاولة مرة أخرى.",
     "forbidden": "لا يمكن إرسال الملاحظات من هذا الإصدار.",
-    "hide": "إخفاء",
-    "highlight": "تمييز",
     "message": "الوصف",
     "messagePlaceholder": "ماذا حدث؟ وماذا كنت تتوقع؟",
     "name": "الاسم",
     "namePlaceholder": "اسمك",
     "noClient": "الملاحظات غير متاحة حاليًا.",
-    "removeHighlight": "إزالة",
-    "removeScreenshot": "إزالة لقطة الشاشة",
     "required": "(مطلوب)",
     "sent": "شكرًا على ملاحظاتك!",
     "submit": "إرسال",
@@ -152,9 +148,12 @@
     "steps": {
       "add_layer": "طبقة جديدة",
       "add_text": "إضافة نص",
+      "clone_stamp": "ختم النسخ",
       "delete_layers": "حذف الطبقات",
       "delete_pages": "حذف الصفحات",
       "detect": "الكشف",
+      "distort": "تشويه",
+      "duplicate_layers": "نسخ الطبقات",
       "edit_frame": "تحرير الإطار",
       "erase": "مسح",
       "import": "استيراد الصفحات",
@@ -163,6 +162,7 @@
       "move_layer": "نقل الطبقات",
       "move_page": "نقل الصفحة",
       "paint": "رسم",
+      "perspective": "منظور",
       "recognize": "OCR",
       "resize": "تغيير الحجم",
       "rotate": "تدوير",
@@ -171,6 +171,7 @@
       "set_style": "تغيير نمط النص",
       "set_text": "تحرير النص",
       "set_visibility": "إظهار أو إخفاء",
+      "skew": "إمالة",
       "translate": "الترجمة",
       "update_layer": "تغيير الطبقة",
       "update_style": "تحديث النمط",
@@ -222,6 +223,8 @@
     "borderWidth": "عرض الحدود",
     "chooseBorderWidth": "اختر عرض الحدود",
     "chooseFontSize": "اختر حجم الخط",
+    "chooseLeading": "اختر تباعد الأسطر",
+    "chooseTracking": "اختر تتبع الأحرف",
     "emphasis": "علامات التوكيد",
     "emphasisMarks": {
       "circle": "دائرة",
@@ -247,6 +250,7 @@
     },
     "fontWeight": "وزن الخط",
     "horizontal": "أفقي",
+    "leading": "تباعد الأسطر (%)",
     "opacity": "العتامة",
     "orientation": "اتجاه الأحرف",
     "orientations": {
@@ -261,6 +265,7 @@
     "text": "نص",
     "textColor": "لون النص",
     "textDirection": "اتجاه النص",
+    "tracking": "تتبع الأحرف (1/1000 em)",
     "translation": "الترجمة",
     "type": "النوع",
     "vertical": "عمودي"
@@ -301,6 +306,7 @@
   },
   "menu": {
     "about": "عن البرنامج",
+    "actualSize": "100%",
     "checkForUpdates": "التحقق من وجود تحديثات",
     "closeProject": "إغلاق المشروع",
     "delete": "حذف المحدّد",
@@ -313,18 +319,24 @@
     "file": "ملف",
     "fit": "ملاءمة النافذة",
     "github": "GitHub",
+    "grid": "الشبكة",
     "help": "مساعدة",
     "history": "السجل",
     "import": "استيراد الصفحات",
     "original": "إظهار الأصل",
+    "paste": "لصق",
     "redo": "إعادة",
+    "rulers": "المساطر",
     "saveDefaultStyles": "حفظ الأنماط كافتراضية",
     "selectAllLayers": "تحديد كل الطبقات",
     "settings": "الإعدادات",
+    "snapToGrid": "المحاذاة إلى الشبكة",
     "undo": "تراجع",
     "unloadModels": "إلغاء تحميل النماذج",
     "useDefaultStyles": "استخدام الأنماط الافتراضية",
-    "view": "عرض"
+    "view": "عرض",
+    "zoomIn": "تكبير",
+    "zoomOut": "تصغير"
   },
   "model": {
     "baseUrl": "عنوان URL الأساسي",
@@ -344,7 +356,7 @@
     "delete": "حذف",
     "deleteDescription": "يؤدي هذا إلى حذف «{{page}}» وطبقاتها. يمكنك التراجع عن ذلك.",
     "deleteTitle": "حذف الصفحة؟",
-    "emptyDescription": "استورد ملفات صور أو مجلدًا لإضافة صفحات.",
+    "emptyDescription": "استورد ملفات صور أو مجلدًا أو أفلتها هنا، أو الصق صورة لإضافة صفحات.",
     "emptyTitle": "لا توجد صفحات بعد",
     "importAction": "استيراد",
     "importFiles": "ملفات…",
@@ -422,6 +434,28 @@
       "title": "المظهر"
     },
     "backToEditor": "العودة إلى المحرّر",
+    "canvas": {
+      "background": "الخلفية",
+      "backgroundDescription": "اللون حول الصفحة. اختر لونًا يُظهر حواف الصفحة الداكنة أو الفاتحة.",
+      "color": "اللون",
+      "colors": {
+        "black": "أسود",
+        "custom": "مخصص",
+        "darkGray": "رمادي داكن",
+        "default": "المظهر",
+        "lightGray": "رمادي فاتح",
+        "mediumGray": "رمادي متوسط"
+      },
+      "customColor": "لون مخصص",
+      "description": "المكان الذي تعرض فيه كل صفحة وتحررها.",
+      "grid": "الشبكة",
+      "gridDescription": "اعرضها وفعّل المحاذاة إليها من قائمة عرض.",
+      "gridlineEvery": "خط كل (بكسل)",
+      "spacing": "التباعد",
+      "spacingDescription": "مواضع خطوطها بدءًا من الزاوية العلوية اليسرى للصفحة.",
+      "subdivisions": "التقسيمات الفرعية",
+      "title": "لوحة الرسم"
+    },
     "gallery": {
       "accounts": "الحسابات",
       "description": "سجّل الدخول إلى موقع لتقرأ ما يتيحه حسابك، مثل الفصول التي اشتريتها.",
@@ -431,6 +465,27 @@
       "signOutLabel": "تسجيل الخروج من {{site}}",
       "signedIn": "مسجّل الدخول باسم {{name}}",
       "title": "المعرض"
+    },
+    "keyboard": {
+      "biggerType": "تكبير حجم الخط",
+      "description": "مفتاح كل أمر وأداة، وهي مفاتيح Photoshop في البداية. انقر على مفتاح، ثم اضغط المفتاح الذي تريد استخدامه بدلًا منه.",
+      "layers": "الطبقات والقصة",
+      "looserLeading": "زيادة تباعد الأسطر",
+      "looserTracking": "زيادة تتبع الأحرف",
+      "move": "نقل",
+      "moveDescription": "{{key}} مستخدم الآن لـ {{holder}}، وسيبقى بلا مفتاح.",
+      "moveTitle": "نقل {{key}} إلى {{command}}؟",
+      "noMatch": "لا يوجد أمر مطابق.",
+      "none": "لا يوجد",
+      "press": "اضغط مفتاحًا…",
+      "resetAll": "إعادة تعيين الكل",
+      "search": "البحث في الأوامر",
+      "smallerType": "تصغير حجم الخط",
+      "text": "نص",
+      "tighterLeading": "تقليل تباعد الأسطر",
+      "tighterTracking": "تقليل تتبع الأحرف",
+      "title": "لوحة المفاتيح",
+      "tools": "الأدوات"
     },
     "loading": "جارٍ تحميل التفضيلات…",
     "pipeline": {
@@ -505,7 +560,9 @@
     },
     "tabs": {
       "appearance": "المظهر",
+      "canvas": "لوحة الرسم",
       "gallery": "المعرض",
+      "keyboard": "لوحة المفاتيح",
       "pipeline": "خط المعالجة",
       "providers": "المزوّدون",
       "typesetting": "محرك العرض"
@@ -599,23 +656,33 @@
     "weight": "سماكة {{name}}"
   },
   "tools": {
+    "aligned": "محاذاة",
+    "antialias": "تنعيم الحواف",
     "block": "كتلة نص",
     "brushSize": "حجم الفرشاة",
     "brushSizeInput": "حجم الفرشاة",
     "brushSizePixels": "حجم الفرشاة: {{size}} بكسل",
     "brushSizeShort": "{{size}} بكسل",
+    "clone_stamp": "ختم النسخ",
     "color_picker": "منتقي الألوان",
+    "contiguous": "متجاورة",
     "decreaseBrushSize": "تقليل حجم الفرشاة",
+    "decreaseTolerance": "تقليل التفاوت",
     "direct_select": "التحديد المباشر",
     "draw": "فرشاة",
     "eraser": "ممحاة",
     "increaseBrushSize": "زيادة حجم الفرشاة",
+    "increaseTolerance": "زيادة التفاوت",
     "lasso": "اللاسو",
+    "magic_wand": "العصا السحرية",
     "marquee": "التحديد المستطيل",
     "pan": "تحريك",
     "remove": "إزالة",
+    "rotate": "تدوير العرض",
     "select": "تحديد",
-    "text": "نص"
+    "text": "نص",
+    "tolerance": "التفاوت",
+    "toleranceValue": "التفاوت: {{tolerance}}"
   },
   "updater": {
     "available": {

@@ -206,8 +206,7 @@ impl Models {
     /// opening stops what isn't running.
     fn empty_cache(&self) {
         if self.device.is_some()
-            && Cuda::device_count() > 0
-            && let Err(error) = Cuda::empty_cache()
+            && let Err(error) = koharu_torch::empty_cache()
         {
             tracing::warn!("libtorch's cache wasn't emptied: {error}");
         }
@@ -236,9 +235,7 @@ where
             source,
         })?;
     let cuda = Cuda::device_count() > 0;
-    if cuda {
-        Cuda::empty_cache().map_err(|source| failure(key, device, cuda, source.into()))?;
-    }
+    koharu_torch::empty_cache().map_err(|source| failure(key, device, cuda, source.into()))?;
     let model = load(device)
         .await
         .map_err(|source| failure(key, device, cuda, source))?;

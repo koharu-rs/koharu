@@ -14,7 +14,7 @@ use specta::Type;
 use tokio_util::task::AbortOnDropHandle;
 use url::Url;
 
-use crate::{app::App, events};
+use crate::{app::App, events, profile, strip::Strip};
 
 /// The most bytes of a series and title a project's name keeps, so its path
 /// stays under Windows' 260 characters, and its file's name under the 255
@@ -36,7 +36,8 @@ pub struct Reading {
 #[derive(Clone, Debug, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct Loading {
-    /// Its pages in the project so far, and in the chapter.
+    /// Its pages loaded so far, and in the chapter: for a webtoon, the
+    /// site's slices, not the pages they're cut into.
     pub loaded: u32,
     pub total: u32,
     /// Why it stopped, when it failed.
@@ -124,8 +125,8 @@ fn name(chapter: &Chapter, url: &Url) -> String {
 
 /// Loads `chapter`'s pages into `session` in order, through `extension` and
 /// `http`, telling `tell` how many are in after each, and why it stopped
-/// when one fails. A page takes the chapter's name and its number,
-/// `‹chapter›-‹number›`, as its source name.
+/// when one fails. A page takes the chapter's name and its number as its
+/// source name.
 async fn load(
     extension: &'static dyn Extension,
     http: reqwest::Client,
@@ -134,15 +135,15 @@ async fn load(
     name: String,
     tell: impl Fn(u32, Option<String>) + Send,
 ) {
-    let mut loaded = 0;
-    let mut previous = None;
     let digits = chapter.pages.len().to_string().len().max(3);
+    let mut placing = Placing::new(session, chapter.direction, name, digits);
+    let mut loaded = 0;
     tell(loaded, None);
     for (index, page) in chapter.pages.iter().enumerate() {
-        let source = format!("{name}-{:0digits$}", index + 1);
-        match self::page(extension, &http, page, &session, previous, source).await {
-            Ok(page) => {
-                previous = Some(page);
+        let last = index + 1 == chapter.pages.len();
+        match self::page(extension, &http, page, placing, last).await {
+            Ok(placed) => {
+                placing = placed;
                 loaded += 1;
                 tell(loaded, None);
             }
@@ -156,18 +157,75 @@ async fn load(
     }
 }
 
-/// Loads `page`, the chapter's page after `previous`.
+/// Loads `page` through `placing`, which it gives back; the `last` ends a
+/// strip.
 async fn page(
     extension: &dyn Extension,
     http: &reqwest::Client,
     page: &str,
-    session: &Arc<Mutex<Session>>,
+    mut placing: Placing,
+    last: bool,
+) -> Result<Placing> {
+    let image = extension.page(http, page).await?;
+    tokio::task::spawn_blocking(move || {
+        placing.add(image, last)?;
+        Ok(placing)
+    })
+    .await?
+}
+
+/// A chapter's pages going into a project in order, each after the last
+/// placed. A webtoon's pages are slices of one strip, which are cut again at
+/// its gutters as they come.
+struct Placing {
+    session: Arc<Mutex<Session>>,
     previous: Option<PageId>,
-    source: String,
-) -> Result<PageId> {
-    let bytes = extension.page(http, page).await?;
-    let placing = Arc::clone(session);
-    tokio::task::spawn_blocking(move || place(&placing, bytes, previous, source)).await?
+    strip: Option<Strip>,
+    name: String,
+    digits: usize,
+    placed: usize,
+}
+
+impl Placing {
+    /// Places pages in `session` from its start, through a strip when the
+    /// chapter reads top to bottom.
+    fn new(
+        session: Arc<Mutex<Session>>,
+        direction: Option<ReadingDirection>,
+        name: String,
+        digits: usize,
+    ) -> Self {
+        Self {
+            session,
+            previous: None,
+            strip: (direction == Some(ReadingDirection::Vertical)).then(Strip::default),
+            name,
+            digits,
+            placed: 0,
+        }
+    }
+
+    /// Places the chapter's next `image`, or the pages it finishes in the
+    /// strip, and the rest after the `last`.
+    fn add(&mut self, image: Vec<u8>, last: bool) -> Result<()> {
+        let image = profile::to_srgb(image)?;
+        let pages = match &mut self.strip {
+            None => vec![image],
+            Some(strip) => {
+                let mut pages = strip.push(&image)?;
+                if last {
+                    pages.extend(strip.finish()?);
+                }
+                pages
+            }
+        };
+        for page in pages {
+            self.placed += 1;
+            let source = format!("{}-{:0width$}", self.name, self.placed, width = self.digits);
+            self.previous = Some(place(&self.session, page, self.previous, source)?);
+        }
+        Ok(())
+    }
 }
 
 /// The page the image `bytes` is: the page already made from it, or else a
@@ -204,6 +262,7 @@ fn place(
                 index,
                 size: None,
                 background: Some(hash),
+                region: None,
                 source: Some(source),
             },
         ],

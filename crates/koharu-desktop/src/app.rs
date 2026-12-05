@@ -5,6 +5,7 @@
 
 use std::{
     collections::BTreeSet,
+    path::PathBuf,
     sync::{Arc, OnceLock},
 };
 
@@ -14,7 +15,7 @@ use koharu_agent::{Agent, McpServer, Tools};
 use koharu_canvas::{Canvas, Effect, Facing, Side, Snapshot};
 use koharu_pipeline::{Area, Pipeline, PipelineConfig, Request, RunId, Stage, Target};
 use koharu_renderer::Renderer;
-use koharu_scene::{Change, Edit, PageId, Session};
+use koharu_scene::{Change, EXTENSION, Edit, PageId, Session};
 use parking_lot::Mutex;
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager as _};
@@ -23,6 +24,7 @@ use tokio::sync::broadcast::{Receiver, error::RecvError};
 use tokio_util::task::AbortOnDropHandle;
 
 use crate::{
+    commands::{agent, import},
     events::{self, Event},
     library::Library,
     screen::{self, Screen},
@@ -34,10 +36,16 @@ pub struct App {
     pub pipeline: Pipeline,
     pub screen: Screen,
     pub project: Mutex<Option<Project>>,
+    /// Held while it opens what the system asked, one request at a time.
+    opening: Mutex<()>,
     /// Set once the window's app starts, before anything is told.
     handle: OnceLock<AppHandle<CefRuntime>>,
     /// Set once it listens; serves the open project.
     mcp: OnceLock<McpServer>,
+    /// Kept from first use, as X11 serves copied text from the handle that
+    /// copied it, and that text goes with the handle unless a clipboard
+    /// manager takes it.
+    clipboard: Mutex<Option<arboard::Clipboard>>,
 }
 
 /// The page facing the shown one in a two-page spread, and its side.
@@ -78,9 +86,31 @@ impl App {
             screen: Screen::default(),
             pipeline,
             project: Mutex::new(None),
+            opening: Mutex::new(()),
             handle: OnceLock::new(),
             mcp: OnceLock::new(),
+            clipboard: Mutex::new(None),
         }
+    }
+
+    /// Uses the clipboard, made on first use.
+    fn clipboard<T>(
+        &self,
+        f: impl FnOnce(&mut arboard::Clipboard) -> Result<T, arboard::Error>,
+    ) -> Result<T, arboard::Error> {
+        let mut clipboard = self.clipboard.lock();
+        let clipboard = match &mut *clipboard {
+            Some(clipboard) => clipboard,
+            none => none.insert(arboard::Clipboard::new()?),
+        };
+        f(clipboard)
+    }
+
+    /// Lets the clipboard go as Koharu quits, as X11 then hands its copied
+    /// text to a clipboard manager. The app itself is never dropped: it
+    /// holds the window's app, which holds it.
+    pub fn let_go_of_clipboard(&self) {
+        self.clipboard.lock().take();
     }
 
     /// Starts telling the interface every run's events and every download,
@@ -109,7 +139,7 @@ impl App {
         tauri::async_runtime::spawn(async move {
             // The `serve` example's port, fixed so a client's configuration
             // stays valid from one launch to the next.
-            match McpServer::start(7878).await {
+            match McpServer::start(7878, agent::toolset()).await {
                 Ok(server) => {
                     let server = app.mcp.get_or_init(|| server);
                     let project = app.project.lock();
@@ -127,6 +157,52 @@ impl App {
         if let Some(handle) = self.handle.get() {
             event.tell(handle, payload);
         }
+    }
+
+    /// Opens `files`, which the system asked Koharu to open with a
+    /// double-click or Open With: the last project file where it is, unless
+    /// it's open, as Photoshop opens a document; the rest into the open
+    /// project, or the one named after the first. One request at a time, so
+    /// pages asked for together go into one project. A failure is only
+    /// logged: no command asked.
+    pub fn opened(self: &Arc<Self>, files: impl IntoIterator<Item = PathBuf>) {
+        let (projects, pages): (Vec<_>, Vec<_>) = files.into_iter().partition(|file| {
+            file.extension()
+                .is_some_and(|extension| extension.eq_ignore_ascii_case(EXTENSION))
+        });
+        let app = Arc::clone(self);
+        tauri::async_runtime::spawn_blocking(move || {
+            let _one_at_a_time = app.opening.lock();
+            let stem = |path: &PathBuf| {
+                path.file_stem()
+                    .unwrap_or_default()
+                    .to_string_lossy()
+                    .into_owned()
+            };
+            let open = || -> Result<()> {
+                if let Some(path) = projects.last()
+                    && !app
+                        .project
+                        .lock()
+                        .as_ref()
+                        .is_some_and(|project| project.session.lock().path() == path)
+                {
+                    app.open(stem(path), app.library.load(path)?)?;
+                }
+                if let Some(first) = pages.first() {
+                    if app.project.lock().is_none() {
+                        let name = stem(first);
+                        let session = app.library.open_or_create(&name)?;
+                        app.open(name, session)?;
+                    }
+                    import::from_paths(&app, pages)?;
+                }
+                Ok(())
+            };
+            if let Err(error) = open() {
+                tracing::warn!("couldn't open what the system asked: {error:#}");
+            }
+        });
     }
 
     /// Brings the window forward, for Koharu launched again while it runs.
@@ -363,8 +439,8 @@ impl App {
                     self.emit(events::SELECTION, layers);
                     Ok(())
                 }
-                // The screen tells the camera itself.
-                Effect::Camera(_) => Ok(()),
+                // The screen tells the camera itself, the view's turn with it.
+                Effect::Camera(_) | Effect::Turn(_) => Ok(()),
                 Effect::Color(color) => {
                     tracing::info!(?color, "color picked");
                     self.emit(events::COLOR, color);
@@ -374,18 +450,23 @@ impl App {
                     self.emit(events::BRUSH_DIAMETER, diameter);
                     Ok(())
                 }
+                Effect::Tool(tool) => {
+                    tracing::info!(?tool, "tool picked");
+                    self.emit(events::TOOL, tool);
+                    Ok(())
+                }
                 Effect::Notice(notice) => {
                     tracing::info!(?notice, "canvas notice");
                     self.emit(events::NOTICE, notice);
                     Ok(())
                 }
-                Effect::Copy(text) => arboard::Clipboard::new()
-                    .and_then(|mut clipboard| clipboard.set_text(text))
+                Effect::Copy(text) => self
+                    .clipboard(|clipboard| clipboard.set_text(text))
                     .context("the clipboard took no text"),
                 // Windows' clipboard ends lines with CR LF; text breaks
                 // lines with LF.
-                Effect::Paste => arboard::Clipboard::new()
-                    .and_then(|mut clipboard| clipboard.get_text())
+                Effect::Paste => self
+                    .clipboard(|clipboard| clipboard.get_text())
                     .map(|text| self.screen.insert(text.replace("\r\n", "\n")))
                     .context("the clipboard has no text"),
                 Effect::Inpaint {

@@ -51,7 +51,7 @@ pub async fn preview(family: &str) -> Result<Vec<u8>> {
         text::draw(
             &mut drawing,
             &layout,
-            Affine::scale(scale) * Affine::translate((-frame.x0, -frame.y0)),
+            (Affine::scale(scale) * Affine::translate((-frame.x0, -frame.y0))).into(),
             false,
         )?;
         let image = drawing.read()?;

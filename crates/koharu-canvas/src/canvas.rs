@@ -14,11 +14,11 @@ use anyhow::Context as _;
 use cursor_icon::CursorIcon;
 use image::RgbaImage;
 use koharu_renderer::{Drawing, Gpu, Label, Renderer};
-use koharu_scene::{CharStyle, Content, Layer, LayerId, PageId, Rgba, Session, Text};
+use koharu_scene::{CharStyle, Content, Layer, LayerId, PageId, Projection, Rgba, Session, Text};
 use kurbo::{Affine, Point, Rect, Shape as _, Size, TranslateScale, Vec2};
 use parking_lot::Mutex;
 use serde::{Deserialize, Serialize};
-use ui_events::keyboard::{Code, Key, KeyState, KeyboardEvent, NamedKey};
+use ui_events::keyboard::{Code, Key, KeyState, KeyboardEvent, Modifiers, NamedKey};
 use ui_events::pointer::{
     PointerButton, PointerButtonEvent, PointerEvent, PointerGesture, PointerGestureEvent,
     PointerInfo, PointerScrollEvent, PointerType, PointerUpdate,
@@ -26,21 +26,30 @@ use ui_events::pointer::{
 use vello_gpu::peniko::Color;
 
 use crate::{
-    Brush, Camera, Colors, Effect, Story, Tool,
-    area::Area,
+    Brush, Camera, Colors, Effect, Grid, Stamp, Story, Tool, Wand,
+    area::{Area, Mode},
     control::{Control, REACH},
     draw::{Target, color, overlay::Overlay},
     gesture::{Context, Gesture, GestureLook, Press},
     selection::Selection,
     snapshot::{Part, Snapshot},
-    tools::{self, pan::Pan, text::Draft},
-    typing::{Keyed, RubyEdit, Typed, Typing},
+    tools::{
+        self,
+        brush::{Source, coverage},
+        pan::{Pan, Turn},
+        text::Draft,
+    },
+    typing::{Drag, Keyed, RubyEdit, Typed, Typing},
     view::{Sample, View},
 };
 
 /// How near a press, in device-independent pixels, still lands on the text
 /// being typed.
 const TYPING_SLACK: f64 = 4.0;
+
+/// How far past `TYPING_SLACK`, in device-independent pixels, a press moves
+/// the text being typed, as Photoshop's Type tool does just outside its text.
+const TYPING_MOVE: f64 = 8.0;
 
 /// A page shown beside the canvas's own in a two-page spread, as a book's
 /// facing pages are, on its `side`. A spread is only read: while one shows,
@@ -71,15 +80,22 @@ pub struct Canvas {
     facing: Option<Facing>,
     tool: Tool,
     brush: Brush,
+    wand: Wand,
+    stamp: Stamp,
+    grid: Grid,
     story: Story,
     original: bool,
     /// Story's numbers laid out, by number and whether it's a sound
     /// effect's, until the colours change.
     numbers: RefCell<HashMap<(usize, bool), Label>>,
+    /// The rulers' numbers laid out, by value, until the colours change.
+    marks: RefCell<HashMap<i64, Label>>,
     selection: Selection,
-    /// What the marquee and the lasso marked of the page's pixels, as
-    /// Photoshop's selection; another page drops it.
+    /// What the marquee, the lasso, and the magic wand marked of the page's
+    /// pixels, as Photoshop's selection; another page drops it.
     area: Option<Area>,
+    /// Where the clone stamp copies from on the page; another page drops it.
+    source: Option<Source>,
     /// Bumped whenever the area changes.
     marked: u64,
     gesture: Option<Active>,
@@ -104,15 +120,19 @@ struct Look {
     /// The camera's, which has no equality of its own.
     translation: Vec2,
     zoom: f64,
+    turn: f64,
     /// A count every `show` bumps, not the frame's revision: a frame of
     /// the same revision draws differently once `[renderer]` changes.
     generation: u64,
     /// The layers a gesture lifts out of the page to draw itself.
     lifted: Vec<LayerId>,
     scale: f64,
+    /// The rulers' breadth, while they show.
+    ruler: Option<f64>,
     colors: Colors,
     tool: Tool,
     brush: Brush,
+    grid: Grid,
     story: Story,
     original: bool,
     selection: Vec<LayerId>,
@@ -120,8 +140,9 @@ struct Look {
     anchors: Vec<usize>,
     /// A count every change of the area bumps.
     area: u64,
-    /// Where the brush's ring is, in the viewport.
-    ring: Option<Point>,
+    /// Where the pointer is in the viewport, while the brush's ring or the
+    /// rulers' markers follow it.
+    pointer: Option<Point>,
     gesture: GestureLook,
     /// The typing session's changes, and whether its caret shows.
     typing: Option<(u64, bool)>,
@@ -144,11 +165,16 @@ impl Canvas {
             facing: None,
             tool: Tool::default(),
             brush: Brush::default(),
+            wand: Wand::default(),
+            stamp: Stamp::default(),
+            grid: Grid::default(),
             story: Story::default(),
             original: false,
             numbers: RefCell::new(HashMap::new()),
+            marks: RefCell::new(HashMap::new()),
             selection: Selection::default(),
             area: None,
+            source: None,
             marked: 0,
             gesture: None,
             typing: None,
@@ -202,6 +228,7 @@ impl Canvas {
         }
         if other {
             self.deselect();
+            self.source = None;
         }
         self.snapshot = Some(snapshot);
         self.generation += 1;
@@ -224,6 +251,18 @@ impl Canvas {
     pub fn set_colors(&mut self, colors: Colors) {
         self.colors = colors;
         self.numbers.get_mut().clear();
+        self.marks.get_mut().clear();
+    }
+
+    /// Shows or hides the rulers along the viewport's top and left, which
+    /// take no press; a fitted page fits what they leave.
+    pub fn set_rulers(&mut self, rulers: bool) {
+        self.view.set_rulers(rulers);
+    }
+
+    /// The grid over the page, and whether a drag snaps to it.
+    pub fn set_grid(&mut self, grid: Grid) {
+        self.grid = grid;
     }
 
     /// What the Story panel shows, which the canvas numbers the texts for.
@@ -245,8 +284,9 @@ impl Canvas {
         self.view.set_camera(camera);
     }
 
-    /// Where the page shows, in device-independent pixels.
-    pub fn placement(&self) -> Camera {
+    /// Where the page shows, in device-independent pixels, while the viewport
+    /// shows one.
+    pub fn placement(&self) -> Option<Camera> {
         self.view.placement()
     }
 
@@ -254,6 +294,11 @@ impl Canvas {
     /// a page pixel.
     pub fn zoom_to(&mut self, zoom: f64) {
         self.view.zoom_to(zoom);
+    }
+
+    /// Puts the view upright again, as Photoshop's Reset View does.
+    pub fn reset_turn(&mut self) {
+        self.view.set_turn(0.0);
     }
 
     /// Fits the page in the viewport, and keeps it fitted as the viewport
@@ -264,8 +309,12 @@ impl Canvas {
 
     /// The tool the host picked. A gesture in progress is cancelled, and
     /// typing is committed, as Photoshop commits type on another tool;
-    /// returns what that commit does.
+    /// returns what that commit does. The tool in use changes nothing, as
+    /// the host sets back one the canvas picked.
     pub fn set_tool(&mut self, tool: Tool) -> Vec<Effect> {
+        if tool == self.tool {
+            return Vec::new();
+        }
         self.cancel();
         self.tool = tool;
         self.finish_typing()
@@ -277,6 +326,14 @@ impl Canvas {
 
     pub fn set_brush(&mut self, brush: Brush) {
         self.brush = brush;
+    }
+
+    pub fn set_wand(&mut self, wand: Wand) {
+        self.wand = wand;
+    }
+
+    pub fn set_stamp(&mut self, stamp: Stamp) {
+        self.stamp = stamp;
     }
 
     /// The selection the host made, such as the Layers panel's. A gesture
@@ -314,36 +371,60 @@ impl Canvas {
     /// places its own controls beside: its layers as they're laid out, a
     /// point text's lines included, and the handles drawn on them as far as
     /// a pointer reaches them, so the host's controls keep off those; `None`
-    /// while nothing selected shows. While typing, the text as typed.
+    /// while nothing selected shows. While typing, the text as typed, with a
+    /// box's frame and the handles on it.
     pub fn selection_bounds(&self) -> Option<Rect> {
-        if let Some(typing) = &self.typing {
-            return Some(
-                typing
-                    .transform()
-                    .transform_rect_bbox(typing.lettering().bounds()),
-            );
-        }
         let reach = self.view.page_length(REACH);
+        let reached = |control: &Control| {
+            control
+                .handles()
+                .into_iter()
+                .map(|handle| control.handle_point(handle, &self.view))
+                .fold(control.outline().bounding_box(), |bounds, point| {
+                    bounds.union(Rect::from_center_size(point, (2.0 * reach, 2.0 * reach)))
+                })
+        };
+        if let Some(typing) = &self.typing {
+            let text = typing.transform().map_rect(typing.lettering().bounds());
+            return typing
+                .control()
+                .map(|control| reached(&control))
+                .into_iter()
+                .chain(text)
+                .reduce(|all, bounds| all.union(bounds));
+        }
         self.snapshot
             .as_ref()?
             .controls()
             .iter()
             .filter(|control| self.selection.contains(control.layer))
-            .map(|control| {
-                control
-                    .handles()
-                    .into_iter()
-                    .map(|handle| control.handle_point(handle, &self.view))
-                    .fold(control.outline().bounding_box(), |bounds, point| {
-                        bounds.union(Rect::from_center_size(point, (2.0 * reach, 2.0 * reach)))
-                    })
-            })
+            .map(reached)
             .reduce(|all, bounds| all.union(bounds))
     }
 
-    /// Where the area the marquee and the lasso marked lies on the page, in
-    /// page pixels, which the host places its fill's controls beside; `None`
-    /// while there's none.
+    /// The scale fitting draws the selection's text at, 1 at its set size,
+    /// for the host to show the size a text fitted to its frame is drawn at:
+    /// the text being typed's, or the selected texts' when they share one.
+    pub fn fit_scale(&self) -> Option<f64> {
+        if let Some(typing) = &self.typing {
+            return Some(f64::from(typing.lettering().scale()));
+        }
+        let frame = self.snapshot.as_ref()?.frame();
+        // A block's text is its translation's.
+        let mut scales = self.selection.ids().iter().filter_map(|&layer| {
+            let text = frame.layer(layer).and_then(|drawn| drawn.text());
+            text.or_else(|| frame.translation(layer)?.text())
+                .map(|text| text.scale)
+        });
+        let first = scales.next()?;
+        scales
+            .all(|scale| scale == first)
+            .then_some(f64::from(first))
+    }
+
+    /// Where the area the marquee, the lasso, and the magic wand marked lies
+    /// on the page, in page pixels, which the host places its fill's controls
+    /// beside; `None` while there's none.
     pub fn area_bounds(&self) -> Option<Rect> {
         self.area.as_ref().map(Area::bounds)
     }
@@ -413,13 +494,12 @@ impl Canvas {
     /// for the input method's candidate window.
     pub fn caret_area(&self) -> Option<Rect> {
         let typing = self.typing.as_ref()?;
-        let to_window = Affine::translate(self.view.viewport().origin().to_vec2())
-            * self.view.to_screen()
-            * typing.transform();
-        let caret = typing.caret();
+        let to_window =
+            Affine::translate(self.view.viewport().origin().to_vec2()) * self.view.to_screen();
+        let (caret, map) = (typing.caret(), typing.transform());
         Some(Rect::from_points(
-            to_window * caret.p0,
-            to_window * caret.p1,
+            to_window * map.map(caret.p0)?,
+            to_window * map.map(caret.p1)?,
         ))
     }
 
@@ -430,8 +510,7 @@ impl Canvas {
         self.apply(effects)
     }
 
-    /// Typing's commit, unapplied, for a press to answer with what else it
-    /// does.
+    /// Typing's commit, unapplied, for a press to answer.
     fn commit_typing(&mut self) -> Vec<Effect> {
         let (Some(typing), Some(snapshot)) = (self.typing.take(), &self.snapshot) else {
             return Vec::new();
@@ -442,7 +521,9 @@ impl Canvas {
     /// A key the host passes while the canvas holds the keyboard, after a
     /// press on it, as Photoshop's document window takes the keys once
     /// clicked: what it does, or `None` for a key the canvas leaves to the
-    /// host. While typing, the text takes its keys, repeats included.
+    /// host. While typing, the text takes its keys, repeats included. A
+    /// transform or a box being dragged takes Shift, Ctrl, and Command,
+    /// which change its snapping and its steps with the pointer still.
     /// Otherwise Delete and Backspace remove the direct selection tool's
     /// picked anchors, and a key whose press it took is its own until
     /// released, its repeats included, so a held key never reaches the host
@@ -461,6 +542,18 @@ impl Canvas {
                 }
                 Keyed::Pass => None,
             });
+        }
+        // Escape puts the view upright again with the rotate view tool, as
+        // Photoshop's Reset View does.
+        if self.tool == Tool::Rotate
+            && event.state == KeyState::Down
+            && event.key == Key::Named(NamedKey::Escape)
+        {
+            self.reset_turn();
+            return Ok(Some(Vec::new()));
+        }
+        if self.follows_modifiers(event) {
+            return Ok(Some(Vec::new()));
         }
         if self.held == Some(event.code) {
             if event.state == KeyState::Up {
@@ -481,6 +574,32 @@ impl Canvas {
         Ok(effects)
     }
 
+    /// Whether the gesture running follows `event`, Shift, Ctrl, or Command
+    /// pressed or let go, with the pointer where it is, which takes the key.
+    /// The key's own flag comes from its state, as a platform may put it in
+    /// the modifiers only after the key.
+    fn follows_modifiers(&mut self, event: &KeyboardEvent) -> bool {
+        let flag = match event.key {
+            Key::Named(NamedKey::Shift) => Modifiers::SHIFT,
+            Key::Named(NamedKey::Control) => Modifiers::CONTROL,
+            Key::Named(NamedKey::Meta) => Modifiers::META,
+            _ => return false,
+        };
+        let Some(mut sample) = self.pointer else {
+            return false;
+        };
+        let Some(mut active) = self.gesture.take() else {
+            return false;
+        };
+        sample.modifiers = event.modifiers;
+        sample.modifiers.set(flag, event.state == KeyState::Down);
+        let follows = self
+            .context()
+            .is_some_and(|cx| active.gesture.modified(&cx, sample));
+        self.gesture = Some(active);
+        follows
+    }
+
     /// Removes the direct selection tool's picked anchors from the selected
     /// text's frame; `None` with another tool or no anchor picked.
     fn delete_anchors(&mut self) -> Option<Vec<Effect>> {
@@ -495,6 +614,9 @@ impl Canvas {
     /// Drops a gesture in progress; it writes nothing.
     pub fn cancel(&mut self) {
         self.gesture = None;
+        if let Some(typing) = &mut self.typing {
+            typing.let_go();
+        }
     }
 
     /// The pointer's shape, in CSS's names: the running gesture's, a
@@ -504,19 +626,41 @@ impl Canvas {
         if let Some(active) = &self.gesture {
             return active.gesture.cursor();
         }
-        if let (Some(typing), Some(sample)) = (&self.typing, self.pointer)
-            && (typing.dragging.is_some()
-                || typing.covers(sample.page, self.view.page_length(TYPING_SLACK)))
+        if self
+            .pointer
+            .is_some_and(|sample| self.view.on_ruler(sample.screen))
         {
-            return Some(CursorIcon::Text);
+            return Some(CursorIcon::Default);
         }
-        let handle = match (self.tool, self.pointer, self.context()) {
+        if let (Some(typing), Some(sample)) = (&self.typing, self.pointer) {
+            // What the pointer holding the text does, or a press there would.
+            let cursor = match typing.drag.as_ref().map(|(_, drag)| drag) {
+                Some(Drag::Select) => Some(CursorIcon::Text),
+                Some(Drag::Move(_)) => Some(CursorIcon::Move),
+                Some(Drag::Resize(resizing)) => Some(resizing.handle.cursor()),
+                None => typing
+                    .control()
+                    .and_then(|control| control.handle_at(sample.page, &self.view))
+                    .map(|handle| handle.cursor())
+                    .or_else(|| moves(typing, &self.view, sample).then_some(CursorIcon::Move))
+                    .or_else(|| {
+                        let slack = self.view.page_length(TYPING_SLACK);
+                        typing
+                            .covers(sample.page, slack)
+                            .then_some(CursorIcon::Text)
+                    }),
+            };
+            if cursor.is_some() {
+                return cursor;
+            }
+        }
+        let mode = match (self.tool, self.pointer, self.context()) {
             (Tool::Select, Some(sample), Some(cx)) => {
-                tools::select::handle_at(&cx, sample.page).map(|(_, handle)| handle)
+                tools::select::grip(&cx, sample).map(|(_, mode)| mode)
             }
             _ => None,
         };
-        handle.map_or(self.tool.cursor(), |handle| Some(handle.cursor()))
+        mode.map_or(self.tool.cursor(), |mode| Some(mode.cursor()))
     }
 
     /// A pointer event in the window's physical pixels.
@@ -535,7 +679,7 @@ impl Canvas {
                 // none.
                 let contact = matches!(pointer.pointer_type, PointerType::Touch | PointerType::Pen)
                     .then_some(PointerButton::Primary);
-                let sample = self.view.sample(&state);
+                let sample = self.view.sample(&pointer, &state);
                 self.down(id(&pointer), button.or(contact), sample)?
             }
             PointerEvent::Move(PointerUpdate {
@@ -548,12 +692,12 @@ impl Canvas {
                 let samples: Vec<Sample> = coalesced
                     .iter()
                     .chain([&current])
-                    .map(|state| self.view.sample(state))
+                    .map(|state| self.view.sample(&pointer, state))
                     .collect();
-                self.moved(id(&pointer), &samples)
+                self.moved(id(&pointer), &samples)?
             }
             PointerEvent::Up(PointerButtonEvent { pointer, state, .. }) => {
-                let sample = self.view.sample(&state);
+                let sample = self.view.sample(&pointer, &state);
                 self.up(id(&pointer), sample)?
             }
             PointerEvent::Cancel(_) => {
@@ -568,15 +712,23 @@ impl Canvas {
                 }
                 Vec::new()
             }
-            PointerEvent::Scroll(PointerScrollEvent { delta, state, .. }) => {
-                let sample = self.view.sample(&state);
+            PointerEvent::Scroll(PointerScrollEvent {
+                pointer,
+                delta,
+                state,
+            }) => {
+                let sample = self.view.sample(&pointer, &state);
                 match self.context() {
                     Some(cx) => tools::pan::wheel(&cx, sample, delta),
                     None => Vec::new(),
                 }
             }
-            PointerEvent::Gesture(PointerGestureEvent { gesture, state, .. }) => {
-                let sample = self.view.sample(&state);
+            PointerEvent::Gesture(PointerGestureEvent {
+                pointer,
+                gesture,
+                state,
+            }) => {
+                let sample = self.view.sample(&pointer, &state);
                 match (gesture, self.context()) {
                     (PointerGesture::Pinch(delta), Some(cx)) => {
                         tools::pan::pinch(&cx, sample, delta)
@@ -596,6 +748,10 @@ impl Canvas {
             selection: &self.selection,
             tool: self.tool,
             brush: self.brush,
+            wand: self.wand,
+            stamp: self.stamp,
+            source: self.source,
+            grid: self.grid,
             colors: self.colors,
             session: &self.session,
         })
@@ -617,40 +773,65 @@ impl Canvas {
             Some(_) => return Ok(Vec::new()),
             None => {}
         }
+        if self.view.on_ruler(sample.screen) {
+            return Ok(Vec::new());
+        }
         let primary = button == Some(PointerButton::Primary);
-        let mut effects = Vec::new();
         if primary && let Some(typing) = &mut self.typing {
-            // A press on the text puts its caret; one away commits it and
-            // goes on as a press, as Photoshop's Type tool does.
-            if typing.covers(sample.page, self.view.page_length(TYPING_SLACK)) {
-                typing.press(sample.page, sample.modifiers.shift(), sample.clicks);
-                typing.dragging = Some(pointer);
+            // A press on a box text's handle resizes the box; one with Ctrl or
+            // just outside the text moves it; one on it puts its caret; one
+            // away only commits it, whatever the tool, as Photoshop's Type
+            // tool and its click to commit do.
+            if let Some(control) = typing.control()
+                && let Some(handle) = control.handle_at(sample.page, &self.view)
+            {
+                typing.start_resize(pointer, handle, control);
                 return Ok(Vec::new());
             }
-            effects = self.commit_typing();
+            if moves(typing, &self.view, sample) {
+                typing.start_move(pointer, sample.page);
+                return Ok(Vec::new());
+            }
+            if typing.covers(sample.page, self.view.page_length(TYPING_SLACK)) {
+                typing.press(sample.page, sample.modifiers.shift(), sample.clicks);
+                typing.drag = Some((pointer, Drag::Select));
+                return Ok(Vec::new());
+            }
+            return Ok(self.commit_typing());
         }
         let Some(cx) = self.context() else {
-            return Ok(effects);
+            return Ok(Vec::new());
         };
         // The Type tool types into the text it's pressed on, as a double
-        // click with the select tool does.
-        let types = self.tool == Tool::Text || (self.tool == Tool::Select && sample.clicks >= 2);
+        // click with the select tool does; with Shift it starts a new text
+        // over it, as Photoshop's does.
+        let types = (self.tool == Tool::Text && !sample.modifiers.shift())
+            || (self.tool == Tool::Select && sample.clicks >= 2);
         if let Some((layer, text)) = (primary && types)
             .then(|| text_at(&cx, sample.page))
             .flatten()
         {
             let mut typing = Typing::layer(&self.renderer, cx.snapshot.project(), layer, &text)?;
             typing.press(sample.page, false, 1);
-            typing.dragging = Some(pointer);
+            typing.drag = Some((pointer, Drag::Select));
             self.typing = Some(typing);
-            effects.push(Effect::Selection(vec![layer]));
+            let mut effects = vec![Effect::Selection(vec![layer])];
+            // A double click with the select tool picks the type tool, as one
+            // with Photoshop's Move tool does.
+            if self.tool != Tool::Text {
+                self.tool = Tool::Text;
+                effects.push(Effect::Tool(Tool::Text));
+            }
             return Ok(effects);
         }
         let press = match (self.tool, button) {
             // The middle button pans whatever the tool, as the pan tool
             // does, and the host's Space held picks it.
             (_, Some(PointerButton::Auxiliary)) | (Tool::Pan, Some(PointerButton::Primary)) => {
-                Press::starts(Gesture::Pan(Pan::new(sample, self.view.camera())))
+                Press::starts(Gesture::Pan(Pan::new(sample, &self.view)))
+            }
+            (Tool::Rotate, Some(PointerButton::Primary)) => {
+                Press::starts(Gesture::Turn(Turn::new(sample, &self.view)))
             }
             (Tool::Select, Some(PointerButton::Primary)) => tools::select::press(&cx, sample),
             (Tool::DirectSelect, Some(PointerButton::Primary)) => tools::direct::press(&cx, sample),
@@ -658,42 +839,84 @@ impl Canvas {
                 tools::mark::press(&cx, sample)
             }
             (Tool::Text, Some(PointerButton::Primary)) => {
-                Press::starts(Gesture::Draft(Draft::new(sample)))
+                Press::starts(Gesture::Draft(Draft::new(&cx, sample)))
             }
             (Tool::Block, Some(PointerButton::Primary)) => {
-                Press::starts(Gesture::Block(Draft::new(sample)))
+                Press::starts(Gesture::Block(Draft::new(&cx, sample)))
             }
             (Tool::ColorPicker, Some(PointerButton::Primary)) => {
                 Press::answers(tools::picker::pick(&cx, sample)?)
             }
-            (tool, Some(PointerButton::Primary)) if tool.is_brush() => {
-                tools::brush::press(&cx, sample)
+            // The magic wand marks at its press, as Photoshop's does.
+            (Tool::MagicWand, Some(PointerButton::Primary)) => {
+                let (mode, size) = (Mode::held(sample.modifiers), cx.snapshot.size());
+                if let Some(covered) = tools::wand::covered(&cx, sample)? {
+                    self.area = Area::marked(self.area.take(), Some(covered), mode, size);
+                    self.marked += 1;
+                }
+                Press::default()
             }
+            // Alt-click sets where the clone stamp copies from, as
+            // Photoshop's does.
+            (Tool::CloneStamp, Some(PointerButton::Primary)) if sample.modifiers.alt() => {
+                self.source = Some(Source::new(sample.page));
+                Press::default()
+            }
+            (tool, Some(PointerButton::Primary)) if tool.is_brush() => {
+                tools::brush::press(&cx, tool, sample)
+            }
+            // A pen's eraser end, W3C's eraser button, erases whatever the
+            // tool, as the middle button pans.
+            (_, Some(PointerButton::PenEraser)) => tools::brush::press(&cx, Tool::Eraser, sample),
             _ => Press::default(),
         };
         if let Some(gesture) = press.gesture {
+            if let (Gesture::Stroke(stroke), Some(source)) = (&gesture, &mut self.source) {
+                source.started(stroke, self.stamp);
+            }
             self.gesture = Some(Active { pointer, gesture });
         }
         if let Some(anchors) = press.anchors {
             self.selection.set_anchors(anchors);
         }
-        effects.extend(press.effects);
-        Ok(effects)
+        Ok(press.effects)
+    }
+
+    /// What `pointer` does to the text being typed, while it holds it.
+    fn typing_drag(&self, pointer: u64) -> Option<Drag> {
+        self.typing.as_ref()?.dragging(pointer)
+    }
+
+    /// Follows the pointer holding the text being typed to `sample`, as
+    /// `drag` does, a move's bounds and a resized side snapping as the select
+    /// tool's do.
+    fn follow_typing(&mut self, drag: &Drag, sample: &Sample) -> anyhow::Result<()> {
+        let to = match (drag, self.context()) {
+            (Drag::Move(moving), Some(cx)) => {
+                tools::transform::carried(&cx, moving.bounds, moving.start, sample)
+            }
+            (Drag::Resize(resizing), Some(cx)) if resizing.control.upright() => {
+                tools::transform::snapped(&cx, sample)
+            }
+            _ => sample.page,
+        };
+        match &mut self.typing {
+            Some(typing) => typing.follow(to),
+            None => Ok(()),
+        }
     }
 
     /// The pointer passed through `samples`, oldest first.
-    fn moved(&mut self, pointer: u64, samples: &[Sample]) -> Vec<Effect> {
+    fn moved(&mut self, pointer: u64, samples: &[Sample]) -> anyhow::Result<Vec<Effect>> {
         let Some(&last) = samples.last() else {
-            return Vec::new();
+            return Ok(Vec::new());
         };
         self.pointer = Some(last);
-        if let Some(typing) = &mut self.typing
-            && typing.dragging == Some(pointer)
-        {
-            typing.drag(last.page);
-            return Vec::new();
+        if let Some(drag) = self.typing_drag(pointer) {
+            self.follow_typing(&drag, &last)?;
+            return Ok(Vec::new());
         }
-        match self.gesture.take() {
+        Ok(match self.gesture.take() {
             Some(mut active) if active.pointer == pointer => {
                 let effects = match self.context() {
                     Some(cx) => active.gesture.moved(&cx, samples),
@@ -705,25 +928,33 @@ impl Canvas {
             other => {
                 let idle = other.is_none();
                 self.gesture = other;
-                // Only the select tool hovers; another tool's move drops it.
+                // Only the select tool hovers, off the rulers; another
+                // tool's move drops it.
                 if idle {
                     let hover = match (self.tool, self.context()) {
-                        (Tool::Select, Some(cx)) => tools::select::hover(&cx, last.page),
+                        (Tool::Select, Some(cx)) if !self.view.on_ruler(last.screen) => {
+                            tools::select::hover(&cx, last.page)
+                        }
                         _ => None,
                     };
                     self.selection.set_hover(hover);
                 }
                 Vec::new()
             }
-        }
+        })
     }
 
     fn up(&mut self, pointer: u64, sample: Sample) -> anyhow::Result<Vec<Effect>> {
-        if let Some(typing) = &mut self.typing
-            && typing.dragging == Some(pointer)
-        {
-            typing.dragging = None;
-            return Ok(Vec::new());
+        if let Some(drag) = self.typing_drag(pointer) {
+            // A move or a resize goes on to where the pointer lifts; a
+            // selection stays as its last move left it.
+            if !matches!(drag, Drag::Select) {
+                self.follow_typing(&drag, &sample)?;
+            }
+            return Ok(match (&mut self.typing, &self.snapshot) {
+                (Some(typing), Some(snapshot)) => typing.release(snapshot),
+                _ => Vec::new(),
+            });
         }
         if self
             .gesture
@@ -753,8 +984,9 @@ impl Canvas {
             return Ok(effects);
         }
         if let Gesture::Mark(mark) = &active.gesture {
-            let (shape, size) = (mark.shape(), cx.snapshot.size());
-            self.area = Area::marked(self.area.take(), &shape, mark.mode, size);
+            let size = cx.snapshot.size();
+            let covered = coverage(&mark.shape(), size);
+            self.area = Area::marked(self.area.take(), covered, mark.mode, size);
             self.marked += 1;
             return Ok(effects);
         }
@@ -780,6 +1012,10 @@ impl Canvas {
                 Effect::Camera(camera) => {
                     self.view.set_camera(camera);
                     Some(Effect::Camera(self.view.camera()))
+                }
+                Effect::Turn(turn) => {
+                    self.view.set_turn(turn);
+                    Some(Effect::Turn(turn))
                 }
                 effect => Some(effect),
             })
@@ -818,6 +1054,16 @@ impl Canvas {
         Ok(Some(&target.texture))
     }
 
+    /// Whether the brush's ring follows the pointer: with a brush tool, and
+    /// through a stroke, which a pen's eraser end makes with any tool.
+    fn ringed(&self) -> bool {
+        self.tool.is_brush()
+            || self
+                .gesture
+                .as_ref()
+                .is_some_and(|active| matches!(active.gesture, Gesture::Stroke(_)))
+    }
+
     /// Everything a draw reads.
     fn look(&self) -> Look {
         let gesture = self.gesture.as_ref().map(|active| &active.gesture);
@@ -825,21 +1071,24 @@ impl Canvas {
             size: self.view.size(),
             translation: self.view.camera().translation,
             zoom: self.view.camera().scale,
+            turn: self.view.turn(),
             generation: self.generation,
             lifted: gesture.map_or_else(Vec::new, |gesture| gesture.lifted().to_vec()),
             scale: self.view.scale(),
+            ruler: self.view.ruler(),
             colors: self.colors,
             tool: self.tool,
             brush: self.brush,
+            grid: self.grid,
             story: self.story,
             original: self.original,
             selection: self.selection.ids().to_vec(),
             hover: self.selection.hover(),
             anchors: self.selection.anchors().to_vec(),
             area: self.marked,
-            ring: self
+            pointer: self
                 .pointer
-                .filter(|_| self.tool.is_brush())
+                .filter(|_| self.ringed() || self.view.ruler().is_some())
                 .map(|sample| sample.screen),
             gesture: gesture.map_or(GestureLook::None, Gesture::look),
             typing: self
@@ -891,9 +1140,9 @@ impl Canvas {
         target.gpu.read_texture(&target.texture)
     }
 
-    /// The overlay: Story's frames and numbers, the gesture's preview, then
-    /// the selection's outlines and handles, following a drag, the hover,
-    /// and the brush's ring.
+    /// The overlay: the grid, Story's frames and numbers, the gesture's
+    /// preview, then the selection's outlines and handles, following a drag,
+    /// the hover, the brush's ring, and over everything the rulers.
     fn overlay(&self, drawing: &mut Drawing) -> anyhow::Result<()> {
         if self.facing.is_some() {
             return Ok(());
@@ -902,6 +1151,9 @@ impl Canvas {
         let Some(cx) = self.context() else {
             return Ok(());
         };
+        if self.grid.shown {
+            overlay.grid(cx.snapshot.size().to_rect(), &self.grid);
+        }
         let gesture = self.gesture.as_ref().map(|active| &active.gesture);
         let dragged = gesture.map(Gesture::dragged).unwrap_or_default();
         if self.story.shown {
@@ -998,19 +1250,32 @@ impl Canvas {
             }
         }
         if let Some(typing) = &self.typing {
-            let transform = typing.transform();
-            let bounds = transform * typing.lettering().bounds().to_path(0.1);
-            overlay.outline(&bounds);
-            let to_screen = self.view.to_screen() * transform;
+            let map = typing.transform();
+            // A box shows its frame and its handles, as Photoshop's paragraph
+            // type box does while its type is edited; other text, what it
+            // covers.
+            if let Some(control) = typing.control() {
+                overlay.outline(control.outline());
+                overlay.handles(&control);
+            } else if let Some(bounds) =
+                map.map_path(&typing.lettering().bounds().to_path(0.1), 0.1)
+            {
+                overlay.outline(&bounds);
+            }
+            let to_screen = Projection::from(self.view.to_screen()) * map;
             overlay.composing(&typing.composing(), to_screen, typing.vertical());
             if typing.caret_shows(Instant::now()) {
                 overlay.caret(typing.caret(), to_screen);
             }
         }
-        if self.tool.is_brush()
+        if self.ringed()
             && let Some(sample) = self.pointer
         {
             overlay.ring(sample.screen, self.brush.diameter);
+        }
+        if let Some(breadth) = self.view.ruler() {
+            let pointer = self.pointer.map(|sample| sample.screen);
+            overlay.rulers(breadth, &mut self.marks.borrow_mut(), pointer)?;
         }
         Ok(())
     }
@@ -1117,10 +1382,9 @@ impl Canvas {
             )?;
         }
         if let Some(typing) = &self.typing {
-            let transform = self.view.to_screen() * typing.transform();
-            Overlay::new(drawing, &self.view, self.colors)
-                .highlight(&typing.highlight(), transform);
-            typing.lettering().draw(drawing, transform)?;
+            let map = Projection::from(self.view.to_screen()) * typing.transform();
+            Overlay::new(drawing, &self.view, self.colors).highlight(&typing.highlight(), map);
+            typing.lettering().draw(drawing, map)?;
         }
         Ok(())
     }
@@ -1129,6 +1393,17 @@ impl Canvas {
 /// A pointer's id, 0 for one that has none.
 fn id(pointer: &PointerInfo) -> u64 {
     pointer.pointer_id.map_or(0, |id| id.get_inner().get())
+}
+
+/// Whether a press at `sample` moves the text being typed: one with Ctrl,
+/// or Command on macOS, or one just outside the text, as Photoshop's Type
+/// tool moves it.
+fn moves(typing: &Typing, view: &View, sample: Sample) -> bool {
+    if tools::command(sample.modifiers) {
+        return true;
+    }
+    let within = |reach| typing.covers(sample.page, view.page_length(reach));
+    within(TYPING_SLACK + TYPING_MOVE) && !within(TYPING_SLACK)
 }
 
 /// The text a press at `page` types into: the topmost text or block it

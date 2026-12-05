@@ -17,17 +17,13 @@ use crate::{
     view::Sample,
 };
 
-/// A press on a handle resizes or turns its layer, and one inside a selected
-/// layer drags the selection, even one under another layer; a click selects
-/// what it hits, toggled with Shift, Ctrl, or Command, and drags the
-/// selection; one that hits nothing starts a marquee.
+/// A press on a handle resizes, turns, skews, or distorts its layer, and one
+/// inside a selected layer drags the selection, even one under another
+/// layer; a click selects what it hits, toggled with Shift, Ctrl, or
+/// Command, and drags the selection; one that hits nothing starts a marquee.
 pub(crate) fn press(cx: &Context, sample: Sample) -> Press {
     let page = sample.page;
-    if let Some((control, handle)) = handle_at(cx, page) {
-        let mode = match handle {
-            Handle::Rotate => Mode::Rotate,
-            handle => Mode::Resize(handle),
-        };
+    if let Some((control, mode)) = grip(cx, sample) {
         let transform = Transform::new(cx, mode, page, vec![control.clone()]);
         return Press::starts(Gesture::Transform(transform));
     }
@@ -38,7 +34,7 @@ pub(crate) fn press(cx: &Context, sample: Sample) -> Press {
         .iter()
         .any(|control| cx.selection.contains(control.layer) && control.contains(page));
     if inside && !additive {
-        return Press::starts(drag(cx, cx.selection.ids(), page));
+        return Press::starts(drag(cx, cx.selection.ids(), sample));
     }
     let Some(target) = cx.snapshot.hit(page).map(|control| control.layer) else {
         return Press::starts(Gesture::Marquee(Marquee {
@@ -53,18 +49,33 @@ pub(crate) fn press(cx: &Context, sample: Sample) -> Press {
         (false, false) => vec![target],
     };
     Press {
-        gesture: next.contains(&target).then(|| drag(cx, &next, page)),
+        gesture: next.contains(&target).then(|| drag(cx, &next, sample)),
         effects: vec![Effect::Selection(next)],
         anchors: None,
     }
 }
 
-/// The single selected control's handle at the page point `at`.
-pub(crate) fn handle_at<'a>(cx: &Context<'a>, at: Point) -> Option<(&'a Control, Handle)> {
+/// What a press at `sample` on the single selected control's handles does,
+/// as Photoshop's Free Transform does with Ctrl (Command on macOS): a corner
+/// or a side resizes and the rotate handle turns; with Ctrl, a corner of a
+/// text distorts it, Ctrl+Alt+Shift putting it in perspective, and a side,
+/// caught anywhere along it, skews.
+pub(crate) fn grip<'a>(cx: &Context<'a>, sample: Sample) -> Option<(&'a Control, Mode)> {
     let control = cx.snapshot.control(cx.selection.single()?)?;
-    control
-        .handle_at(at, cx.view)
-        .map(|handle| (control, handle))
+    let (page, modifiers) = (sample.page, sample.modifiers);
+    let command = command(modifiers);
+    let handle = control.handle_at(page, cx.view);
+    let corner = command.then(|| control.corner_at(page, cx.view)).flatten();
+    let side = command.then(|| control.side_at(page, cx.view)).flatten();
+    let mode = match (handle, corner, side) {
+        (Some(Handle::Rotate), ..) => Mode::Rotate,
+        (_, Some(corner), _) if modifiers.alt() && modifiers.shift() => Mode::Perspective(corner),
+        (_, Some(corner), _) => Mode::Distort(corner),
+        (Some(corner), ..) if corner.is_corner() => Mode::Resize(corner),
+        (_, _, Some(side)) => Mode::Skew(side),
+        (handle, ..) => Mode::Resize(handle?),
+    };
+    Some((control, mode))
 }
 
 /// The layer a click at `page` would select.
@@ -72,17 +83,22 @@ pub(crate) fn hover(cx: &Context, page: Point) -> Option<LayerId> {
     cx.snapshot.hit(page).map(|control| control.layer)
 }
 
-/// A move of `selection`'s unlocked layers from `page`.
-fn drag(cx: &Context, selection: &[LayerId], page: Point) -> Gesture {
+/// A move of `selection`'s unlocked layers from `sample`, of copies of them
+/// while Alt is held, as Photoshop's Move tool copies.
+fn drag(cx: &Context, selection: &[LayerId], sample: Sample) -> Gesture {
     let controls = movable(cx, selection).cloned().collect();
-    Gesture::Transform(Transform::new(cx, Mode::Move, page, controls))
+    let transform = Transform::new(cx, Mode::Move, sample.page, controls);
+    Gesture::Transform(match sample.modifiers.alt() {
+        true => transform.copying(),
+        false => transform,
+    })
 }
 
 /// An arrow key's move of the selection `by` page pixels, as Photoshop's
 /// Move tool nudges it: the layers a drag takes, in one edit.
 pub(crate) fn nudge(cx: &Context, by: Vec2) -> Vec<Effect> {
     let ops: Vec<Op> = movable(cx, cx.selection.ids())
-        .map(|control| transformed(control, Affine::translate(by)))
+        .map(|control| transformed(control, Affine::translate(by).into()))
         .collect();
     if ops.is_empty() {
         return Vec::new();

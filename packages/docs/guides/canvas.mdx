@@ -7,9 +7,13 @@ The toolbar on the canvas picks the tool. **Layers** on the right edits the show
 
 ## Navigate and select
 
-Use **Pan** to move the view and the zoom slider in the status bar to change zoom. **View → Fit Window**, `Ctrl+0` or `Command+0`, fits the active page. Switching pages fits the new page.
+Use **Pan** to move the view and the zoom slider in the status bar to change zoom. Drag with **Rotate View**, `R`, to turn the view, as you'd turn paper to draw, holding `Shift` for 15° steps; `Esc`, or a double-click on its button, puts it upright. It turns only the view, not the page. **View → Zoom In** and **View → Zoom Out**, `Ctrl+=` and `Ctrl+-` or `Command+=` and `Command+-`, step through preset zoom levels about the view's center. **View → Fit Window**, `Ctrl+0` or `Command+0`, fits the active page, and **View → 100%**, `Ctrl+1` or `Command+1`, shows it at 100%. Switching pages fits the new page. When a page's edges don't show against the area around it, as a black page's in the dark theme, pick another color for that area in **Settings → Canvas**.
 
-Use **Select** to pick layers. Click a layer, hold `Shift`, `Ctrl`, or `Command` to add or remove one, or drag from an empty spot to select with a marquee. Drag a selection to move it. Resize and rotate handles appear for a single selection; a multiple selection can only be moved. Locked layers do not move.
+Use **Select** to pick layers. Click a layer, hold `Shift`, `Ctrl`, or `Command` to add or remove one, or drag from an empty spot to select with a marquee. Drag a selection to move it, or press an arrow key to move it one pixel, ten with `Shift`. Resize and rotate handles appear for a single selection; a multiple selection can only be moved. Locked layers do not move.
+
+As with Photoshop's Free Transform, hold `Ctrl` or `Command` and drag a side of a layer that has a rotate handle, anywhere along it, to skew the layer along that side while the opposite side stays. On a text, `Ctrl`-drag or `Command`-drag a corner to distort it, moving that corner alone, or hold `Ctrl+Alt+Shift` or `Command+Option+Shift` to put it in perspective: the corner slides along a side while the other end of that side slides the mirror way, so the side narrows or widens about its middle. A drag that would turn the frame inside out or collapse a side keeps the last shape that didn't. The text stays editable either way.
+
+**View → Rulers**, `Ctrl+R` or `Command+R`, shows rulers along the canvas's top and left, in page pixels from the page's top-left corner, with a marker at the pointer. **View → Grid**, `Ctrl+'` or `Command+'`, shows a grid over the page. Set its spacing and subdivisions in **Settings → Canvas**. While the grid shows, **View → Snap to Grid**, `Ctrl+Shift+;` or `Command+Shift+;`, snaps to the nearest line within 8 pixels: a moved layer's sides or middle, a resized side, and a new text box's corners. Hold `Ctrl` or `Command` while you drag to place freely. Hold `Shift` while you rotate to turn in 15° steps.
 
 ## Choose an editing tool
 
@@ -20,26 +24,36 @@ Use **Select** to pick layers. Click a layer, hold `Shift`, `Ctrl`, or `Command`
     from an empty spot to pick the anchors inside a marquee. `Delete` or `Backspace` removes the
     picked anchors, keeping at least three. The text fits the new shape when the drag ends.
   </Tab>
-  <Tab title='Marquee and Lasso'>
+  <Tab title='Marquee, Lasso, and Magic Wand'>
     Drag with **Rectangular Marquee** to mark a rectangle of the page, or with **Lasso** to mark a
-    freehand shape, as in Photoshop. Hold `Shift` as you start a drag to add to the marked area, or
-    `Alt` to take from it. A click without a drag, or `Ctrl+D` or `Command+D`, deselects it. The bar
-    below the area is **Generative Fill**. Pick the model it draws with, FLUX.3 Klein unless you
-    pick another: it's the fill's own, apart from the inpainting model in **Settings → Pipeline**,
-    which cleans pages and **Remove**'s strokes. Describe what to draw there and choose
-    **Generate**, or leave the prompt empty to use the **Prompt** in **Settings → Pipeline**. The
-    result is added as a new raster layer limited to the area, named after your prompt. The area
-    stays marked, so you can generate again, and a fill model that Settings doesn't use stays loaded
-    for five minutes after the last run, so generating again doesn't load it again. LaMa takes no
-    prompt, so with it the bar has no prompt field.
+    freehand shape, as in Photoshop. Click with **Magic Wand** to mark the pixels near the clicked
+    one's color, such as a balloon's white: **Tolerance**, 0 to 255 and 32 to start, sets how near.
+    With **Contiguous** on, only pixels joined to the click count; off, every matching pixel on the
+    page does. **Anti-alias** softens the edge. Set these from the wand's button under the tools.
+    The wand reads the page without its lettering, so a translation cuts no hole in the area. Hold
+    `Shift` as you start a drag or click to add to the marked area, or `Alt` to take from it. A
+    Marquee or Lasso click without a drag, or `Ctrl+D` or `Command+D`, deselects it. The bar below
+    the area is **Generative Fill**. Pick the model it draws with, FLUX.3 Klein unless you pick
+    another: it's the fill's own, apart from the inpainting model in **Settings → Pipeline**, which
+    cleans pages and **Remove**'s strokes. Describe what to draw there and choose **Generate**, or
+    leave the prompt empty to use the **Prompt** in **Settings → Pipeline**. The result is added as
+    a new raster layer limited to the area, named after your prompt. The area stays marked, so you
+    can generate again, and a fill model that Settings doesn't use stays loaded for five minutes
+    after the last run, so generating again doesn't load it again. LaMa takes no prompt, so with it
+    the bar has no prompt field.
   </Tab>
   <Tab title='Text'>
     Click with **Text** to start point text, or drag to start a text box, and type on the canvas, as
-    in Photoshop. Click a text with **Text**, or double-click it with **Select**, to type into it
-    where you clicked; drag across it to select characters, or double-click a word. `Ctrl`+`Enter`
-    or `Enter` on the number pad keeps what you typed, as clicking away or choosing another tool
-    does, and `Esc` drops it. Each time you type into a text is one undo step, and a new text is
-    added only once it has characters. Then adjust [typography](/guides/typesetting).
+    in Photoshop. Click a text with **Text**, or double-click it with **Select**, which switches to
+    **Text**, to type into it where you clicked; `Shift`-click a text with **Text** to start a new
+    one over it instead. Drag across a text to select characters, or double-click a word,
+    triple-click a line, and click four times for a paragraph. Drag a handle of a text box while you
+    type to resize the box. To move the text while you type, drag from just outside it, or drag
+    anywhere with `Ctrl` held. `Ctrl`+`Enter` or `Enter` on the number pad keeps what you typed, as
+    clicking away or choosing another tool does, and `Esc` drops it. `Tab` types a tab, which goes
+    on to the next tab stop, every 4 ems. A click away only keeps it, so click again to start the
+    next text. Each time you type into a text is one undo step, and a new text is added only once it
+    has characters. Then adjust [typography](/guides/typesetting).
   </Tab>
   <Tab title='Text block'>
     Drag with **Text block** over text that detection missed. It adds a text block with the box as
@@ -51,7 +65,9 @@ Use **Select** to pick layers. Click a layer, hold `Shift`, `Ctrl`, or `Command`
     raster layer at the top of the page when none is selected. **Eraser** needs a selected raster
     layer. Both also paint a text block's clean-up or mask selected in **Layers**; on a mask,
     **Brush** shows more of the clean-up and **Eraser** hides it. Both skip hidden or locked layers.
-    Hold `Alt` and scroll to change the size.
+    Hold `Alt` and scroll to change the size. With a pen, each point of the stroke is as wide as the
+    pen presses, up to the brush size. A pen's eraser end erases whatever tool is chosen, as
+    **Eraser** does.
   </Tab>
   <Tab title='Color picker'>
     Click with **Color picker** to sample the page's own pixel under the pointer. The sampled color
@@ -61,7 +77,17 @@ Use **Select** to pick layers. Click a layer, hold `Shift`, `Ctrl`, or `Command`
   <Tab title='Remove'>
     Paint over source marks with **Remove**. Releasing the stroke inpaints that area right away. The
     result goes onto the raster layer, or the text block's clean-up, selected in **Layers**, or onto
-    a new raster layer that stays selected for the next strokes. See [cleanup](/guides/cleanup).
+    a new raster layer that stays selected for the next strokes. A pen's stroke is as wide as it
+    presses, as with **Brush**. See [cleanup](/guides/cleanup).
+  </Tab>
+  <Tab title='Clone Stamp'>
+    `Alt`-click a clean spot with **Clone Stamp**, `Option`-click on macOS, then paint: the stroke
+    copies the page from the same distance from that spot, as in Photoshop. A cross marks the point
+    being copied. With **Aligned** on, the button under the brush size, every stroke keeps the first
+    stroke's distance; off, each stroke starts again from the spot. It copies the page as drawn
+    without lettering, and paints only the selected raster layer or clean-up. A selected text block
+    counts as its clean-up, so select a text to repair what lies under its translation. It takes the
+    brush's size, and a pen's pressure.
   </Tab>
 </Tabs>
 

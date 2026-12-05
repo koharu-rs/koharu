@@ -6,10 +6,10 @@ use std::{collections::HashMap, io::Cursor, sync::LazyLock};
 
 use koharu_renderer::{Frame, ResolvedText};
 use koharu_scene::{
-    Content, Frame as TextFrame, Hash, Layer, LayerId, Offset, Page, PixelFormat, Project, Role,
-    Session, Text,
+    Content, Frame as TextFrame, Hash, Layer, LayerId, Offset, Page, PixelFormat, Project,
+    Projection, Role, Session, Text,
 };
-use kurbo::{Affine, BezPath, Point, Rect, Shape as _, Size};
+use kurbo::{BezPath, Point, Rect, Shape as _, Size};
 
 use crate::control::{Control, Resize};
 
@@ -232,7 +232,7 @@ impl Walk<'_> {
                         Control::new(
                             cleanup.id,
                             bounds,
-                            Affine::IDENTITY,
+                            Projection::default(),
                             Resize::None,
                             false,
                             locked || cleanup.locked,
@@ -250,16 +250,21 @@ impl Walk<'_> {
             }
             Content::Image(image) => image_size(self.session, image.file).map(|(width, height)| {
                 let local = Rect::new(0.0, 0.0, f64::from(width), f64::from(height));
-                plain(local, Affine::from(image.transform), Resize::All, true)
+                plain(local, image.transform.into(), Resize::All, true)
             }),
-            Content::Shape(shape) => BezPath::from_svg(shape.path.as_str())
-                .ok()
-                .map(|path| plain(path.bounding_box(), Affine::IDENTITY, Resize::All, true)),
+            Content::Shape(shape) => BezPath::from_svg(shape.path.as_str()).ok().map(|path| {
+                plain(
+                    path.bounding_box(),
+                    Projection::default(),
+                    Resize::All,
+                    true,
+                )
+            }),
             Content::Raster(_) => self
                 .frame
                 .layer(id)
                 .and_then(|drawn| drawn.bounds())
-                .map(|bounds| plain(bounds, Affine::IDENTITY, Resize::None, false)),
+                .map(|bounds| plain(bounds, Projection::default(), Resize::None, false)),
             _ => None,
         };
         self.controls.extend(control);
@@ -290,20 +295,21 @@ fn outlines_of(layers: &[Layer], outlines: &mut HashMap<LayerId, BezPath>) {
     }
 }
 
-/// `text`'s frame on the page, its transform applied; `None` for point text.
+/// `text`'s frame on the page, its transform applied; `None` for point text,
+/// and for a frame that reaches its horizon.
 fn frame_outline(text: &Text) -> Option<BezPath> {
     let path = match &text.frame {
         TextFrame::Point => return None,
         TextFrame::Box { bounds, .. } => Rect::from(*bounds).to_path(0.1),
         TextFrame::Path { path, .. } => BezPath::from_svg(path.as_str()).ok()?,
     };
-    Some(Affine::from(text.transform) * path)
+    text.transform.map_path(&path, 0.1)
 }
 
 /// A text's control: the box it laid out in, or for one that drew nothing,
 /// its frame's box, and whether what it laid out runs past its frame. Point
 /// text that drew nothing has none.
-fn text_control(
+pub(crate) fn text_control(
     layer: LayerId,
     text: &Text,
     laid: Option<&ResolvedText>,
@@ -332,15 +338,9 @@ fn text_control(
         ),
     };
     (local.width() > 0.0 && local.height() > 0.0).then(|| {
-        let mut control = Control::new(
-            layer,
-            local,
-            Affine::from(text.transform),
-            resize,
-            true,
-            locked,
-        );
+        let mut control = Control::new(layer, local, text.transform, resize, true, locked);
         control.overflows = overflows;
+        control.distorts = true;
         control
     })
 }

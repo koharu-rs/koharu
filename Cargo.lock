@@ -975,7 +975,7 @@ dependencies = [
  "miniz_oxide 0.9.1",
  "object",
  "rustc-demangle",
- "windows-link",
+ "windows-link 0.2.1",
 ]
 
 [[package]]
@@ -1547,7 +1547,7 @@ dependencies = [
  "thiserror 2.0.21",
  "tracing",
  "wgpu",
- "windows",
+ "windows 0.62.2",
  "windows-sys 0.61.2",
 ]
 
@@ -1668,7 +1668,7 @@ dependencies = [
  "num-traits",
  "serde",
  "wasm-bindgen",
- "windows-link",
+ "windows-link 0.2.1",
 ]
 
 [[package]]
@@ -3277,8 +3277,8 @@ dependencies = [
  "read-fonts 0.46.0",
  "roxmltree",
  "smallvec",
- "windows",
- "windows-core",
+ "windows 0.62.2",
+ "windows-core 0.62.2",
  "yeslogic-fontconfig-sys",
 ]
 
@@ -3579,7 +3579,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1bd49230192a3797a9a4d6abe9b3eed6f7fa4c8a8a4947977c6f80025f92cbd8"
 dependencies = [
  "rustix 1.1.6",
- "windows-link",
+ "windows-link 0.2.1",
 ]
 
 [[package]]
@@ -3911,7 +3911,7 @@ dependencies = [
  "log",
  "presser",
  "thiserror 2.0.21",
- "windows",
+ "windows 0.62.2",
 ]
 
 [[package]]
@@ -4170,7 +4170,7 @@ dependencies = [
  "hayro-cmap",
  "hayro-syntax",
  "kurbo",
- "moxcms",
+ "moxcms 0.8.1",
  "phf 0.13.1",
  "rustc-hash 2.1.3",
  "siphasher",
@@ -4342,7 +4342,7 @@ checksum = "617aaa3557aef3810a6369d0a99fac8a080891b68bd9f9812a1eeda0c0730cbd"
 dependencies = [
  "cfg-if",
  "libc",
- "windows-link",
+ "windows-link 0.2.1",
 ]
 
 [[package]]
@@ -4603,7 +4603,7 @@ dependencies = [
  "js-sys",
  "log",
  "wasm-bindgen",
- "windows-core",
+ "windows-core 0.62.2",
 ]
 
 [[package]]
@@ -4956,7 +4956,7 @@ dependencies = [
  "exr",
  "gif",
  "image-webp",
- "moxcms",
+ "moxcms 0.8.1",
  "num-traits",
  "png",
  "qoi",
@@ -5264,7 +5264,7 @@ dependencies = [
  "portable-atomic",
  "portable-atomic-util",
  "serde_core",
- "windows-link",
+ "windows-link 0.2.1",
 ]
 
 [[package]]
@@ -5280,7 +5280,7 @@ dependencies = [
  "portable-atomic",
  "portable-atomic-util",
  "serde_core",
- "windows-link",
+ "windows-link 0.2.1",
 ]
 
 [[package]]
@@ -5385,7 +5385,7 @@ dependencies = [
  "simd_cesu8",
  "thiserror 2.0.21",
  "walkdir",
- "windows-link",
+ "windows-link 0.2.1",
 ]
 
 [[package]]
@@ -5482,6 +5482,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "keepawake"
+version = "0.6.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0d950f8c457c023d71a2b7fa0a3550e8eb5127811895b666086ff10304911d9a"
+dependencies = [
+ "cfg-if",
+ "derive_builder",
+ "objc2-core-foundation",
+ "objc2-io-kit",
+ "thiserror 2.0.21",
+ "windows 0.62.2",
+ "zbus",
+]
+
+[[package]]
 name = "kem"
 version = "0.3.0-pre.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5541,7 +5556,7 @@ checksum = "e2db585e1d738fc771bf08a151420d3ed193d9d895a36df7f6f8a9456b911ddc"
 
 [[package]]
 name = "koharu"
-version = "0.106.0"
+version = "0.116.1"
 dependencies = [
  "clap",
  "indoc",
@@ -5560,12 +5575,12 @@ dependencies = [
  "tokio",
  "tracing",
  "tracing-subscriber",
- "windows",
+ "windows 0.101.0",
 ]
 
 [[package]]
 name = "koharu-agent"
-version = "0.106.0"
+version = "0.116.1"
 dependencies = [
  "anyhow",
  "axum",
@@ -5599,7 +5614,7 @@ dependencies = [
 
 [[package]]
 name = "koharu-bindgen"
-version = "0.106.0"
+version = "0.116.1"
 dependencies = [
  "bindgen",
  "fs-err",
@@ -5611,7 +5626,7 @@ dependencies = [
 
 [[package]]
 name = "koharu-canvas"
-version = "0.106.0"
+version = "0.116.1"
 dependencies = [
  "anyhow",
  "clap",
@@ -5642,7 +5657,7 @@ dependencies = [
 
 [[package]]
 name = "koharu-config"
-version = "0.106.0"
+version = "0.116.1"
 dependencies = [
  "age",
  "atomicwrites",
@@ -5656,6 +5671,7 @@ dependencies = [
  "serde_path_to_error",
  "tempfile",
  "thiserror 2.0.21",
+ "tokio",
  "toml 1.2.3+spec-1.1.0",
  "toml_edit",
  "tracing",
@@ -5663,7 +5679,7 @@ dependencies = [
 
 [[package]]
 name = "koharu-desktop"
-version = "0.106.0"
+version = "0.116.1"
 dependencies = [
  "alphanumeric-sort",
  "anyhow",
@@ -5691,6 +5707,7 @@ dependencies = [
  "koharu-sentry",
  "krilla",
  "kurbo",
+ "moxcms 0.9.2",
  "objc2 0.6.5",
  "objc2-app-kit 0.3.2",
  "parking_lot 0.13.0",
@@ -5698,7 +5715,10 @@ dependencies = [
  "rayon",
  "reqwest",
  "rfd",
+ "rig-agent",
+ "rig-core",
  "sanitize-filename",
+ "schemars 1.2.3",
  "sentry",
  "serde",
  "serde_json",
@@ -5722,7 +5742,7 @@ dependencies = [
  "url",
  "webp",
  "wgpu",
- "windows",
+ "windows 0.101.0",
  "winit-common",
  "x11rb 0.14.0",
  "zip",
@@ -5730,7 +5750,7 @@ dependencies = [
 
 [[package]]
 name = "koharu-diffusion"
-version = "0.106.0"
+version = "0.116.1"
 dependencies = [
  "image",
  "koharu-diffusion-sys",
@@ -5741,7 +5761,7 @@ dependencies = [
 
 [[package]]
 name = "koharu-diffusion-sys"
-version = "0.106.0"
+version = "0.116.1"
 dependencies = [
  "koharu-bindgen",
  "libloading 0.9.1",
@@ -5773,7 +5793,7 @@ dependencies = [
 
 [[package]]
 name = "koharu-leptonica"
-version = "0.106.0"
+version = "0.116.1"
 dependencies = [
  "image",
  "thiserror 2.0.21",
@@ -5781,7 +5801,7 @@ dependencies = [
 
 [[package]]
 name = "koharu-llama"
-version = "0.106.0"
+version = "0.116.1"
 dependencies = [
  "encoding_rs",
  "enumflags2",
@@ -5797,7 +5817,7 @@ dependencies = [
 
 [[package]]
 name = "koharu-llama-sys"
-version = "0.106.0"
+version = "0.116.1"
 dependencies = [
  "koharu-bindgen",
  "libloading 0.9.1",
@@ -5805,7 +5825,7 @@ dependencies = [
 
 [[package]]
 name = "koharu-llm"
-version = "0.106.0"
+version = "0.116.1"
 dependencies = [
  "anyhow",
  "backon",
@@ -5843,7 +5863,7 @@ dependencies = [
 
 [[package]]
 name = "koharu-ml"
-version = "0.106.0"
+version = "0.116.1"
 dependencies = [
  "ab_glyph",
  "anyhow",
@@ -5872,7 +5892,7 @@ dependencies = [
 
 [[package]]
 name = "koharu-pipeline"
-version = "0.106.0"
+version = "0.116.1"
 dependencies = [
  "anyhow",
  "base64 0.23.1",
@@ -5898,6 +5918,7 @@ dependencies = [
  "petgraph 0.8.3",
  "rayon",
  "rig-core",
+ "rig-memory",
  "schemars 1.2.3",
  "serde",
  "serde_json",
@@ -5913,7 +5934,7 @@ dependencies = [
 
 [[package]]
 name = "koharu-psd"
-version = "0.106.0"
+version = "0.116.1"
 dependencies = [
  "anyhow",
  "fs-err",
@@ -5922,6 +5943,7 @@ dependencies = [
  "koharu-scene",
  "kurbo",
  "photocraft-psd",
+ "schemars 1.2.3",
  "serde",
  "serde_json",
  "specta",
@@ -5931,7 +5953,7 @@ dependencies = [
 
 [[package]]
 name = "koharu-renderer"
-version = "0.106.0"
+version = "0.116.1"
 dependencies = [
  "anyhow",
  "fontique",
@@ -5974,7 +5996,7 @@ dependencies = [
 
 [[package]]
 name = "koharu-runtime"
-version = "0.106.0"
+version = "0.116.1"
 dependencies = [
  "anyhow",
  "backon",
@@ -5984,6 +6006,7 @@ dependencies = [
  "futures",
  "globset",
  "hf-hub",
+ "keepawake",
  "koharu-diffusion-sys",
  "koharu-llama-sys",
  "koharu-torch-sys",
@@ -6003,7 +6026,7 @@ dependencies = [
 
 [[package]]
 name = "koharu-scene"
-version = "0.106.0"
+version = "0.116.1"
 dependencies = [
  "blake3",
  "color",
@@ -6018,6 +6041,7 @@ dependencies = [
  "json-patch",
  "jsonptr",
  "kurbo",
+ "nalgebra",
  "rayon",
  "rusqlite",
  "schemars 1.2.3",
@@ -6037,7 +6061,7 @@ dependencies = [
 
 [[package]]
 name = "koharu-sentry"
-version = "0.106.0"
+version = "0.116.1"
 dependencies = [
  "sentry",
  "serde",
@@ -6048,7 +6072,7 @@ dependencies = [
 
 [[package]]
 name = "koharu-torch"
-version = "0.106.0"
+version = "0.116.1"
 dependencies = [
  "fs-err",
  "half",
@@ -6062,7 +6086,7 @@ dependencies = [
 
 [[package]]
 name = "koharu-torch-sys"
-version = "0.106.0"
+version = "0.116.1"
 dependencies = [
  "koharu-bindgen",
  "libloading 0.9.1",
@@ -6302,7 +6326,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d7c4b02199fee7c5d21a5ae7d8cfa79a6ef5bb2fc834d6e9058e89c825efdc55"
 dependencies = [
  "cfg-if",
- "windows-link",
+ "windows-link 0.2.1",
 ]
 
 [[package]]
@@ -6312,7 +6336,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a1832accd5a4ca2795ace4d05d15c4039be15b62d3b950eff99746a990e3cc10"
 dependencies = [
  "cfg-if",
- "windows-link",
+ "windows-link 0.2.1",
 ]
 
 [[package]]
@@ -6818,6 +6842,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "moxcms"
+version = "0.9.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "561875e11b3d8618524f974f85e4bbd05a64a112b8f7541ffcc236b5166c0564"
+dependencies = [
+ "num-traits",
+ "pxfm",
+]
+
+[[package]]
 name = "muda"
 version = "0.22.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6894,7 +6928,7 @@ dependencies = [
 [[package]]
 name = "naga"
 version = "30.0.2"
-source = "git+https://github.com/mayocream/wgpu?rev=d1a03ed3a2fe5a670d467bae23279372daf66da6#d1a03ed3a2fe5a670d467bae23279372daf66da6"
+source = "git+https://github.com/mayocream/wgpu?rev=fc73f40c628a5d8cbd150f73dda0e9a68054ce64#fc73f40c628a5d8cbd150f73dda0e9a68054ce64"
 dependencies = [
  "arrayvec",
  "bit-set 0.10.0",
@@ -6931,7 +6965,7 @@ dependencies = [
 [[package]]
 name = "naga-types"
 version = "30.0.2"
-source = "git+https://github.com/mayocream/wgpu?rev=d1a03ed3a2fe5a670d467bae23279372daf66da6#d1a03ed3a2fe5a670d467bae23279372daf66da6"
+source = "git+https://github.com/mayocream/wgpu?rev=fc73f40c628a5d8cbd150f73dda0e9a68054ce64#fc73f40c628a5d8cbd150f73dda0e9a68054ce64"
 dependencies = [
  "hashbrown 0.17.1",
  "indexmap 2.14.2",
@@ -7342,6 +7376,7 @@ dependencies = [
  "bitflags 2.13.2",
  "block2 0.6.2",
  "dispatch2",
+ "libc",
  "objc2 0.6.5",
 ]
 
@@ -7464,7 +7499,11 @@ version = "0.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "33fafba39597d6dc1fb709123dfa8289d39406734be322956a69f0931c73bb15"
 dependencies = [
+ "bitflags 2.13.2",
+ "block2 0.6.2",
+ "dispatch2",
  "libc",
+ "objc2 0.6.5",
  "objc2-core-foundation",
 ]
 
@@ -7924,7 +7963,7 @@ dependencies = [
  "libc",
  "redox_syscall 0.5.18",
  "smallvec",
- "windows-link",
+ "windows-link 0.2.1",
 ]
 
 [[package]]
@@ -7936,7 +7975,7 @@ dependencies = [
  "libc",
  "redox_syscall 0.9.5",
  "smallvec",
- "windows-link",
+ "windows-link 0.2.1",
 ]
 
 [[package]]
@@ -10805,7 +10844,7 @@ dependencies = [
  "objc2-core-foundation",
  "objc2-io-kit",
  "objc2-open-directory",
- "windows",
+ "windows 0.62.2",
 ]
 
 [[package]]
@@ -10868,7 +10907,7 @@ checksum = "adb6935a6f5c20170eeceb1a3835a49e12e19d792f6dd344ccc76a985ca5a6ca"
 [[package]]
 name = "tauri"
 version = "3.0.0-alpha.6"
-source = "git+https://github.com/mayocream/tauri?rev=2d30f3a33afd116e7ec1b8cfaf588665d627a44b#2d30f3a33afd116e7ec1b8cfaf588665d627a44b"
+source = "git+https://github.com/mayocream/tauri?rev=79ee91bce469ef59eb177778353dbed36a53a340#79ee91bce469ef59eb177778353dbed36a53a340"
 dependencies = [
  "anyhow",
  "bytes",
@@ -10909,13 +10948,13 @@ dependencies = [
  "tracing",
  "url",
  "window-vibrancy",
- "windows",
+ "windows 0.62.2",
 ]
 
 [[package]]
 name = "tauri-build"
 version = "3.0.0-alpha.4"
-source = "git+https://github.com/mayocream/tauri?rev=2d30f3a33afd116e7ec1b8cfaf588665d627a44b#2d30f3a33afd116e7ec1b8cfaf588665d627a44b"
+source = "git+https://github.com/mayocream/tauri?rev=79ee91bce469ef59eb177778353dbed36a53a340#79ee91bce469ef59eb177778353dbed36a53a340"
 dependencies = [
  "anyhow",
  "cargo_toml",
@@ -10934,7 +10973,7 @@ dependencies = [
 [[package]]
 name = "tauri-codegen"
 version = "3.0.0-alpha.4"
-source = "git+https://github.com/mayocream/tauri?rev=2d30f3a33afd116e7ec1b8cfaf588665d627a44b#2d30f3a33afd116e7ec1b8cfaf588665d627a44b"
+source = "git+https://github.com/mayocream/tauri?rev=79ee91bce469ef59eb177778353dbed36a53a340#79ee91bce469ef59eb177778353dbed36a53a340"
 dependencies = [
  "base64 0.23.1",
  "brotli 9.1.1",
@@ -10957,7 +10996,7 @@ dependencies = [
 [[package]]
 name = "tauri-macros"
 version = "3.0.0-alpha.4"
-source = "git+https://github.com/mayocream/tauri?rev=2d30f3a33afd116e7ec1b8cfaf588665d627a44b#2d30f3a33afd116e7ec1b8cfaf588665d627a44b"
+source = "git+https://github.com/mayocream/tauri?rev=79ee91bce469ef59eb177778353dbed36a53a340#79ee91bce469ef59eb177778353dbed36a53a340"
 dependencies = [
  "heck",
  "proc-macro2",
@@ -10970,7 +11009,7 @@ dependencies = [
 [[package]]
 name = "tauri-plugin"
 version = "3.0.0-alpha.4"
-source = "git+https://github.com/mayocream/tauri?rev=2d30f3a33afd116e7ec1b8cfaf588665d627a44b#2d30f3a33afd116e7ec1b8cfaf588665d627a44b"
+source = "git+https://github.com/mayocream/tauri?rev=79ee91bce469ef59eb177778353dbed36a53a340#79ee91bce469ef59eb177778353dbed36a53a340"
 dependencies = [
  "anyhow",
  "glob",
@@ -11019,7 +11058,7 @@ dependencies = [
  "tauri-plugin",
  "thiserror 2.0.21",
  "url",
- "windows",
+ "windows 0.62.2",
  "zbus",
 ]
 
@@ -11097,7 +11136,7 @@ dependencies = [
 [[package]]
 name = "tauri-runtime"
 version = "3.0.0-alpha.5"
-source = "git+https://github.com/mayocream/tauri?rev=2d30f3a33afd116e7ec1b8cfaf588665d627a44b#2d30f3a33afd116e7ec1b8cfaf588665d627a44b"
+source = "git+https://github.com/mayocream/tauri?rev=79ee91bce469ef59eb177778353dbed36a53a340#79ee91bce469ef59eb177778353dbed36a53a340"
 dependencies = [
  "cookie",
  "dpi",
@@ -11111,13 +11150,13 @@ dependencies = [
  "tauri-utils",
  "thiserror 2.0.21",
  "url",
- "windows",
+ "windows 0.62.2",
 ]
 
 [[package]]
 name = "tauri-runtime-cef"
 version = "3.0.0-alpha.7"
-source = "git+https://github.com/mayocream/tauri?rev=2d30f3a33afd116e7ec1b8cfaf588665d627a44b#2d30f3a33afd116e7ec1b8cfaf588665d627a44b"
+source = "git+https://github.com/mayocream/tauri?rev=79ee91bce469ef59eb177778353dbed36a53a340#79ee91bce469ef59eb177778353dbed36a53a340"
 dependencies = [
  "base64 0.22.1",
  "cef",
@@ -11146,14 +11185,14 @@ dependencies = [
  "tauri-utils",
  "tauri-winit",
  "url",
- "windows",
+ "windows 0.62.2",
  "x11-dl",
 ]
 
 [[package]]
 name = "tauri-utils"
 version = "3.0.0-alpha.4"
-source = "git+https://github.com/mayocream/tauri?rev=2d30f3a33afd116e7ec1b8cfaf588665d627a44b#2d30f3a33afd116e7ec1b8cfaf588665d627a44b"
+source = "git+https://github.com/mayocream/tauri?rev=79ee91bce469ef59eb177778353dbed36a53a340#79ee91bce469ef59eb177778353dbed36a53a340"
 dependencies = [
  "anyhow",
  "brotli 9.1.1",
@@ -12625,7 +12664,7 @@ dependencies = [
 [[package]]
 name = "wgpu"
 version = "30.0.2"
-source = "git+https://github.com/mayocream/wgpu?rev=d1a03ed3a2fe5a670d467bae23279372daf66da6#d1a03ed3a2fe5a670d467bae23279372daf66da6"
+source = "git+https://github.com/mayocream/wgpu?rev=fc73f40c628a5d8cbd150f73dda0e9a68054ce64#fc73f40c628a5d8cbd150f73dda0e9a68054ce64"
 dependencies = [
  "arrayvec",
  "bitflags 2.13.2",
@@ -12654,7 +12693,7 @@ dependencies = [
 [[package]]
 name = "wgpu-core"
 version = "30.0.2"
-source = "git+https://github.com/mayocream/wgpu?rev=d1a03ed3a2fe5a670d467bae23279372daf66da6#d1a03ed3a2fe5a670d467bae23279372daf66da6"
+source = "git+https://github.com/mayocream/wgpu?rev=fc73f40c628a5d8cbd150f73dda0e9a68054ce64#fc73f40c628a5d8cbd150f73dda0e9a68054ce64"
 dependencies = [
  "arrayvec",
  "bit-set 0.10.0",
@@ -12687,7 +12726,7 @@ dependencies = [
 [[package]]
 name = "wgpu-core-deps-apple"
 version = "30.0.2"
-source = "git+https://github.com/mayocream/wgpu?rev=d1a03ed3a2fe5a670d467bae23279372daf66da6#d1a03ed3a2fe5a670d467bae23279372daf66da6"
+source = "git+https://github.com/mayocream/wgpu?rev=fc73f40c628a5d8cbd150f73dda0e9a68054ce64#fc73f40c628a5d8cbd150f73dda0e9a68054ce64"
 dependencies = [
  "wgpu-hal",
 ]
@@ -12695,7 +12734,7 @@ dependencies = [
 [[package]]
 name = "wgpu-core-deps-emscripten"
 version = "30.0.2"
-source = "git+https://github.com/mayocream/wgpu?rev=d1a03ed3a2fe5a670d467bae23279372daf66da6#d1a03ed3a2fe5a670d467bae23279372daf66da6"
+source = "git+https://github.com/mayocream/wgpu?rev=fc73f40c628a5d8cbd150f73dda0e9a68054ce64#fc73f40c628a5d8cbd150f73dda0e9a68054ce64"
 dependencies = [
  "wgpu-hal",
 ]
@@ -12703,7 +12742,7 @@ dependencies = [
 [[package]]
 name = "wgpu-core-deps-windows-linux-android"
 version = "30.0.2"
-source = "git+https://github.com/mayocream/wgpu?rev=d1a03ed3a2fe5a670d467bae23279372daf66da6#d1a03ed3a2fe5a670d467bae23279372daf66da6"
+source = "git+https://github.com/mayocream/wgpu?rev=fc73f40c628a5d8cbd150f73dda0e9a68054ce64#fc73f40c628a5d8cbd150f73dda0e9a68054ce64"
 dependencies = [
  "wgpu-hal",
 ]
@@ -12711,7 +12750,7 @@ dependencies = [
 [[package]]
 name = "wgpu-hal"
 version = "30.0.2"
-source = "git+https://github.com/mayocream/wgpu?rev=d1a03ed3a2fe5a670d467bae23279372daf66da6#d1a03ed3a2fe5a670d467bae23279372daf66da6"
+source = "git+https://github.com/mayocream/wgpu?rev=fc73f40c628a5d8cbd150f73dda0e9a68054ce64#fc73f40c628a5d8cbd150f73dda0e9a68054ce64"
 dependencies = [
  "android_system_properties",
  "arrayvec",
@@ -12758,15 +12797,15 @@ dependencies = [
  "web-sys",
  "wgpu-naga-bridge",
  "wgpu-types",
- "windows",
- "windows-core",
- "windows-result",
+ "windows 0.62.2",
+ "windows-core 0.62.2",
+ "windows-result 0.4.1",
 ]
 
 [[package]]
 name = "wgpu-naga-bridge"
 version = "30.0.2"
-source = "git+https://github.com/mayocream/wgpu?rev=d1a03ed3a2fe5a670d467bae23279372daf66da6#d1a03ed3a2fe5a670d467bae23279372daf66da6"
+source = "git+https://github.com/mayocream/wgpu?rev=fc73f40c628a5d8cbd150f73dda0e9a68054ce64#fc73f40c628a5d8cbd150f73dda0e9a68054ce64"
 dependencies = [
  "naga 30.0.2",
  "wgpu-types",
@@ -12775,7 +12814,7 @@ dependencies = [
 [[package]]
 name = "wgpu-types"
 version = "30.0.2"
-source = "git+https://github.com/mayocream/wgpu?rev=d1a03ed3a2fe5a670d467bae23279372daf66da6#d1a03ed3a2fe5a670d467bae23279372daf66da6"
+source = "git+https://github.com/mayocream/wgpu?rev=fc73f40c628a5d8cbd150f73dda0e9a68054ce64#fc73f40c628a5d8cbd150f73dda0e9a68054ce64"
 dependencies = [
  "bitflags 2.13.2",
  "bytemuck",
@@ -12901,10 +12940,24 @@ version = "0.62.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "527fadee13e0c05939a6a05d5bd6eec6cd2e3dbd648b9f8e447c6518133d8580"
 dependencies = [
- "windows-collections",
- "windows-core",
- "windows-future",
- "windows-numerics",
+ "windows-collections 0.3.2",
+ "windows-core 0.62.2",
+ "windows-future 0.3.2",
+ "windows-numerics 0.3.1",
+]
+
+[[package]]
+name = "windows"
+version = "0.101.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "fa86febe1d5f623619e56067e9c6f84c368cf94f9f36df738875a0dc5affd752"
+dependencies = [
+ "windows-collections 0.101.0",
+ "windows-core 0.101.0",
+ "windows-future 0.101.0",
+ "windows-numerics 0.101.0",
+ "windows-reference",
+ "windows-time",
 ]
 
 [[package]]
@@ -12913,7 +12966,16 @@ version = "0.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "23b2d95af1a8a14a3c7367e1ed4fc9c20e0a26e79551b1454d72583c97cc6610"
 dependencies = [
- "windows-core",
+ "windows-core 0.62.2",
+]
+
+[[package]]
+name = "windows-collections"
+version = "0.101.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c988c3f56b2a0cf740d2837950f25c43539ea6c004a5244085ce6749e1c61f29"
+dependencies = [
+ "windows-core 0.101.0",
 ]
 
 [[package]]
@@ -12922,11 +12984,24 @@ version = "0.62.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b8e83a14d34d0623b51dce9581199302a221863196a1dde71a7663a4c2be9deb"
 dependencies = [
- "windows-implement",
- "windows-interface",
- "windows-link",
- "windows-result",
- "windows-strings",
+ "windows-implement 0.60.2",
+ "windows-interface 0.59.3",
+ "windows-link 0.2.1",
+ "windows-result 0.4.1",
+ "windows-strings 0.5.1",
+]
+
+[[package]]
+name = "windows-core"
+version = "0.101.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "27abecb0bac0f1602c4e0d0c885aca58e9a2a25d852135b96e4d0f9daf989aac"
+dependencies = [
+ "windows-implement 0.101.0",
+ "windows-interface 0.101.0",
+ "windows-link 0.101.0",
+ "windows-result 0.101.0",
+ "windows-strings 0.101.0",
 ]
 
 [[package]]
@@ -12935,9 +13010,20 @@ version = "0.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e1d6f90251fe18a279739e78025bd6ddc52a7e22f921070ccdc67dde84c605cb"
 dependencies = [
- "windows-core",
- "windows-link",
- "windows-threading",
+ "windows-core 0.62.2",
+ "windows-link 0.2.1",
+ "windows-threading 0.2.1",
+]
+
+[[package]]
+name = "windows-future"
+version = "0.101.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6c1de418ec955682054a08c9a2925719c76af9408397fd89fc7c2418bd3b2551"
+dependencies = [
+ "windows-core 0.101.0",
+ "windows-link 0.101.0",
+ "windows-threading 0.101.0",
 ]
 
 [[package]]
@@ -12945,6 +13031,17 @@ name = "windows-implement"
 version = "0.60.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "053e2e040ab57b9dc951b72c264860db7eb3b0200ba345b4e4c3b14f67855ddf"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
+]
+
+[[package]]
+name = "windows-implement"
+version = "0.101.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "33a7f9008fbe08b219a4d9b2db1ceff71b9ed7f0e02472a3bf2046a2b258f933"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -12963,10 +13060,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "windows-interface"
+version = "0.101.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "67d1b654cf5aa8120c8c796fe6c88f0e0407512c341e83ea7bb65b933b596474"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
+]
+
+[[package]]
 name = "windows-link"
 version = "0.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f0805222e57f7521d6a62e36fa9163bc891acd422f971defe97d64e70d0a4fe5"
+
+[[package]]
+name = "windows-link"
+version = "0.101.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f4e57b2aae53a240c62b65069a63eaf8d5fa747f5d0d8e670c5210a98847bce4"
 
 [[package]]
 name = "windows-native-keyring-store"
@@ -12987,8 +13101,27 @@ version = "0.3.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6e2e40844ac143cdb44aead537bbf727de9b044e107a0f1220392177d15b0f26"
 dependencies = [
- "windows-core",
- "windows-link",
+ "windows-core 0.62.2",
+ "windows-link 0.2.1",
+]
+
+[[package]]
+name = "windows-numerics"
+version = "0.101.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5d54e417b9761be91da0ab663a5e393e9e54820e55fa9a1d902b978bda3a71ba"
+dependencies = [
+ "windows-core 0.101.0",
+]
+
+[[package]]
+name = "windows-reference"
+version = "0.101.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f0a017bb8eab108f37103deaa4eaad24ce324c30c6f72628a59250be24c87466"
+dependencies = [
+ "windows-core 0.101.0",
+ "windows-time",
 ]
 
 [[package]]
@@ -12997,9 +13130,9 @@ version = "0.6.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "02752bf7fbdcce7f2a27a742f798510f3e5ad88dbe84871e5168e2120c3d5720"
 dependencies = [
- "windows-link",
- "windows-result",
- "windows-strings",
+ "windows-link 0.2.1",
+ "windows-result 0.4.1",
+ "windows-strings 0.5.1",
 ]
 
 [[package]]
@@ -13008,7 +13141,16 @@ version = "0.4.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7781fa89eaf60850ac3d2da7af8e5242a5ea78d1a11c49bf2910bb5a73853eb5"
 dependencies = [
- "windows-link",
+ "windows-link 0.2.1",
+]
+
+[[package]]
+name = "windows-result"
+version = "0.101.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a02baed928b12dbc90e3a37d1504af179d275e13427510f6bcded0607c9251a7"
+dependencies = [
+ "windows-link 0.101.0",
 ]
 
 [[package]]
@@ -13017,7 +13159,16 @@ version = "0.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7837d08f69c77cf6b07689544538e017c1bfcf57e34b4c0ff58e6c2cd3b37091"
 dependencies = [
- "windows-link",
+ "windows-link 0.2.1",
+]
+
+[[package]]
+name = "windows-strings"
+version = "0.101.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3301e29c2a308301e0e84fe4242684b1310864f3e15aba65b4ae41f1a44f7f95"
+dependencies = [
+ "windows-link 0.101.0",
 ]
 
 [[package]]
@@ -13044,7 +13195,7 @@ version = "0.61.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ae137229bcbd6cdf0f7b80a31df61766145077ddf49416a728b02cb3921ff3fc"
 dependencies = [
- "windows-link",
+ "windows-link 0.2.1",
 ]
 
 [[package]]
@@ -13084,7 +13235,25 @@ version = "0.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3949bd5b99cafdf1c7ca86b43ca564028dfe27d66958f2470940f73d86d75b37"
 dependencies = [
- "windows-link",
+ "windows-link 0.2.1",
+]
+
+[[package]]
+name = "windows-threading"
+version = "0.101.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4e1e41d72a0564ebe2cbb9487ed918acfc71d541683b84816a424dc3c7939592"
+dependencies = [
+ "windows-link 0.101.0",
+]
+
+[[package]]
+name = "windows-time"
+version = "0.101.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "186ef23b1710095987bf5281bd19e3669934d4353946f24cbdcfd0ed4f2deff6"
+dependencies = [
+ "windows-core 0.101.0",
 ]
 
 [[package]]
@@ -13093,7 +13262,7 @@ version = "0.1.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e4060a1da109b9d0326b7262c8e12c84df67cc0dbc9e33cf49e01ccc2eb63631"
 dependencies = [
- "windows-link",
+ "windows-link 0.2.1",
 ]
 
 [[package]]

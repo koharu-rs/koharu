@@ -22,9 +22,9 @@ provider only when the user picked that provider.
 | name | `vendor/model`, as rig names a model, such as `anthropic/claude-opus-5-5` or `koharu/index-translate-9b` | |
 | quantization | one of Koharu's own models takes it after a colon, `koharu/index-translate-9b:Q8_0`, and otherwise loads its first | Ollama names a model `model:tag` [Ollama API] |
 | a server's address | `[providers]` holds a vendor's `base_url` by its rig name, such as a remote Ollama; the interface offers it for the servers the user names: Ollama, LM Studio, and an OpenAI-compatible one | Codex's `[model_providers]` [Codex config] |
-| OpenAI-compatible | one server at the base URL the user gives, such as a relay, spoken to in Chat Completions, which such servers speak far more widely than Responses; its `/models` list says nothing of what a model can do | Zed's OpenAI-compatible provider [Zed providers] |
+| OpenAI-compatible | one server at the base URL the user gives, such as a relay, spoken to in Chat Completions, which such servers speak far more widely than Responses; its `/models` list says nothing else of what a model can do but, from some servers, the context window, which `[providers]` overrides | Zed's OpenAI-compatible provider [Zed providers]; DeepSeek Harness reads the window from `/models` [dsh discovery] |
 | credentials | API keys and sign-ins live in Koharu's encrypted secrets, under the vendor's name; no environment variable is read | |
-| sign-in | `chatgpt` and `grok` sign in with the user's plan in place of a key: ChatGPT through rig's sign-in, the route Codex takes, and Grok, a SuperGrok or X Premium plan, with xAI's device code through xAI's shared client, its requests going to the endpoint the Grok CLI uses | Hermes Agent and OpenClaw sign in to xAI so [Hermes xAI] [OpenClaw xAI] |
+| sign-in | `chatgpt`, `copilot` and `grok` sign in with the user's plan in place of a key: ChatGPT through rig's sign-in, the route Codex takes; GitHub Copilot with GitHub's device code through rig's sign-in, exchanged for a Copilot session at its plan's API root, a sign-in Copilot refuses deleted; and Grok, a SuperGrok or X Premium plan, with xAI's device code through xAI's shared client, its requests going to the endpoint the Grok CLI uses | OpenCode signs in to Copilot with GitHub's device code [OpenCode Copilot]; Hermes Agent and OpenClaw sign in to xAI so [Hermes xAI] [OpenClaw xAI] |
 | listing | every model the user can pick, from each vendor with a key; one that needs a key and has none lists nothing, and a list that fails is left out | LM Studio's own list says what its models can do [LM Studio list] |
 | what a model can do | rig's catalog says; a model it knows as neither calling tools nor keeping to a schema, such as an embedding model, is dropped, and one it doesn't know is offered with its limits unknown | |
 | retries | a request is sent again when its reply says it failed for now, as a 429 or 5xx does, or its connection was lost before one: up to 9 times, or 3 for a model list, which the interface waits for, after the wait the reply names, else until its rate-limit headers say a spent allowance resets, else one growing from 1 second to 30. A spent quota, a wait over 2 minutes, and a server that can't be reached fail at once | Gemini CLI tries 10 times, up to 30 seconds apart [Gemini CLI retries]; OpenAI's Python library doesn't retry past 2 minutes [OpenAI retries] |
@@ -41,9 +41,10 @@ vendor keeps to one:
 | `koharu` | none | a grammar compiled from the schema, which sampling can't leave, so even a small model writes an answer translation can read |
 | `openai`, `anthropic`, `gcp.gemini`, `xai` | API key | the provider's own structured outputs [OpenAI structured outputs] |
 | `grok` | sign-in | xAI's own, as `xai` |
+| `mistral`, `zai`, `xiaomimimo`, `cohere`, `opencode`, `opencode-go`, `groq`, `venice`, `doubleword` | API key | the provider's own, which rig sends the schema to |
 | `openrouter` | API key | the provider's own, routed only to hosts that keep to it |
-| `chatgpt` | sign-in | asking in the prompt |
-| `deepseek`, `minimax` | API key | asking in the prompt |
+| `chatgpt`, `copilot` | sign-in | asking in the prompt; Copilot relays to several vendors, which may not all take a schema |
+| `deepseek`, `minimax`, `moonshot`, `together`, `huggingface` | API key | asking in the prompt; rig drops the schema for all but MiniMax |
 | `openai-compatible` | optional key | asking in the prompt, as the server may take no schema |
 | `ollama`, `lmstudio` | optional key | the server's own |
 
@@ -75,17 +76,17 @@ coding agent's [pi compaction]:
 - **Fitting** summarizes older messages before a request that wouldn't leave the
   model's reserve free; a summary that fails leaves the conversation as it was.
   **Compacting** summarizes now, because the model refused a request as too
-  long. **Halving** drops the older half, for a model that filled its window,
-  which a summary might not fit either.
+  long.
 - **A translation model** can't summarize, so its oldest turns are dropped,
   each reply with its turn.
 - **Counting** starts from the tokens a provider last reported, because rig's
   estimate of four characters a token undercounts Japanese and Chinese. What a
   compaction keeps is scaled by them too, or it would keep all of a Japanese
   conversation.
-- **Summaries** are written for a translator by its own prompts and for the
-  agent by rig's, and the room they keep is capped at a quarter of the model's
-  window, which rig's defaults, made for large windows, would overrun.
+- **Summaries** are written by rig's prompts, and the room they keep is capped
+  at a quarter of the model's window, which rig's defaults, made for large
+  windows, would overrun. Translation, whose history is its project's pages,
+  takes the same cap.
 
 ## Sources
 
@@ -104,10 +105,12 @@ Read in November 2026.
 [OpenAI structured outputs]: https://developers.openai.com/api/docs/guides/structured-outputs
 [LM Studio list]: https://lmstudio.ai/docs/developer/rest/list
 [Zed providers]: https://zed.dev/docs/ai/llm-providers#openai-api-compatible
+[dsh discovery]: https://github.com/deepseek-ai/deepseek-harness/blob/841f76d3c51966375ebed9b25512ebce4ac02079/packages/llm/llm-pi-ai/src/discovery.ts#L218-L224
 [Gemini CLI retries]: https://github.com/google-gemini/gemini-cli/blob/60f8082b14ffa7f10b608270232f3f57b5abbec8/packages/core/src/utils/retry.ts#L42-L46
 [OpenAI retries]: https://github.com/openai/openai-python/blob/804a9af5a5199f36d28dfdf84c7981f0253a3a3f/src/openai/_base_client.py#L922-L930
 [OpenAI data controls]: https://platform.openai.com/docs/guides/your-data
 [xAI Responses]: https://docs.x.ai/developers/rest-api-reference/inference/responses
+[OpenCode Copilot]: https://github.com/anomalyco/opencode/blob/86b6a9d49bca852d3d3395458c27b6e70b2ece5d/packages/core/src/plugin/provider/github-copilot.ts#L456
 [Hermes xAI]: https://github.com/NousResearch/hermes-agent/blob/main/hermes_cli/auth_xai.py
 [OpenClaw xAI]: https://github.com/openclaw/openclaw/blob/main/extensions/xai/xai-oauth.ts
 [pi compaction]: https://github.com/badlogic/pi-mono/blob/main/packages/coding-agent/docs/compaction.md

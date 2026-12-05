@@ -1,5 +1,7 @@
 //! Values that layers hold: geometry, paths, blending, and text frames.
 
+use kurbo::{BezPath, PathEl};
+use nalgebra::{Matrix3, SMatrix, SVector, Vector3};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use specta::Type;
@@ -97,6 +99,219 @@ impl From<kurbo::Affine> for Transform {
     fn from(affine: kurbo::Affine) -> Self {
         let [a, b, c, d, e, f] = affine.as_coeffs();
         Self([[a, c, e], [b, d, f]])
+    }
+}
+
+/// A text's map onto the page: an affine, as `Transform`, or one with
+/// Skia's perspective row `[g, h, i]` after it.
+// It takes `(x, y)` to `((a x + b y + c) / w, (d x + e y + f) / w)` with
+// `w = g x + h y + i`; where `w` isn't positive lies past its horizon and
+// draws nothing. The doc stays short: agents' tools carry it.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, Type, JsonSchema)]
+#[serde(try_from = "Vec<[f64; 3]>", into = "Vec<[f64; 3]>")]
+#[specta(type = Vec<[f64; 3]>)]
+pub struct Projection(Matrix3<f64>);
+
+impl Projection {
+    /// It, or why a layer can't hold it: its values are finite, and its
+    /// last row isn't zero, which would put everything past its horizon.
+    pub(crate) fn checked(self) -> Result<Self, String> {
+        let m = &self.0;
+        if !m.iter().all(|value| value.is_finite()) {
+            return Err("a map's values aren't all finite".to_owned());
+        }
+        if m[(2, 0)] == 0.0 && m[(2, 1)] == 0.0 && m[(2, 2)] == 0.0 {
+            return Err("a map whose last row is zero puts everything past its horizon".to_owned());
+        }
+        Ok(self)
+    }
+
+    /// It as an affine; `None` with a perspective.
+    #[must_use]
+    pub fn affine(&self) -> Option<kurbo::Affine> {
+        let m = &self.0;
+        (m[(2, 0)] == 0.0 && m[(2, 1)] == 0.0).then(|| {
+            kurbo::Affine::new([
+                m[(0, 0)],
+                m[(1, 0)],
+                m[(0, 1)],
+                m[(1, 1)],
+                m[(0, 2)],
+                m[(1, 2)],
+            ])
+        })
+    }
+
+    /// `w` at `point`: positive in front of the horizon.
+    #[must_use]
+    pub fn w(&self, point: kurbo::Point) -> f64 {
+        let m = &self.0;
+        m[(2, 0)] * point.x + m[(2, 1)] * point.y + m[(2, 2)]
+    }
+
+    /// Where `point` lands; `None` at or past the horizon.
+    #[must_use]
+    pub fn map(&self, point: kurbo::Point) -> Option<kurbo::Point> {
+        let mapped = self.0 * Vector3::new(point.x, point.y, 1.0);
+        (mapped.z > f64::EPSILON)
+            .then(|| kurbo::Point::new(mapped.x / mapped.z, mapped.y / mapped.z))
+    }
+
+    /// The box of `rect`'s corners mapped, which holds all of `rect` when
+    /// they're in front, as a projective map keeps lines straight; `None`
+    /// when one reaches the horizon.
+    #[must_use]
+    pub fn map_rect(&self, rect: kurbo::Rect) -> Option<kurbo::Rect> {
+        let [first, rest @ ..] = [
+            (rect.x0, rect.y0),
+            (rect.x1, rect.y0),
+            (rect.x1, rect.y1),
+            (rect.x0, rect.y1),
+        ]
+        .map(|corner| self.map(corner.into()));
+        let first = first?;
+        rest.into_iter()
+            .try_fold(kurbo::Rect::from_points(first, first), |bounds, corner| {
+                Some(bounds.union_pt(corner?))
+            })
+    }
+
+    /// `path` mapped: an affine maps it exactly, and a perspective maps it
+    /// flattened to `tolerance` in its own units, as lines bend under one.
+    /// `None` when any of it reaches the horizon.
+    #[must_use]
+    pub fn map_path(&self, path: &BezPath, tolerance: f64) -> Option<BezPath> {
+        if let Some(affine) = self.affine() {
+            return Some(affine * path.clone());
+        }
+        let mut mapped = BezPath::new();
+        let mut inside = true;
+        kurbo::flatten(path.iter(), tolerance, |element| {
+            let element = match element {
+                PathEl::MoveTo(point) => self.map(point).map(PathEl::MoveTo),
+                PathEl::LineTo(point) => self.map(point).map(PathEl::LineTo),
+                PathEl::ClosePath => Some(PathEl::ClosePath),
+                _ => None,
+            };
+            match element {
+                Some(element) => mapped.push(element),
+                None => inside = false,
+            }
+        });
+        inside.then_some(mapped)
+    }
+
+    /// Its inverse; `None` when it has none.
+    #[must_use]
+    pub fn inverse(&self) -> Option<Self> {
+        self.0.try_inverse().map(|inverse| Self(canonical(inverse)))
+    }
+
+    /// The map that takes `rect`'s corners, clockwise from its top left, onto
+    /// `quad`'s, with the whole of `rect` in front of the horizon; `None` for
+    /// a quad that isn't convex, or one too thin to solve.
+    #[must_use]
+    pub fn rect_onto(rect: kurbo::Rect, quad: [kurbo::Point; 4]) -> Option<Self> {
+        if rect.width() <= 0.0 || rect.height() <= 0.0 || !convex(quad) {
+            return None;
+        }
+        // Solved from the unit square, whose top left takes `i = 1`, so a
+        // rect far from its own origin solves as well as one at it: each
+        // corner `(x, y)` onto `(u, v)` gives `a x + b y + c - g x u - h y u
+        // = u`, and the same for `v`.
+        let square = [(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)];
+        let (mut rows, mut targets) = (Vec::with_capacity(8), Vec::with_capacity(8));
+        for ((x, y), to) in square.into_iter().zip(quad) {
+            let (u, v) = (to.x, to.y);
+            rows.extend([
+                [x, y, 1.0, 0.0, 0.0, 0.0, -x * u, -y * u],
+                [0.0, 0.0, 0.0, x, y, 1.0, -x * v, -y * v],
+            ]);
+            targets.extend([u, v]);
+        }
+        let solved = SMatrix::<f64, 8, 8>::from_row_iterator(rows.into_iter().flatten())
+            .lu()
+            .solve(&SVector::<f64, 8>::from_iterator(targets))?;
+        let [a, b, c, d, e, f, g, h] = solved.into();
+        let onto = Self(Matrix3::new(a, b, c, d, e, f, g, h, 1.0));
+        let square = kurbo::Affine::scale_non_uniform(1.0 / rect.width(), 1.0 / rect.height())
+            * kurbo::Affine::translate(-rect.origin().to_vec2());
+        let projection = onto * Self::from(square);
+        projection.map_rect(rect).map(|_| projection)
+    }
+}
+
+/// `matrix` scaled to its canonical form: an affine's last row `[0, 0, 1]`,
+/// a perspective's `i` at ±1 where it isn't 0. Only an affine's scale may
+/// be negative: it has no horizon to keep the front of.
+fn canonical(matrix: Matrix3<f64>) -> Matrix3<f64> {
+    let (g, h, i) = (matrix[(2, 0)], matrix[(2, 1)], matrix[(2, 2)]);
+    let scale = match (g == 0.0 && h == 0.0, i) {
+        (_, 0.0) => 1.0,
+        (true, i) => i,
+        (false, i) => i.abs(),
+    };
+    matrix / scale
+}
+
+/// Whether `quad` turns the same way at every corner.
+fn convex(quad: [kurbo::Point; 4]) -> bool {
+    let turns = [0, 1, 2, 3].map(|index| {
+        let [a, b, c] = [0, 1, 2].map(|step| quad[(index + step) % 4]);
+        (b - a).cross(c - b)
+    });
+    turns.iter().all(|&turn| turn > 0.0) || turns.iter().all(|&turn| turn < 0.0)
+}
+
+impl Default for Projection {
+    fn default() -> Self {
+        Self(Matrix3::identity())
+    }
+}
+
+impl TryFrom<Vec<[f64; 3]>> for Projection {
+    type Error = String;
+
+    fn try_from(rows: Vec<[f64; 3]>) -> Result<Self, String> {
+        let [[a, b, c], [d, e, f], [g, h, i]] = match rows[..] {
+            [first, second] => [first, second, [0.0, 0.0, 1.0]],
+            [first, second, third] => [first, second, third],
+            _ => return Err(format!("a map has 2 or 3 rows, not {}", rows.len())),
+        };
+        Self(canonical(Matrix3::new(a, b, c, d, e, f, g, h, i))).checked()
+    }
+}
+
+/// An affine's two rows, or all three with a perspective.
+impl From<Projection> for Vec<[f64; 3]> {
+    fn from(Projection(m): Projection) -> Self {
+        let row = |row: usize| [m[(row, 0)], m[(row, 1)], m[(row, 2)]];
+        match m[(2, 0)] == 0.0 && m[(2, 1)] == 0.0 {
+            true => vec![row(0), row(1)],
+            false => vec![row(0), row(1), row(2)],
+        }
+    }
+}
+
+impl From<kurbo::Affine> for Projection {
+    fn from(affine: kurbo::Affine) -> Self {
+        let [a, b, c, d, e, f] = affine.as_coeffs();
+        Self(Matrix3::new(a, c, e, b, d, f, 0.0, 0.0, 1.0))
+    }
+}
+
+impl From<Transform> for Projection {
+    fn from(transform: Transform) -> Self {
+        Self::from(kurbo::Affine::from(transform))
+    }
+}
+
+/// `self` after `other`, as `Affine`'s product composes.
+impl std::ops::Mul for Projection {
+    type Output = Self;
+
+    fn mul(self, other: Self) -> Self {
+        Self(canonical(self.0 * other.0))
     }
 }
 

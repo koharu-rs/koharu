@@ -1,9 +1,10 @@
 //! A layer as the canvas handles it: the frame it's hit and outlined by, the
-//! handles it offers, and the resize and turn they make, all in page space.
+//! handles it offers, and the resize, turn, skew, and distort they make, all
+//! in page space.
 
 use cursor_icon::CursorIcon;
-use koharu_scene::LayerId;
-use kurbo::{Affine, BezPath, Line, ParamCurveNearest as _, Point, Rect, Shape as _};
+use koharu_scene::{LayerId, Projection};
+use kurbo::{Affine, BezPath, Line, ParamCurveNearest as _, Point, Rect, Shape as _, Vec2};
 
 use crate::view::View;
 
@@ -44,6 +45,17 @@ impl Handle {
             Self::West => CursorIcon::WResize,
             Self::Rotate => CursorIcon::Alias,
         }
+    }
+
+    pub fn is_corner(self) -> bool {
+        self.corner().is_some()
+    }
+
+    /// Its place among the corners, clockwise from the top left, as
+    /// `Control::corners` lists them; `None` for a side or the rotate
+    /// handle.
+    fn corner(self) -> Option<usize> {
+        CORNERS.iter().position(|&corner| corner == self)
     }
 
     /// Which way it moves its sides: -1 the near one, 1 the far one.
@@ -87,8 +99,14 @@ pub(crate) struct Control {
     pub picks: bool,
     /// Whether its text runs past its frame, which its outline marks.
     pub overflows: bool,
+    /// Whether Ctrl on a corner distorts it, as only a text can take a
+    /// perspective.
+    pub distorts: bool,
     local: Rect,
-    transform: Affine,
+    transform: Projection,
+    /// Whether all of `local` lies in front of the horizon, as a frame that
+    /// grew past it doesn't; only then does it offer handles.
+    whole: bool,
     /// `local` on the page, and its bounds, kept since every pointer move
     /// hit-tests them.
     outline: BezPath,
@@ -99,13 +117,12 @@ impl Control {
     pub fn new(
         layer: LayerId,
         local: Rect,
-        transform: Affine,
+        transform: Projection,
         resize: Resize,
         rotates: bool,
         locked: bool,
     ) -> Self {
-        let outline = transform * local.to_path(0.1);
-        let bounds = outline.bounding_box();
+        let outline = outline(local, transform);
         Self {
             layer,
             resize,
@@ -113,10 +130,12 @@ impl Control {
             locked,
             picks: true,
             overflows: false,
+            distorts: false,
             local,
             transform,
+            whole: transform.map_rect(local).is_some(),
+            bounds: outline.bounding_box(),
             outline,
-            bounds,
         }
     }
 
@@ -124,7 +143,7 @@ impl Control {
         self.local
     }
 
-    pub fn transform(&self) -> Affine {
+    pub fn transform(&self) -> Projection {
         self.transform
     }
 
@@ -144,10 +163,17 @@ impl Control {
         self
     }
 
+    /// `local` on the page; a point past the horizon, of a frame that grew
+    /// past it, at the middle of what shows.
+    fn page(&self, local: Point) -> Point {
+        self.transform
+            .map(local)
+            .unwrap_or_else(|| self.bounds.center())
+    }
+
     /// Its corners on the page, clockwise from the top left.
     pub fn corners(&self) -> [Point; 4] {
-        let Rect { x0, y0, x1, y1 } = self.local;
-        [(x0, y0), (x1, y0), (x1, y1), (x0, y1)].map(|corner| self.transform * Point::from(corner))
+        corners(self.local).map(|corner| self.page(corner))
     }
 
     /// Whether it lies wholly inside the page rect `rect`.
@@ -157,7 +183,7 @@ impl Control {
 
     /// The handles it offers, the rotate handle first.
     pub fn handles(&self) -> Vec<Handle> {
-        if self.locked {
+        if self.locked || !self.whole {
             return Vec::new();
         }
         let mut handles = Vec::new();
@@ -195,11 +221,12 @@ impl Control {
             Handle::SouthWest => (x0, y1),
             Handle::West => (x0, cy),
         };
-        let point = self.transform * Point::from(local);
+        let point = self.page(local.into());
         if handle != Handle::Rotate {
             return point;
         }
-        let up = self.transform * Point::new(cx, y0 - 1.0) - point;
+        // Away from the bottom's middle, which a perspective may lean.
+        let up = point - self.page(Point::new(cx, y1));
         match up.hypot() > 0.0 {
             true => point + up.normalize() * view.page_length(ROTATE),
             false => point,
@@ -226,11 +253,144 @@ impl Control {
         })
     }
 
+    /// The corner within reach of the page point `at` of a control that
+    /// distorts, for a distort or a perspective; the nearer where two are.
+    pub fn corner_at(&self, at: Point, view: &View) -> Option<Handle> {
+        if self.locked || !self.whole || !self.distorts {
+            return None;
+        }
+        let reach = view.page_length(REACH);
+        CORNERS
+            .into_iter()
+            .zip(self.corners())
+            .map(|(corner, point)| (corner, point.distance(at)))
+            .filter(|&(_, distance)| distance <= reach)
+            .min_by(|a, b| a.1.total_cmp(&b.1))
+            .map(|(corner, _)| corner)
+    }
+
+    /// The side within reach of the page point `at`, anywhere along it, of
+    /// a control that turns, for a skew; where two meet, the nearer.
+    pub fn side_at(&self, at: Point, view: &View) -> Option<Handle> {
+        if self.locked || !self.whole || !self.rotates {
+            return None;
+        }
+        let reach = view.page_length(REACH);
+        let [nw, ne, se, sw] = self.corners();
+        [
+            (Handle::North, Line::new(nw, ne)),
+            (Handle::East, Line::new(ne, se)),
+            (Handle::South, Line::new(se, sw)),
+            (Handle::West, Line::new(sw, nw)),
+        ]
+        .into_iter()
+        .map(|(side, line)| (side, line.nearest(at, 1e-6).distance_sq))
+        .filter(|&(_, distance)| distance <= reach * reach)
+        .min_by(|a, b| a.1.total_cmp(&b.1))
+        .map(|(side, _)| side)
+    }
+
+    /// The page point `page` in its own coordinates; `None` where the map
+    /// has no inverse, or past what the horizon leaves of the page.
+    fn local_of(&self, page: Point) -> Option<Point> {
+        self.transform.inverse()?.map(page)
+    }
+
+    /// The page-space skew that drags `side` along itself as the pointer
+    /// goes from `from` to `to`, the opposite side staying, as Photoshop's
+    /// Free Transform skews from a side: only the drag's part along the
+    /// side counts. Nothing for a side that has no length.
+    pub fn skew(&self, side: Handle, from: Point, to: Point) -> Projection {
+        let Some(inverse) = self.transform.inverse() else {
+            return Projection::default();
+        };
+        let (Some(from), Some(to)) = (inverse.map(from), inverse.map(to)) else {
+            return Projection::default();
+        };
+        let by = to - from;
+        let Rect { x0, y0, x1, y1 } = self.local;
+        // A shear about the side that stays, taking the dragged one along.
+        let (shear, stays) = match side {
+            Handle::North => (Affine::skew(by.x / (y0 - y1), 0.0), Vec2::new(0.0, y1)),
+            Handle::South => (Affine::skew(by.x / (y1 - y0), 0.0), Vec2::new(0.0, y0)),
+            Handle::West => (Affine::skew(0.0, by.y / (x0 - x1)), Vec2::new(x1, 0.0)),
+            Handle::East => (Affine::skew(0.0, by.y / (x1 - x0)), Vec2::new(x0, 0.0)),
+            _ => return Projection::default(),
+        };
+        // Nothing, exactly, for no drag: the map and its inverse would leave
+        // a click rounding error to write.
+        let local = Affine::translate(stays) * shear * Affine::translate(-stays);
+        match local.is_finite() && local != Affine::IDENTITY {
+            true => self.transform * local.into() * inverse,
+            false => Projection::default(),
+        }
+    }
+
+    /// The page-space map that takes it onto `quad`, its corners clockwise
+    /// from the top left on the page, as a distort or a perspective puts
+    /// them. `None` for a quad turned inside out, or one with a corner
+    /// nearer the line between its neighbours than `reach`, or than it is
+    /// now if it's nearer already: a corner that near is all but on a side
+    /// or on another corner, too close to grab apart, and the map onto so
+    /// flat a quad crushes the text toward one side.
+    pub fn onto(&self, quad: [Point; 4], reach: f64) -> Option<Projection> {
+        let now = offsets(self.corners());
+        let turn = now[0].signum();
+        let margin = now
+            .iter()
+            .fold(reach, |margin, &offset| margin.min(offset * turn));
+        if !offsets(quad).iter().all(|&offset| offset * turn >= margin) {
+            return None;
+        }
+        Some(Projection::rect_onto(self.local, quad)? * self.transform.inverse()?)
+    }
+
+    /// Its corners on the page with `corner` dragged `by`, as Photoshop's
+    /// Distort drags one alone.
+    pub fn distorted(&self, corner: Handle, by: Vec2) -> [Point; 4] {
+        let mut corners = self.corners();
+        if let Some(index) = corner.corner() {
+            corners[index] += by;
+        }
+        corners
+    }
+
+    /// The corner a perspective from `corner` moves the mirror way: the
+    /// other end of the side that meets there that the drag `by` runs more
+    /// along.
+    pub fn mirror(&self, corner: Handle, by: Vec2) -> Option<Handle> {
+        let index = corner.corner()?;
+        let corners = self.corners();
+        let run = |other: usize| along(corners[other] - corners[index], by).hypot();
+        let [next, previous] = [(index + 1) % 4, (index + 3) % 4];
+        let other = match run(next) >= run(previous) {
+            true => next,
+            false => previous,
+        };
+        Some(CORNERS[other])
+    }
+
+    /// Its corners on the page with `corner` dragged `by` along its side to
+    /// `mirror`, which goes the mirror way, as Photoshop's Perspective drags
+    /// one: the side narrows or widens about its middle.
+    pub fn in_perspective(&self, corner: Handle, mirror: Handle, by: Vec2) -> [Point; 4] {
+        let mut corners = self.corners();
+        let (Some(index), Some(other)) = (corner.corner(), mirror.corner()) else {
+            return corners;
+        };
+        let part = along(corners[other] - corners[index], by);
+        corners[index] += part;
+        corners[other] -= part;
+        corners
+    }
+
     /// The frame a resize from `handle` gives it with the pointer at the
     /// page point `to`: the opposite side or corner stays, as the editor's
     /// `resizeFrame` kept it, and no side gets shorter than `minimum`.
     pub fn resize_to(&self, handle: Handle, to: Point, minimum: f64) -> Rect {
-        let at = self.transform.inverse() * to;
+        let Some(at) = self.local_of(to) else {
+            return self.local;
+        };
         let Rect {
             mut x0,
             mut y0,
@@ -254,17 +414,50 @@ impl Control {
     /// The turn about its centre that takes the pointer from `from` to `to`,
     /// as the editor's `rotateFrame` turned.
     pub fn turn(&self, from: Point, to: Point) -> Affine {
-        let center = self.transform * self.local.center();
-        let (from, to) = (from - center, to - center);
-        if from.hypot() <= 1e-6 || to.hypot() <= 1e-6 {
-            return Affine::IDENTITY;
-        }
-        Affine::rotate_about(from.cross(to).atan2(from.dot(to)), center)
+        self.angle(from, to).map_or(Affine::IDENTITY, |angle| {
+            Affine::rotate_about(angle, self.center())
+        })
     }
 
-    /// It carried along the page-space `affine`.
-    pub fn moved(&self, affine: Affine) -> Self {
-        self.rebuilt(self.local, affine * self.transform)
+    /// The pointer at `to` moved about its centre so the turn from `from`
+    /// leaves its top side at a multiple of `step` radians on the page, and
+    /// a text set at a slant turns back level.
+    pub fn turned_to_step(&self, from: Point, to: Point, step: f64) -> Point {
+        let Some(angle) = self.angle(from, to) else {
+            return to;
+        };
+        let [nw, ne, ..] = self.corners();
+        let top = (ne - nw).atan2();
+        let stepped = ((top + angle) / step).round() * step - top;
+        Affine::rotate_about(stepped, self.center()) * from
+    }
+
+    /// Its centre on the page.
+    fn center(&self) -> Point {
+        self.page(self.local.center())
+    }
+
+    /// The angle about its centre from `from` to `to`; `None` when either is
+    /// on the centre, which gives no direction.
+    fn angle(&self, from: Point, to: Point) -> Option<f64> {
+        let center = self.center();
+        let (from, to) = (from - center, to - center);
+        (from.hypot() > 1e-6 && to.hypot() > 1e-6).then(|| from.cross(to).atan2(from.dot(to)))
+    }
+
+    /// Whether its sides run along the page's axes: it isn't skewed or
+    /// distorted, and it's level or turned a quarter.
+    pub fn upright(&self) -> bool {
+        self.transform.affine().is_some_and(|affine| {
+            let [a, b, c, d, ..] = affine.as_coeffs();
+            let level = |value: f64| value.abs() < 1e-9;
+            (level(b) && level(c)) || (level(a) && level(d))
+        })
+    }
+
+    /// It carried along the page-space map `by`.
+    pub fn moved(&self, by: Projection) -> Self {
+        self.rebuilt(self.local, by * self.transform)
     }
 
     /// It with the frame `local`.
@@ -272,14 +465,92 @@ impl Control {
         self.rebuilt(local, self.transform)
     }
 
-    fn rebuilt(&self, local: Rect, transform: Affine) -> Self {
-        Self::new(
+    fn rebuilt(&self, local: Rect, transform: Projection) -> Self {
+        let rebuilt = Self::new(
             self.layer,
             local,
             transform,
             self.resize,
             self.rotates,
             self.locked,
-        )
+        );
+        Self {
+            picks: self.picks,
+            overflows: self.overflows,
+            distorts: self.distorts,
+            ..rebuilt
+        }
     }
+}
+
+/// The corners, clockwise from the top left, as `Control::corners` lists
+/// them.
+const CORNERS: [Handle; 4] = [
+    Handle::NorthWest,
+    Handle::NorthEast,
+    Handle::SouthEast,
+    Handle::SouthWest,
+];
+
+/// `local`'s outline on the page through `map`: a polygon, as a projective
+/// map keeps lines straight, of its corners however foreshortened, or for
+/// a frame that grew past the horizon, of what's in front, cut first where
+/// it crosses.
+fn outline(local: Rect, map: Projection) -> BezPath {
+    if let Some(affine) = map.affine() {
+        return affine * local.to_path(0.1);
+    }
+    let corners = corners(local);
+    let ws = corners.map(|corner| map.w(corner));
+    // A corner's `w` only says how foreshortened it is until one crosses:
+    // then the cut stops short of the horizon, which lies at infinity on the
+    // page.
+    let floor = match ws.iter().all(|&w| w > f64::EPSILON) {
+        true => 0.0,
+        false => ws.iter().copied().fold(0.0, f64::max) * 1e-3,
+    };
+    let mut kept = Vec::new();
+    for index in 0..4 {
+        let next = (index + 1) % 4;
+        let (a, b, wa, wb) = (corners[index], corners[next], ws[index], ws[next]);
+        if wa >= floor {
+            kept.push(a);
+        }
+        if (wa >= floor) != (wb >= floor) {
+            kept.push(a.lerp(b, (floor - wa) / (wb - wa)));
+        }
+    }
+    let mut points = kept.into_iter().filter_map(|point| map.map(point));
+    let mut path = BezPath::new();
+    if let Some(first) = points.next() {
+        path.move_to(first);
+        points.for_each(|point| path.line_to(point));
+        path.close_path();
+    }
+    path
+}
+
+/// The part of `by` along `side`; none along a side with no length.
+fn along(side: Vec2, by: Vec2) -> Vec2 {
+    match side.hypot2() > 0.0 {
+        true => side * (by.dot(side) / side.hypot2()),
+        false => Vec2::ZERO,
+    }
+}
+
+/// How far each of `quad`'s corners stands off the line between its
+/// neighbours, signed by the way the quad turns there: all one sign for a
+/// convex quad, and not a number where the neighbours meet.
+fn offsets(quad: [Point; 4]) -> [f64; 4] {
+    [0, 1, 2, 3].map(|index| {
+        let (previous, next) = (quad[(index + 3) % 4], quad[(index + 1) % 4]);
+        let across = next - previous;
+        across.cross(quad[index] - previous) / across.hypot()
+    })
+}
+
+/// `rect`'s corners, clockwise from the top left.
+fn corners(rect: Rect) -> [Point; 4] {
+    let Rect { x0, y0, x1, y1 } = rect;
+    [(x0, y0), (x1, y0), (x1, y1), (x0, y1)].map(Point::from)
 }

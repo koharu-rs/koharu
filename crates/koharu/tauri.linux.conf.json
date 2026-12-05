@@ -5,10 +5,12 @@
     "targets": ["deb", "rpm", "appimage"],
     "linux": {
       "deb": {
-        "depends": ["libgtk-4-1"]
+        "depends": ["libgtk-4-1"],
+        "files": { "/usr/share/mime/packages/koharu.xml": "mime.xml" }
       },
       "rpm": {
-        "depends": ["libgtk-4.so.1()(64bit)"]
+        "depends": ["libgtk-4.so.1()(64bit)"],
+        "files": { "/usr/share/mime/packages/koharu.xml": "mime.xml" }
       }
     }
   }

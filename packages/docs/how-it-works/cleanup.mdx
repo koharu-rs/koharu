@@ -48,13 +48,14 @@ A **Remove** stroke is a run of its own: inpainting on the painted area, with th
 
 The result goes onto the raster layer or clean-up selected in **Layers**, and a selected clean-up's mask opens where you painted. With nothing selected, it goes onto a new raster layer limited to the area, which stays selected for the next strokes.
 
-**Generative Fill** draws what its prompt asks into an area marked with **Rectangular Marquee** or **Lasso**. It has its own model, FLUX.3 Klein unless you pick another, kept for the next fill as Photoshop's Generative Fill keeps its own. A fill model the settings don't use stays loaded for five minutes after the last fill, so filling again doesn't load it again.
+**Generative Fill** draws what its prompt asks into an area marked with **Rectangular Marquee**, **Lasso**, or **Magic Wand**. It has its own model, FLUX.3 Klein unless you pick another, kept for the next fill as Photoshop's Generative Fill keeps its own. A fill model the settings don't use stays loaded for five minutes after the last fill, so filling again doesn't load it again.
 
 ## When a clean-up goes wrong
 
 | You see                              | Do                                                                                             |
 | ------------------------------------ | ---------------------------------------------------------------------------------------------- |
 | Fragments of a glyph left            | Paint over them with **Remove**, or run **Inpainting** on that text from its menu in **Story** |
+| Smeared screentone or a pattern      | Select the text, `Alt`-click a clean spot with **Clone Stamp**, and paint over the smear       |
 | A clean-up over line art or a border | Select the block's mask in **Layers** and erase it there; no rerun needed                      |
 | A good result replaced               | A rerun replaces clean-ups: undo, then lock the texts you want kept                            |
 

@@ -1,13 +1,12 @@
-//! The area the marquee and the lasso mark on the page, as Photoshop's
-//! selection is: a byte a page pixel saying how far each is in, which a new
-//! shape replaces, adds to, or takes from, and whose edge shows as marching
-//! ants. A fill redraws it.
+//! The area the marquee, the lasso, and the magic wand mark on the page, as
+//! Photoshop's selection is: a byte a page pixel saying how far each is in,
+//! which a new shape replaces, adds to, or takes from, and whose edge shows
+//! as marching ants. A fill redraws it.
 
 use image::{GrayImage, imageops};
 use imageproc::contours::find_contours_with_threshold;
 use kurbo::{BezPath, Size};
-
-use crate::tools::brush::coverage;
+use ui_events::keyboard::Modifiers;
 
 /// How a new shape joins the area, as the modifier held at its press picks
 /// with Photoshop's selection tools: on its own, Shift adding to it, and Alt
@@ -17,6 +16,19 @@ pub(crate) enum Mode {
     Replace,
     Add,
     Subtract,
+}
+
+impl Mode {
+    /// The mode `modifiers`, held at a press, pick.
+    pub fn held(modifiers: Modifiers) -> Self {
+        if modifiers.shift() {
+            Self::Add
+        } else if modifiers.alt() {
+            Self::Subtract
+        } else {
+            Self::Replace
+        }
+    }
 }
 
 pub(crate) struct Area {
@@ -30,10 +42,16 @@ pub(crate) struct Area {
 }
 
 impl Area {
-    /// `shape` joined to `old` by `mode` on a page of `size`; `None` once
-    /// nothing is left, as when a click marks nothing on its own, which
-    /// deselects, as a click with Photoshop's marquee does.
-    pub fn marked(old: Option<Area>, shape: &BezPath, mode: Mode, size: Size) -> Option<Area> {
+    /// A shape's coverage, over the page pixels it holds, joined to `old` by
+    /// `mode` on a page of `size`; `None` once nothing is left, as when a
+    /// click marks nothing on its own, which deselects, as a click with
+    /// Photoshop's marquee does.
+    pub fn marked(
+        old: Option<Area>,
+        covered: Option<(koharu_scene::Rect, Vec<u8>)>,
+        mode: Mode,
+        size: Size,
+    ) -> Option<Area> {
         let (width, height) = (size.width as u32, size.height as u32);
         let mut mask = match (mode, old) {
             (Mode::Add | Mode::Subtract, Some(old)) if old.mask.dimensions() == (width, height) => {
@@ -42,7 +60,7 @@ impl Area {
             _ => GrayImage::new(width, height),
         };
         // The coverage lies on the page.
-        if let Some((rect, covered)) = coverage(shape, size) {
+        if let Some((rect, covered)) = covered {
             for (index, &amount) in covered.iter().enumerate() {
                 let index = index as u32;
                 let (x, y) = (
@@ -146,11 +164,13 @@ mod tests {
     use kurbo::{Rect, Shape as _, Size};
 
     use super::{Area, Mode};
+    use crate::tools::brush::coverage;
 
     #[test]
     fn an_area_filling_its_bounds_to_their_edges_has_an_edge() {
+        let size = Size::new(100.0, 100.0);
         let shape = Rect::new(10.0, 10.0, 50.0, 50.0).to_path(0.1);
-        let area = Area::marked(None, &shape, Mode::Replace, Size::new(100.0, 100.0))
+        let area = Area::marked(None, coverage(&shape, size), Mode::Replace, size)
             .expect("the rectangle marks an area");
         assert_eq!(
             area.edge().bounding_box(),

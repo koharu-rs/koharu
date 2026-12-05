@@ -12,7 +12,7 @@ use unicode_bidi::{BidiInfo, Level};
 
 use super::{
     ResolvedText, TextRun,
-    breaks::{Break, Segment},
+    breaks::{Break, Segment, TAB, next_stop},
     emphasis::{self, ShapedMark},
     fit::{Placed, PlacedLine},
     itemize::{Orientation, Run},
@@ -407,7 +407,11 @@ fn pieces<'a>(
 ) -> Result<Vec<Piece<'a>>> {
     let mut pieces = shown(shaped, buffer, text)?;
     if last.after == Break::Hyphen && !line.last {
-        let at = last.visible_end.saturating_sub(1);
+        // The hyphen takes its last letter's place in the text.
+        let at = shaped
+            .styled
+            .text
+            .floor_char_boundary(last.visible_end.saturating_sub(1));
         if let Some(hyphen) = &shaped.hyphens[shaped.styled.span_at(at)] {
             let glyphs = shaped
                 .glyphs(hyphen)
@@ -559,6 +563,15 @@ fn position(
             if glyph.cluster >= hang {
                 continue;
             }
+            // A tab draws nothing, and takes the pen to the next tab stop
+            // from where the line started, as `lines::after` measured it.
+            if styled.text[glyph.cluster..].starts_with('\t') {
+                let every = styled.spans[run.span].size * TAB * scale;
+                let to = start + next_stop(pen - start, every);
+                placed(glyph.cluster, pen..to);
+                pen = to;
+                continue;
+            }
             let (x_offset, y_offset) = (glyph.x_offset * scale, glyph.y_offset * scale);
             // A mark on a column's centre line is centred across it by its
             // ink, whichever way it stands, as JLREQ centres `！`, `？`, `…`,
@@ -683,6 +696,7 @@ fn runs(shaped: &ShapedText, glyphs: &[Positioned], scale: f32) -> (Vec<GlyphRun
             size: span.size * scale,
             fill: span.fill,
             stroke: span.stroke.map(|(color, width)| (color, width * scale)),
+            tracking: span.tracking,
         });
         glyph_runs.push(GlyphRun {
             font: font.clone(),
@@ -838,6 +852,7 @@ mod tests {
                 fill: koharu_scene::Color::BLACK,
                 stroke: None,
                 orientation: koharu_scene::Orientation::Mixed,
+                tracking: 0.0,
             }],
             vertical: false,
             align: Align::Start,
@@ -1014,6 +1029,26 @@ mod tests {
         }
         inks.sort_by(|a, b| a.center().y.total_cmp(&b.center().y));
         Ok((inks, layout))
+    }
+
+    #[test]
+    fn a_hyphen_after_a_letter_of_two_bytes_sets_in_a_column_and_a_justified_line() -> Result<()> {
+        // Every Cyrillic letter is two bytes in UTF-8.
+        let word = "Достопримечательность";
+        let frame = |width: f64, height: f64| serde_json::json!({"box": {"bounds": {"x": 0.0, "y": 0.0, "width": width, "height": height}}});
+        for text in [
+            serde_json::json!({"content": word, "language": "ru", "direction": "vertical", "frame": frame(400.0, 120.0)}),
+            serde_json::json!({"content": word, "language": "ru", "style": {"align": "justify"}, "frame": frame(120.0, 400.0)}),
+        ] {
+            let text: koharu_scene::Text = serde_json::from_value(text)?;
+            let families = ["Arial", "Segoe UI", "Noto Sans", "DejaVu Sans"].map(String::from);
+            let layout = crate::text::layout(&text, |style, characters| {
+                crate::fonts::chain(style, &families, characters, &text.language)
+            })?
+            .expect("a layout");
+            assert!(!layout.resolved.hyphens.is_empty());
+        }
+        Ok(())
     }
 
     #[test]

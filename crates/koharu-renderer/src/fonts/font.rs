@@ -316,6 +316,43 @@ impl Font {
             }
             fn close(&mut self) {}
         }
+        let mut ink = Ink(None);
+        self.draw(glyph, size, &mut ink)?;
+        ink.0
+            .filter(|rect| rect.width() > 0.0 || rect.height() > 0.0)
+    }
+
+    /// `glyph`'s outline at `size`, unhinted, with y up from the baseline as
+    /// the font has it, as glifo draws it; `None` for a glyph without one,
+    /// such as a colour bitmap.
+    pub(crate) fn outline(&self, glyph: u32, size: f32) -> Option<kurbo::BezPath> {
+        /// An outline drawn into a path.
+        struct Path(kurbo::BezPath);
+        impl OutlinePen for Path {
+            fn move_to(&mut self, x: f32, y: f32) {
+                self.0.move_to((x, y));
+            }
+            fn line_to(&mut self, x: f32, y: f32) {
+                self.0.line_to((x, y));
+            }
+            fn quad_to(&mut self, cx: f32, cy: f32, x: f32, y: f32) {
+                self.0.quad_to((cx, cy), (x, y));
+            }
+            fn curve_to(&mut self, cx0: f32, cy0: f32, cx1: f32, cy1: f32, x: f32, y: f32) {
+                self.0.curve_to((cx0, cy0), (cx1, cy1), (x, y));
+            }
+            fn close(&mut self) {
+                self.0.close_path();
+            }
+        }
+        let mut path = Path(kurbo::BezPath::new());
+        self.draw(glyph, size, &mut path)?;
+        Some(path.0)
+    }
+
+    /// Draws `glyph`'s outline at `size`, unhinted and at the instance's
+    /// variation, into `pen`; `None` for a glyph without one.
+    fn draw(&self, glyph: u32, size: f32, pen: &mut impl OutlinePen) -> Option<()> {
         let face = skrifa::FontRef::from_index(self.data.data.as_ref(), self.data.index).ok()?;
         let coords: Vec<NormalizedCoord> = self
             .coords
@@ -323,15 +360,9 @@ impl Font {
             .map(|bits| NormalizedCoord::from_bits(*bits))
             .collect();
         let outline = face.outline_glyphs().get(GlyphId::new(glyph))?;
-        let mut ink = Ink(None);
-        outline
-            .draw(
-                DrawSettings::unhinted(Size::new(size), LocationRef::new(&coords)),
-                &mut ink,
-            )
-            .ok()?;
-        ink.0
-            .filter(|rect| rect.width() > 0.0 || rect.height() > 0.0)
+        let settings = DrawSettings::unhinted(Size::new(size), LocationRef::new(&coords));
+        outline.draw(settings, pen).ok()?;
+        Some(())
     }
 
     /// Whether the face has a glyph for every visible character of `text`.

@@ -45,6 +45,8 @@
   "canvas": {
     "empty": "请选择页面以开始。",
     "notice": {
+      "clone_needs_layer": "请先选择文本块、清理或栅格图层再仿制。",
+      "clone_needs_source": "请按住 {{alt}} 单击一处干净的地方，作为仿制源。",
       "eraser_needs_raster": "请先选择栅格图层再擦除。"
     }
   },
@@ -78,23 +80,17 @@
     "title": "导出为 {{format}}"
   },
   "feedback": {
-    "addScreenshot": "添加截图",
     "cancel": "取消",
-    "confirm": "确认",
     "email": "邮箱",
     "emailPlaceholder": "your.email@example.org",
     "emptyMessage": "请描述发生了什么。",
     "failed": "反馈发送失败，请重试。",
     "forbidden": "此版本无法发送反馈。",
-    "hide": "隐藏",
-    "highlight": "高亮",
     "message": "描述",
     "messagePlaceholder": "发生了什么？你原本期望怎样？",
     "name": "姓名",
     "namePlaceholder": "你的名字",
     "noClient": "反馈功能暂不可用。",
-    "removeHighlight": "移除",
-    "removeScreenshot": "移除截图",
     "required": "（必填）",
     "sent": "感谢你的反馈！",
     "submit": "发送",
@@ -152,9 +148,12 @@
     "steps": {
       "add_layer": "新建图层",
       "add_text": "添加文字",
+      "clone_stamp": "仿制图章",
       "delete_layers": "删除图层",
       "delete_pages": "删除页面",
       "detect": "检测",
+      "distort": "扭曲",
+      "duplicate_layers": "复制图层",
       "edit_frame": "编辑文本框",
       "erase": "擦除",
       "import": "导入页面",
@@ -163,6 +162,7 @@
       "move_layer": "移动图层",
       "move_page": "移动页面",
       "paint": "绘画",
+      "perspective": "透视",
       "recognize": "OCR",
       "resize": "调整大小",
       "rotate": "旋转",
@@ -171,6 +171,7 @@
       "set_style": "更改文字样式",
       "set_text": "编辑文字",
       "set_visibility": "显示或隐藏",
+      "skew": "斜切",
       "translate": "翻译",
       "update_layer": "更改图层",
       "update_style": "更新书体",
@@ -222,6 +223,8 @@
     "borderWidth": "描边宽度",
     "chooseBorderWidth": "选择描边宽度",
     "chooseFontSize": "选择字体大小",
+    "chooseLeading": "选择行距",
+    "chooseTracking": "选择字距",
     "emphasis": "着重号",
     "emphasisMarks": {
       "circle": "实心圆",
@@ -247,6 +250,7 @@
     },
     "fontWeight": "字体粗细",
     "horizontal": "横排",
+    "leading": "行距 (%)",
     "opacity": "不透明度",
     "orientation": "字符朝向",
     "orientations": {
@@ -261,6 +265,7 @@
     "text": "文本",
     "textColor": "文本颜色",
     "textDirection": "文本方向",
+    "tracking": "字距 (1/1000 em)",
     "translation": "译文",
     "type": "排版",
     "vertical": "竖排"
@@ -301,6 +306,7 @@
   },
   "menu": {
     "about": "关于",
+    "actualSize": "100%",
     "checkForUpdates": "检查更新",
     "closeProject": "关闭项目",
     "delete": "删除所选项",
@@ -313,18 +319,24 @@
     "file": "文件",
     "fit": "适应窗口",
     "github": "GitHub",
+    "grid": "网格",
     "help": "帮助",
     "history": "历史记录",
     "import": "导入页面",
     "original": "显示原图",
+    "paste": "粘贴",
     "redo": "重做",
+    "rulers": "标尺",
     "saveDefaultStyles": "将书体存为默认",
     "selectAllLayers": "选择所有图层",
     "settings": "设置",
+    "snapToGrid": "对齐到网格",
     "undo": "撤销",
     "unloadModels": "卸载模型",
     "useDefaultStyles": "使用默认书体",
-    "view": "视图"
+    "view": "视图",
+    "zoomIn": "放大",
+    "zoomOut": "缩小"
   },
   "model": {
     "baseUrl": "基础 URL",
@@ -344,7 +356,7 @@
     "delete": "删除",
     "deleteDescription": "这将删除“{{page}}”及其图层。此操作可以撤销。",
     "deleteTitle": "删除页面？",
-    "emptyDescription": "导入图像文件或文件夹以添加页面。",
+    "emptyDescription": "导入或拖入图像文件或文件夹，或粘贴图像以添加页面。",
     "emptyTitle": "还没有页面",
     "importAction": "导入",
     "importFiles": "文件…",
@@ -422,6 +434,28 @@
       "title": "外观"
     },
     "backToEditor": "返回编辑器",
+    "canvas": {
+      "background": "背景",
+      "backgroundDescription": "页面周围的颜色。选择能让深色或浅色页面边缘清晰可见的颜色。",
+      "color": "颜色",
+      "colors": {
+        "black": "黑色",
+        "custom": "自定义",
+        "darkGray": "深灰色",
+        "default": "主题",
+        "lightGray": "浅灰色",
+        "mediumGray": "中灰色"
+      },
+      "customColor": "自定义颜色",
+      "description": "查看和编辑每一页的地方。",
+      "grid": "网格",
+      "gridDescription": "在“视图”菜单中显示网格并对齐到网格。",
+      "gridlineEvery": "网格线间隔（像素）",
+      "spacing": "间距",
+      "spacingDescription": "网格线从页面左上角起的位置。",
+      "subdivisions": "子网格",
+      "title": "画布"
+    },
     "gallery": {
       "accounts": "账号",
       "description": "登录网站后，可以阅读账号能看的内容，例如已购买的章节。",
@@ -431,6 +465,27 @@
       "signOutLabel": "退出 {{site}} 登录",
       "signedIn": "已登录为 {{name}}",
       "title": "图库"
+    },
+    "keyboard": {
+      "biggerType": "增大字体",
+      "description": "每个命令和工具的快捷键，初始与 Photoshop 相同。点击一个键，再按下要改用的键。",
+      "layers": "图层和故事",
+      "looserLeading": "增大行距",
+      "looserTracking": "增大字距",
+      "move": "移动",
+      "moveDescription": "{{key}} 目前是“{{holder}}”的快捷键，移走后它将没有快捷键。",
+      "moveTitle": "要将 {{key}} 移到“{{command}}”吗？",
+      "noMatch": "没有匹配的命令。",
+      "none": "无",
+      "press": "请按键…",
+      "resetAll": "全部重置",
+      "search": "搜索命令",
+      "smallerType": "减小字体",
+      "text": "文本",
+      "tighterLeading": "减小行距",
+      "tighterTracking": "减小字距",
+      "title": "键盘",
+      "tools": "工具"
     },
     "loading": "正在加载偏好设置…",
     "pipeline": {
@@ -505,7 +560,9 @@
     },
     "tabs": {
       "appearance": "外观",
+      "canvas": "画布",
       "gallery": "图库",
+      "keyboard": "键盘",
       "pipeline": "流水线",
       "providers": "提供商",
       "typesetting": "渲染器"
@@ -599,23 +656,33 @@
     "weight": "{{name}}字重"
   },
   "tools": {
+    "aligned": "对齐",
+    "antialias": "消除锯齿",
     "block": "文本块",
     "brushSize": "画笔大小",
     "brushSizeInput": "画笔大小",
     "brushSizePixels": "画笔大小：{{size}} 像素",
     "brushSizeShort": "{{size}} 像素",
+    "clone_stamp": "仿制图章",
     "color_picker": "取色器",
+    "contiguous": "连续",
     "decreaseBrushSize": "减小画笔大小",
+    "decreaseTolerance": "减小容差",
     "direct_select": "直接选择",
     "draw": "绘画",
     "eraser": "橡皮擦",
     "increaseBrushSize": "增大画笔大小",
+    "increaseTolerance": "增大容差",
     "lasso": "套索",
+    "magic_wand": "魔棒",
     "marquee": "矩形选框",
     "pan": "平移",
     "remove": "移除",
+    "rotate": "旋转视图",
     "select": "选择",
-    "text": "文本"
+    "text": "文本",
+    "tolerance": "容差",
+    "toleranceValue": "容差：{{tolerance}}"
   },
   "updater": {
     "available": {

@@ -44,6 +44,6 @@ impl Label {
 
     /// Fills it onto `drawing` through `transform`.
     pub fn draw(&self, drawing: &mut Drawing, transform: Affine) -> Result<()> {
-        draw(drawing, &self.0, transform, false)
+        draw(drawing, &self.0, transform.into(), false)
     }
 }

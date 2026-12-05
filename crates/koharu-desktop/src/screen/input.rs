@@ -15,12 +15,16 @@ use ui_events::{
     ScrollDelta,
     keyboard::{Code, Key, KeyState, KeyboardEvent, Modifiers, NamedKey},
     pointer::{
-        PointerButton, PointerButtonEvent, PointerButtons, PointerEvent, PointerId, PointerInfo,
-        PointerScrollEvent, PointerState, PointerType, PointerUpdate,
+        PointerButton, PointerButtonEvent, PointerButtons, PointerEvent, PointerGesture,
+        PointerGestureEvent, PointerId, PointerInfo, PointerScrollEvent, PointerState, PointerType,
+        PointerUpdate,
     },
 };
 use winit::{
-    event::{ElementState, KeyEvent, MouseButton, MouseScrollDelta, WindowEvent},
+    event::{
+        ButtonSource, ElementState, KeyEvent, MouseButton, MouseScrollDelta, PointerSource,
+        TabletToolButton, TabletToolData, TabletToolKind, WindowEvent,
+    },
     keyboard::{Key as WinitKey, ModifiersState, PhysicalKey},
     window::Window,
 };
@@ -36,16 +40,19 @@ pub enum Pointer {
     Moved {
         x: f64,
         y: f64,
+        pen: Option<Pen>,
     },
     Pressed {
         x: f64,
         y: f64,
         button: Button,
+        pen: Option<Pen>,
     },
     Released {
         x: f64,
         y: f64,
         button: Button,
+        pen: Option<Pen>,
     },
     /// At the pointer's last position: notches when `lines`, pixels
     /// otherwise, with winit's sign.
@@ -54,7 +61,28 @@ pub enum Pointer {
         dy: f32,
         lines: bool,
     },
+    /// A trackpad pinch at the pointer's last position, scaling by
+    /// `1 + delta`.
+    Pinch {
+        delta: f32,
+    },
     Left,
+}
+
+/// What a pen reads with its event, for a pointer that is one.
+#[derive(Clone, Copy, Debug, Deserialize, Type)]
+pub struct Pen {
+    /// How hard it presses, from 0 to 1; `None` from a pen that doesn't
+    /// say.
+    pressure: Option<f32>,
+}
+
+impl Pen {
+    fn of(data: &TabletToolData) -> Self {
+        Self {
+            pressure: data.force.map(|force| force.normalized(None) as f32),
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Type)]
@@ -63,13 +91,16 @@ pub enum Button {
     Left,
     Middle,
     Right,
+    /// A pen's eraser end on the surface.
+    Eraser,
 }
 
 impl Button {
-    /// CEF's flag of the button held.
+    /// CEF's flag of the button held. The interface, which hears a mouse,
+    /// takes a pen's eraser end as the left button.
     fn flag(self) -> u32 {
         match self {
-            Self::Left => keys::LEFT_BUTTON,
+            Self::Left | Self::Eraser => keys::LEFT_BUTTON,
             Self::Middle => keys::MIDDLE_BUTTON,
             Self::Right => keys::RIGHT_BUTTON,
         }
@@ -80,12 +111,13 @@ impl Button {
             Self::Left => PointerButton::Primary,
             Self::Middle => PointerButton::Auxiliary,
             Self::Right => PointerButton::Secondary,
+            Self::Eraser => PointerButton::PenEraser,
         }
     }
 
     fn cef(self) -> MouseButtonType {
         match self {
-            Self::Left => MouseButtonType::LEFT,
+            Self::Left | Self::Eraser => MouseButtonType::LEFT,
             Self::Middle => MouseButtonType::MIDDLE,
             Self::Right => MouseButtonType::RIGHT,
         }
@@ -95,9 +127,15 @@ impl Button {
 impl Pointer {
     pub fn from_window_event(event: &WindowEvent) -> Option<Self> {
         Some(match event {
-            WindowEvent::PointerMoved { position, .. } => Self::Moved {
+            WindowEvent::PointerMoved {
+                position, source, ..
+            } => Self::Moved {
                 x: position.x,
                 y: position.y,
+                pen: match source {
+                    PointerSource::TabletTool { data, .. } => Some(Pen::of(data)),
+                    _ => None,
+                },
             },
             WindowEvent::PointerButton {
                 state,
@@ -105,16 +143,39 @@ impl Pointer {
                 button,
                 ..
             } => {
-                let button = match button.clone().mouse_button()? {
-                    MouseButton::Left => Button::Left,
-                    MouseButton::Middle => Button::Middle,
-                    MouseButton::Right => Button::Right,
-                    _ => return None,
+                // winit's Windows backend passes Windows Ink's
+                // `PEN_FLAG_ERASER` on as a button of its own
+                // (`pen_flags_to_button` in winit-win32 0.31.0-beta.3), where
+                // the other backends name the eraser end as its own tool.
+                const PEN_FLAG_ERASER: u16 = 4;
+                let pen = match button {
+                    ButtonSource::TabletTool { data, .. } => Some(Pen::of(data)),
+                    _ => None,
+                };
+                let button = match button {
+                    ButtonSource::TabletTool {
+                        kind: TabletToolKind::Eraser,
+                        button: TabletToolButton::Contact,
+                        ..
+                    }
+                    | ButtonSource::TabletTool {
+                        button: TabletToolButton::Other(PEN_FLAG_ERASER),
+                        ..
+                    } => Button::Eraser,
+                    // winit takes a pen's tip as the left button and its
+                    // barrel button as the right, as W3C Pointer Events
+                    // numbers them.
+                    button => match button.clone().mouse_button()? {
+                        MouseButton::Left => Button::Left,
+                        MouseButton::Middle => Button::Middle,
+                        MouseButton::Right => Button::Right,
+                        _ => return None,
+                    },
                 };
                 let (x, y) = (position.x, position.y);
                 match state {
-                    ElementState::Pressed => Self::Pressed { x, y, button },
-                    ElementState::Released => Self::Released { x, y, button },
+                    ElementState::Pressed => Self::Pressed { x, y, button, pen },
+                    ElementState::Released => Self::Released { x, y, button, pen },
                 }
             }
             WindowEvent::MouseWheel { delta, .. } => match delta {
@@ -137,6 +198,12 @@ impl Pointer {
                     lines: false,
                 },
                 _ => return None,
+            },
+            // macOS's trackpad pinch, which winit gives as the magnification
+            // AppKit's `magnifyWithEvent:` reads (winit-appkit
+            // 0.31.0-beta.3, `view.rs`). It can be NaN.
+            WindowEvent::PinchGesture { delta, .. } if delta.is_finite() => Self::Pinch {
+                delta: *delta as f32,
             },
             WindowEvent::PointerLeft { .. } => Self::Left,
             _ => return None,
@@ -204,6 +271,13 @@ pub struct Input {
     pub modifiers: ModifiersState,
     /// CEF's flags of the mouse buttons held.
     buttons: u32,
+    /// What the pointer's last event read, while it's a pen.
+    pen: Option<Pen>,
+    /// The button a pen's press held, which its release lets go: winit's
+    /// Windows backend names a release's button by the pen's buttons that
+    /// changed, so a barrel button held through a stroke would release the
+    /// left one.
+    pen_button: Option<Button>,
     last_press: Option<Press>,
     drag: Drag,
     /// The side the pointer was last over.
@@ -279,11 +353,12 @@ impl Input {
 pub fn pointer(app: &Arc<App>, window: &dyn Window, pointer: Pointer) {
     let scale = window.scale_factor();
     match pointer {
-        Pointer::Moved { x, y } => {
+        Pointer::Moved { x, y, pen } => {
             let at = Point::new(x, y);
             let Some(side) = with(|main| {
                 main.input.position = at;
-                main.input.drag.side().unwrap_or_else(|| main.under(at))
+                main.input.pen = pen;
+                main.pointed()
             }) else {
                 return;
             };
@@ -293,11 +368,11 @@ pub fn pointer(app: &Arc<App>, window: &dyn Window, pointer: Pointer) {
                     host.send_mouse_move_event(Some(event), 0)
                 }),
                 Side::Canvas => {
-                    let Some(current) = with(|main| main.pointer_state(scale, 0)) else {
+                    let Some((pointer, current)) = with(|main| main.pointer(scale, 0)) else {
                         return;
                     };
                     let update = PointerUpdate {
-                        pointer: mouse(),
+                        pointer,
                         current,
                         coalesced: Vec::new(),
                         predicted: Vec::new(),
@@ -306,10 +381,14 @@ pub fn pointer(app: &Arc<App>, window: &dyn Window, pointer: Pointer) {
                 }
             }
         }
-        Pointer::Pressed { x, y, button } => {
+        Pointer::Pressed { x, y, button, pen } => {
             let at = Point::new(x, y);
             let Some((side, count, first)) = with(|main| {
                 main.input.position = at;
+                main.input.pen = pen;
+                if pen.is_some() {
+                    main.input.pen_button = Some(button);
+                }
                 let under = main.under(at);
                 let first = main.input.drag.side().is_none();
                 let side = main.input.drag.press(button.flag(), under);
@@ -329,25 +408,27 @@ pub fn pointer(app: &Arc<App>, window: &dyn Window, pointer: Pointer) {
                     if first {
                         blur();
                     }
-                    let Some(state) = with(|main| main.pointer_state(scale, count)) else {
+                    let Some((pointer, state)) = with(|main| main.pointer(scale, count)) else {
                         return;
                     };
                     let down = PointerButtonEvent {
                         button: Some(button.ui()),
-                        pointer: mouse(),
+                        pointer,
                         state,
                     };
                     canvas(app, window, PointerEvent::Down(down));
                 }
             }
         }
-        Pointer::Released { x, y, button } => {
-            let Some((side, count)) = with(|main| {
+        Pointer::Released { x, y, button, pen } => {
+            let Some((side, count, button)) = with(|main| {
                 let input = &mut main.input;
                 input.position = Point::new(x, y);
+                input.pen = pen;
+                let button = pen.and_then(|_| input.pen_button.take()).unwrap_or(button);
                 input.buttons &= !button.flag();
                 let count = input.last_press.as_ref().map_or(1, |press| press.count);
-                (input.drag.release(button.flag()), count)
+                (input.drag.release(button.flag()), count, button)
             }) else {
                 return;
             };
@@ -356,12 +437,12 @@ pub fn pointer(app: &Arc<App>, window: &dyn Window, pointer: Pointer) {
                     host.send_mouse_click_event(Some(event), button.cef(), 1, i32::from(count));
                 }),
                 Side::Canvas => {
-                    let Some(state) = with(|main| main.pointer_state(scale, count)) else {
+                    let Some((pointer, state)) = with(|main| main.pointer(scale, count)) else {
                         return;
                     };
                     let up = PointerButtonEvent {
                         button: Some(button.ui()),
-                        pointer: mouse(),
+                        pointer,
                         state,
                     };
                     canvas(app, window, PointerEvent::Up(up));
@@ -381,13 +462,7 @@ pub fn pointer(app: &Arc<App>, window: &dyn Window, pointer: Pointer) {
             }
         }
         Pointer::Wheel { dx, dy, lines } => {
-            let Some(side) = with(|main| {
-                let input = &main.input;
-                input
-                    .drag
-                    .side()
-                    .unwrap_or_else(|| main.under(input.position))
-            }) else {
+            let Some(side) = with(|main| main.pointed()) else {
                 return;
             };
             match side {
@@ -431,17 +506,31 @@ pub fn pointer(app: &Arc<App>, window: &dyn Window, pointer: Pointer) {
                     let delta = ScrollDelta::PixelDelta(
                         (-f64::from(dx) * line, -f64::from(dy) * line).into(),
                     );
-                    let Some(state) = with(|main| main.pointer_state(scale, 0)) else {
+                    let Some((pointer, state)) = with(|main| main.pointer(scale, 0)) else {
                         return;
                     };
                     let scroll = PointerScrollEvent {
-                        pointer: mouse(),
+                        pointer,
                         delta,
                         state,
                     };
                     canvas(app, window, PointerEvent::Scroll(scroll));
                 }
             }
+        }
+        Pointer::Pinch { delta } => {
+            // The interface, which doesn't zoom, has no use for a pinch.
+            let on_canvas =
+                with(|main| (main.pointed() == Side::Canvas).then(|| main.pointer(scale, 0)));
+            let Some((pointer, state)) = on_canvas.flatten() else {
+                return;
+            };
+            let pinch = PointerGestureEvent {
+                pointer,
+                gesture: PointerGesture::Pinch(delta),
+                state,
+            };
+            canvas(app, window, PointerEvent::Gesture(pinch));
         }
         Pointer::Left => {
             if with(|main| main.input.drag.side().is_none()) == Some(true) {
@@ -542,7 +631,10 @@ fn hover(app: &Arc<App>, window: &dyn Window, side: Side) {
             host.send_mouse_move_event(Some(event), 1);
         }),
         Side::Web => {
-            canvas(app, window, PointerEvent::Leave(mouse()));
+            let Some((pointer, _)) = with(|main| main.pointer(window.scale_factor(), 0)) else {
+                return;
+            };
+            canvas(app, window, PointerEvent::Leave(pointer));
             if let Some(cursor) = with(|main| main.web_cursor) {
                 set_cursor(window, cursor);
             }
@@ -585,6 +677,15 @@ fn canvas(app: &Arc<App>, window: &dyn Window, event: PointerEvent) {
 }
 
 impl Main {
+    /// The side the pointer goes to: the one a drag holds, or the one under
+    /// it.
+    fn pointed(&self) -> Side {
+        self.input
+            .drag
+            .side()
+            .unwrap_or_else(|| self.under(self.input.position))
+    }
+
     /// The side under a pointer at `at`.
     fn under(&self, at: Point) -> Side {
         if self.canvas.is_none() {
@@ -607,33 +708,43 @@ impl Main {
     }
 
     /// The pointer as the canvas takes it.
-    fn pointer_state(&self, scale: f64, count: u8) -> PointerState {
+    fn pointer(&self, scale: f64, count: u8) -> (PointerInfo, PointerState) {
         let input = &self.input;
+        // The left button's flag is a pen's eraser end's while it's down.
+        let left = input
+            .pen_button
+            .filter(|&held| held == Button::Eraser)
+            .unwrap_or(Button::Left);
         let mut buttons = PointerButtons::default();
-        for button in [Button::Left, Button::Middle, Button::Right] {
+        for button in [left, Button::Middle, Button::Right] {
             if input.buttons & button.flag() != 0 {
                 buttons.insert(button.ui());
             }
         }
-        let modifiers = input.modifiers();
-        PointerState {
+        let info = PointerInfo {
+            pointer_id: Some(PointerId::PRIMARY),
+            persistent_device_id: None,
+            pointer_type: match input.pen {
+                Some(_) => PointerType::Pen,
+                None => PointerType::Mouse,
+            },
+        };
+        let state = PointerState {
             time: START.elapsed().as_nanos() as u64,
             position: (input.position.x, input.position.y).into(),
-            // A mouse has no pressure: half while a button is down.
-            pressure: if input.buttons == 0 { 0.0 } else { 0.5 },
+            // W3C's: none with no button down, and half while one is from a
+            // mouse or a pen that doesn't say.
+            pressure: match (input.buttons, input.pen.and_then(|pen| pen.pressure)) {
+                (0, _) => 0.0,
+                (_, Some(pressure)) => pressure,
+                _ => 0.5,
+            },
             buttons,
-            modifiers,
+            modifiers: input.modifiers(),
             count,
             scale_factor: scale,
             ..PointerState::default()
-        }
-    }
-}
-
-fn mouse() -> PointerInfo {
-    PointerInfo {
-        pointer_id: Some(PointerId::PRIMARY),
-        persistent_device_id: None,
-        pointer_type: PointerType::Mouse,
+        };
+        (info, state)
     }
 }

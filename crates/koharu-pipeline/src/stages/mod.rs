@@ -19,6 +19,7 @@ use std::{
 
 use anyhow::anyhow;
 use image::{DynamicImage, GrayImage, Luma};
+use koharu_renderer::{Renderer, image_reader};
 use koharu_scene::{Block, Content, Edit, LayerId, Op, PageId, Project, Rect, Session};
 use kurbo::{BezPath, ParamCurve as _};
 use parking_lot::Mutex;
@@ -55,10 +56,10 @@ pub(crate) struct Member {
 }
 
 impl Member {
-    /// The page's scan, decoded, and the project it was read from; `None`
-    /// when the page is gone or has no scan.
+    /// The page's scan, decoded, or the region of it the page shows, and the
+    /// project it was read from; `None` when the page is gone or has no scan.
     pub(crate) fn scan(&self) -> anyhow::Result<Option<(Project, DynamicImage)>> {
-        let (project, bytes) = {
+        let (project, background) = {
             let session = self.session.lock();
             let project = session.project();
             let Some(background) = project
@@ -68,11 +69,19 @@ impl Member {
             else {
                 return Ok(None);
             };
-            let bytes = session.file(&background.file)?;
-            (project, bytes)
+            (project, background)
         };
+        let read = || Ok(self.session.lock().file(&background.file)?);
         let _span = info_span!("decode").entered();
-        Ok(Some((project, image::load_from_memory(&bytes)?)))
+        let scan = match background.region {
+            // A long strip's pages share its decoding, as they're drawn.
+            Some(_) => {
+                let strip = Renderer::get().decoded(background.file, read)?;
+                background.crop(&strip)
+            }
+            None => image_reader(&read()?)?.decode()?,
+        };
+        Ok(Some((project, scan)))
     }
 
     /// The blocks of `project`'s page the task works on, in reading order,

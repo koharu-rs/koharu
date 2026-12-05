@@ -1,7 +1,7 @@
 //! Page ops.
 
 use super::Run;
-use crate::{Background, Created, Error, Hash, Page, PageId, Ref, Result, Size};
+use crate::{Background, Created, Error, Page, PageId, Ref, Result, Size};
 
 impl Run<'_, '_> {
     pub(super) fn add_page(
@@ -10,24 +10,15 @@ impl Run<'_, '_> {
         id: Option<&Ref>,
         index: usize,
         size: Option<Size>,
-        background: Option<&Hash>,
+        background: Option<Background>,
         source: Option<&str>,
     ) -> Result<()> {
-        // A page made from a file takes that file's size.
+        // A page made from a file takes the size of what it shows of it.
         let (size, background) = match (size, background) {
             (Some(size), None) => (size, None),
-            (None, Some(file)) => (
-                self.image_size(op, file)?,
-                Some(Background {
-                    file: *file,
-                    visible: true,
-                }),
-            ),
+            (None, Some(background)) => (self.shown(op, &background)?, Some(background)),
             _ => {
-                return Err(Error::invalid(
-                    op,
-                    "a page takes a size or a background, not both",
-                ));
+                return Err(Error::invalid(op, "a page takes a size or a background"));
             }
         };
         if size.width == 0 || size.height == 0 {
@@ -71,7 +62,7 @@ impl Run<'_, '_> {
         Ok(())
     }
 
-    /// A new background must be an image of the page's size.
+    /// A new background must show a part of the page's size.
     pub(super) fn set_background(
         &mut self,
         op: usize,
@@ -80,13 +71,13 @@ impl Run<'_, '_> {
     ) -> Result<()> {
         let id = self.page(page)?;
         if let Some(background) = background {
-            let size = self.image_size(op, &background.file)?;
+            let size = self.shown(op, background)?;
             let page = &self.project.pages[&id];
             if size != page.size {
                 return Err(Error::invalid(
                     op,
                     format!(
-                        "file {} is {}×{}, but the page is {}×{}",
+                        "file {} shows {}×{}, but the page is {}×{}",
                         background.file, size.width, size.height, page.size.width, page.size.height
                     ),
                 ));
@@ -98,6 +89,40 @@ impl Run<'_, '_> {
             .expect("the page was just found")
             .background = background.copied();
         Ok(())
+    }
+
+    /// The size of what `background` shows of its file: the whole file, or
+    /// its region, which must lie inside the file and not be empty.
+    fn shown(&self, op: usize, background: &Background) -> Result<Size> {
+        let file = self.image_size(op, &background.file)?;
+        let Some(region) = background.region else {
+            return Ok(file);
+        };
+        let fits = |at: i32, length: u32, within: u32| {
+            u32::try_from(at).is_ok_and(|at| {
+                length > 0 && at.checked_add(length).is_some_and(|end| end <= within)
+            })
+        };
+        if !(fits(region.x, region.width, file.width) && fits(region.y, region.height, file.height))
+        {
+            return Err(Error::invalid(
+                op,
+                format!(
+                    "region {}×{} at {}, {} isn't inside file {}, which is {}×{}",
+                    region.width,
+                    region.height,
+                    region.x,
+                    region.y,
+                    background.file,
+                    file.width,
+                    file.height
+                ),
+            ));
+        }
+        Ok(Size {
+            width: region.width,
+            height: region.height,
+        })
     }
 
     /// Its layers and their pixels go with it.

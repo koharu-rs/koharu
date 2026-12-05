@@ -10,16 +10,16 @@ use kurbo::{Point, Rect};
 use parking_lot::Mutex;
 
 use crate::{
-    Brush, Colors, Effect, Tool,
+    Brush, Colors, Effect, Grid, Stamp, Tool, Wand,
     draw::overlay::Overlay,
     selection::Selection,
     snapshot::Snapshot,
     tools::{
         block,
-        brush::Stroke,
+        brush::{Source, Stroke},
         direct::{Pick, Reshape},
         mark::Mark,
-        pan::Pan,
+        pan::{Pan, Turn},
         select::Marquee,
         text::Draft,
         transform::Transform,
@@ -34,6 +34,11 @@ pub(crate) struct Context<'a> {
     pub selection: &'a Selection,
     pub tool: Tool,
     pub brush: Brush,
+    pub wand: Wand,
+    pub stamp: Stamp,
+    /// Where the clone stamp copies from, once an Alt-click set it.
+    pub source: Option<Source>,
+    pub grid: Grid,
     pub colors: Colors,
     /// Locked only to read pixels.
     pub session: &'a Mutex<Session>,
@@ -85,6 +90,8 @@ pub(crate) enum Gesture {
     /// A text block's box being drawn.
     Block(Draft),
     Pan(Pan),
+    /// The view turned by the rotate view tool.
+    Turn(Turn),
     Stroke(Stroke),
     Reshape(Reshape),
     Pick(Pick),
@@ -96,15 +103,28 @@ impl Gesture {
     pub fn moved(&mut self, cx: &Context, samples: &[Sample]) -> Vec<Effect> {
         match self {
             Self::Marquee(marquee) => marquee.moved(samples),
-            Self::Transform(transform) => transform.moved(samples),
-            Self::Draft(draft) | Self::Block(draft) => draft.moved(samples),
-            Self::Pan(pan) => return pan.moved(samples),
+            Self::Transform(transform) => transform.moved(cx, samples),
+            Self::Draft(draft) | Self::Block(draft) => draft.moved(cx, samples),
+            Self::Pan(pan) => return pan.moved(cx.view, samples),
+            Self::Turn(turn) => return turn.moved(samples),
             Self::Stroke(stroke) => return stroke.moved(cx, samples),
             Self::Reshape(reshape) => reshape.moved(samples),
             Self::Pick(pick) => pick.moved(samples),
             Self::Mark(mark) => mark.moved(samples),
         }
         Vec::new()
+    }
+
+    /// Follows modifiers pressed or let go with the pointer still at
+    /// `sample`, as Photoshop's snapping and Shift's steps do; whether the
+    /// gesture reads them, which a transform and a box do.
+    pub fn modified(&mut self, cx: &Context, sample: Sample) -> bool {
+        match self {
+            Self::Transform(transform) => transform.moved(cx, &[sample]),
+            Self::Draft(draft) | Self::Block(draft) => draft.moved(cx, &[sample]),
+            _ => return false,
+        }
+        true
     }
 
     /// What the gesture leaves when its pointer lifts.
@@ -115,7 +135,7 @@ impl Gesture {
             // The canvas types into a draft itself.
             Self::Draft(_) => Ok(Vec::new()),
             Self::Block(draft) => block::finish(&draft, cx),
-            Self::Pan(_) => Ok(Vec::new()),
+            Self::Pan(_) | Self::Turn(_) => Ok(Vec::new()),
             Self::Stroke(stroke) => stroke.finish(cx),
             Self::Reshape(reshape) => Ok(reshape.finish()),
             Self::Pick(pick) => Ok(pick.finish(cx.view)),
@@ -129,8 +149,8 @@ impl Gesture {
             Self::Marquee(marquee) => marquee.preview(overlay),
             Self::Transform(transform) => return transform.preview(overlay),
             Self::Draft(draft) | Self::Block(draft) => draft.preview(overlay),
-            Self::Pan(_) => {}
-            Self::Stroke(stroke) => stroke.preview(cx, overlay),
+            Self::Pan(_) | Self::Turn(_) => {}
+            Self::Stroke(stroke) => return stroke.preview(cx, overlay),
             Self::Reshape(reshape) => reshape.preview(overlay),
             Self::Pick(pick) => pick.preview(overlay),
             Self::Mark(mark) => mark.preview(overlay),
@@ -144,7 +164,7 @@ impl Gesture {
             Self::Marquee(_) => Some(CursorIcon::Default),
             Self::Transform(transform) => Some(transform.cursor()),
             Self::Draft(_) => Some(CursorIcon::Text),
-            Self::Pan(_) => Some(CursorIcon::Grabbing),
+            Self::Pan(_) | Self::Turn(_) => Some(CursorIcon::Grabbing),
             Self::Stroke(_) => None,
             Self::Reshape(reshape) => Some(reshape.cursor()),
             Self::Pick(_) => Some(CursorIcon::Default),
@@ -179,7 +199,7 @@ impl Gesture {
             Self::Marquee(marquee) => GestureLook::Rect(marquee.rect()),
             Self::Transform(transform) => GestureLook::Pointer(transform.current()),
             Self::Draft(draft) | Self::Block(draft) => GestureLook::Rect(draft.rect()),
-            Self::Pan(_) => GestureLook::None,
+            Self::Pan(_) | Self::Turn(_) => GestureLook::None,
             Self::Stroke(stroke) => stroke.look(),
             Self::Reshape(reshape) => GestureLook::Pointer(reshape.current()),
             Self::Pick(pick) => GestureLook::Rect(pick.rect()),

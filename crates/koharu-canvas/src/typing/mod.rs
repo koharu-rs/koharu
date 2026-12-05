@@ -12,12 +12,23 @@ use std::{ops::Range, time::Instant};
 
 use icu_segmenter::{GraphemeClusterSegmenter, WordSegmenter, options::WordBreakInvariantOptions};
 use koharu_renderer::{Lettering, Renderer};
-use koharu_scene::{CharStyle, Content, Edit, LayerId, Op, Page, Project, RichText, Text, Uuid};
-use kurbo::{Affine, Line, Point, Rect};
+use koharu_scene::{
+    Bounds, CharStyle, Content, Edit, Frame as TextFrame, LayerId, Op, Page, Project, Projection,
+    RichText, Text, Uuid,
+};
+use kurbo::{Affine, Line, Point, Rect, Vec2};
 
 pub(crate) use self::keys::Keyed;
 pub use self::style::{CharKey, RubyBase, RubyEdit, Typed};
-use crate::{Effect, tools::added};
+use crate::{
+    Effect,
+    control::{Control, Handle},
+    snapshot::{Snapshot, text_control},
+    tools::{
+        added,
+        transform::{MINIMUM, resized},
+    },
+};
 
 /// How long the caret shows, and then hides, as Windows blinks one.
 const BLINK: u128 = 530;
@@ -30,6 +41,55 @@ enum Target {
     Layer(LayerId),
     /// A new text, which the commit adds.
     New,
+}
+
+/// What a pointer pressed on the text being typed does until it lifts.
+#[derive(Clone)]
+pub(crate) enum Drag {
+    /// Selects across the text.
+    Select,
+    /// Moves the text, as Photoshop's Type tool does from just outside it
+    /// or with Ctrl held.
+    Move(Moving),
+    /// Resizes a box text's box by a handle, as Photoshop's paragraph type
+    /// box resizes while its type is edited.
+    Resize(Resizing),
+}
+
+#[derive(Clone, Copy)]
+pub(crate) struct Moving {
+    pub start: Point,
+    /// The text's bounds on the page when the move started, which snap as a
+    /// move's do.
+    pub bounds: Rect,
+    /// The text's place when the move started.
+    from: Projection,
+    by: Vec2,
+}
+
+#[derive(Clone)]
+pub(crate) struct Resizing {
+    pub handle: Handle,
+    /// The text's control when the drag started, which the box resizes from.
+    pub control: Control,
+    /// The box the drag has given it so far.
+    local: Option<Rect>,
+    /// Its frame and layout when the drag started, which a cancel puts back.
+    from: (TextFrame, Lettering),
+}
+
+/// The content and selection at a step of Undo or Redo while typing.
+struct Kept {
+    content: RichText,
+    caret: usize,
+    anchor: usize,
+}
+
+/// A change typing repeats, which undoes as one while it runs on.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Run {
+    Insert,
+    Delete,
 }
 
 /// The input method's text while it composes.
@@ -64,11 +124,16 @@ pub(crate) struct Typing {
     goal: Option<f64>,
     /// When the caret last moved, which it blinks from.
     since: Instant,
+    /// Undo's steps while typing, newest last, and Redo's after an undo.
+    undone: Vec<Kept>,
+    redone: Vec<Kept>,
+    /// The change made last, while the caret hasn't moved since.
+    run: Option<Run>,
     /// Bumped by every change it shows.
     version: u64,
     lettering: Lettering,
-    /// The pointer dragging a selection across it.
-    pub dragging: Option<u64>,
+    /// The pointer pressed on it, and what it does until it lifts.
+    pub drag: Option<(u64, Drag)>,
 }
 
 impl Typing {
@@ -122,9 +187,12 @@ impl Typing {
             composition: None,
             goal: None,
             since: Instant::now(),
+            undone: Vec::new(),
+            redone: Vec::new(),
+            run: None,
             version: 0,
             lettering,
-            dragging: None,
+            drag: None,
         })
     }
 
@@ -153,8 +221,14 @@ impl Typing {
     }
 
     /// From the text's own coordinates to the page.
-    pub fn transform(&self) -> Affine {
-        Affine::from(self.base.transform)
+    pub fn transform(&self) -> Projection {
+        self.base.transform
+    }
+
+    /// The page point `page` in the text's own coordinates; `None` where
+    /// the text's map has no inverse, or past its horizon.
+    fn local(&self, page: Point) -> Option<Point> {
+        self.transform().inverse()?.map(page)
     }
 
     pub fn lettering(&self) -> &Lettering {
@@ -215,11 +289,12 @@ impl Typing {
     /// Whether `page` lies on the text, within `slack` page pixels of what
     /// it covers.
     pub fn covers(&self, page: Point, slack: f64) -> bool {
-        let point = self.transform().inverse() * page;
-        self.lettering
-            .bounds()
-            .inflate(slack, slack)
-            .contains(point)
+        self.local(page).is_some_and(|point| {
+            self.lettering
+                .bounds()
+                .inflate(slack, slack)
+                .contains(point)
+        })
     }
 
     /// The selected range, in order.
@@ -259,11 +334,53 @@ impl Typing {
         Ok(())
     }
 
-    /// Marks a change the caret shows from, which closes the ruby field.
+    /// Marks a change the caret shows from, which closes the ruby field and
+    /// ends a run of typing or deleting.
     fn touch(&mut self) {
         self.annotating = None;
+        self.run = None;
         self.version += 1;
         self.since = Instant::now();
+    }
+
+    /// Keeps the content and selection for Undo before a change, unless it
+    /// goes on the run of `run` the last one started, as a word typed or
+    /// deleted undoes at once.
+    fn keep(&mut self, run: Option<Run>) {
+        if run.is_none() || run != self.run {
+            let kept = self.kept();
+            self.undone.push(kept);
+        }
+        self.redone.clear();
+    }
+
+    fn kept(&self) -> Kept {
+        Kept {
+            content: self.content.clone(),
+            caret: self.caret,
+            anchor: self.anchor,
+        }
+    }
+
+    /// Takes the text back to before its last change while typing, or on
+    /// to after the last one undone when `redo`.
+    pub fn undo(&mut self, redo: bool) -> anyhow::Result<()> {
+        self.settle();
+        let (from, to) = match redo {
+            false => (&mut self.undone, &mut self.redone),
+            true => (&mut self.redone, &mut self.undone),
+        };
+        let Some(kept) = from.pop() else {
+            return Ok(());
+        };
+        to.push(Kept {
+            content: std::mem::replace(&mut self.content, kept.content),
+            caret: std::mem::replace(&mut self.caret, kept.caret),
+            anchor: std::mem::replace(&mut self.anchor, kept.anchor),
+        });
+        self.held = None;
+        self.goal = None;
+        self.relay()
     }
 
     /// The marks a character typed now takes: what the caret holds, the
@@ -283,6 +400,7 @@ impl Typing {
 
     /// Types `text` over the selection.
     pub fn insert(&mut self, text: &str) -> anyhow::Result<()> {
+        self.keep(Some(Run::Insert));
         let range = self.selected();
         let marks = self.marks();
         self.content = self.content.spliced(range.clone(), text, &marks);
@@ -290,7 +408,9 @@ impl Typing {
         self.anchor = self.caret;
         self.held = None;
         self.goal = None;
-        self.relay()
+        self.relay()?;
+        self.run = Some(Run::Insert);
+        Ok(())
     }
 
     /// Deletes the selection, or the grapheme or word beside the caret,
@@ -309,13 +429,16 @@ impl Typing {
         if range.is_empty() {
             return Ok(());
         }
+        self.keep(Some(Run::Delete));
         self.content = self
             .content
             .spliced(range.clone(), "", &CharStyle::default());
         self.caret = range.start;
         self.anchor = range.start;
         self.goal = None;
-        self.relay()
+        self.relay()?;
+        self.run = Some(Run::Delete);
+        Ok(())
     }
 
     /// Puts the caret at `offset`, moving only the caret when `extend`, so
@@ -391,30 +514,160 @@ impl Typing {
     }
 
     /// A press at `page`: the caret there, the selection out to it when
-    /// `extend`, or on a double click the word there.
+    /// `extend`, or what Photoshop's Type tool selects at more clicks: the
+    /// word there at two, its line at three, and its paragraph at four.
     pub fn press(&mut self, page: Point, extend: bool, clicks: u8) {
         self.settle();
         let offset = self.hit(page);
         self.goal = None;
-        if clicks >= 2 {
-            let word = word_at(&self.content.text(), offset);
-            self.anchor = word.start;
-            self.place(word.end, true);
-        } else {
-            self.place(offset, extend);
-        }
+        let text = self.content.text();
+        let range = match clicks {
+            0 | 1 => return self.place(offset, extend),
+            2 => word_at(&text, offset),
+            3 => self.lettering.line_text(self.lettering.line(offset)),
+            _ => paragraph_at(&text, offset),
+        };
+        self.anchor = range.start;
+        self.place(range.end, true);
     }
 
-    /// A drag across the text to `page`, the selection following it.
-    pub fn drag(&mut self, page: Point) {
-        let offset = self.hit(page);
-        if offset != self.caret {
-            self.place(offset, true);
+    /// A box text's control while it's typed, whose handles resize its box,
+    /// as Photoshop's paragraph type box offers them while its type is
+    /// edited; none for point or path text, nor a turn.
+    pub fn control(&self) -> Option<Control> {
+        if !matches!(self.base.frame, TextFrame::Box { .. }) {
+            return None;
         }
+        let layer = self.target().unwrap_or(LayerId(Uuid::nil()));
+        let mut control = text_control(layer, &self.base, Some(self.lettering.resolved()), false)?;
+        control.rotates = false;
+        Some(control)
     }
 
+    /// `pointer`, pressed at `page`, moves the text.
+    pub fn start_move(&mut self, pointer: u64, page: Point) {
+        let moving = Moving {
+            start: page,
+            // The press itself where the text's perspective can't map them.
+            bounds: self
+                .base
+                .transform
+                .map_rect(self.lettering.bounds())
+                .unwrap_or(Rect::from_points(page, page)),
+            from: self.base.transform,
+            by: Vec2::ZERO,
+        };
+        self.drag = Some((pointer, Drag::Move(moving)));
+    }
+
+    /// `pointer` resizes the box by `control`'s `handle`.
+    pub fn start_resize(&mut self, pointer: u64, handle: Handle, control: Control) {
+        let resizing = Resizing {
+            handle,
+            control,
+            local: None,
+            from: (self.base.frame.clone(), self.lettering.clone()),
+        };
+        self.drag = Some((pointer, Drag::Resize(resizing)));
+    }
+
+    /// What `pointer` does, while it holds the text.
+    pub fn dragging(&self, pointer: u64) -> Option<Drag> {
+        let (by, drag) = self.drag.as_ref()?;
+        (*by == pointer).then(|| drag.clone())
+    }
+
+    /// Follows the pointer holding the text to `to` on the page: the
+    /// selection out to it, the text carried as far as it went, or the box
+    /// resized to it with the text laid out in it again.
+    pub fn follow(&mut self, to: Point) -> anyhow::Result<()> {
+        match &mut self.drag {
+            Some((_, Drag::Select)) => {
+                let offset = self.hit(to);
+                if offset != self.caret {
+                    self.place(offset, true);
+                }
+            }
+            Some((_, Drag::Move(moving))) => {
+                moving.by = to - moving.start;
+                self.base.transform = Projection::from(Affine::translate(moving.by)) * moving.from;
+                self.version += 1;
+            }
+            Some((_, Drag::Resize(resizing))) => {
+                let local = resizing.control.resize_to(resizing.handle, to, MINIMUM);
+                resizing.local = Some(local);
+                if let TextFrame::Box { bounds, .. } = &mut self.base.frame {
+                    *bounds = Bounds {
+                        x: local.x0,
+                        y: local.y0,
+                        width: local.width(),
+                        height: local.height(),
+                    };
+                }
+                return self.relay();
+            }
+            None => {}
+        }
+        Ok(())
+    }
+
+    /// Lets go of the text: the step that carries a layer's text where a
+    /// move left it, or gives it the box a resize left; none for a
+    /// selection, nor for a new text, which its commit adds as it is.
+    pub fn release(&mut self, snapshot: &Snapshot) -> Vec<Effect> {
+        let (Some((_, drag)), Target::Layer(layer)) = (self.drag.take(), self.target) else {
+            return Vec::new();
+        };
+        let (label, op) = match drag {
+            Drag::Move(moving) if moving.by != Vec2::ZERO => {
+                let transform = Affine::translate(moving.by).into();
+                let op = Op::TransformLayer {
+                    layer: layer.into(),
+                    transform,
+                };
+                ("move", Some(op))
+            }
+            Drag::Resize(Resizing {
+                control,
+                local: Some(local),
+                ..
+            }) if local != control.local() => ("resize", resized(snapshot, &control, local)),
+            _ => return Vec::new(),
+        };
+        op.map(|op| {
+            Effect::Edit(Edit {
+                label: label.to_owned(),
+                ops: vec![op],
+            })
+        })
+        .into_iter()
+        .collect()
+    }
+
+    /// Lets go of the text as a cancelled gesture is dropped: a move or a
+    /// resize goes back, and a selection made stays.
+    pub fn let_go(&mut self) {
+        match self.drag.take() {
+            Some((_, Drag::Move(moving))) => self.base.transform = moving.from,
+            Some((
+                _,
+                Drag::Resize(Resizing {
+                    from: (frame, lettering),
+                    ..
+                }),
+            )) => {
+                self.base.frame = frame;
+                self.lettering = lettering;
+            }
+            _ => return,
+        }
+        self.version += 1;
+    }
+
+    /// The offset nearest `page`; the caret's own past the horizon.
     fn hit(&self, page: Point) -> usize {
-        self.lettering.hit(self.transform().inverse() * page)
+        self.local(page)
+            .map_or(self.caret, |point| self.lettering.hit(point))
     }
 
     /// Styles the selection with `patch`'s values; at a caret, holds them
@@ -426,6 +679,7 @@ impl Typing {
             self.touch();
             return Ok(());
         }
+        self.keep(None);
         self.content = self.content.marked(range, patch);
         self.relay()
     }
@@ -466,7 +720,13 @@ impl Typing {
                 let Some((base, opened)) = &self.annotating else {
                     return Ok(());
                 };
-                self.content = opened.annotated(base.clone(), ruby.as_deref());
+                // The field's first ruby keeps the text it opened on for Undo.
+                let first = self.content == *opened;
+                let annotated = opened.annotated(base.clone(), ruby.as_deref());
+                if first {
+                    self.keep(None);
+                }
+                self.content = annotated;
                 self.relay_annotating()?;
             }
             RubyEdit::Keep => self.touch(),
@@ -474,6 +734,14 @@ impl Typing {
                 let Some((_, opened)) = self.annotating.take() else {
                     return Ok(());
                 };
+                // A ruby cancelled leaves no step.
+                if self
+                    .undone
+                    .last()
+                    .is_some_and(|kept| kept.content == opened)
+                {
+                    self.undone.pop();
+                }
                 self.content = opened;
                 self.relay()?;
             }
@@ -497,6 +765,7 @@ impl Typing {
     /// Types what the input method composed, as a press or leaving it does.
     fn settle(&mut self) {
         if let Some(composition) = self.composition.take() {
+            self.keep(Some(Run::Insert));
             let marks = self.marks();
             self.content = self
                 .content
@@ -616,6 +885,14 @@ fn previous_word(text: &str, at: usize) -> usize {
         .rev()
         .find(|(segment, word)| *word && segment.start < at)
         .map_or(0, |(segment, _)| segment.start)
+}
+
+/// The paragraph `at` is in: from the line break before it to the one after,
+/// neither included.
+fn paragraph_at(text: &str, at: usize) -> Range<usize> {
+    let start = text[..at].rfind('\n').map_or(0, |found| found + 1);
+    let end = text[at..].find('\n').map_or(text.len(), |found| at + found);
+    start..end
 }
 
 /// The segment a double click at `at` selects: the one it's in, or the one

@@ -1,18 +1,26 @@
 //! Where the page shows: the canvas's place in the window, its scale factor,
-//! and the camera from page points to the viewport's physical pixels, with
-//! the editor's pan and zoom. Pointer events become page points here, and
-//! nowhere else.
+//! the rulers along its top and left, and the camera from page points to the
+//! viewport's physical pixels, with the editor's pan and zoom and the turn
+//! Photoshop's Rotate View gives the canvas. Pointer events become page points
+//! here, and nowhere else.
 
 use kurbo::{Affine, Point, Rect, Size, TranslateScale, Vec2};
 use serde::Serialize;
 use specta::Type;
-use ui_events::{keyboard::Modifiers, pointer::PointerState};
+use ui_events::{
+    keyboard::Modifiers,
+    pointer::{PointerInfo, PointerState, PointerType},
+};
 
 /// The smallest and largest zoom, as the editor's canvas allowed.
 const ZOOM: (f64, f64) = (0.02, 16.0);
 
 /// How much of the page stays in view, in device-independent pixels.
 const OVERLAP: f64 = 100.0;
+
+/// The rulers' breadth along the viewport's top and left, in
+/// device-independent pixels.
+const RULER: f64 = 16.0;
 
 /// A pointer event's place, as the canvas uses it.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -25,16 +33,23 @@ pub(crate) struct Sample {
     pub modifiers: Modifiers,
     /// The press's click count: 2 for a double click.
     pub clicks: u8,
+    /// How much of the brush's size a stroke takes here, from 0 to 1: a
+    /// pen's pressure, and all of it from a mouse or a touch.
+    pub pressure: f64,
 }
 
 /// Where the page shows, for the interface over the canvas: a page point `p`
 /// sits at `p * zoom + (x, y)` in device-independent pixels from the
-/// viewport's corner.
+/// viewport's corner, turned `turn` degrees clockwise about
+/// `(about_x, about_y)`.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Type)]
 pub struct Camera {
     pub zoom: f64,
     pub x: f64,
     pub y: f64,
+    pub turn: f64,
+    pub about_x: f64,
+    pub about_y: f64,
 }
 
 pub(crate) struct View {
@@ -43,10 +58,17 @@ pub(crate) struct View {
     /// Physical pixels to a device-independent one.
     scale: f64,
     camera: TranslateScale,
+    /// How far the view turns the page clockwise about the middle of what
+    /// shows it, in radians, over the camera, as Photoshop's Rotate View
+    /// turns the canvas and not the page.
+    turn: f64,
     /// Whether the camera follows the viewport's size, until the user moves
     /// it.
     fitted: bool,
     page: Size,
+    /// Whether the rulers take the viewport's top and left, which the page
+    /// then shows beside.
+    rulers: bool,
 }
 
 impl Default for View {
@@ -55,8 +77,10 @@ impl Default for View {
             viewport: Rect::ZERO,
             scale: 1.0,
             camera: TranslateScale::default(),
+            turn: 0.0,
             fitted: true,
             page: Size::ZERO,
+            rulers: false,
         }
     }
 }
@@ -83,25 +107,56 @@ impl View {
         }
     }
 
+    /// Shows or hides the rulers; a fitted page fits what they leave.
+    pub fn set_rulers(&mut self, rulers: bool) {
+        self.rulers = rulers;
+        if self.fitted {
+            self.fit();
+        }
+    }
+
+    /// The rulers' breadth in physical pixels, while they show.
+    pub fn ruler(&self) -> Option<f64> {
+        self.rulers.then_some(RULER * self.scale)
+    }
+
+    /// Whether `screen`, in the viewport, is on a ruler.
+    pub fn on_ruler(&self, screen: Point) -> bool {
+        self.ruler()
+            .is_some_and(|ruler| screen.x < ruler || screen.y < ruler)
+    }
+
     pub fn camera(&self) -> TranslateScale {
         self.camera
     }
 
-    /// The camera in device-independent pixels.
-    pub fn placement(&self) -> Camera {
-        Camera {
+    pub fn turn(&self) -> f64 {
+        self.turn
+    }
+
+    pub fn set_turn(&mut self, turn: f64) {
+        self.turn = turn;
+    }
+
+    /// The camera in device-independent pixels, while the viewport shows a
+    /// page.
+    pub fn placement(&self) -> Option<Camera> {
+        let about = self.middle();
+        (!self.viewport.is_zero_area() && !self.page.is_zero_area()).then(|| Camera {
             zoom: self.camera.scale / self.scale,
             x: self.camera.translation.x / self.scale,
             y: self.camera.translation.y / self.scale,
-        }
+            turn: self.turn.to_degrees(),
+            about_x: about.x / self.scale,
+            about_y: about.y / self.scale,
+        })
     }
 
-    /// Zooms about the viewport's centre to `zoom` device-independent pixels
-    /// a page pixel, as a zoom slider does.
+    /// Zooms about the centre of what shows the page to `zoom`
+    /// device-independent pixels a page pixel, as a zoom slider does.
     pub fn zoom_to(&mut self, zoom: f64) {
-        let centre = (self.viewport.size().to_vec2() * 0.5).to_point();
         let factor = zoom * self.scale / self.camera.scale;
-        self.set_camera(self.zoomed(centre, factor));
+        self.set_camera(self.zoomed(self.area().center(), factor));
     }
 
     /// Moves the camera, kept so some of the page stays in view.
@@ -110,18 +165,19 @@ impl View {
         self.fitted = false;
     }
 
-    /// The page contained in the viewport and centred, kept so as the
+    /// The page contained in what shows it and centred, kept so as the
     /// viewport changes until the camera moves.
     pub fn fit(&mut self) -> TranslateScale {
-        let viewport = self.viewport.size();
-        self.camera = match viewport.is_zero_area() || self.page.is_zero_area() {
+        let area = self.area();
+        self.camera = match area.is_zero_area() || self.page.is_zero_area() {
             true => TranslateScale::default(),
             false => {
-                let zoom = (viewport.width / self.page.width)
-                    .min(viewport.height / self.page.height)
+                let zoom = (area.width() / self.page.width)
+                    .min(area.height() / self.page.height)
                     .max(f64::EPSILON);
                 TranslateScale::new(
-                    (viewport.to_vec2() - self.page.to_vec2() * zoom) * 0.5,
+                    area.origin().to_vec2()
+                        + (area.size().to_vec2() - self.page.to_vec2() * zoom) * 0.5,
                     zoom,
                 )
             }
@@ -130,27 +186,64 @@ impl View {
         self.camera
     }
 
+    /// What of the viewport shows the page, in its physical pixels: all of
+    /// it but the rulers.
+    fn area(&self) -> Rect {
+        let (size, ruler) = (self.size(), self.ruler().unwrap_or(0.0));
+        Rect::new(
+            ruler.min(size.width),
+            ruler.min(size.height),
+            size.width,
+            size.height,
+        )
+    }
+
     /// The camera zoomed by `factor` about `at` in the viewport, which
     /// stays where it is, within the zoom's range.
     pub fn zoomed(&self, at: Point, factor: f64) -> TranslateScale {
         let zoom = (self.camera.scale * factor).clamp(ZOOM.0, ZOOM.1);
-        TranslateScale::from_scale_about(zoom / self.camera.scale, at) * self.camera
+        TranslateScale::from_scale_about(zoom / self.camera.scale, self.unturned(at)) * self.camera
     }
 
-    /// A pointer state, in window pixels, as the canvas uses it.
-    pub fn sample(&self, state: &PointerState) -> Sample {
+    /// The middle of what shows the page, which the view turns about.
+    pub fn middle(&self) -> Point {
+        self.area().center()
+    }
+
+    /// The view's turn, about its middle.
+    pub fn turning(&self) -> Affine {
+        Affine::rotate_about(self.turn, self.middle())
+    }
+
+    /// `by` in the viewport as the camera has it, before the view's turn.
+    pub fn unturned_by(&self, by: Vec2) -> Vec2 {
+        (Affine::rotate(-self.turn) * by.to_point()).to_vec2()
+    }
+
+    /// `screen` in the viewport as the camera has it, before the view's
+    /// turn, where a pan and a zoom work.
+    pub fn unturned(&self, screen: Point) -> Point {
+        self.turning().inverse() * screen
+    }
+
+    /// A pointer's state, in window pixels, as the canvas uses it.
+    pub fn sample(&self, pointer: &PointerInfo, state: &PointerState) -> Sample {
         let screen = state.physical_point() - self.viewport.origin().to_vec2();
         Sample {
             page: self.page_point(screen),
             screen,
             modifiers: state.modifiers,
             clicks: state.count,
+            pressure: match pointer.pointer_type {
+                PointerType::Pen => f64::from(state.pressure),
+                _ => 1.0,
+            },
         }
     }
 
     /// The page point the viewport shows at `screen`.
     pub fn page_point(&self, screen: Point) -> Point {
-        self.camera.inverse() * screen
+        self.camera.inverse() * self.unturned(screen)
     }
 
     /// `dip` device-independent pixels on screen, in page units.
@@ -160,7 +253,7 @@ impl View {
 
     /// From page points to the viewport's physical pixels.
     pub fn to_screen(&self) -> Affine {
-        Affine::from(self.camera)
+        self.turning() * Affine::from(self.camera)
     }
 
     pub fn size(&self) -> Size {
@@ -177,21 +270,21 @@ impl View {
     }
 
     /// `camera` kept so 100 device-independent pixels of the page stay in
-    /// view; a page too small for that on an axis is centred on it.
+    /// what shows it; a page too small for that on an axis is centred on it.
     fn clamped(&self, camera: TranslateScale) -> TranslateScale {
         let overlap = OVERLAP * self.scale;
-        let axis = |offset: f64, viewport: f64, page: f64| {
-            let (min, max) = (overlap - page * camera.scale, viewport - overlap);
+        let axis = |offset: f64, start: f64, end: f64, page: f64| {
+            let (min, max) = (start + overlap - page * camera.scale, end - overlap);
             match min <= max {
                 true => offset.clamp(min, max),
-                false => (viewport - page * camera.scale) * 0.5,
+                false => start + (end - start - page * camera.scale) * 0.5,
             }
         };
-        let (viewport, page) = (self.size(), self.page);
+        let (area, page) = (self.area(), self.page);
         TranslateScale::new(
             Vec2::new(
-                axis(camera.translation.x, viewport.width, page.width),
-                axis(camera.translation.y, viewport.height, page.height),
+                axis(camera.translation.x, area.x0, area.x1, page.width),
+                axis(camera.translation.y, area.y0, area.y1, page.height),
             ),
             camera.scale,
         )

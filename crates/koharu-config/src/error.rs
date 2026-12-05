@@ -23,4 +23,7 @@ pub enum Error {
     SecretsUnreadable { path: PathBuf, reason: String },
     #[error("the secret `{0}` can't be empty")]
     EmptySecret(String),
+    /// A secret's blocking call panicked, or the runtime shut down first.
+    #[error("the secrets' blocking call didn't finish: {0}")]
+    Blocking(#[from] tokio::task::JoinError),
 }

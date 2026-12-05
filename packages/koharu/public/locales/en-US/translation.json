@@ -45,6 +45,8 @@
   "canvas": {
     "empty": "Select a page to begin.",
     "notice": {
+      "clone_needs_layer": "Select a text block, a cleanup, or a raster layer to clone onto.",
+      "clone_needs_source": "{{alt}}-click a clean spot to copy from.",
       "eraser_needs_raster": "Select a raster layer to erase."
     }
   },
@@ -78,23 +80,17 @@
     "title": "Export {{format}}"
   },
   "feedback": {
-    "addScreenshot": "Add a screenshot",
     "cancel": "Cancel",
-    "confirm": "Confirm",
     "email": "Email",
     "emailPlaceholder": "your.email@example.org",
     "emptyMessage": "Please describe what happened.",
     "failed": "The feedback couldn’t be sent. Please try again.",
     "forbidden": "This build can’t send feedback.",
-    "hide": "Hide",
-    "highlight": "Highlight",
     "message": "Description",
     "messagePlaceholder": "What happened? What did you expect?",
     "name": "Name",
     "namePlaceholder": "Your name",
     "noClient": "Feedback isn’t available right now.",
-    "removeHighlight": "Remove",
-    "removeScreenshot": "Remove screenshot",
     "required": "(required)",
     "sent": "Thank you for your feedback!",
     "submit": "Send",
@@ -152,9 +148,12 @@
     "steps": {
       "add_layer": "New layer",
       "add_text": "Add text",
+      "clone_stamp": "Clone Stamp",
       "delete_layers": "Delete layers",
       "delete_pages": "Delete pages",
       "detect": "Detection",
+      "distort": "Distort",
+      "duplicate_layers": "Duplicate layers",
       "edit_frame": "Edit frame",
       "erase": "Erase",
       "import": "Import pages",
@@ -163,6 +162,7 @@
       "move_layer": "Move layers",
       "move_page": "Move page",
       "paint": "Paint",
+      "perspective": "Perspective",
       "recognize": "OCR",
       "resize": "Resize",
       "rotate": "Rotate",
@@ -171,6 +171,7 @@
       "set_style": "Change type",
       "set_text": "Edit text",
       "set_visibility": "Show or hide",
+      "skew": "Skew",
       "translate": "Translation",
       "update_layer": "Change layer",
       "update_style": "Update style",
@@ -222,6 +223,8 @@
     "borderWidth": "Border width",
     "chooseBorderWidth": "Choose border width",
     "chooseFontSize": "Choose font size",
+    "chooseLeading": "Choose leading",
+    "chooseTracking": "Choose tracking",
     "emphasis": "Emphasis marks",
     "emphasisMarks": {
       "circle": "Circle",
@@ -247,6 +250,7 @@
     },
     "fontWeight": "Font weight",
     "horizontal": "Horizontal",
+    "leading": "Leading (%)",
     "opacity": "Opacity",
     "orientation": "Character orientation",
     "orientations": {
@@ -261,6 +265,7 @@
     "text": "Text",
     "textColor": "Text color",
     "textDirection": "Text direction",
+    "tracking": "Tracking (1/1000 em)",
     "translation": "Translation",
     "type": "Type",
     "vertical": "Vertical"
@@ -301,6 +306,7 @@
   },
   "menu": {
     "about": "About",
+    "actualSize": "100%",
     "checkForUpdates": "Check for Updates",
     "closeProject": "Close Project",
     "delete": "Delete Selected",
@@ -313,18 +319,24 @@
     "file": "File",
     "fit": "Fit Window",
     "github": "GitHub",
+    "grid": "Grid",
     "help": "Help",
     "history": "History",
     "import": "Import Pages",
     "original": "Show Original",
+    "paste": "Paste",
     "redo": "Redo",
+    "rulers": "Rulers",
     "saveDefaultStyles": "Save Styles as Default",
     "selectAllLayers": "Select All Layers",
     "settings": "Settings",
+    "snapToGrid": "Snap to Grid",
     "undo": "Undo",
     "unloadModels": "Unload Models",
     "useDefaultStyles": "Use Default Styles",
-    "view": "View"
+    "view": "View",
+    "zoomIn": "Zoom In",
+    "zoomOut": "Zoom Out"
   },
   "model": {
     "baseUrl": "Base URL",
@@ -344,7 +356,7 @@
     "delete": "Delete",
     "deleteDescription": "This deletes “{{page}}” and its layers. You can undo it.",
     "deleteTitle": "Delete page?",
-    "emptyDescription": "Import image files or a folder to add pages.",
+    "emptyDescription": "Import or drop image files or a folder, or paste an image, to add pages.",
     "emptyTitle": "No pages yet",
     "importAction": "Import",
     "importFiles": "Files…",
@@ -422,6 +434,28 @@
       "title": "Appearance"
     },
     "backToEditor": "Back to editor",
+    "canvas": {
+      "background": "Background",
+      "backgroundDescription": "The color around the page. Pick one that sets a dark or a light page's edges apart.",
+      "color": "Color",
+      "colors": {
+        "black": "Black",
+        "custom": "Custom",
+        "darkGray": "Dark gray",
+        "default": "Theme",
+        "lightGray": "Light gray",
+        "mediumGray": "Medium gray"
+      },
+      "customColor": "Custom color",
+      "description": "Where you view and edit each page.",
+      "grid": "Grid",
+      "gridDescription": "Show it, and snap to it, from the View menu.",
+      "gridlineEvery": "Gridline every (px)",
+      "spacing": "Spacing",
+      "spacingDescription": "Where its lines fall, from the page's top-left corner.",
+      "subdivisions": "Subdivisions",
+      "title": "Canvas"
+    },
     "gallery": {
       "accounts": "Accounts",
       "description": "Sign in to a site to read what your account can, such as chapters you bought.",
@@ -431,6 +465,27 @@
       "signOutLabel": "Sign out of {{site}}",
       "signedIn": "Signed in as {{name}}",
       "title": "Gallery"
+    },
+    "keyboard": {
+      "biggerType": "Increase font size",
+      "description": "Each command's and tool's key, Photoshop's to begin with. Click a key, then press the one to use instead.",
+      "layers": "Layers and Story",
+      "looserLeading": "Increase leading",
+      "looserTracking": "Increase tracking",
+      "move": "Move",
+      "moveDescription": "{{key}} belongs to {{holder}} now, which will be left without a key.",
+      "moveTitle": "Move {{key}} to {{command}}?",
+      "noMatch": "No command matches.",
+      "none": "None",
+      "press": "Press a key…",
+      "resetAll": "Reset all",
+      "search": "Search commands",
+      "smallerType": "Decrease font size",
+      "text": "Text",
+      "tighterLeading": "Decrease leading",
+      "tighterTracking": "Decrease tracking",
+      "title": "Keyboard",
+      "tools": "Tools"
     },
     "loading": "Loading preferences…",
     "pipeline": {
@@ -505,7 +560,9 @@
     },
     "tabs": {
       "appearance": "Appearance",
+      "canvas": "Canvas",
       "gallery": "Gallery",
+      "keyboard": "Keyboard",
       "pipeline": "Pipeline",
       "providers": "Providers",
       "typesetting": "Renderer"
@@ -599,23 +656,33 @@
     "weight": "{{name}} weight"
   },
   "tools": {
+    "aligned": "Aligned",
+    "antialias": "Anti-alias",
     "block": "Text block",
     "brushSize": "Brush size",
     "brushSizeInput": "Brush size",
     "brushSizePixels": "Brush size: {{size}} pixels",
     "brushSizeShort": "{{size}} px",
+    "clone_stamp": "Clone Stamp",
     "color_picker": "Color picker",
+    "contiguous": "Contiguous",
     "decreaseBrushSize": "Decrease brush size",
+    "decreaseTolerance": "Decrease tolerance",
     "direct_select": "Direct Selection",
     "draw": "Brush",
     "eraser": "Eraser",
     "increaseBrushSize": "Increase brush size",
+    "increaseTolerance": "Increase tolerance",
     "lasso": "Lasso",
+    "magic_wand": "Magic Wand",
     "marquee": "Rectangular Marquee",
     "pan": "Pan",
     "remove": "Remove",
+    "rotate": "Rotate View",
     "select": "Select",
-    "text": "Text"
+    "text": "Text",
+    "tolerance": "Tolerance",
+    "toleranceValue": "Tolerance: {{tolerance}}"
   },
   "updater": {
     "available": {

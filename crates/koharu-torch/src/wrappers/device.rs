@@ -78,11 +78,6 @@ impl Cuda {
         })
     }
 
-    /// Returns the caching allocator's unused device memory to the device.
-    pub fn empty_cache() -> Result<()> {
-        check(unsafe { aten_empty_cache() })
-    }
-
     /// Returns true if cudnn is enabled by the user.
     ///
     /// This does not indicate whether cudnn is actually usable.
@@ -106,9 +101,21 @@ impl Cuda {
     }
 }
 
+/// Returns the unused memory libtorch's caching allocator holds to its
+/// accelerator, CUDA's or MPS's. A CPU build has no accelerator, and libtorch
+/// throws when asked to empty its cache, so this does nothing there.
+pub fn empty_cache() -> Result<()> {
+    let (mut device_type, mut count) = (0, 0);
+    check(unsafe { aten_accelerator(&mut device_type, &mut count) })?;
+    if device_type < 0 {
+        return Ok(());
+    }
+    check(unsafe { aten_empty_cache() })
+}
+
 /// The caching allocator's device memory, in bytes: what it holds from the
 /// device, and how much of that tensors use. The rest it keeps for its own next
-/// allocations until `Cuda::empty_cache`. `ooms` counts the allocations it has
+/// allocations until `empty_cache`. `ooms` counts the allocations it has
 /// failed for lack of memory, which tells an out-of-memory error from any other
 /// without reading its message.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

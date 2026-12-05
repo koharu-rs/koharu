@@ -26,7 +26,11 @@ mod ruby;
 mod shape;
 mod style;
 
-pub(crate) use self::{arrange::TextLayout, breaks::preload_dictionary, draw::draw};
+pub(crate) use self::{
+    arrange::TextLayout,
+    breaks::preload_dictionary,
+    draw::{bounds, draw},
+};
 pub use self::{label::Label, lettering::Lettering};
 
 /// Laid-out text, as a run of one face at one size and paint.
@@ -44,6 +48,8 @@ pub struct TextRun {
     pub fill: Color,
     /// The stroke colour and width.
     pub stroke: Option<(Color, f32)>,
+    /// The space after each character, in thousandths of an em.
+    pub tracking: f32,
 }
 
 /// What laying out a text resolved, for the inspector and PSD export.

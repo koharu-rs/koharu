@@ -3,7 +3,7 @@
 
 use std::marker::PhantomData;
 
-use koharu_canvas::{Camera, Notice, Typed};
+use koharu_canvas::{Camera, Notice, Tool, Typed};
 use koharu_pipeline::Event as PipelineEvent;
 use koharu_runtime::Transfer;
 use koharu_scene::{Bounds, Change, LayerId, PageId, Rgba};
@@ -54,8 +54,11 @@ pub const SELECTION: Event<Vec<LayerId>> = Event::new("selection");
 /// Where the selection lies on the page as it's laid out, once that
 /// changes; none while nothing selected shows.
 pub const SELECTION_BOUNDS: Event<Option<Bounds>> = Event::new("selection_bounds");
-/// Where the area the marquee and the lasso marked lies on the page, once
-/// that changes; none while there's none.
+/// The scale fitting draws the selection's text at, 1 at its set size, once
+/// that changes; none while the selection shares none.
+pub const FIT_SCALE: Event<Option<f64>> = Event::new("fit_scale");
+/// Where the area the marquee, the lasso, and the magic wand marked lies
+/// on the page, once that changes; none while there's none.
 pub const AREA: Event<Option<Bounds>> = Event::new("area");
 pub const CAMERA: Event<Camera> = Event::new("camera");
 /// The text being typed into on the canvas and its selection's character
@@ -65,6 +68,9 @@ pub const TYPING: Event<Option<Typed>> = Event::new("typing");
 pub const COLOR: Event<Rgba> = Event::new("color");
 /// The brush diameter Alt and the wheel asked for, in page pixels.
 pub const BRUSH_DIAMETER: Event<f64> = Event::new("brush_diameter");
+/// The tool the canvas picked, as a double click on a text picks the type
+/// tool.
+pub const TOOL: Event<Tool> = Event::new("tool");
 pub const NOTICE: Event<Notice> = Event::new("notice");
 pub const PIPELINE: Event<PipelineEvent> = Event::new("pipeline");
 /// A model or font file's download, as it goes.
@@ -80,11 +86,13 @@ pub fn bindings(types: &mut Types) -> Vec<(&'static str, DataType)> {
         PAGE.binding(types),
         SELECTION.binding(types),
         SELECTION_BOUNDS.binding(types),
+        FIT_SCALE.binding(types),
         AREA.binding(types),
         CAMERA.binding(types),
         TYPING.binding(types),
         COLOR.binding(types),
         BRUSH_DIAMETER.binding(types),
+        TOOL.binding(types),
         NOTICE.binding(types),
         PIPELINE.binding(types),
         DOWNLOAD.binding(types),

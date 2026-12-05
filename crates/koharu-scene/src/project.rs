@@ -5,6 +5,7 @@
 
 use std::{collections::BTreeMap, slice};
 
+use image::DynamicImage;
 use imbl::{OrdMap, Vector};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -12,7 +13,7 @@ use specta::Type;
 
 use crate::{
     Block, Content, Error, Face, Hash, Kernel, Layer, LayerId, LayerKind, Offset, PageId,
-    PixelFormat, ProjectId, Result, Script, Size,
+    PixelFormat, ProjectId, Rect, Result, Script, Size,
 };
 
 /// A picture's stored tiles: tile position, then the hash of its compressed
@@ -67,6 +68,31 @@ pub struct Page {
 pub struct Background {
     pub file: Hash,
     pub visible: bool,
+    /// The part of the file the page shows, of the page's size, when it shows
+    /// only part: one of the pages a long strip was cut into, which keep the
+    /// strip as one file.
+    // Only import cuts a strip, so agents, whose tools' schemas go with every
+    // request, aren't told of it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(skip)]
+    pub region: Option<Rect>,
+}
+
+impl Background {
+    /// What the page shows of its file, decoded as `image`: all of it, or its
+    /// region, which the edits keep inside the file.
+    #[must_use]
+    pub fn crop(&self, image: &DynamicImage) -> DynamicImage {
+        match self.region {
+            None => image.clone(),
+            Some(region) => image.crop_imm(
+                region.x.unsigned_abs(),
+                region.y.unsigned_abs(),
+                region.width,
+                region.height,
+            ),
+        }
+    }
 }
 
 /// A picture a layer owns: a raster's or a mask's, or a block's mask's or
