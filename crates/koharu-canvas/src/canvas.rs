@@ -468,8 +468,7 @@ impl Canvas {
         self.apply(effects)
     }
 
-    /// Typing's commit, unapplied, for a press to answer with what else it
-    /// does.
+    /// Typing's commit, unapplied, for a press to answer.
     fn commit_typing(&mut self) -> Vec<Effect> {
         let (Some(typing), Some(snapshot)) = (self.typing.take(), &self.snapshot) else {
             return Vec::new();
@@ -708,19 +707,18 @@ impl Canvas {
             return Ok(Vec::new());
         }
         let primary = button == Some(PointerButton::Primary);
-        let mut effects = Vec::new();
         if primary && let Some(typing) = &mut self.typing {
-            // A press on the text puts its caret; one away commits it and
-            // goes on as a press, as Photoshop's Type tool does.
+            // A press on the text puts its caret; one away only commits it,
+            // whatever the tool, as Photoshop's click to commit does.
             if typing.covers(sample.page, self.view.page_length(TYPING_SLACK)) {
                 typing.press(sample.page, sample.modifiers.shift(), sample.clicks);
                 typing.dragging = Some(pointer);
                 return Ok(Vec::new());
             }
-            effects = self.commit_typing();
+            return Ok(self.commit_typing());
         }
         let Some(cx) = self.context() else {
-            return Ok(effects);
+            return Ok(Vec::new());
         };
         // The Type tool types into the text it's pressed on, as a double
         // click with the select tool does.
@@ -733,8 +731,7 @@ impl Canvas {
             typing.press(sample.page, false, 1);
             typing.dragging = Some(pointer);
             self.typing = Some(typing);
-            effects.push(Effect::Selection(vec![layer]));
-            return Ok(effects);
+            return Ok(vec![Effect::Selection(vec![layer])]);
         }
         let press = match (self.tool, button) {
             // The middle button pans whatever the tool, as the pan tool
@@ -788,8 +785,7 @@ impl Canvas {
         if let Some(anchors) = press.anchors {
             self.selection.set_anchors(anchors);
         }
-        effects.extend(press.effects);
-        Ok(effects)
+        Ok(press.effects)
     }
 
     /// The pointer passed through `samples`, oldest first.

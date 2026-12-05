@@ -2232,19 +2232,14 @@ fn typing_into_a_text_edits_it_at_the_click_in_one_step() {
         Modifiers::default(),
     );
     type_text(&mut fixture.canvas, "Oh ");
-    // A click away commits it as one step, and starts the next text.
+    // A click away commits it as one step, and starts no next text.
     let effects = gesture(&mut fixture.canvas, (300.0, 380.0), (300.0, 380.0));
     assert_eq!(apply(&mut fixture, effects), ["set_text"]);
     assert_eq!(
         layer(&fixture, text)["content"],
         json!([{"insert": "Oh Hello!"}])
     );
-    assert!(
-        fixture
-            .canvas
-            .typing()
-            .is_some_and(|typing| typing.layer.is_none())
-    );
+    assert!(fixture.canvas.typing().is_none());
 }
 
 #[test]
