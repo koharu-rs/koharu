@@ -1064,17 +1064,19 @@ fn copy_frames() {
     });
 }
 
-/// Routes `pointer` as the main window would have, with Ctrl and Alt held for
-/// it as `ctrl` and `alt` say, since the window reports modifiers apart from
-/// the pointer. The debug build's `debug_pointer` calls it on the main thread.
+/// Routes `pointer` as the main window would have, with Ctrl, Alt, and Shift
+/// held for it as `ctrl`, `alt`, and `shift` say, since the window reports
+/// modifiers apart from the pointer. The debug build's `debug_pointer` calls
+/// it on the main thread.
 #[cfg(debug_assertions)]
-pub fn feed(app: &Arc<App>, pointer: Pointer, ctrl: bool, alt: bool) {
+pub fn feed(app: &Arc<App>, pointer: Pointer, ctrl: bool, alt: bool, shift: bool) {
     let Some(window) = with(|main| main.window()).flatten() else {
         return;
     };
     let mut modifiers = winit::keyboard::ModifiersState::empty();
     modifiers.set(winit::keyboard::ModifiersState::CONTROL, ctrl);
     modifiers.set(winit::keyboard::ModifiersState::ALT, alt);
+    modifiers.set(winit::keyboard::ModifiersState::SHIFT, shift);
     let Some(held) = with(|main| std::mem::replace(&mut main.input.modifiers, modifiers)) else {
         return;
     };
