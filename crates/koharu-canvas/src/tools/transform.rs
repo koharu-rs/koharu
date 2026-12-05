@@ -319,9 +319,13 @@ impl Snap {
 }
 
 /// Where a move of `bounds` pressed at `start` takes `sample`'s page point:
-/// the moved bounds' nearest side or middle on each axis on the grid's lines
-/// while it snaps.
+/// along the nearest axis or diagonal while Shift is held, as Photoshop's
+/// moves keep to 45° steps; otherwise the moved bounds' nearest side or
+/// middle on each axis on the grid's lines while it snaps.
 pub(crate) fn carried(cx: &Context, bounds: Rect, start: Point, sample: &Sample) -> Point {
+    if sample.modifiers.shift() {
+        return start + stepped(sample.page - start);
+    }
     let Some(snap) = Snap::of(cx, sample) else {
         return sample.page;
     };
@@ -332,6 +336,21 @@ pub(crate) fn carried(cx: &Context, bounds: Rect, start: Point, sample: &Sample)
             snap.by(&[moved.x0, x, moved.x1]),
             snap.by(&[moved.y0, y, moved.y1]),
         )
+}
+
+/// `by` along the nearest of the axes and the diagonals: an axis within
+/// 22.5° of it, a diagonal otherwise, half its two sides along each.
+fn stepped(by: Vec2) -> Vec2 {
+    let (across, down) = (by.x.abs(), by.y.abs());
+    let tan = std::f64::consts::FRAC_PI_8.tan();
+    if down <= across * tan {
+        Vec2::new(by.x, 0.0)
+    } else if across <= down * tan {
+        Vec2::new(0.0, by.y)
+    } else {
+        let along = (across + down) / 2.0;
+        Vec2::new(along.copysign(by.x), along.copysign(by.y))
+    }
 }
 
 /// `sample`'s page point, on the grid's nearest lines while it snaps.

@@ -548,9 +548,9 @@ fn box_text_resizes_both_ways_from_a_corner() {
 /// While the grid shows, a move puts the nearest of the text's sides or its
 /// middle on a line within 8 pixels, and not while Ctrl is held, as
 /// Photoshop's Move tool snaps; Shift turns it in 15° steps, as it holds
-/// Photoshop's Free Transform.
+/// Photoshop's Free Transform, and keeps a move along an axis.
 #[test]
-fn a_move_snaps_to_the_grid_but_with_ctrl_and_shift_turns_in_steps() {
+fn a_move_snaps_to_the_grid_but_with_ctrl_and_shift_keeps_to_steps() {
     let Some(mut fixture) = unscaled(vec![json!({"op": "add_layer", "page": "$page", "index": 0,
     "layer": {
         "kind": "text", "content": "Hello",
@@ -628,6 +628,15 @@ fn a_move_snaps_to_the_grid_but_with_ctrl_and_shift_turns_in_steps() {
     let across = turned * Point::new(1.0, 0.0) - turned * Point::ZERO;
     let step = 15f64.to_radians();
     assert!(close(across.to_point(), Point::new(step.cos(), step.sin())));
+
+    // A drag 30 right and 7 down from the middle moves it right only.
+    let effects = held(&mut fixture.canvas, (157.0, 70.0), (187.0, 77.0), SHIFT);
+    assert_eq!(apply(&mut fixture, effects), ["move"]);
+    let moved = affine(&layer(&fixture, text)["transform"]);
+    assert!(close(
+        (moved.translation() - turned.translation()).to_point(),
+        Point::new(30.0, 0.0)
+    ));
 }
 
 /// Ctrl on a side skews the text along that side, anywhere along it, the
