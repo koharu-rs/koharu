@@ -1180,6 +1180,13 @@ mod tests {
         let text = koharu_scene::Text {
             content: "AV".into(),
             direction: koharu_scene::Direction::Vertical,
+            style: koharu_scene::TextStyle {
+                chars: koharu_scene::CharStyle {
+                    orientation: Some(koharu_scene::Orientation::Sideways),
+                    ..koharu_scene::CharStyle::default()
+                },
+                ..koharu_scene::TextStyle::default()
+            },
             ..koharu_scene::Text::default()
         };
         let layout = crate::text::layout(&text, |_, _| Ok(vec![font.clone()]))?.expect("a layout");

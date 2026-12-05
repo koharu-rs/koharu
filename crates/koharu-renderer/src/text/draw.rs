@@ -263,6 +263,13 @@ mod tests {
         let text = Text {
             content: "L".into(),
             direction: koharu_scene::Direction::Vertical,
+            style: TextStyle {
+                chars: CharStyle {
+                    orientation: Some(koharu_scene::Orientation::Sideways),
+                    ..CharStyle::default()
+                },
+                ..TextStyle::default()
+            },
             ..Text::default()
         };
         let layout = crate::text::layout(&text, |_, _| Ok(vec![font.clone()]))?.expect("a layout");
