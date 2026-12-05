@@ -1,6 +1,7 @@
 //! The keys while typing, as Photoshop's Type tool takes them: text, line
 //! breaks, deleting, moving and selecting by grapheme, word, line, and text,
-//! and the clipboard. A chord typing doesn't use goes to the host.
+//! the clipboard, and Undo and Redo of what's typed. A chord typing doesn't
+//! use goes to the host.
 
 use koharu_scene::Direction;
 use ui_events::keyboard::{Code, Key, KeyState, KeyboardEvent, NamedKey};
@@ -86,9 +87,16 @@ impl Typing {
                     Keyed::Taken(copied)
                 }
                 "v" => Keyed::Taken(vec![Effect::Paste]),
-                // Undo and redo inside a session aren't kept; the history's
-                // would change the text under it.
-                "z" | "y" => taken,
+                // Undo and Redo take the text typed back and on, not the
+                // project's history, which would change the text under it.
+                "z" => {
+                    self.undo(shift)?;
+                    taken
+                }
+                "y" => {
+                    self.undo(true)?;
+                    taken
+                }
                 _ => Keyed::Pass,
             },
             // Alt alone opens a menu by its letter, except on macOS, where

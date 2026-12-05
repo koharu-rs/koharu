@@ -2198,6 +2198,41 @@ fn escape_or_an_empty_commit_adds_no_text() {
     assert!(layers(&fixture).is_empty());
 }
 
+/// Undo while typing takes back the run of characters typed last at once,
+/// and Redo brings it back, the project's history untouched.
+#[test]
+fn undo_and_redo_while_typing_take_a_run_of_typing_back_and_on() {
+    let Some(mut fixture) = unscaled(Vec::new()) else {
+        return;
+    };
+    let chord = |canvas: &mut Canvas, key: &str, modifiers: Modifiers| {
+        let pressed = key_down(Key::Character(key.into()), Code::KeyZ, modifiers);
+        let effects = canvas.key(&pressed).expect("a key");
+        assert_eq!(effects.map(|effects| effects.is_empty()), Some(true));
+    };
+    fixture.canvas.set_tool(Tool::Text);
+    gesture(&mut fixture.canvas, (30.0, 40.0), (30.0, 40.0));
+    type_text(&mut fixture.canvas, "ab");
+    chord(&mut fixture.canvas, "z", CONTROL);
+    type_text(&mut fixture.canvas, "x");
+    let effects = press_key(&mut fixture.canvas, NamedKey::Enter, Code::Enter, CONTROL);
+    assert_eq!(apply(&mut fixture, effects), ["add_text"]);
+    let text = layers(&fixture)[0];
+    gesture(&mut fixture.canvas, (31.0, 50.0), (31.0, 50.0));
+    press_key(
+        &mut fixture.canvas,
+        NamedKey::End,
+        Code::End,
+        Modifiers::default(),
+    );
+    type_text(&mut fixture.canvas, "yz");
+    chord(&mut fixture.canvas, "z", CONTROL);
+    chord(&mut fixture.canvas, "z", CONTROL | SHIFT);
+    let effects = press_key(&mut fixture.canvas, NamedKey::Enter, Code::Enter, CONTROL);
+    assert_eq!(apply(&mut fixture, effects), ["set_text"]);
+    assert_eq!(layer(&fixture, text)["content"], json!([{"insert": "xyz"}]));
+}
+
 #[test]
 fn typing_into_a_text_edits_it_at_the_click_in_one_step() {
     let Some(mut fixture) = unscaled(typed_text(json!("Hello"))) else {
