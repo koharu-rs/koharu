@@ -45,6 +45,9 @@ export const commandKeys = {
   alignStart: 'mod+shift+l',
   alignCenter: 'mod+shift+c',
   alignEnd: 'mod+shift+r',
+  /** Photoshop's [ and ], the brush a step smaller and larger. */
+  smallerBrush: 'BracketLeft',
+  biggerBrush: 'BracketRight',
 } as const
 
 /** Each tool's key, Photoshop's for its counterpart: the Move tool's V, the Direct Selection

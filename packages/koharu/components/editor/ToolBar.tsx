@@ -22,7 +22,7 @@ import { useTranslation } from 'react-i18next'
 
 import { ColorWell } from '@/components/controls/ColorWell'
 import { usePage } from '@/lib/queries'
-import { useKeyboard } from '@/lib/shortcuts'
+import { useKeyboard, useShortcut } from '@/lib/shortcuts'
 import { maxBrushDiameter, MIN_BRUSH_DIAMETER, useKoharuStore, type CanvasTool } from '@/lib/store'
 import { Button } from '@koharu/ui/components/button'
 import { Checkbox } from '@koharu/ui/components/checkbox'
@@ -153,6 +153,16 @@ export function ToolBar() {
   )
 }
 
+/** How far [ and ] step the brush, by the size it's at, as users find Photoshop's: a pixel up to
+ * 10, then 5 up to 50, 10 up to 100, 25 up to 200, 50 up to 300, and 100 past that. */
+const brushSteps = [
+  [10, 1],
+  [50, 5],
+  [100, 10],
+  [200, 25],
+  [300, 50],
+] as const
+
 function BrushSize({ value, onChange }: { value: number; onChange: (value: number) => void }) {
   const { t } = useTranslation()
   const roundedValue = Math.round(value)
@@ -161,6 +171,15 @@ function BrushSize({ value, onChange }: { value: number; onChange: (value: numbe
   // Photoshop's brush picker shows the tip over its size; the tip grows with the size, up to
   // its box at the page's largest brush.
   const tip = clamp(2 + (16 * value) / maxSize, 2, 18)
+  useShortcut(
+    ['smallerBrush', 'biggerBrush'],
+    (shortcut) => {
+      const up = shortcut === 'biggerBrush'
+      const step = brushSteps.find(([below]) => (up ? value < below : value <= below))?.[1] ?? 100
+      onChange(Math.max(value + (up ? step : -step), MIN_BRUSH_DIAMETER))
+    },
+    { preventDefault: true },
+  )
 
   return (
     <Popover>
