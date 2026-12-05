@@ -96,7 +96,10 @@ pub fn run(context: tauri::Context<CefRuntime>, files: Vec<PathBuf>) -> Result<(
                 app.opened(args.iter().map(|arg| directory.join(arg)));
                 app.bring_forward();
             }
-        });
+        })
+        // Started as administrator on Windows, Chromium would relaunch itself
+        // without elevation and end this process.
+        .command_line_arg("--do-not-de-elevate", None::<&str>);
     // A shared texture opens only on the GPU that made it.
     let cef = match sharing.flatten() {
         Some(luid) => cef.command_line_arg("use-adapter-luid", Some(luid)),
