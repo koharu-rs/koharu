@@ -223,6 +223,7 @@
     "chooseBorderWidth": "Elegir ancho del contorno",
     "chooseFontSize": "Elegir tamaño de fuente",
     "chooseLeading": "Elegir interlineado",
+    "chooseTracking": "Elegir tracking",
     "emphasis": "Marcas de énfasis",
     "emphasisMarks": {
       "circle": "Círculo",
@@ -263,6 +264,7 @@
     "text": "Texto",
     "textColor": "Color del texto",
     "textDirection": "Dirección del texto",
+    "tracking": "Tracking (1/1000 em)",
     "translation": "Traducción",
     "type": "Tipografía",
     "vertical": "Vertical"
@@ -468,6 +470,7 @@
       "description": "La tecla de cada comando y herramienta, las de Photoshop para empezar. Haz clic en una tecla y pulsa la que quieras usar en su lugar.",
       "layers": "Capas y Guion",
       "looserLeading": "Aumentar interlineado",
+      "looserTracking": "Aumentar tracking",
       "move": "Mover",
       "moveDescription": "{{key}} es ahora de {{holder}}, que se quedará sin tecla.",
       "moveTitle": "¿Mover {{key}} a {{command}}?",
@@ -479,6 +482,7 @@
       "smallerType": "Reducir tamaño de fuente",
       "text": "Texto",
       "tighterLeading": "Reducir interlineado",
+      "tighterTracking": "Reducir tracking",
       "title": "Teclado",
       "tools": "Herramientas"
     },

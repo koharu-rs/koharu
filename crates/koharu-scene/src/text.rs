@@ -37,6 +37,9 @@ pub struct CharStyle {
     /// The mark set beside each character.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub emphasis: Option<Emphasis>,
+    /// Space after each character, in thousandths of an em.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tracking: Option<f64>,
 }
 
 impl CharStyle {
@@ -53,6 +56,7 @@ impl CharStyle {
             stroke_width: self.stroke_width.or(base.stroke_width),
             orientation: self.orientation.or(base.orientation),
             emphasis: self.emphasis.or(base.emphasis),
+            tracking: self.tracking.or(base.tracking),
         }
     }
 }

@@ -67,6 +67,8 @@ pub(super) fn style(content: &RichText, styled: &Styled) -> Vec<Ruby> {
                     Set::TateChuYoko => Set::Mixed,
                     orientation => orientation,
                 },
+                // Its base's width spaces it, not the base's tracking.
+                tracking: 0.0,
             };
             let text = Styled {
                 text: ruby.to_owned(),

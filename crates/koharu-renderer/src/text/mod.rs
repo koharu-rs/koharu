@@ -48,6 +48,8 @@ pub struct TextRun {
     pub fill: Color,
     /// The stroke colour and width.
     pub stroke: Option<(Color, f32)>,
+    /// The space after each character, in thousandths of an em.
+    pub tracking: f32,
 }
 
 /// What laying out a text resolved, for the inspector and PSD export.

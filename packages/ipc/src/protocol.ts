@@ -206,6 +206,7 @@ export type CharKey =
   | 'stroke_width'
   | 'orientation'
   | 'emphasis'
+  | 'tracking'
 
 /**
  *  Character values; each is also a mark key on a span, and a mark wins for
@@ -223,6 +224,8 @@ export type CharStyle = {
   orientation?: Orientation | null
   /**  The mark set beside each character. */
   emphasis?: Emphasis | null
+  /**  Space after each character, in thousandths of an em. */
+  tracking?: number | null
 }
 
 /**  The app's theme colours the canvas draws with. */

@@ -371,6 +371,7 @@ mod tests {
                 fill: Color::BLACK,
                 stroke: None,
                 orientation: koharu_scene::Orientation::Mixed,
+                tracking: 0.0,
             }],
             vertical: false,
             align: Align::Start,
@@ -404,6 +405,7 @@ mod tests {
             fill: Color::BLACK,
             stroke: None,
             orientation: koharu_scene::Orientation::Mixed,
+            tracking: 0.0,
         };
         let styled = Styled {
             spans: vec![span(0..4), span(4..text.len())],
@@ -477,6 +479,7 @@ mod tests {
             fill: Color::BLACK,
             stroke: None,
             orientation,
+            tracking: 0.0,
         })
         .collect();
         let levels = BidiInfo::new(&styled.text, None).levels;

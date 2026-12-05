@@ -50,6 +50,7 @@ impl Mark {
                     fill: base.fill,
                     stroke: base.stroke,
                     orientation: Set::Mixed,
+                    tracking: 0.0,
                 }],
                 text,
                 vertical: false,

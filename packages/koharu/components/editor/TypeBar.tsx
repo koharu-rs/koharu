@@ -267,6 +267,16 @@ export function TypeBar() {
     apply({
       line_height: Math.round(Math.min(Math.max(next, MIN_LEADING), MAX_LEADING) * 1000) / 1000,
     })
+  // Tracking is the characters' own, a mark where they differ; Photoshop's keys step it 20.
+  const tracking = mixed.has('tracking') ? null : (chars.tracking ?? 0)
+  const setTracking = (next: number) =>
+    applyChars({ tracking: Math.min(Math.max(next, MIN_TRACKING), MAX_TRACKING) })
+  useShortcut(
+    ['tighterTracking', 'looserTracking'],
+    (shortcut) =>
+      tracking !== null && setTracking(tracking + (shortcut === 'looserTracking' ? 20 : -20)),
+    styling,
+  )
   useShortcut(
     ['tighterLeading', 'looserLeading'],
     (shortcut) =>
@@ -425,6 +435,18 @@ export function TypeBar() {
               onPick: () => paragraph && apply({ line_height: null }),
             }}
             onChange={(next) => setLeading(next / 100)}
+          />
+        </div>
+        <div className='w-12 shrink-0'>
+          <PresetField
+            name='tracking'
+            value={tracking}
+            min={MIN_TRACKING}
+            max={MAX_TRACKING}
+            presets={trackings}
+            label={t('inspector.tracking')}
+            menuLabel={t('inspector.chooseTracking')}
+            onChange={setTracking}
           />
         </div>
       </div>
@@ -633,6 +655,7 @@ const CHAR_KEYS: CharKey[] = [
   'stroke_width',
   'orientation',
   'emphasis',
+  'tracking',
 ]
 
 const ORIENTATIONS: Orientation[] = ['mixed', 'upright', 'sideways', 'tate_chu_yoko']
@@ -828,6 +851,10 @@ const MIN_LEADING = 0.5
 const MAX_LEADING = 5
 /** The leadings the field lists, in percent of the size. */
 const leadings = [80, 90, 100, 110, 120, 130, 140, 150, 175, 200]
+/** Tracking in thousandths of an em: Photoshop's range, and the values its field lists. */
+const MIN_TRACKING = -1000
+const MAX_TRACKING = 10000
+const trackings = [-100, -75, -50, -25, -10, 0, 10, 25, 50, 75, 100, 200]
 /** The alignment each alignment key sets. */
 const aligns = { alignStart: 'start', alignCenter: 'center', alignEnd: 'end' } as const
 /** The border widths the width field lists. */

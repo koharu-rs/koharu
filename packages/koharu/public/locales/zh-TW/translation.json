@@ -223,6 +223,7 @@
     "chooseBorderWidth": "選擇描邊寬度",
     "chooseFontSize": "選擇字型大小",
     "chooseLeading": "選擇行距",
+    "chooseTracking": "選擇字距",
     "emphasis": "著重號",
     "emphasisMarks": {
       "circle": "實心圓",
@@ -263,6 +264,7 @@
     "text": "文字",
     "textColor": "文字色彩",
     "textDirection": "文字方向",
+    "tracking": "字距 (1/1000 em)",
     "translation": "譯文",
     "type": "排版",
     "vertical": "直排"
@@ -468,6 +470,7 @@
       "description": "每個命令與工具的快速鍵，起初與 Photoshop 相同。按一下某個鍵，再按下要改用的鍵。",
       "layers": "圖層與故事",
       "looserLeading": "放大行距",
+      "looserTracking": "放大字距",
       "move": "移動",
       "moveDescription": "{{key}} 目前是「{{holder}}」的快速鍵，移走後它將沒有快速鍵。",
       "moveTitle": "要將 {{key}} 移到「{{command}}」嗎？",
@@ -479,6 +482,7 @@
       "smallerType": "縮小字型",
       "text": "文字",
       "tighterLeading": "縮小行距",
+      "tighterTracking": "縮小字距",
       "title": "鍵盤",
       "tools": "工具"
     },

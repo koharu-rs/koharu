@@ -687,6 +687,7 @@ fn runs(shaped: &ShapedText, glyphs: &[Positioned], scale: f32) -> (Vec<GlyphRun
             size: span.size * scale,
             fill: span.fill,
             stroke: span.stroke.map(|(color, width)| (color, width * scale)),
+            tracking: span.tracking,
         });
         glyph_runs.push(GlyphRun {
             font: font.clone(),
@@ -842,6 +843,7 @@ mod tests {
                 fill: koharu_scene::Color::BLACK,
                 stroke: None,
                 orientation: koharu_scene::Orientation::Mixed,
+                tracking: 0.0,
             }],
             vertical: false,
             align: Align::Start,

@@ -223,6 +223,7 @@
     "chooseBorderWidth": "Chọn độ dày viền",
     "chooseFontSize": "Chọn cỡ chữ",
     "chooseLeading": "Chọn khoảng cách dòng",
+    "chooseTracking": "Chọn giãn chữ",
     "emphasis": "Dấu nhấn",
     "emphasisMarks": {
       "circle": "Tròn đặc",
@@ -263,6 +264,7 @@
     "text": "Văn bản",
     "textColor": "Màu chữ",
     "textDirection": "Hướng chữ",
+    "tracking": "Giãn chữ (1/1000 em)",
     "translation": "Bản dịch",
     "type": "Kiểu chữ",
     "vertical": "Dọc"
@@ -468,6 +470,7 @@
       "description": "Phím của từng lệnh và công cụ, ban đầu giống Photoshop. Bấm vào một phím, rồi nhấn phím muốn dùng thay thế.",
       "layers": "Lớp và Lời thoại",
       "looserLeading": "Tăng khoảng cách dòng",
+      "looserTracking": "Tăng giãn chữ",
       "move": "Chuyển",
       "moveDescription": "{{key}} hiện là phím của {{holder}}, mục này sẽ không còn phím nào.",
       "moveTitle": "Chuyển {{key}} sang {{command}}?",
@@ -479,6 +482,7 @@
       "smallerType": "Giảm cỡ chữ",
       "text": "Văn bản",
       "tighterLeading": "Giảm khoảng cách dòng",
+      "tighterTracking": "Giảm giãn chữ",
       "title": "Bàn phím",
       "tools": "Công cụ"
     },

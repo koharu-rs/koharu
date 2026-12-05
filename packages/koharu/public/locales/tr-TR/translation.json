@@ -223,6 +223,7 @@
     "chooseBorderWidth": "Kenarlık genişliğini seç",
     "chooseFontSize": "Yazı tipi boyutunu seç",
     "chooseLeading": "Satır aralığını seç",
+    "chooseTracking": "Harf aralığını seç",
     "emphasis": "Vurgu işaretleri",
     "emphasisMarks": {
       "circle": "Daire",
@@ -263,6 +264,7 @@
     "text": "Metin",
     "textColor": "Metin rengi",
     "textDirection": "Metin yönü",
+    "tracking": "Harf aralığı (1/1000 em)",
     "translation": "Çeviri",
     "type": "Tipografi",
     "vertical": "Dikey"
@@ -468,6 +470,7 @@
       "description": "Her komutun ve aracın tuşu; başlangıçta Photoshop'unkiler. Bir tuşa tıklayın, sonra yerine kullanılacak tuşa basın.",
       "layers": "Katmanlar ve Hikâye",
       "looserLeading": "Satır aralığını artır",
+      "looserTracking": "Harf aralığını artır",
       "move": "Taşı",
       "moveDescription": "{{key}} şu anda \"{{holder}}\" için kullanılıyor; onun tuşu kalmayacak.",
       "moveTitle": "{{key}} tuşu \"{{command}}\" için kullanılsın mı?",
@@ -479,6 +482,7 @@
       "smallerType": "Yazı tipi boyutunu küçült",
       "text": "Metin",
       "tighterLeading": "Satır aralığını azalt",
+      "tighterTracking": "Harf aralığını azalt",
       "title": "Klavye",
       "tools": "Araçlar"
     },

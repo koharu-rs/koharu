@@ -223,6 +223,7 @@
     "chooseBorderWidth": "Choose border width",
     "chooseFontSize": "Choose font size",
     "chooseLeading": "Choose leading",
+    "chooseTracking": "Choose tracking",
     "emphasis": "Emphasis marks",
     "emphasisMarks": {
       "circle": "Circle",
@@ -263,6 +264,7 @@
     "text": "Text",
     "textColor": "Text color",
     "textDirection": "Text direction",
+    "tracking": "Tracking (1/1000 em)",
     "translation": "Translation",
     "type": "Type",
     "vertical": "Vertical"
@@ -468,6 +470,7 @@
       "description": "Each command's and tool's key, Photoshop's to begin with. Click a key, then press the one to use instead.",
       "layers": "Layers and Story",
       "looserLeading": "Increase leading",
+      "looserTracking": "Increase tracking",
       "move": "Move",
       "moveDescription": "{{key}} belongs to {{holder}} now, which will be left without a key.",
       "moveTitle": "Move {{key}} to {{command}}?",
@@ -479,6 +482,7 @@
       "smallerType": "Decrease font size",
       "text": "Text",
       "tighterLeading": "Decrease leading",
+      "tighterTracking": "Decrease tracking",
       "title": "Keyboard",
       "tools": "Tools"
     },
