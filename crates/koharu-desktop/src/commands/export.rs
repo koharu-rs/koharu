@@ -33,7 +33,7 @@ use specta::Type;
 use tauri::{State, Window};
 use tauri_runtime_cef::CefRuntime;
 
-use super::{Result, import::PDF_SCALE};
+use super::{Result, dialog_extension, import::PDF_SCALE};
 use crate::app::App;
 
 /// What the pages go out as: a folder of images or of PSDs, a CBZ of
@@ -175,7 +175,7 @@ pub async fn export(
         Some(extension) => {
             dialog
                 .set_file_name(format!("{name}.{extension}"))
-                .add_filter(extension.to_uppercase(), &[extension])
+                .add_filter(extension.to_uppercase(), &[dialog_extension(extension)])
                 .save_file()
                 .await
         }
