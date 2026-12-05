@@ -69,7 +69,12 @@ impl Wire for Gguf {
             .facts(&self.facts)
     }
 
-    fn encode(&self, request: CompletionRequest, _mode: Mode) -> Result<Prompt, EncodeError> {
+    fn encode(&self, mut request: CompletionRequest, _mode: Mode) -> Result<Prompt, EncodeError> {
+        // The template's `target_lang`, which isn't a sampling setting.
+        let target = request
+            .additional_params
+            .as_mut()
+            .and_then(|params| params.as_object_mut()?.remove("target_lang"));
         let tools = self.tools(&request).map_err(EncodeError::request)?;
         let sampling = self.sampling(&request)?;
         let thinking = sampling.enable_thinking.unwrap_or(false);
@@ -100,6 +105,7 @@ impl Wire for Gguf {
                     .collect::<Vec<_>>(),
                 thinking,
                 effort: sampling.reasoning_effort.map(effort_name),
+                target: target.as_ref().and_then(Value::as_str),
             })
             .map_err(|error| EncodeError::request(format!("{error:#}")))?;
         let parser = match (self.markup, request.output_schema.is_some()) {
