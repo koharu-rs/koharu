@@ -55,23 +55,10 @@ impl Library {
             .with_context(|| format!("failed to create {}", path.display()))
     }
 
-    pub fn open(&self, name: &str) -> Result<Session> {
-        self.load(&self.path(name)?)
-    }
-
     /// The project file at `path`, in this folder or not.
     pub fn load(&self, path: &Path) -> Result<Session> {
         Session::open(path, preferred()?)
             .with_context(|| format!("failed to open {}", path.display()))
-    }
-
-    /// The project `name`, created when there's none.
-    pub fn open_or_create(&self, name: &str) -> Result<Session> {
-        if self.path(name)?.exists() {
-            self.open(name)
-        } else {
-            self.create(name)
-        }
     }
 
     pub fn delete(&self, name: &str) -> Result<()> {
@@ -80,7 +67,7 @@ impl Library {
     }
 
     /// A project's file, for a name that is a file name on every platform.
-    fn path(&self, name: &str) -> Result<PathBuf> {
+    pub fn path(&self, name: &str) -> Result<PathBuf> {
         ensure!(!name.trim().is_empty(), "a project name can't be empty");
         let options = OptionsForCheck {
             windows: true,

@@ -643,6 +643,11 @@
     "updateToMatch": "依此文字更新{{name}}",
     "weight": "{{name}}字重"
   },
+  "tabs": {
+    "close": "關閉 {{name}}",
+    "label": "開啟的專案",
+    "open": "開啟其他專案"
+  },
   "tools": {
     "aligned": "對齊",
     "antialias": "消除鋸齒",

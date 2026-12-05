@@ -1,9 +1,16 @@
 'use client'
 
-import { commands, events, type Change, type Loading, type PageId } from '@koharu/ipc/protocol'
+import {
+  commands,
+  events,
+  type Change,
+  type Loading,
+  type PageId,
+  type Tabs,
+} from '@koharu/ipc/protocol'
 import { toast } from '@koharu/ui/components/toast'
 
-import { useConversation } from './agent'
+import { useConversations } from './agent'
 import { toHex } from './color'
 import i18n from './i18n'
 import {
@@ -13,6 +20,7 @@ import {
   queryClient,
   refresh,
   showError,
+  tabsKey,
   thumbnailKey,
   type ProjectView,
 } from './queries'
@@ -40,7 +48,7 @@ export function hear(active: () => boolean): Promise<void> {
 
   return Promise.all([
     listen(events.change, receiveChange),
-    listen(events.project, receiveProject),
+    listen(events.projects, receiveProjects),
     listen(events.page, receivePage),
     listen(events.selection, receiveCanvasSelection),
     listen(events.camera, (camera) => useKoharuStore.setState({ camera })),
@@ -67,32 +75,47 @@ export function hear(active: () => boolean): Promise<void> {
     })
 }
 
-/** An extension's chapter loading into the open project went further, or failed. */
+/** An extension's chapter loading into a project went further, or failed. The activity center
+ * shows it for the project in front; a failure shows whichever project it is. */
 function receiveChapter(loading: Loading): void {
-  useKoharuStore.setState({ loading })
+  if (loading.project === queryClient.getQueryData<Tabs>(tabsKey)?.front) {
+    useKoharuStore.setState({ loading })
+  }
   if (loading.error) showError(i18n.t('reader.loadFailed'), loading.error)
 }
 
-/** Another project opened, or the open one closed: its selection and its conversation start empty,
- * and no thumbnail is kept, since its pages' revisions aren't. A project told again, after changes
- * the interface missed, is read again, its thumbnails too, and its pages' selection starts again
- * from the page shown, as those changes may have taken selected pages away. */
-function receiveProject(name: string | null): void {
-  const previous = queryClient.getQueryData<ProjectView | null>(projectKey)
+/** A project opened, came forward, or closed. A closed project's conversation goes with it, as
+ * the desktop's does. Another project in front takes the start view's place; its selection starts
+ * empty, and no thumbnail or Story page of a project behind is kept, its own from when it was last
+ * in front included, since its pages' revisions aren't. Those of the project it takes the place of
+ * stay until its pages take theirs: read again, they'd be asked of the wrong project. A project
+ * closing behind the one in front changes only the tabs. The same tabs told again, after changes
+ * the interface missed, have the project in front read again, its thumbnails too, and its pages'
+ * selection starts again from the page shown, as those changes may have taken selected pages
+ * away. */
+function receiveProjects(tabs: Tabs): void {
+  const previous = queryClient.getQueryData<Tabs>(tabsKey)
+  queryClient.setQueryData(tabsKey, tabs)
+  useConversations.setState(
+    (kept) => Object.fromEntries(tabs.open.flatMap(({ id }) => (kept[id] ? [[id, kept[id]]] : []))),
+    true,
+  )
+  const turned = previous?.front !== tabs.front
+  if (!turned && previous?.open.length !== tabs.open.length) return
   const store = useKoharuStore.getState()
   store.selectPages([])
-  if (previous?.name !== name) {
+  if (turned) {
     store.selectLayers([])
-    useConversation.setState(useConversation.getInitialState())
-    // A chapter loads only into the project that's open.
-    useKoharuStore.setState({ loading: null })
-    queryClient.removeQueries({ queryKey: thumbnailKey })
+    // A chapter's loading is told again as it goes on.
+    useKoharuStore.setState({ loading: null, startOpen: false })
+    queryClient.removeQueries({ queryKey: thumbnailKey, type: 'inactive' })
+    queryClient.removeQueries({ queryKey: pagesKey, type: 'inactive' })
   }
-  if (name === null) {
+  if (tabs.front === null) {
     queryClient.setQueryData(projectKey, null)
     queryClient.setQueryData(pageKey, null)
   } else {
-    void refresh(projectKey, pageKey, thumbnailKey).catch(() => undefined)
+    void refresh(projectKey, pageKey, ...(turned ? [] : [thumbnailKey])).catch(() => undefined)
   }
 }
 

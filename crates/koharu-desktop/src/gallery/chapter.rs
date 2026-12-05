@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use anyhow::{Context as _, Result};
 use koharu_extensions::{Chapter, Extension, PageSide, ReadingDirection};
-use koharu_scene::{Created, Edit, Hash, Op, PageId, Session};
+use koharu_scene::{Created, Edit, Hash, Op, PageId, ProjectId, Session};
 use parking_lot::Mutex;
 use sanitize_filename::Options;
 use serde::Serialize;
@@ -36,6 +36,8 @@ pub struct Reading {
 #[derive(Clone, Debug, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct Loading {
+    /// The project it loads into, whose tab may be behind another.
+    pub project: ProjectId,
     /// Its pages loaded so far, and in the chapter: for a webtoon, the
     /// site's slices, not the pages they're cut into.
     pub loaded: u32,
@@ -44,7 +46,7 @@ pub struct Loading {
     pub error: Option<String>,
 }
 
-/// Opens the chapter at `url` as the open project, named after it, and loads
+/// Opens the chapter at `url` as a project in front, named after it, and loads
 /// its pages into it through `extension`, which reads it, and `http`; says
 /// how the chapter reads.
 pub async fn read(
@@ -63,20 +65,19 @@ pub async fn read(
     };
     let opening = Arc::clone(app);
     let opened = name.clone();
-    tokio::task::spawn_blocking(move || {
-        let session = opening.library.open_or_create(&opened)?;
-        opening.open(opened, session)
-    })
-    .await??;
+    tokio::task::spawn_blocking(move || opening.open_or_create(&opened)).await??;
+    let session = app.session()?;
+    let on = session.lock().id();
     let total = u32::try_from(chapter.pages.len())?;
     let telling = Arc::clone(app);
     let loading = AbortOnDropHandle::new(tokio::spawn(load(
         extension,
         http,
         chapter,
-        app.session()?,
+        session,
         move |loaded, error| {
             let loading = Loading {
+                project: on,
                 loaded,
                 total,
                 error,
@@ -84,12 +85,7 @@ pub async fn read(
             telling.emit(events::CHAPTER, loading);
         },
     )));
-    if let Some(project) = app
-        .project
-        .lock()
-        .as_mut()
-        .filter(|project| project.name == name)
-    {
+    if let Some(project) = app.projects.lock().get_mut(on) {
         project.loading = Some(loading);
     }
     Ok(reading)

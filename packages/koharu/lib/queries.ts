@@ -24,12 +24,14 @@ import {
   type PageSummary,
   type Preferences,
   type ProjectAnswer,
+  type ProjectId,
 } from '@koharu/ipc/protocol'
 import { toast } from '@koharu/ui/components/toast'
 
 import i18n from './i18n'
 import { useKoharuStore } from './store'
 
+export const tabsKey = ['tabs'] as const
 export const projectKey = ['project'] as const
 export const pageKey = ['page'] as const
 /** Each page Story lists, by its id, whether or not the canvas shows it. */
@@ -41,9 +43,10 @@ export const fontsKey = ['fonts'] as const
 export const preferencesKey = ['preferences'] as const
 export const modelsKey = ['models'] as const
 
-/** The open project as the editor lists it: its name, the page the canvas shows, its pages, and
- * its history, read through the scene's own queries. */
+/** The project in front as the editor lists it: its name, the page the canvas shows, its pages,
+ * and its history, read through the scene's own queries. */
 export interface ProjectView {
+  id: ProjectId
   name: string
   page: PageId | null
   pages: PageSummary[]
@@ -128,8 +131,9 @@ export function send<Args extends unknown[]>(
 const projectQuery = queryOptions({
   queryKey: projectKey,
   queryFn: async (): Promise<ProjectView | null> => {
-    const name = await commands.getOpenProject()
-    if (name === null) return null
+    const { open, front } = await commands.getOpenProjects()
+    const tab = open.find((tab) => tab.id === front)
+    if (!tab) return null
     const [page, project, history] = await Promise.all([
       commands.getShownPage(),
       commands.query({ query: 'get_project' }),
@@ -137,12 +141,13 @@ const projectQuery = queryOptions({
     ])
     const known = queryClient.getQueryData<ProjectView | null>(projectKey)
     return {
-      name,
+      id: tab.id,
+      name: tab.name,
       page,
       pages: (project as ProjectAnswer).pages,
       history: history as History,
       meta: (project as ProjectAnswer).meta,
-      revisions: known?.name === name ? known.revisions : {},
+      revisions: known?.id === tab.id ? known.revisions : {},
     }
   },
 })
@@ -161,12 +166,16 @@ const fontsQuery = queryOptions({
   queryFn: () => commands.listFonts(),
 })
 
-/** The open project, read again after every change the desktop tells. */
+export function useTabs() {
+  return useQuery({ queryKey: tabsKey, queryFn: () => commands.getOpenProjects() })
+}
+
+/** The project in front, read again after every change the desktop tells. */
 export function useProject(enabled = true) {
   return useQuery({ ...projectQuery, enabled })
 }
 
-/** The open project's pages, in order. */
+/** The pages of the project in front, in order. */
 export function usePages(enabled = true) {
   return { data: useProject(enabled).data?.pages }
 }

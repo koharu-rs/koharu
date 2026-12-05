@@ -643,6 +643,11 @@
     "updateToMatch": "Update {{name}} to match",
     "weight": "{{name}} weight"
   },
+  "tabs": {
+    "close": "Close {{name}}",
+    "label": "Open projects",
+    "open": "Open another project"
+  },
   "tools": {
     "aligned": "Aligned",
     "antialias": "Anti-alias",

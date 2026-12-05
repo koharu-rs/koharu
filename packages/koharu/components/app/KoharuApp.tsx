@@ -3,6 +3,7 @@
 import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { ProjectTabs } from '@/components/app/ProjectTabs'
 import { TitleBar } from '@/components/app/TitleBar'
 import { Editor } from '@/components/editor/Editor'
 import { SettingsPage } from '@/components/preferences/SettingsPage'
@@ -19,8 +20,9 @@ export function KoharuApp() {
   const selectLayers = useKoharuStore((state) => state.selectLayers)
   const projectLoaded = project !== undefined
   const settingsOpen = useKoharuStore((state) => state.settingsOpen)
+  const startOpen = useKoharuStore((state) => state.startOpen)
   const activePage = project?.page
-  const editorOpen = project !== undefined && project !== null && !settingsOpen
+  const editorOpen = project !== undefined && project !== null && !settingsOpen && !startOpen
 
   useEffect(() => {
     if (!projectLoaded || selectedPages.length > 0) return
@@ -36,6 +38,7 @@ export function KoharuApp() {
       )}
     >
       <TitleBar />
+      {!settingsOpen && <ProjectTabs />}
       {settingsOpen ? (
         <SettingsPage />
       ) : project === undefined ? (
@@ -45,7 +48,7 @@ export function KoharuApp() {
             {t('startup.opening')}
           </div>
         </main>
-      ) : project === null ? (
+      ) : project === null || startOpen ? (
         <StartView />
       ) : (
         <Editor />

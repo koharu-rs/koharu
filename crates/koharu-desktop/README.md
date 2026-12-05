@@ -3,8 +3,9 @@
 Koharu's window and the commands its interface calls.
 
 One window shows the page on a native canvas and the React interface over it.
-The interface reads and edits the open project through the same protocol as
-the agent, and everything that changes the project tells the window. Where it
+It holds each open project in a tab. The interface reads and edits the
+project in front through the same protocol as the agent, and everything that
+changes that project tells the window. Where it
 follows an established product, it cites it; the links are under
 [Sources](#sources).
 
@@ -41,9 +42,11 @@ do: with the scene's own queries and edits, its undo and redo, and its history.
   the commands' Rust types, so the two can't drift.
 - **An edit is one undo step**, labelled by a key the interface translates, so
   the History panel reads in the app's language.
-- **Changes are told, not polled.** The open project tells every change,
+- **Changes are told, not polled.** The project in front tells every change,
   whichever writer made it, and the window redraws and tells the interface.
-- **Outside agents** reach the open project over MCP at `127.0.0.1:7878`, always
+  One behind tells nothing: the interface reads it again when it comes
+  forward.
+- **Outside agents** reach the project in front over MCP at `127.0.0.1:7878`, always
   on, with the same tools as the agent panel. The port is fixed so a client's
   settings stay valid from one launch to the next.
 
@@ -62,6 +65,12 @@ do: with the scene's own queries and edits, its undo and redo, and its history.
   program is installed [Clip Studio Paint user data]. That is a per-user
   install's folder too, and debug builds use it, so they share a per-user
   install's projects.
+- **Tabs.** Each open project is a tab, as a document is in Photoshop and
+  Clip Studio Paint: the canvas, the interface, the agent, and MCP work on
+  the one in front, and Ctrl+Tab moves to the next. A project keeps its
+  page, its canvas's camera, and its agent conversation behind another, as
+  Photoshop keeps each document's view. A project's file is locked while
+  it's open, so opening it again brings its tab forward.
 - **Import** makes a page of each image, of each image in a ZIP, CBZ, RAR, or
   CBR archive, and of each page of a PDF, in name order. Every page is drawn,
   read, and exported as sRGB, so an image whose file embeds a colour profile
@@ -93,8 +102,10 @@ do: with the scene's own queries and edits, its undo and redo, and its history.
 
 - **Preferences** are `config.toml`'s sections, each handed to the component
   that owns it when saved.
-- **Runs.** The pipeline's runs and the agent's run on the open project are told
-  to the interface as they go; closing the project stops them.
+- **Runs.** The pipeline's runs, from whichever open project, share its one
+  device and queue, and are told to the interface as they go, as each
+  project's agent run is. A run goes on while its project is behind another;
+  closing a project stops its own runs and leaves the others'.
 - **One instance.** Opening Koharu again, or a file with it, brings its window
   forward with the file, and the window keeps its size, position, and
   maximized or full-screen state.

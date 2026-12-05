@@ -232,7 +232,10 @@ export function TitleBar() {
                 {t('menu.saveDefaultStyles')}
               </MenubarItem>
               <MenubarSeparator />
-              <MenubarItem disabled={!project} onClick={() => send(commands.close)}>
+              <MenubarItem
+                disabled={!project}
+                onClick={() => project && send(commands.close, project.id)}
+              >
                 {t('menu.closeProject')}
               </MenubarItem>
               <MenubarSeparator />
