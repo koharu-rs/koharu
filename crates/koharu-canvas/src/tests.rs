@@ -19,7 +19,7 @@ use ui_events::{
 };
 
 use crate::{
-    Brush, Canvas, CharKey, Colors, Effect, Grid, Notice, RubyEdit, Stamp, Tool, Wand,
+    Brush, Canvas, CharKey, Colors, Effect, Grid, Notice, RubyEdit, Stamp, Story, Tool, Wand,
     control::Resize,
 };
 
@@ -2771,4 +2771,26 @@ fn typed_point_text_shows_its_baseline_and_a_typed_box_its_frame_dashed() {
         .map(|x| (119..=121).any(|y| selection(snapshot.get_pixel(x, y).0)))
         .collect();
     assert!(along.contains(&true) && along.contains(&false), "{along:?}");
+
+    // With Story shown, a text's frame, but not while it's typed into.
+    let Some(mut fixture) = unscaled(typed_text(json!("Hi"))) else {
+        return;
+    };
+    let canvas = &mut fixture.canvas;
+    canvas.set_tool(Tool::Text);
+    canvas.set_story(Story {
+        shown: true,
+        hovered: None,
+    });
+    let top = |canvas: &mut Canvas| {
+        canvas.draw().expect("a draw");
+        let snapshot = canvas.snapshot().expect("pixels");
+        (110..130)
+            .filter(|&x| (198..=202).any(|y| selection(snapshot.get_pixel(x, y).0)))
+            .count()
+    };
+    assert!(top(canvas) > 0);
+    gesture(canvas, (110.0, 220.0), (110.0, 220.0));
+    assert!(canvas.is_typing());
+    assert_eq!(top(canvas), 0);
 }

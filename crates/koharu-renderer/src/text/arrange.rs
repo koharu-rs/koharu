@@ -168,7 +168,6 @@ pub(super) fn arrange(
             visible.end,
             start,
             line.letters(),
-            first.unwrap_or(line.top + line.pitch * 0.5),
             clusters,
         ));
     }
@@ -268,7 +267,7 @@ fn over<'a>(
             let along = clusters
                 .iter()
                 .filter(|(at, ..)| shaped.ruby.base.contains(at))
-                .map(|(_, along, _)| along.clone())
+                .map(|(_, along, ..)| along.clone())
                 .reduce(|a, b| a.start.min(b.start)..a.end.max(b.end))?;
             let line = PlacedLine {
                 segments: 0..0,
@@ -328,7 +327,7 @@ fn beside(
         let Some(along) = clusters
             .iter()
             .filter(|(at, ..)| base.contains(at))
-            .map(|(_, along, _)| along.clone())
+            .map(|(_, along, ..)| along.clone())
             .reduce(|a, b| a.start.min(b.start)..a.end.max(b.end))
         else {
             continue;
@@ -480,9 +479,10 @@ fn visual_order(pieces: Vec<Piece<'_>>) -> Vec<Piece<'_>> {
 /// Positions a line's glyphs at `scale` into `glyphs`, `used` being its
 /// length and `visible` its text before trailing white space, and adds each
 /// of its text's glyphs to `clusters`: its cluster offset, where it lies
-/// along the line, and whether its run is right to left. Returns where its
-/// first piece stands, its baseline's y in horizontal text and its column's
-/// centre's x in vertical text, and where its pen started along it.
+/// along the line, whether its run is right to left, and its baseline.
+/// Returns where its first piece stands, its baseline's y in horizontal text
+/// and its column's centre's x in vertical text, and where its pen started
+/// along it.
 fn position(
     shaped: &ShapedText,
     line: &PlacedLine,
@@ -508,11 +508,6 @@ fn position(
         // A hyphen ending the line is no character of the text's.
         let text = shaped.runs.iter().any(|own| std::ptr::eq(own, run));
         let rtl = run.level.is_rtl();
-        let mut placed = |cluster: usize, along: Range<f32>| {
-            if text {
-                clusters.push((cluster, along, rtl));
-            }
-        };
         let size = styled.spans[run.span].size * scale;
         let font = shaped.font(run);
         let (ascent, descent) = font.extent(size);
@@ -524,6 +519,11 @@ fn position(
         let lean = font.lean();
         let baseline = top + (pitch - (ascent + descent)) * 0.5 + ascent;
         first.get_or_insert(if vertical { -block_center } else { baseline });
+        let mut placed = |cluster: usize, along: Range<f32>| {
+            if text {
+                clusters.push((cluster, along, rtl, baseline));
+            }
+        };
         let sideways = run.orientation == Orientation::Sideways;
         let mut push = |x: f32, y: f32, glyph: &Glyph| {
             let id = glyph.id;

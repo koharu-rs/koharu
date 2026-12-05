@@ -26,9 +26,6 @@ pub(crate) struct LineMap {
     /// Its box across the lines.
     pub top: f32,
     pub pitch: f32,
-    /// Where its first piece stands across it, its baseline in horizontal
-    /// text.
-    pub baseline: f32,
     /// Its visible clusters, in text order.
     pub clusters: Vec<Cluster>,
 }
@@ -39,11 +36,14 @@ pub(crate) struct Cluster {
     /// Where its glyphs lie along the line.
     pub along: Range<f32>,
     pub rtl: bool,
+    /// Where its glyphs stand across the line in horizontal text: their
+    /// baseline, which a run's own size and font set.
+    pub baseline: f32,
 }
 
 /// A glyph as placing its line gave it: its cluster offset, where it lies
-/// along the line, and whether its run is right to left.
-pub(crate) type PlacedGlyph = (usize, Range<f32>, bool);
+/// along the line, whether its run is right to left, and its baseline.
+pub(crate) type PlacedGlyph = (usize, Range<f32>, bool, f32);
 
 impl LineMap {
     /// A line from the glyphs placing it gave.
@@ -52,12 +52,11 @@ impl LineMap {
         visible: usize,
         start: f32,
         (top, pitch): (f32, f32),
-        baseline: f32,
         mut glyphs: Vec<PlacedGlyph>,
     ) -> Self {
         glyphs.sort_by_key(|glyph| glyph.0);
         let mut clusters: Vec<Cluster> = Vec::new();
-        for (at, along, rtl) in glyphs {
+        for (at, along, rtl, baseline) in glyphs {
             match clusters.last_mut() {
                 Some(last) if last.text.start == at => {
                     last.along = last.along.start.min(along.start)..last.along.end.max(along.end);
@@ -66,6 +65,7 @@ impl LineMap {
                     text: at..at,
                     along,
                     rtl,
+                    baseline,
                 }),
             }
         }
@@ -86,7 +86,6 @@ impl LineMap {
             start,
             top,
             pitch,
-            baseline,
             clusters,
         }
     }
@@ -271,36 +270,39 @@ impl Lettering {
         )
     }
 
-    /// Each line's baseline, from its first character to its last visible
-    /// one: where Photoshop underlines point type while it's typed. None for
-    /// a line, or a text, with no characters, nor for vertical text, whose
+    /// The baselines of each line's characters, from its first character to
+    /// its last visible one, a span for each run of them that stands on the
+    /// same baseline, as characters of another size stand on their own:
+    /// where Photoshop underlines point type while it's typed. None for a
+    /// line, or a text, with no characters, nor for vertical text, whose
     /// baseline would run through its characters.
     #[must_use]
     pub fn baselines(&self) -> Vec<Line> {
         if self.empty || self.vertical {
             return Vec::new();
         }
-        self.layout
-            .lines
-            .iter()
-            .filter_map(|line| {
-                let start = line
-                    .clusters
-                    .iter()
-                    .map(|cluster| cluster.along.start)
-                    .reduce(f32::min)?;
-                let end = line
-                    .clusters
-                    .iter()
-                    .map(|cluster| cluster.along.end)
-                    .reduce(f32::max)?;
-                let across = f64::from(line.baseline);
-                Some(Line::new(
-                    Point::new(f64::from(start), across),
-                    Point::new(f64::from(end), across),
-                ))
-            })
-            .collect()
+        let mut lines = Vec::new();
+        for line in &self.layout.lines {
+            let mut clusters: Vec<&Cluster> = line.clusters.iter().collect();
+            clusters.sort_by(|a, b| a.along.start.total_cmp(&b.along.start));
+            let mut spans: Vec<(Range<f32>, f32)> = Vec::new();
+            for cluster in clusters {
+                match spans.last_mut() {
+                    Some((along, baseline)) if *baseline == cluster.baseline => {
+                        along.end = along.end.max(cluster.along.end);
+                    }
+                    _ => spans.push((cluster.along.clone(), cluster.baseline)),
+                }
+            }
+            lines.extend(spans.into_iter().map(|(along, baseline)| {
+                let across = f64::from(baseline);
+                Line::new(
+                    Point::new(f64::from(along.start), across),
+                    Point::new(f64::from(along.end), across),
+                )
+            }));
+        }
+        lines
     }
 
     /// The offset a press at `point` puts the caret at: on the line whose box
@@ -377,7 +379,7 @@ impl Lettering {
 mod tests {
     use std::sync::Arc;
 
-    use koharu_scene::{Bounds, CharStyle, Direction, Frame, Text, TextStyle};
+    use koharu_scene::{Bounds, CharStyle, Direction, Frame, RichText, Span, Text, TextStyle};
     use kurbo::{Point, Rect};
 
     use super::Lettering;
@@ -385,7 +387,7 @@ mod tests {
 
     /// `content` in an installed sans-serif at 20 pixels, set as `frame` in
     /// `direction`, laid out as typing would see it.
-    fn lettering(content: &str, frame: Frame, direction: Direction) -> Lettering {
+    fn lettering(content: impl Into<RichText>, frame: Frame, direction: Direction) -> Lettering {
         let font = [
             "Arial",
             "Segoe UI",
@@ -490,6 +492,26 @@ mod tests {
             let middle = start.p0.midpoint(start.p1).y;
             assert!(middle < baseline.p0.y && baseline.p0.y < start.p1.y);
         }
+        // Characters of another size stand on a baseline of their own.
+        let sized = |insert: &str, size| Span {
+            insert: insert.into(),
+            attributes: CharStyle {
+                size: Some(size),
+                ..CharStyle::default()
+            },
+            ..Span::default()
+        };
+        let mixed = lettering(
+            RichText(vec![sized("ab", 20.0), sized("cd", 40.0)]),
+            Frame::Point,
+            Direction::Horizontal,
+        );
+        let [small, large] = mixed.baselines()[..] else {
+            panic!("a baseline for each size");
+        };
+        assert_eq!(small.p1.x, mixed.caret(2).p0.x);
+        assert_eq!(large.p0.x, small.p1.x);
+        assert!(small.p0.y != large.p0.y);
         for none in [
             lettering("AV", Frame::Point, Direction::Vertical),
             lettering("", Frame::Point, Direction::Horizontal),

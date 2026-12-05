@@ -1165,9 +1165,14 @@ impl Canvas {
         }
         let gesture = self.gesture.as_ref().map(|active| &active.gesture);
         let dragged = gesture.map(Gesture::dragged).unwrap_or_default();
+        // The text typed into shows as typed, not as the page last drew it,
+        // and with its typing guides in place of its Story frame.
+        let typed = self.typing.as_ref().and_then(Typing::target);
         if self.story.shown {
             for (layer, control) in self.story_controls(&cx, &dragged) {
-                overlay.story_frame(control, self.story.hovered == Some(layer));
+                if Some(layer) != typed {
+                    overlay.story_frame(control, self.story.hovered == Some(layer));
+                }
             }
         }
         // A selected clean-up or mask is seen on its own in place of its
@@ -1192,8 +1197,6 @@ impl Canvas {
             overlay.isolate(cx.snapshot.size().to_rect(), tint, clear.as_ref())?;
         }
         let isolated = part.map(|(id, _)| id);
-        // The text typed into shows as typed, not as the page last drew it.
-        let typed = self.typing.as_ref().and_then(Typing::target);
         if let Some(area) = &self.area {
             overlay.ants(area.edge());
         }
