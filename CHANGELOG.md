@@ -1,3 +1,24 @@
+## [0.116.3](https://github.com/koharu-rs/koharu/compare/0.116.2..0.116.3) - 2026-12-05
+
+### 🐛 Bug Fixes
+
+- *(desktop)* Commit text being typed before an export, and when a project closes, another opens, or Koharu quits ([#1905](https://github.com/koharu-rs/koharu/issues/1905)) - ([769ed4c](https://github.com/koharu-rs/koharu/commit/769ed4c3cc5214367f24d4c5f8d8058cc35cafe3))
+- *(llm)* Hold a local request to its tokens, not its positions, so a page image near the context is too long instead of failing in decode ([#1919](https://github.com/koharu-rs/koharu/issues/1919)) - ([f90d502](https://github.com/koharu-rs/koharu/commit/f90d50273d9ab36168bc14b8af385e0686424695))
+- *(pipeline)* Wait for a model load to leave the runtime as it shuts down, since a load already polling still panicked on exit mid-download (RUST-R8) ([#1906](https://github.com/koharu-rs/koharu/issues/1906)) - ([d0d19f8](https://github.com/koharu-rs/koharu/commit/d0d19f80b8bd0171f608a0a9f886fc44b7dc5711))
+- *(renderer)* Leave a PNG colour emoji blank and draw the rest of the page, which one such emoji stopped from drawing or exporting ([#1918](https://github.com/koharu-rs/koharu/issues/1918)) - ([2d69656](https://github.com/koharu-rs/koharu/commit/2d6965655c1e1a4348c5b4acd097d2c101967c5d))
+- Let a lost GPU's canvas texture go and fail a surface configured on a lost GPU, instead of panicking in wgpu on either ([#1916](https://github.com/koharu-rs/koharu/issues/1916)) - ([d72346c](https://github.com/koharu-rs/koharu/commit/d72346c24cee082fb531697f27f64879edd3e357))
+- Reopen Koharu through Explorer when it starts elevated on Windows, where Chromium ended it to relaunch without elevation ([#1913](https://github.com/koharu-rs/koharu/issues/1913)) - ([392cc51](https://github.com/koharu-rs/koharu/commit/392cc516dc58235507f72b7b0787c594908755d1))
+- Story no longer jumps while scrolling up past pages it hasn't measured ([#1907](https://github.com/koharu-rs/koharu/issues/1907)) - ([3a5f2f1](https://github.com/koharu-rs/koharu/commit/3a5f2f1830a210f759e1bf292ae9777ceeda7564))
+- Show and hide locked layers as Photoshop does, and offer only the layer controls their locks allow ([#1910](https://github.com/koharu-rs/koharu/issues/1910)) - ([672e001](https://github.com/koharu-rs/koharu/commit/672e00155eb5886b9475b909cf607ed5537e042d))
+
+### ⚡ Performance
+
+- *(ui)* Reread only the Story pages a change names ([#1914](https://github.com/koharu-rs/koharu/issues/1914)) - ([220f497](https://github.com/koharu-rs/koharu/commit/220f497b7435d892eac090f485d597a20d53a244))
+
+## New Contributors ❤️
+
+* @Kippus0s made their first contribution in [#1914](https://github.com/koharu-rs/koharu/pull/1914)
+
 ## [0.116.2](https://github.com/koharu-rs/koharu/compare/0.116.1..0.116.2) - 2026-12-05
 
 ### 🐛 Bug Fixes
