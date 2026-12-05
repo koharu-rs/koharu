@@ -14,7 +14,9 @@ use anyhow::Context as _;
 use cursor_icon::CursorIcon;
 use image::RgbaImage;
 use koharu_renderer::{Drawing, Gpu, Label, Renderer};
-use koharu_scene::{CharStyle, Content, Layer, LayerId, PageId, Projection, Rgba, Session, Text};
+use koharu_scene::{
+    CharStyle, Content, Edit, Layer, LayerId, PageId, Projection, Rgba, Session, Text,
+};
 use kurbo::{Affine, Point, Rect, Shape as _, Size, TranslateScale, Vec2};
 use parking_lot::Mutex;
 use serde::{Deserialize, Serialize};
@@ -573,6 +575,7 @@ impl Canvas {
         self.gesture = None;
         if let Some(typing) = &mut self.typing {
             typing.stop_moving();
+            typing.stop_resizing();
         }
     }
 
@@ -590,6 +593,14 @@ impl Canvas {
             return Some(CursorIcon::Default);
         }
         if let (Some(typing), Some(sample)) = (&self.typing, self.pointer) {
+            let handle = typing
+                .resizing
+                .as_ref()
+                .map(|resizing| resizing.handle)
+                .or_else(|| typing.control()?.handle_at(sample.page, &self.view));
+            if let Some(handle) = handle {
+                return Some(handle.cursor());
+            }
             if typing.moving.is_some() || moves(typing, &self.view, sample) {
                 return Some(CursorIcon::Move);
             }
@@ -639,7 +650,7 @@ impl Canvas {
                     .chain([&current])
                     .map(|state| self.view.sample(&pointer, state))
                     .collect();
-                self.moved(id(&pointer), &samples)
+                self.moved(id(&pointer), &samples)?
             }
             PointerEvent::Up(PointerButtonEvent { pointer, state, .. }) => {
                 let sample = self.view.sample(&pointer, &state);
@@ -723,9 +734,16 @@ impl Canvas {
         }
         let primary = button == Some(PointerButton::Primary);
         if primary && let Some(typing) = &mut self.typing {
-            // A press with Ctrl or just outside the text moves it; one on it
-            // puts its caret; one away only commits it, whatever the tool, as
-            // Photoshop's Type tool and its click to commit do.
+            // A press on a box text's handle resizes the box; one with Ctrl or
+            // just outside the text moves it; one on it puts its caret; one
+            // away only commits it, whatever the tool, as Photoshop's Type
+            // tool and its click to commit do.
+            if let Some(control) = typing.control()
+                && let Some(handle) = control.handle_at(sample.page, &self.view)
+            {
+                typing.start_resize(pointer, handle, control);
+                return Ok(Vec::new());
+            }
             if moves(typing, &self.view, sample) {
                 typing.start_move(pointer, sample.page);
                 return Ok(Vec::new());
@@ -837,22 +855,47 @@ impl Canvas {
         true
     }
 
+    /// Resizes the box of the text being typed that `pointer` drags a handle
+    /// of, to `sample`, a side snapping as a resize's does; whether `pointer`
+    /// resizes it.
+    fn resize_typing(&mut self, pointer: u64, sample: &Sample) -> anyhow::Result<bool> {
+        let Some(resizing) = self
+            .typing
+            .as_ref()
+            .and_then(|typing| typing.resizing.clone())
+            .filter(|resizing| resizing.pointer == pointer)
+        else {
+            return Ok(false);
+        };
+        let to = match self.context() {
+            Some(cx) if resizing.control.upright() => tools::transform::snapped(&cx, sample),
+            _ => sample.page,
+        };
+        let local = resizing
+            .control
+            .resize_to(resizing.handle, to, tools::transform::MINIMUM);
+        if let Some(typing) = &mut self.typing {
+            typing.resize_to(local)?;
+        }
+        Ok(true)
+    }
+
     /// The pointer passed through `samples`, oldest first.
-    fn moved(&mut self, pointer: u64, samples: &[Sample]) -> Vec<Effect> {
+    fn moved(&mut self, pointer: u64, samples: &[Sample]) -> anyhow::Result<Vec<Effect>> {
         let Some(&last) = samples.last() else {
-            return Vec::new();
+            return Ok(Vec::new());
         };
         self.pointer = Some(last);
         if let Some(typing) = &mut self.typing
             && typing.dragging == Some(pointer)
         {
             typing.drag(last.page);
-            return Vec::new();
+            return Ok(Vec::new());
         }
-        if self.carry_typing(pointer, &last) {
-            return Vec::new();
+        if self.carry_typing(pointer, &last) || self.resize_typing(pointer, &last)? {
+            return Ok(Vec::new());
         }
-        match self.gesture.take() {
+        Ok(match self.gesture.take() {
             Some(mut active) if active.pointer == pointer => {
                 let effects = match self.context() {
                     Some(cx) => active.gesture.moved(&cx, samples),
@@ -877,7 +920,7 @@ impl Canvas {
                 }
                 Vec::new()
             }
-        }
+        })
     }
 
     fn up(&mut self, pointer: u64, sample: Sample) -> anyhow::Result<Vec<Effect>> {
@@ -889,6 +932,20 @@ impl Canvas {
         }
         if self.carry_typing(pointer, &sample) {
             return Ok(self.typing.as_mut().map_or_else(Vec::new, Typing::end_move));
+        }
+        if self.resize_typing(pointer, &sample)? {
+            // A layer's box resized is its own step, as a resize with the
+            // select tool is; a new text's goes with its commit.
+            let resized = self.typing.as_mut().and_then(Typing::end_resize);
+            let op = resized.and_then(|(control, local)| {
+                tools::transform::resized(self.context()?.snapshot, &control, local)
+            });
+            return Ok(op.map_or_else(Vec::new, |op| {
+                vec![Effect::Edit(Edit {
+                    label: "resize".to_owned(),
+                    ops: vec![op],
+                })]
+            }));
         }
         if self
             .gesture
@@ -1180,7 +1237,15 @@ impl Canvas {
         }
         if let Some(typing) = &self.typing {
             let map = typing.transform();
-            if let Some(bounds) = map.map_path(&typing.lettering().bounds().to_path(0.1), 0.1) {
+            // A box shows its frame and its handles, as Photoshop's paragraph
+            // type box does while its type is edited; other text, what it
+            // covers.
+            if let Some(control) = typing.control() {
+                overlay.outline(control.outline());
+                overlay.handles(&control);
+            } else if let Some(bounds) =
+                map.map_path(&typing.lettering().bounds().to_path(0.1), 0.1)
+            {
                 overlay.outline(&bounds);
             }
             let to_screen = Projection::from(self.view.to_screen()) * map;

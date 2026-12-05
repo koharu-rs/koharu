@@ -309,7 +309,7 @@ fn frame_outline(text: &Text) -> Option<BezPath> {
 /// A text's control: the box it laid out in, or for one that drew nothing,
 /// its frame's box, and whether what it laid out runs past its frame. Point
 /// text that drew nothing has none.
-fn text_control(
+pub(crate) fn text_control(
     layer: LayerId,
     text: &Text,
     laid: Option<&ResolvedText>,

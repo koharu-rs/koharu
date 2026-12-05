@@ -26,7 +26,7 @@ use crate::{
 
 /// The shortest side a resize leaves, in a layer's own units: a page pixel
 /// for every layer the canvas resizes but a scaled image.
-const MINIMUM: f64 = 1.0;
+pub(crate) const MINIMUM: f64 = 1.0;
 
 /// How near a gridline a drag snaps to it, in device-independent pixels, as
 /// Photoshop snaps within 8 pixels.

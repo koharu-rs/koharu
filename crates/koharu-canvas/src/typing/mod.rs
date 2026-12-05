@@ -13,13 +13,19 @@ use std::{ops::Range, time::Instant};
 use icu_segmenter::{GraphemeClusterSegmenter, WordSegmenter, options::WordBreakInvariantOptions};
 use koharu_renderer::{Lettering, Renderer};
 use koharu_scene::{
-    CharStyle, Content, Edit, LayerId, Op, Page, Project, Projection, RichText, Text, Uuid,
+    Bounds, CharStyle, Content, Edit, Frame as TextFrame, LayerId, Op, Page, Project, Projection,
+    RichText, Text, Uuid,
 };
 use kurbo::{Affine, Line, Point, Rect, Vec2};
 
 pub(crate) use self::keys::Keyed;
 pub use self::style::{CharKey, RubyBase, RubyEdit, Typed};
-use crate::{Effect, tools::added};
+use crate::{
+    Effect,
+    control::{Control, Handle},
+    snapshot::text_control,
+    tools::added,
+};
 
 /// How long the caret shows, and then hides, as Windows blinks one.
 const BLINK: u128 = 530;
@@ -46,6 +52,18 @@ pub(crate) struct Moving {
     /// The text's place when the move started.
     from: Projection,
     by: Vec2,
+}
+
+/// A box text's handle being dragged while it's typed, as Photoshop's
+/// paragraph type box resizes while its type is edited.
+#[derive(Clone)]
+pub(crate) struct Resizing {
+    pub pointer: u64,
+    pub handle: Handle,
+    /// The text's control when the drag started, which the box resizes from.
+    pub control: Control,
+    /// Its frame and layout then, which a cancel puts back.
+    from: (TextFrame, Lettering),
 }
 
 /// The content and selection at a step of Undo or Redo while typing.
@@ -105,6 +123,7 @@ pub(crate) struct Typing {
     /// The pointer dragging a selection across it.
     pub dragging: Option<u64>,
     pub moving: Option<Moving>,
+    pub resizing: Option<Resizing>,
 }
 
 impl Typing {
@@ -165,6 +184,7 @@ impl Typing {
             lettering,
             dragging: None,
             moving: None,
+            resizing: None,
         })
     }
 
@@ -557,6 +577,70 @@ impl Typing {
     pub fn stop_moving(&mut self) {
         if let Some(moving) = self.moving.take() {
             self.base.transform = moving.from;
+            self.version += 1;
+        }
+    }
+
+    /// A box text's control while it's typed, whose handles resize its box,
+    /// as Photoshop's paragraph type box offers them while its type is
+    /// edited; none for point or path text, nor a turn.
+    pub fn control(&self) -> Option<Control> {
+        if !matches!(self.base.frame, TextFrame::Box { .. }) {
+            return None;
+        }
+        let layer = self.target().unwrap_or(LayerId(Uuid::nil()));
+        let mut control = text_control(layer, &self.base, Some(self.lettering.resolved()), false)?;
+        control.rotates = false;
+        Some(control)
+    }
+
+    /// Starts resizing the box with `pointer`, by `control`'s `handle`.
+    pub fn start_resize(&mut self, pointer: u64, handle: Handle, control: Control) {
+        self.resizing = Some(Resizing {
+            pointer,
+            handle,
+            control,
+            from: (self.base.frame.clone(), self.lettering.clone()),
+        });
+    }
+
+    /// Gives the box being resized the bounds `local`, laying the text out
+    /// in it again.
+    pub fn resize_to(&mut self, local: Rect) -> anyhow::Result<()> {
+        if let TextFrame::Box { bounds, .. } = &mut self.base.frame {
+            *bounds = Bounds {
+                x: local.x0,
+                y: local.y0,
+                width: local.width(),
+                height: local.height(),
+            };
+        }
+        self.relay()
+    }
+
+    /// Ends a resize: the control it started from and the box it left, for
+    /// a layer's step; none for a new text, which its commit adds in that
+    /// box, or for a box left as it was.
+    pub fn end_resize(&mut self) -> Option<(Control, Rect)> {
+        let resizing = self.resizing.take()?;
+        self.target()?;
+        match &self.base.frame {
+            TextFrame::Box { bounds, .. } if self.base.frame != resizing.from.0 => {
+                Some((resizing.control, Rect::from(*bounds)))
+            }
+            _ => None,
+        }
+    }
+
+    /// Puts a box being resized back, as a cancelled gesture is dropped.
+    pub fn stop_resizing(&mut self) {
+        if let Some(Resizing {
+            from: (frame, lettering),
+            ..
+        }) = self.resizing.take()
+        {
+            self.base.frame = frame;
+            self.lettering = lettering;
             self.version += 1;
         }
     }

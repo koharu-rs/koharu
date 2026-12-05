@@ -2381,6 +2381,35 @@ fn clicks_select_a_line_and_a_paragraph_and_shift_starts_a_new_text() {
     );
 }
 
+/// A box text being typed shows its frame's handles, and a drag on one
+/// resizes the box as its own step, typing going on, as Photoshop's
+/// paragraph type box does.
+#[test]
+fn a_handle_of_a_box_being_typed_resizes_it() {
+    let Some(mut fixture) = unscaled(vec![json!({
+        "op": "add_layer", "page": "$page", "index": 0, "layer": {
+            "kind": "text", "content": "Hello world",
+            "style": {"chars": {"size": 20}},
+            "frame": {"box": {"bounds": {"x": 0, "y": 0, "width": 200, "height": 60}, "fit": "none"}},
+            "transform": [[1.0, 0.0, 100.0], [0.0, 1.0, 200.0]],
+        }
+    })]) else {
+        return;
+    };
+    let text = layers(&fixture)[0];
+    fixture.canvas.set_tool(Tool::Text);
+    gesture(&mut fixture.canvas, (110.0, 210.0), (110.0, 210.0));
+    assert!(fixture.canvas.is_typing());
+    // The right side, caught along its length.
+    let effects = gesture(&mut fixture.canvas, (300.0, 230.0), (250.0, 230.0));
+    assert_eq!(apply(&mut fixture, effects), ["resize"]);
+    assert!(fixture.canvas.is_typing());
+    assert_eq!(
+        layer(&fixture, text)["frame"]["box"]["bounds"],
+        json!({"x": 0.0, "y": 0.0, "width": 150.0, "height": 60.0})
+    );
+}
+
 /// A double click on a text with the select tool types into it with the
 /// type tool, and a press just outside it or one with Ctrl moves it, typing
 /// going on, as Photoshop's Move and Type tools do.

@@ -10,7 +10,7 @@ use koharu_scene::{Direction, Projection, Text};
 use kurbo::{Line, Point, Rect};
 
 use super::{
-    TextLayout, draw,
+    ResolvedText, TextLayout, draw,
     room::{logical, physical},
 };
 use crate::Drawing;
@@ -144,6 +144,7 @@ impl Cluster {
 /// A text laid out as a render lays it out, in its own coordinates, which
 /// its transform places on the page: drawn, and asked where its characters
 /// lie.
+#[derive(Clone)]
 pub struct Lettering {
     layout: Arc<TextLayout>,
     /// It has no characters, so it's laid out as one space, which draws
@@ -190,6 +191,13 @@ impl Lettering {
     #[must_use]
     pub fn scale(&self) -> f32 {
         self.layout.resolved.scale
+    }
+
+    /// What laying it out resolved: the box it filled, its lines, and
+    /// whether it ran past its frame.
+    #[must_use]
+    pub fn resolved(&self) -> &ResolvedText {
+        &self.layout.resolved
     }
 
     /// Draws it onto `drawing` through `map`, its strokes under its fills,
