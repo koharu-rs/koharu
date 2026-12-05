@@ -74,7 +74,7 @@ pub(crate) fn draw(
                 // y runs down where a glyph turns: glifo flips an outline
                 // before this transform (`glyph_transform * FLIP_Y` in glifo
                 // 0.5's `glyph.rs`).
-                None => drawing.glyphs(font, run.size, glyphs.turn(), stroke, &glyphs.glyphs)?,
+                None => drawing.glyphs(font, run.size, glyphs.turn(), stroke, &glyphs.glyphs),
                 Some(tolerance) => {
                     let (fills, strokes) = projected(glyphs, run.size, stroke, map, tolerance);
                     for shape in [fills, strokes].iter().filter(|shape| !shape.is_empty()) {
