@@ -3,7 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
 import { StoryPanel } from '@/components/editor/StoryPanel'
-import { pageDataKey, projectKey, queryClient, type ProjectView } from '@/lib/queries'
+import { pagesKey, projectKey, queryClient, type ProjectView } from '@/lib/queries'
 import type { PageSummary } from '@koharu/ipc/protocol'
 
 function summary(id: string): PageSummary {
@@ -24,11 +24,9 @@ function project(ids: string[]): ProjectView {
 function show(ids: string[]) {
   queryClient.setQueryData(projectKey, project(ids))
   for (const id of ids) {
-    queryClient.setQueryData(pageDataKey('Book', id), {
-      id,
-      size: { width: 100, height: 100 },
-      background: null,
-      layers: [],
+    queryClient.setQueryData([...pagesKey, id], {
+      page: { id, size: { width: 100, height: 100 }, background: null, layers: [] },
+      story: [],
     })
   }
 }

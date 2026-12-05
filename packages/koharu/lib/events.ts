@@ -7,12 +7,11 @@ import { useConversation } from './agent'
 import { toHex } from './color'
 import i18n from './i18n'
 import {
-  pageDataKey,
   pageKey,
+  pagesKey,
   projectKey,
   queryClient,
   refresh,
-  rememberPageEvent,
   showError,
   thumbnailKey,
   type ProjectView,
@@ -78,8 +77,8 @@ function receiveChapter(loading: Loading): void {
 
 /** Another project opened, or the open one closed: its selection and its conversation start empty,
  * and no thumbnail is kept, since its pages' revisions aren't. A project told again, after changes
- * the interface missed, is read again, its thumbnails too, and its pages' selection starts again
- * from the page shown, as those changes may have taken selected pages away. */
+ * the interface missed, is read again, its thumbnails and the pages Story lists too, and its pages'
+ * selection starts again from the page shown, as those changes may have taken selected pages away. */
 function receiveProject(name: string | null): void {
   const previous = queryClient.getQueryData<ProjectView | null>(projectKey)
   const store = useKoharuStore.getState()
@@ -89,75 +88,58 @@ function receiveProject(name: string | null): void {
     useConversation.setState(useConversation.getInitialState())
     // A chapter loads only into the project that's open.
     useKoharuStore.setState({ loading: null })
+    queryClient.removeQueries({ queryKey: thumbnailKey })
   }
-  queryClient.removeQueries({ queryKey: pageKey })
-  queryClient.removeQueries({ queryKey: thumbnailKey })
-  const filters = { queryKey: projectKey, exact: true }
   if (name === null) {
-    void queryClient.cancelQueries(filters)
     queryClient.setQueryData(projectKey, null)
+    queryClient.setQueryData(pageKey, null)
   } else {
-    void queryClient.resetQueries(filters).catch(() => undefined)
+    void refresh(projectKey, pageKey, pagesKey, thumbnailKey).catch(() => undefined)
   }
 }
 
-/** Navigation selects the page's cache entry without rereading the rest of the project. */
+/** The page the canvas shows. The project is read again too: a read already under way, which a
+ * change starts, answers the page shown before, and would land over this one. */
 function receivePage(page: PageId | null): void {
-  rememberPageEvent(page)
-  const project = queryClient.getQueryData<ProjectView | null>(projectKey)
-  if (project) {
-    if (project.page !== page) queryClient.setQueryData(projectKey, { ...project, page })
-  } else if (page !== null && !queryClient.isFetching({ queryKey: projectKey, exact: true })) {
-    void refresh(projectKey).catch(() => undefined)
-  }
+  queryClient.setQueryData<ProjectView | null>(projectKey, (project) =>
+    project ? { ...project, page } : project,
+  )
   if (page !== null && useKoharuStore.getState().selectedPages.length === 0) {
     useKoharuStore.getState().selectPages([page])
   }
+  void refresh(projectKey, pageKey).catch(() => undefined)
 }
 
 /** An edit, undo, or redo, from whichever writer: the pages it took away leave the selection, and
- * only pages named by the change need to be read again. */
+ * the project and its shown page are read again, and so are the pages it names that Story lists.
+ * The scene names every page whose layers, pixels, or styles changed. */
 function receiveChange(change: Change): void {
   const { selectedPages, selectPages } = useKoharuStore.getState()
-  const { added, changed, removed, reordered } = change.pages
-  const kept = selectedPages.filter((page) => !removed.includes(page))
+  const kept = selectedPages.filter((page) => !change.pages.removed.includes(page))
   if (kept.length < selectedPages.length) selectPages(kept)
-  const project = queryClient.getQueryData<ProjectView | null>(projectKey)
-  const filters = { queryKey: projectKey, exact: true }
-  if (!project) {
-    void queryClient.cancelQueries(filters)
-    void refresh(projectKey).catch(() => undefined)
-    return
-  }
-  const named = [...added, ...changed]
-  // The scene marks every page for a metadata edit. With no pages, history alone can't tell.
-  // Cancelling first lets us publish fresh event state after React Query reverts the old read.
-  const projectChanged = named.length || removed.length || reordered || !project.pages.length
-  if (projectChanged) void queryClient.cancelQueries(filters)
-  const revisions = { ...project.revisions }
-  for (const page of named) revisions[page] = change.revision
-  for (const page of removed) delete revisions[page]
-  queryClient.setQueryData<ProjectView>(projectKey, {
-    ...project,
-    pages: removed.length ? project.pages.filter(({ id }) => !removed.includes(id)) : project.pages,
-    history: change.history,
-    revisions,
-  })
-  for (const page of removed) {
-    queryClient.removeQueries({ queryKey: pageDataKey(project.name, page), exact: true })
-  }
-  if (projectChanged) void refresh(projectKey).catch(() => undefined)
-  for (const page of named) {
-    const filters = { queryKey: pageDataKey(project.name, page), exact: true }
-    void queryClient.cancelQueries(filters)
-    void queryClient.invalidateQueries(filters).catch(() => undefined)
-  }
+  const named = [...change.pages.added, ...change.pages.changed]
+  queryClient.setQueryData<ProjectView | null>(projectKey, (project) =>
+    project
+      ? {
+          ...project,
+          history: change.history,
+          revisions: {
+            ...project.revisions,
+            ...Object.fromEntries(named.map((page) => [page, change.revision])),
+          },
+        }
+      : project,
+  )
   // Undo and redo bring a revision back, but not always its thumbnail: the desktop draws the page
   // as it is when the read gets there, which can be after a later change.
-  const thumbnails = new Set([...named, ...removed])
   queryClient.removeQueries({
     queryKey: thumbnailKey,
     type: 'inactive',
-    predicate: ({ queryKey }) => thumbnails.has(queryKey[1] as PageId),
+    predicate: ({ queryKey }) => named.includes(queryKey[1] as PageId),
   })
+  // A page's first read still under way may answer from before the change, and a refetch would
+  // join it rather than start again, so it's dropped first.
+  const stories = named.map((page) => [...pagesKey, page])
+  for (const queryKey of stories) void queryClient.cancelQueries({ queryKey, exact: true })
+  void refresh(projectKey, pageKey, ...stories).catch(() => undefined)
 }

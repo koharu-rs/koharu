@@ -1,4 +1,4 @@
-import { CancelledError, QueryClientProvider } from '@tanstack/react-query'
+import { QueryClientProvider } from '@tanstack/react-query'
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { createElement, type ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -14,13 +14,6 @@ describe('send', () => {
 
   afterEach(() => {
     vi.useRealTimers()
-  })
-
-  it('does not report intentional cancellation as an action failure', async () => {
-    const add = vi.spyOn(toast, 'add')
-    send(() => Promise.reject(new CancelledError()))
-    await vi.advanceTimersByTimeAsync(0)
-    expect(add).not.toHaveBeenCalled()
   })
 
   it('lets the cache drop each command as soon as it settles, failed or not', async () => {

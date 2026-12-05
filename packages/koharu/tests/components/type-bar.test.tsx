@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
 import { TypeBar } from '@/components/editor/TypeBar'
-import { fontsKey, pageDataKey, preferencesKey, projectKey, queryClient } from '@/lib/queries'
+import { fontsKey, pageKey, preferencesKey, queryClient } from '@/lib/queries'
 import { setStyle } from '@/lib/scene'
 import { useKoharuStore } from '@/lib/store'
 import { commands, type Change, type Layer, type Op, type Value } from '@koharu/ipc/protocol'
@@ -21,20 +21,7 @@ const changed = {
 
 /** Shows the type bar on `layers`, all selected, and spies on the edits it sends. */
 function showBar(layers: Layer[]) {
-  queryClient.setQueryData(projectKey, {
-    name: 'Book',
-    page: 'p',
-    pages: [],
-    history: { current: 0, steps: [] },
-    meta: {},
-    revisions: {},
-  })
-  queryClient.setQueryData(pageDataKey('Book', 'p'), {
-    id: 'p',
-    size: bounds,
-    background: null,
-    layers,
-  })
+  queryClient.setQueryData(pageKey, { id: 'p', size: bounds, background: null, layers })
   queryClient.setQueryData(preferencesKey, { renderer: {} })
   queryClient.setQueryData(fontsKey, [])
   useKoharuStore.setState({ selectedLayers: layers.map(({ id }) => id), selectionBounds: bounds })
