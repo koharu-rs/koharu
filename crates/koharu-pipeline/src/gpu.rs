@@ -178,9 +178,10 @@ impl Models {
     {
         if !self.loaded.contains_key(key) {
             let _span = tracing::info_span!("load", model = %key.name).entered();
-            // This thread isn't the runtime's, so a load here outlives its
-            // shutdown, and Tokio panics on a timer polled after, as a
-            // download waiting to retry polls one.
+            // This thread isn't the runtime's, so a load here would outlive
+            // its shutdown, and Tokio panics on a timer polled after, as a
+            // download waiting to retry polls one; `Shutdown` stops the load
+            // and waits for it to let `loading` go.
             let shutdown = &self.shutdown;
             let _loading = self.loading.lock();
             let (model, device) = self.runtime.block_on(async {
