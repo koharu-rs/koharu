@@ -461,6 +461,7 @@
       "title": "Gallery"
     },
     "keyboard": {
+      "biggerType": "Increase font size",
       "description": "Each command's and tool's key, Photoshop's to begin with. Click a key, then press the one to use instead.",
       "layers": "Layers and Story",
       "move": "Move",
@@ -471,6 +472,7 @@
       "press": "Press a key…",
       "resetAll": "Reset all",
       "search": "Search commands",
+      "smallerType": "Decrease font size",
       "text": "Text",
       "title": "Keyboard",
       "tools": "Tools"

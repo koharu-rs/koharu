@@ -461,6 +461,7 @@
       "title": "Galeria"
     },
     "keyboard": {
+      "biggerType": "Aumentar tamanho da fonte",
       "description": "A tecla de cada comando e ferramenta, as do Photoshop para começar. Clique em uma tecla e pressione a que quer usar no lugar dela.",
       "layers": "Camadas e História",
       "move": "Mover",
@@ -471,6 +472,7 @@
       "press": "Pressione uma tecla…",
       "resetAll": "Redefinir tudo",
       "search": "Pesquisar comandos",
+      "smallerType": "Diminuir tamanho da fonte",
       "text": "Texto",
       "title": "Teclado",
       "tools": "Ferramentas"

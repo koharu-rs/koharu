@@ -461,6 +461,7 @@
       "title": "Thư viện truyện"
     },
     "keyboard": {
+      "biggerType": "Tăng cỡ chữ",
       "description": "Phím của từng lệnh và công cụ, ban đầu giống Photoshop. Bấm vào một phím, rồi nhấn phím muốn dùng thay thế.",
       "layers": "Lớp và Lời thoại",
       "move": "Chuyển",
@@ -471,6 +472,7 @@
       "press": "Nhấn một phím…",
       "resetAll": "Đặt lại tất cả",
       "search": "Tìm lệnh",
+      "smallerType": "Giảm cỡ chữ",
       "text": "Văn bản",
       "title": "Bàn phím",
       "tools": "Công cụ"

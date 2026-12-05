@@ -241,9 +241,25 @@ export function TypeBar() {
   }
   const toggleBold = () => applyChars({ weight: bold ? 400 : BOLD })
   const toggleItalic = () => applyChars({ italic: !italic })
+  /** A size typed or stepped is the size the text draws at, as in Photoshop and Clip Studio Paint,
+   * so a frame that shrinks or grows its text stops fitting it; a growing box keeps the size. */
+  const setSize = (next: number) => {
+    applyChars({ size: Math.min(Math.max(next, MIN_SIZE), MAX_SIZE) })
+    if (fitted) send(setFit, targets, 'none')
+  }
   const styling = { enabled: shown !== null, preventDefault: true }
   useShortcut('bold', toggleBold, styling)
   useShortcut('italic', toggleItalic, styling)
+  useShortcut(
+    ['biggerType', 'smallerType'],
+    (shortcut) => size !== null && setSize(size + (shortcut === 'biggerType' ? 1 : -1)),
+    styling,
+  )
+  useShortcut(
+    ['alignStart', 'alignCenter', 'alignEnd'],
+    (shortcut) => paragraph && apply({ align: aligns[shortcut] }),
+    styling,
+  )
   const keyboard = useKeyboard()
   if (!shown) return null
 
@@ -365,9 +381,8 @@ export function TypeBar() {
             name='font-size'
             testId='type-size'
             value={size}
-            min={0.5}
-            // Photoshop's largest type size.
-            max={1296}
+            min={MIN_SIZE}
+            max={MAX_SIZE}
             presets={fontSizes}
             label={t('inspector.fontSize')}
             menuLabel={t('inspector.chooseFontSize')}
@@ -377,12 +392,7 @@ export function TypeBar() {
               available: fitted,
               onPick: () => send(setFit, targets, 'best'),
             }}
-            onChange={(next) => {
-              applyChars({ size: next })
-              // A typed size is the size the text draws at, as in Photoshop and Clip Studio Paint, so
-              // a frame that shrinks or grows its text stops fitting it; a growing box keeps the size.
-              if (fitted) send(setFit, targets, 'none')
-            }}
+            onChange={setSize}
           />
         </div>
       </div>
@@ -776,6 +786,11 @@ function sameFont(left: string, right: string): boolean {
 
 /** The font sizes the size field lists, as Photoshop's options bar does. */
 const fontSizes = [8, 9, 10, 12, 14, 16, 18, 20, 24, 28, 32, 36, 48, 64, 72, 96]
+/** The smallest size the field takes, and Photoshop's largest. */
+const MIN_SIZE = 0.5
+const MAX_SIZE = 1296
+/** The alignment each alignment key sets. */
+const aligns = { alignStart: 'start', alignCenter: 'center', alignEnd: 'end' } as const
 /** The border widths the width field lists. */
 const borderWidths = [1, 2, 3, 4, 5, 6, 8, 10, 12, 16, 20, 24, 32]
 /** A bar's menu item that picks a value: the chosen one shows as a select's chosen item does, its

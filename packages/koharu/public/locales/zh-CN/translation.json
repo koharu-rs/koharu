@@ -461,6 +461,7 @@
       "title": "图库"
     },
     "keyboard": {
+      "biggerType": "增大字体",
       "description": "每个命令和工具的快捷键，初始与 Photoshop 相同。点击一个键，再按下要改用的键。",
       "layers": "图层和故事",
       "move": "移动",
@@ -471,6 +472,7 @@
       "press": "请按键…",
       "resetAll": "全部重置",
       "search": "搜索命令",
+      "smallerType": "减小字体",
       "text": "文本",
       "title": "键盘",
       "tools": "工具"

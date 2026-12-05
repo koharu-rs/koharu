@@ -461,6 +461,7 @@
       "title": "Galerie"
     },
     "keyboard": {
+      "biggerType": "Augmenter la taille de police",
       "description": "La touche de chaque commande et de chaque outil, celles de Photoshop au départ. Cliquez sur une touche, puis appuyez sur celle à utiliser à la place.",
       "layers": "Calques et Histoire",
       "move": "Déplacer",
@@ -471,6 +472,7 @@
       "press": "Appuyez sur une touche…",
       "resetAll": "Tout réinitialiser",
       "search": "Rechercher une commande",
+      "smallerType": "Réduire la taille de police",
       "text": "Texte",
       "title": "Clavier",
       "tools": "Outils"

@@ -461,6 +461,7 @@
       "title": "Galeri"
     },
     "keyboard": {
+      "biggerType": "Yazı tipi boyutunu büyüt",
       "description": "Her komutun ve aracın tuşu; başlangıçta Photoshop'unkiler. Bir tuşa tıklayın, sonra yerine kullanılacak tuşa basın.",
       "layers": "Katmanlar ve Hikâye",
       "move": "Taşı",
@@ -471,6 +472,7 @@
       "press": "Bir tuşa basın…",
       "resetAll": "Tümünü sıfırla",
       "search": "Komut ara",
+      "smallerType": "Yazı tipi boyutunu küçült",
       "text": "Metin",
       "title": "Klavye",
       "tools": "Araçlar"

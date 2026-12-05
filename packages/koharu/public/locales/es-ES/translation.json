@@ -461,6 +461,7 @@
       "title": "Galería"
     },
     "keyboard": {
+      "biggerType": "Aumentar tamaño de fuente",
       "description": "La tecla de cada comando y herramienta, las de Photoshop para empezar. Haz clic en una tecla y pulsa la que quieras usar en su lugar.",
       "layers": "Capas y Guion",
       "move": "Mover",
@@ -471,6 +472,7 @@
       "press": "Pulsa una tecla…",
       "resetAll": "Restablecer todo",
       "search": "Buscar comandos",
+      "smallerType": "Reducir tamaño de fuente",
       "text": "Texto",
       "title": "Teclado",
       "tools": "Herramientas"

@@ -461,6 +461,7 @@
       "title": "图库"
     },
     "keyboard": {
+      "biggerType": "放大字体",
       "description": "每只命令搭工具个键，一开始搭 Photoshop 一样。点一只键，再揿侬要换上去个键。",
       "layers": "图层搭故事",
       "move": "移过去",
@@ -471,6 +472,7 @@
       "press": "揿一只键…",
       "resetAll": "统统重置",
       "search": "搜命令",
+      "smallerType": "缩小字体",
       "text": "文本",
       "title": "键盘",
       "tools": "工具"

@@ -461,6 +461,7 @@
       "title": "圖庫"
     },
     "keyboard": {
+      "biggerType": "放大字型",
       "description": "每個命令與工具的快速鍵，起初與 Photoshop 相同。按一下某個鍵，再按下要改用的鍵。",
       "layers": "圖層與故事",
       "move": "移動",
@@ -471,6 +472,7 @@
       "press": "請按鍵…",
       "resetAll": "全部重設",
       "search": "搜尋命令",
+      "smallerType": "縮小字型",
       "text": "文字",
       "title": "鍵盤",
       "tools": "工具"

@@ -71,6 +71,15 @@ impl Typing {
                 self.edge(*edge == NamedKey::End, word, shift);
                 taken
             }
+            // With Shift, only Redo is typing's, so the type bar's keys, such
+            // as Ctrl+Shift+C to centre, reach the host.
+            Key::Character(text) if chord && shift => match text.to_lowercase().as_str() {
+                "z" => {
+                    self.undo(true)?;
+                    taken
+                }
+                _ => Keyed::Pass,
+            },
             Key::Character(text) if chord => match text.to_lowercase().as_str() {
                 "a" => {
                     self.select_all();
@@ -90,7 +99,7 @@ impl Typing {
                 // Undo and Redo take the text typed back and on, not the
                 // project's history, which would change the text under it.
                 "z" => {
-                    self.undo(shift)?;
+                    self.undo(false)?;
                     taken
                 }
                 "y" => {

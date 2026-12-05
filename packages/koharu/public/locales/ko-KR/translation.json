@@ -461,6 +461,7 @@
       "title": "갤러리"
     },
     "keyboard": {
+      "biggerType": "글꼴 크기 키우기",
       "description": "각 명령과 도구의 키입니다. 처음에는 Photoshop과 같습니다. 키를 클릭한 다음 대신 쓸 키를 누르세요.",
       "layers": "레이어 및 스토리",
       "move": "옮기기",
@@ -471,6 +472,7 @@
       "press": "키를 누르세요…",
       "resetAll": "모두 재설정",
       "search": "명령 검색",
+      "smallerType": "글꼴 크기 줄이기",
       "text": "텍스트",
       "title": "키보드",
       "tools": "도구"

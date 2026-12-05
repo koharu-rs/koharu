@@ -38,6 +38,13 @@ export const commandKeys = {
   /** Photoshop's Bold and Italic, which fake what the font lacks. */
   bold: 'mod+shift+b',
   italic: 'mod+shift+i',
+  /** Photoshop's type size a unit up and down, its > and <. */
+  biggerType: 'mod+shift+Period',
+  smallerType: 'mod+shift+Comma',
+  /** Photoshop's paragraph alignment, its L, C, and R, top, middle, and bottom in a column. */
+  alignStart: 'mod+shift+l',
+  alignCenter: 'mod+shift+c',
+  alignEnd: 'mod+shift+r',
 } as const
 
 /** Each tool's key, Photoshop's for its counterpart: the Move tool's V, the Direct Selection
