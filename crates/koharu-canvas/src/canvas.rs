@@ -32,7 +32,7 @@ use crate::{
     draw::{Target, color, overlay::Overlay},
     gesture::{Context, Gesture, GestureLook, Press},
     selection::Selection,
-    snapshot::{Part, Snapshot},
+    snapshot::{Part, Snapshot, frame_outline},
     tools::{
         self,
         brush::{Source, coverage},
@@ -1259,22 +1259,24 @@ impl Canvas {
             }
         }
         if let Some(typing) = &self.typing {
-            let map = typing.transform();
-            // A box shows its frame and its handles, as Photoshop's paragraph
-            // type box does while its type is edited; other text, what it
-            // covers.
+            let to_screen = Projection::from(self.view.to_screen()) * typing.transform();
+            // As Photoshop draws type while it's edited: a box its frame
+            // dashed, with its handles, and a path its frame dashed, the text
+            // flush against them; horizontal point text a line along each
+            // line's baseline, and no box. Nothing runs alongside the caret.
             if let Some(control) = typing.control() {
-                overlay.outline(control.outline());
+                overlay.dashed(control.outline());
                 overlay.handles(&control);
-            } else if let Some(bounds) =
-                map.map_path(&typing.lettering().bounds().to_path(0.1), 0.1)
-            {
-                overlay.outline(&bounds);
+            } else if let Some(frame) = frame_outline(typing.text()) {
+                overlay.dashed(&frame);
+            } else {
+                for baseline in typing.lettering().baselines() {
+                    overlay.line(baseline, to_screen);
+                }
             }
-            let to_screen = Projection::from(self.view.to_screen()) * map;
             overlay.composing(&typing.composing(), to_screen, typing.vertical());
             if typing.caret_shows(Instant::now()) {
-                overlay.caret(typing.caret(), to_screen);
+                overlay.line(typing.caret(), to_screen);
             }
         }
         if self.ringed()

@@ -26,6 +26,9 @@ pub(crate) struct LineMap {
     /// Its box across the lines.
     pub top: f32,
     pub pitch: f32,
+    /// Where its first piece stands across it, its baseline in horizontal
+    /// text.
+    pub baseline: f32,
     /// Its visible clusters, in text order.
     pub clusters: Vec<Cluster>,
 }
@@ -49,6 +52,7 @@ impl LineMap {
         visible: usize,
         start: f32,
         (top, pitch): (f32, f32),
+        baseline: f32,
         mut glyphs: Vec<PlacedGlyph>,
     ) -> Self {
         glyphs.sort_by_key(|glyph| glyph.0);
@@ -82,6 +86,7 @@ impl LineMap {
             start,
             top,
             pitch,
+            baseline,
             clusters,
         }
     }
@@ -266,6 +271,38 @@ impl Lettering {
         )
     }
 
+    /// Each line's baseline, from its first character to its last visible
+    /// one: where Photoshop underlines point type while it's typed. None for
+    /// a line, or a text, with no characters, nor for vertical text, whose
+    /// baseline would run through its characters.
+    #[must_use]
+    pub fn baselines(&self) -> Vec<Line> {
+        if self.empty || self.vertical {
+            return Vec::new();
+        }
+        self.layout
+            .lines
+            .iter()
+            .filter_map(|line| {
+                let start = line
+                    .clusters
+                    .iter()
+                    .map(|cluster| cluster.along.start)
+                    .reduce(f32::min)?;
+                let end = line
+                    .clusters
+                    .iter()
+                    .map(|cluster| cluster.along.end)
+                    .reduce(f32::max)?;
+                let across = f64::from(line.baseline);
+                Some(Line::new(
+                    Point::new(f64::from(start), across),
+                    Point::new(f64::from(end), across),
+                ))
+            })
+            .collect()
+    }
+
     /// The offset a press at `point` puts the caret at: on the line whose box
     /// it's across from, the nearest cluster edge.
     #[must_use]
@@ -438,6 +475,27 @@ mod tests {
         assert_eq!(first.p0.y, first.p1.y);
         assert!(second.p0.y > first.p0.y);
         assert_eq!(laid.hit(second.p0.midpoint(second.p1)), 1);
+    }
+
+    #[test]
+    fn each_line_has_a_baseline_from_its_first_character_to_its_last() {
+        let laid = lettering("ab\ncd", Frame::Point, Direction::Horizontal);
+        let baselines = laid.baselines();
+        assert_eq!(baselines.len(), 2);
+        for (baseline, (start, end)) in baselines.iter().zip([(0, 2), (3, 5)]) {
+            let (start, end) = (laid.caret(start), laid.caret(end));
+            assert_eq!(baseline.p0.y, baseline.p1.y);
+            assert_eq!((baseline.p0.x, baseline.p1.x), (start.p0.x, end.p0.x));
+            // Under the letters' middle, inside the line's box.
+            let middle = start.p0.midpoint(start.p1).y;
+            assert!(middle < baseline.p0.y && baseline.p0.y < start.p1.y);
+        }
+        for none in [
+            lettering("AV", Frame::Point, Direction::Vertical),
+            lettering("", Frame::Point, Direction::Horizontal),
+        ] {
+            assert!(none.baselines().is_empty());
+        }
     }
 
     #[test]

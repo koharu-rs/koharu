@@ -132,9 +132,9 @@ impl<'a, 'g> Overlay<'a, 'g> {
         }
     }
 
-    /// The typing caret: `line`, which `map` takes to the viewport, a
-    /// device-independent pixel wide.
-    pub fn caret(&mut self, line: Line, map: Projection) {
+    /// A line of a text being typed, its caret or a baseline: `line`, which
+    /// `map` takes to the viewport, a device-independent pixel wide.
+    pub fn line(&mut self, line: Line, map: Projection) {
         let selection = color(self.colors.selection);
         if let Some(line) = mapped(line, map) {
             self.stroked(Stroke::new(self.view.scale()), selection, &line);
@@ -310,9 +310,10 @@ impl<'a, 'g> Overlay<'a, 'g> {
         self.stroked(dashed, Color::BLACK, &path);
     }
 
-    /// A page rectangle outlined in dashes, as a frame being dragged out.
-    pub fn dashed(&mut self, rect: Rect) {
-        let path = self.view.to_screen() * rect.to_path(0.1);
+    /// A page path outlined in dashes, as a frame being dragged out, and as
+    /// Photoshop outlines a paragraph type's box while it's typed.
+    pub fn dashed(&mut self, path: &BezPath) {
+        let path = self.view.to_screen() * path.clone();
         let scale = self.view.scale();
         let dashed = Stroke::new(scale).with_dashes(0.0, [4.0 * scale, 3.0 * scale]);
         let selection = color(self.colors.selection);

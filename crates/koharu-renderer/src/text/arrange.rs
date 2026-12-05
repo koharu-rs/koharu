@@ -168,6 +168,7 @@ pub(super) fn arrange(
             visible.end,
             start,
             line.letters(),
+            first.unwrap_or(line.top + line.pitch * 0.5),
             clusters,
         ));
     }
