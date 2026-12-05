@@ -1,3 +1,13 @@
+## [0.117.0](https://github.com/koharu-rs/koharu/compare/0.116.3..0.117.0) - 2026-12-05
+
+### ⛰️  Features
+
+- *(llm)* Add PLaMo 3 Translate 0.8B, 2B, 8B, and 31B as translation models - ([cd75d77](https://github.com/koharu-rs/koharu/commit/cd75d7732d4628c3e83a40767ec3737d023e33a5))
+
+### 🚜 Refactor
+
+- Tidy PLaMo 3 Translate's target language plumbing - ([403e219](https://github.com/koharu-rs/koharu/commit/403e219f7eccc7baa07aac1162c0bede933fab52))
+
 ## [0.116.3](https://github.com/koharu-rs/koharu/compare/0.116.2..0.116.3) - 2026-12-05
 
 ### 🐛 Bug Fixes
