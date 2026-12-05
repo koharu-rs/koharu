@@ -468,7 +468,8 @@ impl Canvas {
         self.apply(effects)
     }
 
-    /// Its project, for a host letting it go to commit its typing into.
+    /// The project it edits, which a host letting it go commits its typing
+    /// into.
     pub fn session(&self) -> &Arc<Mutex<Session>> {
         &self.session
     }

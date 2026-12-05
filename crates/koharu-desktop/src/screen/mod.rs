@@ -204,7 +204,8 @@ impl Screen {
         });
     }
 
-    /// Commits typing, as leaving its page does, once it's in the project.
+    /// Commits typing, as leaving its page does, and returns once the commit
+    /// is in the project.
     pub async fn finish_typing(&self, app: Arc<App>) {
         self.answer(app, |main| {
             main.canvas
