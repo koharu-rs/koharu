@@ -426,7 +426,9 @@ impl Drawing<'_> {
 
     /// Fills `glyphs` of `font` at `size` with the current paint and
     /// transform, each turned by `turn`, and strokes them too with `stroke`,
-    /// whose width is in the run's units, when there is one.
+    /// whose width is in the run's units, when there is one. A glyph glifo
+    /// can't draw, such as a PNG colour emoji, is left blank, and the rest of
+    /// the run still draws.
     pub(crate) fn glyphs(
         &mut self,
         font: &Font,
@@ -434,7 +436,7 @@ impl Drawing<'_> {
         turn: Option<Affine>,
         stroke: Option<Stroke>,
         glyphs: &[Glyph],
-    ) -> Result<()> {
+    ) {
         let passes: &[bool] = match stroke {
             Some(stroke) => {
                 self.scene.set_stroke(stroke);
@@ -453,13 +455,12 @@ impl Drawing<'_> {
                 run = run.glyph_transform(turn);
             }
             let glyphs = glyphs.iter().copied();
-            match stroking {
+            // glifo's error only reports the blanks; it drew the rest.
+            let _ = match stroking {
                 true => run.stroke_glyphs(glyphs),
                 false => run.fill_glyphs(glyphs),
-            }
-            .map_err(|error| anyhow!("glyphs couldn't be drawn: {error:?}"))?;
+            };
         }
-        Ok(())
     }
 
     /// `pixmap` as an image the scene samples: uploaded as a texture of its

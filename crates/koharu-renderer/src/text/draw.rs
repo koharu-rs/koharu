@@ -74,7 +74,7 @@ pub(crate) fn draw(
                 // y runs down where a glyph turns: glifo flips an outline
                 // before this transform (`glyph_transform * FLIP_Y` in glifo
                 // 0.5's `glyph.rs`).
-                None => drawing.glyphs(font, run.size, glyphs.turn(), stroke, &glyphs.glyphs)?,
+                None => drawing.glyphs(font, run.size, glyphs.turn(), stroke, &glyphs.glyphs),
                 Some(tolerance) => {
                     let (fills, strokes) = projected(glyphs, run.size, stroke, map, tolerance);
                     for shape in [fills, strokes].iter().filter(|shape| !shape.is_empty()) {
@@ -400,6 +400,62 @@ mod tests {
                 "{name}: {apart} of {inked} pixels apart"
             );
         }
+        Ok(())
+    }
+
+    /// A PNG colour emoji, which vello_gpu has no way to draw, is left blank,
+    /// and the letters beside it still draw.
+    #[test]
+    fn a_png_emoji_is_left_blank_and_the_rest_draws() -> Result<()> {
+        let mut library = Library::new();
+        let font = ["Arial", "DejaVu Sans", "Helvetica"]
+            .into_iter()
+            .find_map(|family| library.family(family).ok())
+            .expect("an installed sans-serif");
+        let Some(emoji) = ["Noto Color Emoji", "Apple Color Emoji"]
+            .into_iter()
+            .find_map(|family| library.family(family).ok())
+        else {
+            eprintln!("skipped drawing without a PNG emoji font");
+            return Ok(());
+        };
+        let text = Text {
+            content: "😀 Ink".into(),
+            style: TextStyle {
+                chars: CharStyle {
+                    size: Some(40.0),
+                    ..CharStyle::default()
+                },
+                ..TextStyle::default()
+            },
+            ..Text::default()
+        };
+        let layout = crate::text::layout(&text, |_, _| Ok(vec![emoji.clone(), font.clone()]))?
+            .expect("a layout");
+        assert!(
+            layout
+                .runs
+                .iter()
+                .any(|run| run.font.family_name == emoji.family_name)
+        );
+        let Ok(gpu) = Gpu::get() else {
+            eprintln!("skipped drawing without a GPU");
+            return Ok(());
+        };
+        let size = layout.bounds.size();
+        let mut drawing = gpu.drawing(size.width.ceil() as u16, size.height.ceil() as u16);
+        draw(
+            &mut drawing,
+            &layout,
+            Affine::translate((-layout.bounds.x0, -layout.bounds.y0)).into(),
+            true,
+        )?;
+        let inked = drawing
+            .read()?
+            .pixels()
+            .filter(|pixel| pixel.0[3] > 0)
+            .count();
+        assert!(inked > 300, "{inked} inked");
         Ok(())
     }
 }
