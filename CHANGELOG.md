@@ -1,3 +1,42 @@
+## [0.116.0](https://github.com/koharu-rs/koharu/compare/0.115.0..0.116.0) - 2026-12-05
+
+### ⛰️  Features
+
+- *(canvas)* A box text being typed shows its frame's handles, which resize the box, as Photoshop's paragraph type box does - ([2af1cdb](https://github.com/koharu-rs/koharu/commit/2af1cdb7fe39a143a5e8b4c5968e15d60c2b35cd))
+- *(canvas)* An Alt-drag with select copies the selected layers where it goes, as Photoshop's Move tool does - ([f7502f4](https://github.com/koharu-rs/koharu/commit/f7502f45faac06bc6b0bc3782c7644746400374d))
+- *(canvas)* Shift keeps a move along an axis or a diagonal - ([ecab145](https://github.com/koharu-rs/koharu/commit/ecab1454901bb6542a6bd7eaff4e2e0609609adf))
+- *(canvas)* Undo and redo what's typed while typing, a run of typing or deleting at once - ([9fcb0c9](https://github.com/koharu-rs/koharu/commit/9fcb0c97926ecf9fba04611edc634443e69bf016))
+- *(canvas)* Select a line at three clicks and a paragraph at four while typing, and start a new text over one with a Shift-click, as Photoshop does - ([4ea4440](https://github.com/koharu-rs/koharu/commit/4ea4440edf354b79e6884595fcc50bd7e02c1add))
+- *(canvas)* Move the text being typed from just outside it or with Ctrl, and pick the type tool at a double click with select, as Photoshop does - ([fd7f5ec](https://github.com/koharu-rs/koharu/commit/fd7f5ec1ad2154f6ff67f3daf3b84d43106236ae))
+- *(ui)* A leading field in the type bar, and Alt+↑ and Alt+↓ to step it, as in Photoshop - ([e9530e4](https://github.com/koharu-rs/koharu/commit/e9530e4fcd3131c761a821f65dfe2998cb5b9360))
+- *(ui)* [ and ] make the brush a step smaller and larger, as in Photoshop - ([7eae1c1](https://github.com/koharu-rs/koharu/commit/7eae1c18fccc1688733b77e6419b183e3e449d18))
+- *(ui)* Photoshop's type keys, Ctrl+Shift+> and < for the font size and Ctrl+Shift+L, C, and R to align - ([52ec0b9](https://github.com/koharu-rs/koharu/commit/52ec0b9a2bdccbfb88852ef74273b9cc523887f7))
+- Rotate View, R, turns the view as the pointer goes round it, Shift in 15° steps, Esc or a double click on it to set it upright, as Photoshop's does - ([9cc8807](https://github.com/koharu-rs/koharu/commit/9cc880712865e11509761e8b8bd40526f92847ba))
+- Tab types a tab while typing, which goes on to the next tab stop, every 4 ems - ([eef03db](https://github.com/koharu-rs/koharu/commit/eef03dbc9698cd6ff713cdcb6e2a8ecaddb1749f))
+- Tracking, a character value in thousandths of an em, set in the type bar or with Alt+← and Alt+→ and written to PSD, in project format 1.6.0 - ([0076fec](https://github.com/koharu-rs/koharu/commit/0076fec63a784815602d82e85dbd9aba88824ab8))
+
+### 🐛 Bug Fixes
+
+- *(bundle)* Install the license files at the top of the install folder rather than under _up_/_up_ - ([29bdcfc](https://github.com/koharu-rs/koharu/commit/29bdcfcda7ca22f8610ba65556a056a699581769))
+- *(canvas)* A press away from typed text only commits it, as Photoshop's click to commit does ([#1899](https://github.com/koharu-rs/koharu/issues/1899)) - ([ece7960](https://github.com/koharu-rs/koharu/commit/ece79600295425f789b2aa56d7fd636db1d32ef2))
+- *(desktop)* Zoom the canvas with a macOS trackpad pinch, which the desktop dropped before the canvas ([#1902](https://github.com/koharu-rs/koharu/issues/1902)) - ([b71daed](https://github.com/koharu-rs/koharu/commit/b71daed1fa4b752fd2c2a5908ac64abd7e958979))
+- *(desktop)* Match file extensions in any case in the Linux import and export dialogs ([#1901](https://github.com/koharu-rs/koharu/issues/1901)) - ([b42dd7a](https://github.com/koharu-rs/koharu/commit/b42dd7ad157d6e25820cd344751eab856dfda966))
+- *(ui)* Record one lettering change on several texts as one undo step, a typed size's fit included, and leave locked texts alone ([#1904](https://github.com/koharu-rs/koharu/issues/1904)) - ([73a55ef](https://github.com/koharu-rs/koharu/commit/73a55ef2afe8ba75ef57b347127a250aecd86bb1))
+- *(ui)* The type bar keeps off a typed box's handles, shows Auto leading and size as the values they draw at, an unset alignment as start, and tracking under leading - ([5e71333](https://github.com/koharu-rs/koharu/commit/5e713337f91376eaab8375bdbd12fc11be651bec))
+- Typing's Ctrl+A, C, X, V, Z, and Y and the editor's letter shortcuts take their US key on layouts without Latin letters, such as Russian ([#1900](https://github.com/koharu-rs/koharu/issues/1900)) - ([c8f8f64](https://github.com/koharu-rs/koharu/commit/c8f8f642c1ef721e269a570637ed411429d09671))
+
+### 🚜 Refactor
+
+- One drag state for the text being typed, and shared helpers for Shift's turn step, tab stops, clamping, and the type bar's key steps - ([d8edd03](https://github.com/koharu-rs/koharu/commit/d8edd0323d801db73544e638375375856e177a40))
+
+### ⚙️ Miscellaneous Tasks
+
+- *(desktop)* Debug_pointer holds Shift too, for checks of Shift's drags on the canvas - ([09bd4dc](https://github.com/koharu-rs/koharu/commit/09bd4dcf931d56a41a46cfa5f1366d1a331e6c65))
+
+## New Contributors ❤️
+
+* @vivanpoddar made their first contribution in [#1901](https://github.com/koharu-rs/koharu/pull/1901)
+
 ## [0.115.0](https://github.com/koharu-rs/koharu/compare/0.114.0..0.115.0) - 2026-12-04
 
 ### ⛰️  Features
