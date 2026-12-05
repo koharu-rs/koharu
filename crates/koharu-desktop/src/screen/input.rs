@@ -15,8 +15,9 @@ use ui_events::{
     ScrollDelta,
     keyboard::{Code, Key, KeyState, KeyboardEvent, Modifiers, NamedKey},
     pointer::{
-        PointerButton, PointerButtonEvent, PointerButtons, PointerEvent, PointerId, PointerInfo,
-        PointerScrollEvent, PointerState, PointerType, PointerUpdate,
+        PointerButton, PointerButtonEvent, PointerButtons, PointerEvent, PointerGesture,
+        PointerGestureEvent, PointerId, PointerInfo, PointerScrollEvent, PointerState, PointerType,
+        PointerUpdate,
     },
 };
 use winit::{
@@ -59,6 +60,11 @@ pub enum Pointer {
         dx: f32,
         dy: f32,
         lines: bool,
+    },
+    /// A trackpad pinch at the pointer's last position, scaling by
+    /// `1 + delta`.
+    Pinch {
+        delta: f32,
     },
     Left,
 }
@@ -192,6 +198,12 @@ impl Pointer {
                     lines: false,
                 },
                 _ => return None,
+            },
+            // macOS's trackpad pinch, which winit gives as the magnification
+            // AppKit's `magnifyWithEvent:` reads (winit-appkit
+            // 0.31.0-beta.3, `view.rs`). It can be NaN.
+            WindowEvent::PinchGesture { delta, .. } if delta.is_finite() => Self::Pinch {
+                delta: *delta as f32,
             },
             WindowEvent::PointerLeft { .. } => Self::Left,
             _ => return None,
@@ -511,6 +523,26 @@ pub fn pointer(app: &Arc<App>, window: &dyn Window, pointer: Pointer) {
                     canvas(app, window, PointerEvent::Scroll(scroll));
                 }
             }
+        }
+        Pointer::Pinch { delta } => {
+            // The interface, which doesn't zoom, has no use for a pinch.
+            let on_canvas = with(|main| {
+                let input = &main.input;
+                let side = input
+                    .drag
+                    .side()
+                    .unwrap_or_else(|| main.under(input.position));
+                (side == Side::Canvas).then(|| main.pointer(scale, 0))
+            });
+            let Some((pointer, state)) = on_canvas.flatten() else {
+                return;
+            };
+            let pinch = PointerGestureEvent {
+                pointer,
+                gesture: PointerGesture::Pinch(delta),
+                state,
+            };
+            canvas(app, window, PointerEvent::Gesture(pinch));
         }
         Pointer::Left => {
             if with(|main| main.input.drag.side().is_none()) == Some(true) {
