@@ -52,7 +52,7 @@ export function StoryPanel() {
     count: pages.length,
     getScrollElement: () => list.current,
     getItemKey: (index) => pages[index]?.id ?? index,
-    estimateSize: (index) => 36 + (pages[index]?.texts ?? 0) * 100,
+    estimateSize: () => 160,
     overscan: 2,
     rangeExtractor: (range) => {
       const indexes = defaultRangeExtractor(range)
