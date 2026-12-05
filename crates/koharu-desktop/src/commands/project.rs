@@ -19,7 +19,8 @@ pub fn list_projects(app: State<'_, Arc<App>>) -> Result<Vec<String>> {
 #[specta::specta]
 pub async fn create(app: State<'_, Arc<App>>, name: String) -> Result<()> {
     let app = Arc::clone(&app);
-    Ok(tokio::task::spawn_blocking(move || app.create(&name)).await??)
+    tokio::task::spawn_blocking(move || app.create(&name)).await??;
+    Ok(())
 }
 
 /// Opens a project in a new tab, or brings its tab forward when it's open.
@@ -27,7 +28,8 @@ pub async fn create(app: State<'_, Arc<App>>, name: String) -> Result<()> {
 #[specta::specta]
 pub async fn open(app: State<'_, Arc<App>>, name: String) -> Result<()> {
     let app = Arc::clone(&app);
-    Ok(tokio::task::spawn_blocking(move || app.open(&app.library.path(&name)?)).await??)
+    tokio::task::spawn_blocking(move || app.open(&app.library.path(&name)?)).await??;
+    Ok(())
 }
 
 /// Deletes a project, closing it first if it's open.

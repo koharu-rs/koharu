@@ -25,6 +25,7 @@ import {
   type Preferences,
   type ProjectAnswer,
   type ProjectId,
+  type Tabs,
 } from '@koharu/ipc/protocol'
 import { toast } from '@koharu/ui/components/toast'
 
@@ -307,8 +308,11 @@ export function usePaste() {
   return useCommand(
     ['import-pages'],
     async () => {
+      const front = () => queryClient.getQueryData<Tabs>(tabsKey)?.front
+      const project = front()
       const page = await commands.import('clipboard')
-      if (page === null) return
+      // The page went to the project in front when it was asked, which another may be by now.
+      if (page === null || front() !== project) return
       const { selectPages, selectLayers } = useKoharuStore.getState()
       selectPages([page])
       selectLayers([])

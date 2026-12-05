@@ -65,9 +65,13 @@ pub async fn read(
     };
     let opening = Arc::clone(app);
     let opened = name.clone();
-    tokio::task::spawn_blocking(move || opening.open_or_create(&opened)).await??;
-    let session = app.session()?;
-    let on = session.lock().id();
+    let on = tokio::task::spawn_blocking(move || opening.open_or_create(&opened)).await??;
+    let session = app
+        .projects
+        .lock()
+        .get_mut(on)
+        .map(|project| Arc::clone(&project.session))
+        .context("the project closed")?;
     let total = u32::try_from(chapter.pages.len())?;
     let telling = Arc::clone(app);
     let loading = AbortOnDropHandle::new(tokio::spawn(load(

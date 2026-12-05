@@ -282,16 +282,16 @@ impl App {
     /// Opens the project file at `path` in a new tab, in front, or brings
     /// its tab forward when it's open: a project's file is held by the one
     /// session that has it open.
-    pub fn open(self: &Arc<Self>, path: &Path) -> Result<()> {
+    pub fn open(self: &Arc<Self>, path: &Path) -> Result<ProjectId> {
         let _one_at_a_time = self.turning.lock();
         let open = self.projects.lock().at(path);
         match open {
-            Some(id) => self.turn(Some(id)),
+            Some(id) => self.turn(Some(id)).map(|()| id),
             None => self.add(self.library.load(path)?),
         }
     }
 
-    pub fn open_or_create(self: &Arc<Self>, name: &str) -> Result<()> {
+    pub fn open_or_create(self: &Arc<Self>, name: &str) -> Result<ProjectId> {
         let path = self.library.path(name)?;
         if path.exists() {
             return self.open(&path);
@@ -299,14 +299,14 @@ impl App {
         self.create(name)
     }
 
-    pub fn create(self: &Arc<Self>, name: &str) -> Result<()> {
+    pub fn create(self: &Arc<Self>, name: &str) -> Result<ProjectId> {
         let _one_at_a_time = self.turning.lock();
         self.add(self.library.create(name)?)
     }
 
     /// Opens `session` in a new tab after the others, in front, at its
     /// first page, under the turning lock.
-    fn add(self: &Arc<Self>, session: Session) -> Result<()> {
+    fn add(self: &Arc<Self>, session: Session) -> Result<ProjectId> {
         let id = session.id();
         let name = session
             .path()
@@ -337,7 +337,7 @@ impl App {
                 _relay: relay,
             });
         }
-        self.turn(Some(id))
+        self.turn(Some(id)).map(|()| id)
     }
 
     pub fn bring(self: &Arc<Self>, id: ProjectId) -> Result<()> {
@@ -425,7 +425,7 @@ impl App {
         self.screen.set_canvas(canvas);
         self.emit(events::PROJECTS, tabs);
         self.emit(events::PAGE, page);
-        self.refresh()
+        self.redraw()
     }
 
     /// The session of the project in front.
@@ -500,6 +500,9 @@ impl App {
                 }
                 let showing = Arc::clone(&app);
                 let shown = tokio::task::spawn_blocking(move || {
+                    // Its page reaches the window before another project's
+                    // canvas can take its canvas's place there.
+                    let _in_front = showing.turning.lock();
                     if showing.projects.lock().front != Some(id) {
                         return Ok(());
                     }
@@ -523,8 +526,16 @@ impl App {
     }
 
     /// Shows the page of the project in front as it is now. A page that
-    /// went away gives its place to the first.
+    /// went away gives its place to the first. No project comes forward
+    /// meanwhile, so the page reaches its own project's canvas; never on the
+    /// main thread, which a project coming forward waits for.
     pub fn refresh(self: &Arc<Self>) -> Result<()> {
+        let _in_front = self.turning.lock();
+        self.redraw()
+    }
+
+    /// `refresh`, under the turning lock.
+    fn redraw(self: &Arc<Self>) -> Result<()> {
         self.settle().map_or(Ok(()), |shown| self.show(shown))
     }
 
