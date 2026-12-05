@@ -4,7 +4,7 @@
 //! scene's own `Frame`. A move and a resize snap to the grid, and Shift
 //! turns in steps.
 
-use std::f64::consts::PI;
+use std::f64::consts::FRAC_PI_8;
 
 use cursor_icon::CursorIcon;
 use koharu_renderer::Frame;
@@ -20,7 +20,7 @@ use crate::{
     draw::overlay::Overlay,
     gesture::Context,
     snapshot::Snapshot,
-    tools::command,
+    tools::{TURN, command},
     view::Sample,
 };
 
@@ -31,10 +31,6 @@ pub(crate) const MINIMUM: f64 = 1.0;
 /// How near a gridline a drag snaps to it, in device-independent pixels, as
 /// Photoshop snaps within 8 pixels.
 const SNAP: f64 = 8.0;
-
-/// The angle Shift turns a layer in, as it holds Photoshop's Free Transform
-/// to 15° steps.
-const TURN: f64 = PI / 12.0;
 
 /// What a drag on selected layers does.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -390,7 +386,7 @@ pub(crate) fn carried(cx: &Context, bounds: Rect, start: Point, sample: &Sample)
 /// 22.5° of it, a diagonal otherwise, half its two sides along each.
 fn stepped(by: Vec2) -> Vec2 {
     let (across, down) = (by.x.abs(), by.y.abs());
-    let tan = std::f64::consts::FRAC_PI_8.tan();
+    let tan = FRAC_PI_8.tan();
     if down <= across * tan {
         Vec2::new(by.x, 0.0)
     } else if across <= down * tan {

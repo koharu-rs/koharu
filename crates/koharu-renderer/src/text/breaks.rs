@@ -34,6 +34,12 @@ pub(super) const LINE_ENDS: [char; 5] = ['\n', '\r', '\u{0085}', '\u{2028}', '\u
 /// tab's size, measured from where the line starts.
 pub(super) const TAB: f32 = 4.0;
 
+/// The first tab stop past `at` along a line, the stops `every` apart from
+/// its start.
+pub(super) fn next_stop(at: f32, every: f32) -> f32 {
+    (at / every).floor() * every + every
+}
+
 /// Where lines may break: between words, then also at each word's middle
 /// hyphenation point, so no word takes two hyphens, then at all of them.
 /// Never elsewhere in a word, as a letterer never splits one without a
@@ -378,6 +384,7 @@ mod tests {
     use crate::{
         fonts::Library,
         text::{
+            lines,
             shape::shape_run,
             style::{Span, Styled},
         },
@@ -522,9 +529,9 @@ mod tests {
         };
         assert!(first.tab.is_some());
         // 16-pixel text stops every 64 pixels.
-        let both = crate::text::lines::length(&segments, 0..2, 1.0);
+        let both = lines::length(&segments, 0..2, 1.0);
         assert!((both - (64.0 + second.advance)).abs() < 1e-3, "{both}");
-        let alone = crate::text::lines::length(&segments, 0..1, 1.0);
+        let alone = lines::length(&segments, 0..1, 1.0);
         assert!((alone - (first.advance - first.trailing)).abs() < 1e-3);
         Ok(())
     }

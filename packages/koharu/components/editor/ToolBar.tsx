@@ -44,6 +44,7 @@ import {
 import { Slider } from '@koharu/ui/components/slider'
 import { Toggle } from '@koharu/ui/components/toggle'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@koharu/ui/components/tooltip'
+import { clamp } from '@koharu/ui/lib/utils'
 
 /** Photoshop's Remove tool icon, the Spot Healing Brush's band-aid across the corner with a
  * sparkle, drawn from Lucide's band-aid and its sparkles' plus. */
@@ -360,8 +361,4 @@ function Aligned() {
       <TooltipContent side='right'>{t('tools.aligned')}</TooltipContent>
     </Tooltip>
   )
-}
-
-function clamp(value: number, min: number, max: number): number {
-  return Math.min(max, Math.max(min, Number.isFinite(value) ? value : min))
 }

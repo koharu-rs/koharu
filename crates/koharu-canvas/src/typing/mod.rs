@@ -23,8 +23,11 @@ pub use self::style::{CharKey, RubyBase, RubyEdit, Typed};
 use crate::{
     Effect,
     control::{Control, Handle},
-    snapshot::text_control,
-    tools::added,
+    snapshot::{Snapshot, text_control},
+    tools::{
+        added,
+        transform::{MINIMUM, resized},
+    },
 };
 
 /// How long the caret shows, and then hides, as Windows blinks one.
@@ -40,11 +43,21 @@ enum Target {
     New,
 }
 
-/// The text being moved by a pointer, as Photoshop's Type tool moves it from
-/// just outside it or with Ctrl held.
+/// What a pointer pressed on the text being typed does until it lifts.
+#[derive(Clone)]
+pub(crate) enum Drag {
+    /// Selects across the text.
+    Select,
+    /// Moves the text, as Photoshop's Type tool does from just outside it
+    /// or with Ctrl held.
+    Move(Moving),
+    /// Resizes a box text's box by a handle, as Photoshop's paragraph type
+    /// box resizes while its type is edited.
+    Resize(Resizing),
+}
+
 #[derive(Clone, Copy)]
 pub(crate) struct Moving {
-    pub pointer: u64,
     pub start: Point,
     /// The text's bounds on the page when the move started, which snap as a
     /// move's do.
@@ -54,15 +67,14 @@ pub(crate) struct Moving {
     by: Vec2,
 }
 
-/// A box text's handle being dragged while it's typed, as Photoshop's
-/// paragraph type box resizes while its type is edited.
 #[derive(Clone)]
 pub(crate) struct Resizing {
-    pub pointer: u64,
     pub handle: Handle,
     /// The text's control when the drag started, which the box resizes from.
     pub control: Control,
-    /// Its frame and layout then, which a cancel puts back.
+    /// The box the drag has given it so far.
+    local: Option<Rect>,
+    /// Its frame and layout when the drag started, which a cancel puts back.
     from: (TextFrame, Lettering),
 }
 
@@ -120,10 +132,8 @@ pub(crate) struct Typing {
     /// Bumped by every change it shows.
     version: u64,
     lettering: Lettering,
-    /// The pointer dragging a selection across it.
-    pub dragging: Option<u64>,
-    pub moving: Option<Moving>,
-    pub resizing: Option<Resizing>,
+    /// The pointer pressed on it, and what it does until it lifts.
+    pub drag: Option<(u64, Drag)>,
 }
 
 impl Typing {
@@ -182,9 +192,7 @@ impl Typing {
             run: None,
             version: 0,
             lettering,
-            dragging: None,
-            moving: None,
-            resizing: None,
+            drag: None,
         })
     }
 
@@ -523,64 +531,6 @@ impl Typing {
         self.place(range.end, true);
     }
 
-    /// A drag across the text to `page`, the selection following it.
-    pub fn drag(&mut self, page: Point) {
-        let offset = self.hit(page);
-        if offset != self.caret {
-            self.place(offset, true);
-        }
-    }
-
-    /// Starts moving the text with `pointer`, pressed at `page`.
-    pub fn start_move(&mut self, pointer: u64, page: Point) {
-        self.moving = Some(Moving {
-            pointer,
-            start: page,
-            // The press itself where the text's perspective can't map them.
-            bounds: self
-                .base
-                .transform
-                .map_rect(self.lettering.bounds())
-                .unwrap_or(Rect::from_points(page, page)),
-            from: self.base.transform,
-            by: Vec2::ZERO,
-        });
-    }
-
-    /// Puts the text being moved `by` from where the move started.
-    pub fn move_by(&mut self, by: Vec2) {
-        if let Some(moving) = &mut self.moving {
-            moving.by = by;
-            self.base.transform = Projection::from(Affine::translate(by)) * moving.from;
-            self.version += 1;
-        }
-    }
-
-    /// Ends the move: the step that carries a layer's text where it went,
-    /// none for a new text, which its commit adds there.
-    pub fn end_move(&mut self) -> Vec<Effect> {
-        match (self.moving.take(), self.target) {
-            (Some(moving), Target::Layer(layer)) if moving.by != Vec2::ZERO => {
-                vec![Effect::Edit(Edit {
-                    label: "move".to_owned(),
-                    ops: vec![Op::TransformLayer {
-                        layer: layer.into(),
-                        transform: Affine::translate(moving.by).into(),
-                    }],
-                })]
-            }
-            _ => Vec::new(),
-        }
-    }
-
-    /// Puts a text being moved back, as a cancelled gesture is dropped.
-    pub fn stop_moving(&mut self) {
-        if let Some(moving) = self.moving.take() {
-            self.base.transform = moving.from;
-            self.version += 1;
-        }
-    }
-
     /// A box text's control while it's typed, whose handles resize its box,
     /// as Photoshop's paragraph type box offers them while its type is
     /// edited; none for point or path text, nor a turn.
@@ -594,55 +544,124 @@ impl Typing {
         Some(control)
     }
 
-    /// Starts resizing the box with `pointer`, by `control`'s `handle`.
+    /// `pointer`, pressed at `page`, moves the text.
+    pub fn start_move(&mut self, pointer: u64, page: Point) {
+        let moving = Moving {
+            start: page,
+            // The press itself where the text's perspective can't map them.
+            bounds: self
+                .base
+                .transform
+                .map_rect(self.lettering.bounds())
+                .unwrap_or(Rect::from_points(page, page)),
+            from: self.base.transform,
+            by: Vec2::ZERO,
+        };
+        self.drag = Some((pointer, Drag::Move(moving)));
+    }
+
+    /// `pointer` resizes the box by `control`'s `handle`.
     pub fn start_resize(&mut self, pointer: u64, handle: Handle, control: Control) {
-        self.resizing = Some(Resizing {
-            pointer,
+        let resizing = Resizing {
             handle,
             control,
+            local: None,
             from: (self.base.frame.clone(), self.lettering.clone()),
-        });
+        };
+        self.drag = Some((pointer, Drag::Resize(resizing)));
     }
 
-    /// Gives the box being resized the bounds `local`, laying the text out
-    /// in it again.
-    pub fn resize_to(&mut self, local: Rect) -> anyhow::Result<()> {
-        if let TextFrame::Box { bounds, .. } = &mut self.base.frame {
-            *bounds = Bounds {
-                x: local.x0,
-                y: local.y0,
-                width: local.width(),
-                height: local.height(),
-            };
-        }
-        self.relay()
+    /// What `pointer` does, while it holds the text.
+    pub fn dragging(&self, pointer: u64) -> Option<Drag> {
+        let (by, drag) = self.drag.as_ref()?;
+        (*by == pointer).then(|| drag.clone())
     }
 
-    /// Ends a resize: the control it started from and the box it left, for
-    /// a layer's step; none for a new text, which its commit adds in that
-    /// box, or for a box left as it was.
-    pub fn end_resize(&mut self) -> Option<(Control, Rect)> {
-        let resizing = self.resizing.take()?;
-        self.target()?;
-        match &self.base.frame {
-            TextFrame::Box { bounds, .. } if self.base.frame != resizing.from.0 => {
-                Some((resizing.control, Rect::from(*bounds)))
+    /// Follows the pointer holding the text to `to` on the page: the
+    /// selection out to it, the text carried as far as it went, or the box
+    /// resized to it with the text laid out in it again.
+    pub fn follow(&mut self, to: Point) -> anyhow::Result<()> {
+        match &mut self.drag {
+            Some((_, Drag::Select)) => {
+                let offset = self.hit(to);
+                if offset != self.caret {
+                    self.place(offset, true);
+                }
             }
-            _ => None,
+            Some((_, Drag::Move(moving))) => {
+                moving.by = to - moving.start;
+                self.base.transform = Projection::from(Affine::translate(moving.by)) * moving.from;
+                self.version += 1;
+            }
+            Some((_, Drag::Resize(resizing))) => {
+                let local = resizing.control.resize_to(resizing.handle, to, MINIMUM);
+                resizing.local = Some(local);
+                if let TextFrame::Box { bounds, .. } = &mut self.base.frame {
+                    *bounds = Bounds {
+                        x: local.x0,
+                        y: local.y0,
+                        width: local.width(),
+                        height: local.height(),
+                    };
+                }
+                return self.relay();
+            }
+            None => {}
         }
+        Ok(())
     }
 
-    /// Puts a box being resized back, as a cancelled gesture is dropped.
-    pub fn stop_resizing(&mut self) {
-        if let Some(Resizing {
-            from: (frame, lettering),
-            ..
-        }) = self.resizing.take()
-        {
-            self.base.frame = frame;
-            self.lettering = lettering;
-            self.version += 1;
+    /// Lets go of the text: the step that carries a layer's text where a
+    /// move left it, or gives it the box a resize left; none for a
+    /// selection, nor for a new text, which its commit adds as it is.
+    pub fn release(&mut self, snapshot: &Snapshot) -> Vec<Effect> {
+        let (Some((_, drag)), Target::Layer(layer)) = (self.drag.take(), self.target) else {
+            return Vec::new();
+        };
+        let (label, op) = match drag {
+            Drag::Move(moving) if moving.by != Vec2::ZERO => {
+                let transform = Affine::translate(moving.by).into();
+                let op = Op::TransformLayer {
+                    layer: layer.into(),
+                    transform,
+                };
+                ("move", Some(op))
+            }
+            Drag::Resize(Resizing {
+                control,
+                local: Some(local),
+                ..
+            }) if local != control.local() => ("resize", resized(snapshot, &control, local)),
+            _ => return Vec::new(),
+        };
+        op.map(|op| {
+            Effect::Edit(Edit {
+                label: label.to_owned(),
+                ops: vec![op],
+            })
+        })
+        .into_iter()
+        .collect()
+    }
+
+    /// Lets go of the text as a cancelled gesture is dropped: a move or a
+    /// resize goes back, and a selection made stays.
+    pub fn let_go(&mut self) {
+        match self.drag.take() {
+            Some((_, Drag::Move(moving))) => self.base.transform = moving.from,
+            Some((
+                _,
+                Drag::Resize(Resizing {
+                    from: (frame, lettering),
+                    ..
+                }),
+            )) => {
+                self.base.frame = frame;
+                self.lettering = lettering;
+            }
+            _ => return,
         }
+        self.version += 1;
     }
 
     /// The offset nearest `page`; the caret's own past the horizon.

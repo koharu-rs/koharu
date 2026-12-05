@@ -82,7 +82,7 @@ import { NumberField, NumberFieldGroup, NumberFieldInput } from '@koharu/ui/comp
 import { ScrollArea } from '@koharu/ui/components/scroll-area'
 import { Toggle } from '@koharu/ui/components/toggle'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@koharu/ui/components/tooltip'
-import { cn } from '@koharu/ui/lib/utils'
+import { clamp, cn } from '@koharu/ui/lib/utils'
 
 /** The renderer's last font when no face names one. */
 const FALLBACK_FONT = 'Arial'
@@ -244,43 +244,39 @@ export function TypeBar() {
   /** A size typed or stepped is the size the text draws at, as in Photoshop and Clip Studio Paint,
    * so a frame that shrinks or grows its text stops fitting it; a growing box keeps the size. */
   const setSize = (next: number) => {
-    applyChars({ size: Math.min(Math.max(next, MIN_SIZE), MAX_SIZE) })
+    applyChars({ size: clamp(next, MIN_SIZE, MAX_SIZE) })
     if (fitted) send(setFit, targets, 'none')
   }
+  // Leading is the paragraph's, a multiple of the size; tracking the characters' own, a mark where
+  // they differ.
+  const leading = style.line_height ?? AUTO_LEADING
+  const setLeading = (next: number) =>
+    paragraph &&
+    apply({ line_height: Math.round(clamp(next, MIN_LEADING, MAX_LEADING) * 1000) / 1000 })
+  const tracking = mixed.has('tracking') ? null : (chars.tracking ?? 0)
+  const setTracking = (next: number) =>
+    applyChars({ tracking: clamp(next, MIN_TRACKING, MAX_TRACKING) })
   const styling = { enabled: shown !== null, preventDefault: true }
   useShortcut('bold', toggleBold, styling)
   useShortcut('italic', toggleItalic, styling)
   useShortcut(
     ['biggerType', 'smallerType'],
-    (shortcut) => size !== null && setSize(size + (shortcut === 'biggerType' ? 1 : -1)),
-    styling,
-  )
-  useShortcut(
-    ['alignStart', 'alignCenter', 'alignEnd'],
-    (shortcut) => paragraph && apply({ align: aligns[shortcut] }),
-    styling,
-  )
-  // Leading is a multiple of the size; Photoshop's keys step it 2 points, as many pixels of it.
-  const leading = style.line_height ?? AUTO_LEADING
-  const setLeading = (next: number) =>
-    paragraph &&
-    apply({
-      line_height: Math.round(Math.min(Math.max(next, MIN_LEADING), MAX_LEADING) * 1000) / 1000,
-    })
-  // Tracking is the characters' own, a mark where they differ; Photoshop's keys step it 20.
-  const tracking = mixed.has('tracking') ? null : (chars.tracking ?? 0)
-  const setTracking = (next: number) =>
-    applyChars({ tracking: Math.min(Math.max(next, MIN_TRACKING), MAX_TRACKING) })
-  useShortcut(
-    ['tighterTracking', 'looserTracking'],
-    (shortcut) =>
-      tracking !== null && setTracking(tracking + (shortcut === 'looserTracking' ? 20 : -20)),
+    (key) => size !== null && setSize(size + steps[key]),
     styling,
   )
   useShortcut(
     ['tighterLeading', 'looserLeading'],
-    (shortcut) =>
-      setLeading(leading + (shortcut === 'looserLeading' ? 2 : -2) / (chars.size ?? 24)),
+    (key) => setLeading(leading + steps[key] / (chars.size ?? 24)),
+    styling,
+  )
+  useShortcut(
+    ['tighterTracking', 'looserTracking'],
+    (key) => tracking !== null && setTracking(tracking + steps[key]),
+    styling,
+  )
+  useShortcut(
+    ['alignStart', 'alignCenter', 'alignEnd'],
+    (key) => paragraph && apply({ align: aligns[key] }),
     styling,
   )
   const keyboard = useKeyboard()
@@ -855,6 +851,16 @@ const leadings = [80, 90, 100, 110, 120, 130, 140, 150, 175, 200]
 const MIN_TRACKING = -1000
 const MAX_TRACKING = 10000
 const trackings = [-100, -75, -50, -25, -10, 0, 10, 25, 50, 75, 100, 200]
+/** How far each of Photoshop's type keys steps its value: the size a pixel, leading two pixels of
+ * the size, and tracking 20 thousandths of an em. */
+const steps = {
+  biggerType: 1,
+  smallerType: -1,
+  looserLeading: 2,
+  tighterLeading: -2,
+  looserTracking: 20,
+  tighterTracking: -20,
+} as const
 /** The alignment each alignment key sets. */
 const aligns = { alignStart: 'start', alignCenter: 'center', alignEnd: 'end' } as const
 /** The border widths the width field lists. */

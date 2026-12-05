@@ -14,9 +14,7 @@ use anyhow::Context as _;
 use cursor_icon::CursorIcon;
 use image::RgbaImage;
 use koharu_renderer::{Drawing, Gpu, Label, Renderer};
-use koharu_scene::{
-    CharStyle, Content, Edit, Layer, LayerId, PageId, Projection, Rgba, Session, Text,
-};
+use koharu_scene::{CharStyle, Content, Layer, LayerId, PageId, Projection, Rgba, Session, Text};
 use kurbo::{Affine, Point, Rect, Shape as _, Size, TranslateScale, Vec2};
 use parking_lot::Mutex;
 use serde::{Deserialize, Serialize};
@@ -41,7 +39,7 @@ use crate::{
         pan::{Pan, Turn},
         text::Draft,
     },
-    typing::{Keyed, RubyEdit, Typed, Typing},
+    typing::{Drag, Keyed, RubyEdit, Typed, Typing},
     view::{Sample, View},
 };
 
@@ -589,8 +587,7 @@ impl Canvas {
     pub fn cancel(&mut self) {
         self.gesture = None;
         if let Some(typing) = &mut self.typing {
-            typing.stop_moving();
-            typing.stop_resizing();
+            typing.let_go();
         }
     }
 
@@ -608,21 +605,25 @@ impl Canvas {
             return Some(CursorIcon::Default);
         }
         if let (Some(typing), Some(sample)) = (&self.typing, self.pointer) {
-            let handle = typing
-                .resizing
-                .as_ref()
-                .map(|resizing| resizing.handle)
-                .or_else(|| typing.control()?.handle_at(sample.page, &self.view));
-            if let Some(handle) = handle {
-                return Some(handle.cursor());
-            }
-            if typing.moving.is_some() || moves(typing, &self.view, sample) {
-                return Some(CursorIcon::Move);
-            }
-            if typing.dragging.is_some()
-                || typing.covers(sample.page, self.view.page_length(TYPING_SLACK))
-            {
-                return Some(CursorIcon::Text);
+            // What the pointer holding the text does, or a press there would.
+            let cursor = match typing.drag.as_ref().map(|(_, drag)| drag) {
+                Some(Drag::Select) => Some(CursorIcon::Text),
+                Some(Drag::Move(_)) => Some(CursorIcon::Move),
+                Some(Drag::Resize(resizing)) => Some(resizing.handle.cursor()),
+                None => typing
+                    .control()
+                    .and_then(|control| control.handle_at(sample.page, &self.view))
+                    .map(|handle| handle.cursor())
+                    .or_else(|| moves(typing, &self.view, sample).then_some(CursorIcon::Move))
+                    .or_else(|| {
+                        let slack = self.view.page_length(TYPING_SLACK);
+                        typing
+                            .covers(sample.page, slack)
+                            .then_some(CursorIcon::Text)
+                    }),
+            };
+            if cursor.is_some() {
+                return cursor;
             }
         }
         let mode = match (self.tool, self.pointer, self.context()) {
@@ -765,7 +766,7 @@ impl Canvas {
             }
             if typing.covers(sample.page, self.view.page_length(TYPING_SLACK)) {
                 typing.press(sample.page, sample.modifiers.shift(), sample.clicks);
-                typing.dragging = Some(pointer);
+                typing.drag = Some((pointer, Drag::Select));
                 return Ok(Vec::new());
             }
             return Ok(self.commit_typing());
@@ -784,7 +785,7 @@ impl Canvas {
         {
             let mut typing = Typing::layer(&self.renderer, cx.snapshot.project(), layer, &text)?;
             typing.press(sample.page, false, 1);
-            typing.dragging = Some(pointer);
+            typing.drag = Some((pointer, Drag::Select));
             self.typing = Some(typing);
             let mut effects = vec![Effect::Selection(vec![layer])];
             // A double click with the select tool picks the type tool, as one
@@ -853,49 +854,28 @@ impl Canvas {
         Ok(press.effects)
     }
 
-    /// Carries the text being typed that `pointer` moves on to `sample`, its
-    /// bounds snapping as a move's do; whether `pointer` moves it.
-    fn carry_typing(&mut self, pointer: u64, sample: &Sample) -> bool {
-        let Some(moving) = self
-            .typing
-            .as_ref()
-            .and_then(|typing| typing.moving)
-            .filter(|moving| moving.pointer == pointer)
-        else {
-            return false;
-        };
-        let to = self.context().map_or(sample.page, |cx| {
-            tools::transform::carried(&cx, moving.bounds, moving.start, sample)
-        });
-        if let Some(typing) = &mut self.typing {
-            typing.move_by(to - moving.start);
-        }
-        true
+    /// What `pointer` does to the text being typed, while it holds it.
+    fn typing_drag(&self, pointer: u64) -> Option<Drag> {
+        self.typing.as_ref()?.dragging(pointer)
     }
 
-    /// Resizes the box of the text being typed that `pointer` drags a handle
-    /// of, to `sample`, a side snapping as a resize's does; whether `pointer`
-    /// resizes it.
-    fn resize_typing(&mut self, pointer: u64, sample: &Sample) -> anyhow::Result<bool> {
-        let Some(resizing) = self
-            .typing
-            .as_ref()
-            .and_then(|typing| typing.resizing.clone())
-            .filter(|resizing| resizing.pointer == pointer)
-        else {
-            return Ok(false);
-        };
-        let to = match self.context() {
-            Some(cx) if resizing.control.upright() => tools::transform::snapped(&cx, sample),
+    /// Follows the pointer holding the text being typed to `sample`, as
+    /// `drag` does, a move's bounds and a resized side snapping as the select
+    /// tool's do.
+    fn follow_typing(&mut self, drag: &Drag, sample: &Sample) -> anyhow::Result<()> {
+        let to = match (drag, self.context()) {
+            (Drag::Move(moving), Some(cx)) => {
+                tools::transform::carried(&cx, moving.bounds, moving.start, sample)
+            }
+            (Drag::Resize(resizing), Some(cx)) if resizing.control.upright() => {
+                tools::transform::snapped(&cx, sample)
+            }
             _ => sample.page,
         };
-        let local = resizing
-            .control
-            .resize_to(resizing.handle, to, tools::transform::MINIMUM);
-        if let Some(typing) = &mut self.typing {
-            typing.resize_to(local)?;
+        match &mut self.typing {
+            Some(typing) => typing.follow(to),
+            None => Ok(()),
         }
-        Ok(true)
     }
 
     /// The pointer passed through `samples`, oldest first.
@@ -904,13 +884,8 @@ impl Canvas {
             return Ok(Vec::new());
         };
         self.pointer = Some(last);
-        if let Some(typing) = &mut self.typing
-            && typing.dragging == Some(pointer)
-        {
-            typing.drag(last.page);
-            return Ok(Vec::new());
-        }
-        if self.carry_typing(pointer, &last) || self.resize_typing(pointer, &last)? {
+        if let Some(drag) = self.typing_drag(pointer) {
+            self.follow_typing(&drag, &last)?;
             return Ok(Vec::new());
         }
         Ok(match self.gesture.take() {
@@ -942,28 +917,16 @@ impl Canvas {
     }
 
     fn up(&mut self, pointer: u64, sample: Sample) -> anyhow::Result<Vec<Effect>> {
-        if let Some(typing) = &mut self.typing
-            && typing.dragging == Some(pointer)
-        {
-            typing.dragging = None;
-            return Ok(Vec::new());
-        }
-        if self.carry_typing(pointer, &sample) {
-            return Ok(self.typing.as_mut().map_or_else(Vec::new, Typing::end_move));
-        }
-        if self.resize_typing(pointer, &sample)? {
-            // A layer's box resized is its own step, as a resize with the
-            // select tool is; a new text's goes with its commit.
-            let resized = self.typing.as_mut().and_then(Typing::end_resize);
-            let op = resized.and_then(|(control, local)| {
-                tools::transform::resized(self.context()?.snapshot, &control, local)
+        if let Some(drag) = self.typing_drag(pointer) {
+            // A move or a resize goes on to where the pointer lifts; a
+            // selection stays as its last move left it.
+            if !matches!(drag, Drag::Select) {
+                self.follow_typing(&drag, &sample)?;
+            }
+            return Ok(match (&mut self.typing, &self.snapshot) {
+                (Some(typing), Some(snapshot)) => typing.release(snapshot),
+                _ => Vec::new(),
             });
-            return Ok(op.map_or_else(Vec::new, |op| {
-                vec![Effect::Edit(Edit {
-                    label: "resize".to_owned(),
-                    ops: vec![op],
-                })]
-            }));
         }
         if self
             .gesture

@@ -44,17 +44,13 @@ export function ContextBar({
   useLayoutEffect(() => {
     const canvas = refs.floating.current?.parentElement
     if (!canvas || !camera) return
+    // A page point where the canvas shows it: placed by the camera, then turned about its middle.
     const turn = (camera.turn * Math.PI) / 180
     const [cos, sin] = [Math.cos(turn), Math.sin(turn)]
     const shown = (x: number, y: number) => {
-      const [across, down] = [
-        x * camera.zoom + camera.x - camera.about_x,
-        y * camera.zoom + camera.y - camera.about_y,
-      ]
-      return [
-        camera.about_x + across * cos - down * sin,
-        camera.about_y + across * sin + down * cos,
-      ]
+      const dx = x * camera.zoom + camera.x - camera.about_x
+      const dy = y * camera.zoom + camera.y - camera.about_y
+      return { x: camera.about_x + dx * cos - dy * sin, y: camera.about_y + dx * sin + dy * cos }
     }
     const { x, y, width, height } = bounds
     const corners = [
@@ -63,14 +59,13 @@ export function ContextBar({
       shown(x, y + height),
       shown(x + width, y + height),
     ]
-    const xs = corners.map(([along]) => along)
-    const ys = corners.map(([, across]) => across)
+    const [xs, ys] = [corners.map((corner) => corner.x), corners.map((corner) => corner.y)]
+    const [x0, y0, x1, y1] = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]
     refs.setReference({
       contextElement: canvas,
       getBoundingClientRect: () => {
         const { left, top } = canvas.getBoundingClientRect()
-        const [x0, y0] = [Math.min(...xs), Math.min(...ys)]
-        return new DOMRect(left + x0, top + y0, Math.max(...xs) - x0, Math.max(...ys) - y0)
+        return new DOMRect(left + x0, top + y0, x1 - x0, y1 - y0)
       },
     })
   }, [bounds, camera, refs])

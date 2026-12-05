@@ -6,16 +6,12 @@ use std::f64::consts::{PI, TAU};
 use kurbo::{Point, TranslateScale, Vec2};
 use ui_events::ScrollDelta;
 
-use super::command;
+use super::{TURN, command};
 use crate::{
     Effect,
     gesture::Context,
     view::{Sample, View},
 };
-
-/// The angle Shift turns the view in, as it holds Photoshop's Rotate View
-/// to 15° steps.
-const TURN: f64 = PI / 12.0;
 
 /// How far Alt and a notch of the wheel change the brush, in page pixels,
 /// as the editor's did.

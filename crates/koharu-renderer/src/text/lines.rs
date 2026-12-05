@@ -3,7 +3,7 @@
 
 use std::ops::Range;
 
-use super::breaks::{Break, Segment};
+use super::breaks::{Break, Segment, next_stop};
 
 /// How lines fill their room.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -43,7 +43,7 @@ pub(super) fn length(segments: &[Segment], range: Range<usize>, scale: f32) -> f
 /// tab, which a line's last segment hangs instead.
 fn after(at: f32, segment: &Segment) -> f32 {
     match segment.tab {
-        Some((tab, every)) => ((at + segment.advance - tab) / every).floor() * every + every,
+        Some((tab, every)) => next_stop(at + segment.advance - tab, every),
         None => at + segment.advance,
     }
 }
