@@ -19,7 +19,7 @@ import {
   isBlockLayer,
   isTextLayer,
   letteringOf,
-  outermostLayers,
+  removableLayers,
   type Move,
   type Part,
 } from './document'
@@ -70,11 +70,12 @@ export function deleteLayers(layers: LayerId[]): Promise<Change> {
 }
 
 /** What Delete does when the page has the keys: deletes the selected layers with those inside
- * them. A block's selected part goes only with its block; the eraser clears a clean-up, and hiding
- * a mask stops it limiting the clean-up. */
+ * them, leaving the locked ones, since the scene refuses a whole edit that removes one. A block's
+ * selected part goes only with its block; the eraser clears a clean-up, and hiding a mask stops it
+ * limiting the clean-up. */
 export async function deleteSelection(selected: LayerId[], layers: Layer[]): Promise<void> {
-  const outermost = outermostLayers(layers, selected)
-  if (outermost.length) await deleteLayers(outermost)
+  const removable = removableLayers(layers, selected)
+  if (removable.length) await deleteLayers(removable)
 }
 
 /** Moves layers in one undo step, each under its parent, or to the page's top level, at its

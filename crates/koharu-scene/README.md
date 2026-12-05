@@ -44,7 +44,7 @@ fix writes.
 | identity | a stored id that never changes, through undo and redo | PSD `lyid` [PSD spec]; Figma node `id` [Figma nodes]; Krita layer `uuid` [Krita file] |
 | `name` | string | PSD layer name [PSD spec]; Figma `name` [Figma nodes]; OpenRaster `name` [OpenRaster] |
 | `visible` | bool; hiding a group hides everything in it | PSD visible flag [PSD spec]; Figma `visible` [Figma nodes]; SVG `display: none` hides descendants [SVG rendering] |
-| `locked` | bool | Figma `locked` [Figma node properties]; PSD lock settings [PSD spec] |
+| `locked` | bool; a locked layer and everything in it take no edit but showing or hiding, and its own lock while no layer above it is locked | Figma `locked` [Figma node properties]; PSD lock settings [PSD spec]; "Locked layers can be shown or hidden" [Photoshop layers guide] |
 | `opacity` | 0 to 1 | Figma `opacity` [Figma node properties]; OpenRaster `opacity` [OpenRaster] |
 | `blend` | normal, multiply, screen, and the other standard modes; pass-through for groups | PSD blend keys [PSD spec]; Figma `BlendMode`, including `PASS_THROUGH` [Figma property types]; OpenRaster `composite-op` [OpenRaster] |
 | `attributes` | see [section 3](#3-attributes) | |
@@ -538,7 +538,7 @@ agent.
 
 ## Sources
 
-Read in October and November 2026.
+Read from October to December 2026.
 
 - Adobe: [PSD spec], [Photoshop Background], [Photoshop type], [Photoshop
   characters], [Photoshop type shortcuts], [Photoshop text in shapes],
@@ -546,7 +546,8 @@ Read in October and November 2026.
   [Photoshop Smart Object copies], [Photoshop artboards], [Photoshop Generative
   Fill], [Photoshop Content-Aware Fill], [Photoshop Content Credentials],
   [Photoshop leading], [Photoshop History panel], [Photoshop combine
-  variations], [Photoshop transform], [Lightroom masking],
+  variations], [Photoshop transform], [Photoshop layers guide],
+  [Lightroom masking],
   [InDesign auto-size], [InDesign alignment], [InDesign characters], [InDesign
   character styles], [InDesign styles], [InDesign kenten], [Photoshop Asian
   type], [Acrobat OCR]
@@ -597,6 +598,7 @@ Read in October and November 2026.
 [Photoshop transform]: https://helpx.adobe.com/photoshop/using/free-transformations-images-shapes-paths.html
 [Photoshop leading]: https://helpx.adobe.com/photoshop/desktop/text-typography/characters-glyphs/adjust-line-and-character-spacing.html
 [Photoshop History panel]: https://helpx.adobe.com/photoshop/desktop/get-started/set-up-toolbars-panels/history-panel-overview.html
+[Photoshop layers guide]: https://digitalliteracy.blogs.wesleyan.edu/files/2018/08/PS-How-to-use-layers-2018.pdf
 [CSP pages]: https://help.clip-studio.com/en-us/manual_en/570_pages/Management_Files_and_Page_Files.htm
 [CSP page size]: https://help.clip-studio.com/en-us/manual_en/210_file/Change_canvas_size_and_settings.htm
 [CSP layers]: https://help.clip-studio.com/en-us/manual_en/180_layers/Basic_operations.htm
