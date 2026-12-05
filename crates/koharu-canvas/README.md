@@ -41,7 +41,7 @@ pointer hits is what the user sees.
 
 | Tool | Does | Cite |
 |---|---|---|
-| select | picks a layer with a click, moves the selection with a drag, picks several with a marquee, and shows what the pointer is over | |
+| select | picks a layer with a click, moves the selection with a drag, or copies it with Alt held, the copies selected, picks several with a marquee, and shows what the pointer is over | Photoshop Elements' Move tool copies the selection with Alt held [Elements move keys] |
 | transform | moves, resizes, turns, skews, and distorts the selected layers by their handles; Ctrl or Command on a side of a layer that turns, caught anywhere along it, skews the layer along that side, the opposite side staying. On a text's corner, Ctrl distorts it, the corner going where it's dragged alone, and Ctrl+Alt+Shift puts it in perspective, dragging the corner along the side it's dragged more along and the corner across that side the mirror way; that side holds once the drag passes a handle's reach, so the shape doesn't jump to the other side's. A drag that would turn the frame inside out, or bring a corner within a handle's reach of the line between its neighbours, keeps the last shape that didn't, so no side collapses into a point and crushes the text. The text stays editable in perspective, its caret, selection, and frame mapped with it, which Photoshop and Clip Studio Paint leave to a rasterized copy. Shift on a turn holds the layer's top side to 15° steps on the page, so a text set at a slant turns back level. Shift on a move keeps it along an axis or a diagonal, letting go of the grid. Each kind moves by its own values, and a text's frame resizes as the scene's frame does | the scene's per-kind transform follows Photoshop's Free Transform, where Ctrl on a side handle skews, Ctrl on a corner distorts, Ctrl+Alt+Shift on a corner applies perspective, none but skew on type, and Shift holds a turn to 15° steps [Photoshop transform]; Clip Studio Paint transforms a text layer by perspective only once it's rasterized [CSP text editing] |
 | direct selection | reshapes the selected text's frame by its anchors: a press on an anchor or a segment drags what it picks, Shift adds to the picked anchors, and a marquee picks those it encloses; the text fits the new shape when the drag ends. A box becomes a path through its corners at its first edit. Delete removes the picked anchors and joins their neighbours, never leaving a ring fewer than three, so a frame stays closed | the Direct Selection tool reshapes a text's path by dragging its anchors [Photoshop text paths], picks segments and anchors by click or marquee, Shift adding [Photoshop path selection], and drags a segment [InDesign paths]; its Delete key would cut the segments at a point, where the Delete Anchor Point tool joins them [Photoshop anchor points] |
 | marquee, lasso | mark a rectangle, or a freehand shape closed as the pointer lifts, of the page's pixels as the area | the Rectangular Marquee [Photoshop marquee] and the Lasso, which closes its border on release [Photoshop lasso] |
@@ -76,7 +76,7 @@ Read in November and December 2026.
   paths], [Photoshop path selection], [Photoshop anchor points], [InDesign paths], [Photoshop
   inline input], [Photoshop marquee], [Photoshop lasso], [Photoshop selections], [Photoshop
   Generative Fill], [Photoshop rulers], [Photoshop grid], [Photoshop snapping], [Photoshop edit
-  type], [Photoshop type move], [Photoshop new type over type], [Elements type keys]
+  type], [Photoshop type move], [Photoshop new type over type], [Elements type keys], [Elements move keys]
 - Photoshop Essentials: [Photoshop CC 2019 type]
 - Clip Studio Paint: [CSP layer masks], [CSP brush dynamics], [CSP frames], [CSP readings], [CSP
   text editing], [CSP grid]
@@ -98,6 +98,7 @@ Read in November and December 2026.
 [Photoshop CC 2019 type]: https://www.photoshopessentials.com/basics/type-changes-photoshop-cc-2019/
 [Photoshop new type over type]: https://community.adobe.com/questions-712/type-tool-edits-existing-text-instead-of-creating-a-new-layer-photoshop-20-0-5-1079860
 [Elements type keys]: https://helpx.adobe.com/photoshop-elements/desktop/keyboard-shortcuts/keys-using-text.html
+[Elements move keys]: https://helpx.adobe.com/photoshop-elements/desktop/keyboard-shortcuts/keys-selecting-moving-objects.html
 [CSP layer masks]: https://help.clip-studio.com/en-us/manual_en/180_layers/Layer_masks.htm
 [CSP brush dynamics]: https://help.clip-studio.com/en-us/manual_en/240_brushes/Customizing_brush_tools.htm
 [CSP frames]: https://help.clip-studio.com/en-us/manual_en/540_comic/Frames_and_Panels.htm

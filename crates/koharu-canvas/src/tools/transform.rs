@@ -9,7 +9,7 @@ use std::f64::consts::PI;
 use cursor_icon::CursorIcon;
 use koharu_renderer::Frame;
 use koharu_scene::{
-    Bounds, Content, Edit, Frame as TextFrame, LayerId, Op, Path, Projection, Ref, Text,
+    Bounds, Content, Edit, Frame as TextFrame, LayerId, Op, Path, Projection, Ref, Text, Uuid,
 };
 use kurbo::{Affine, BezPath, Point, Rect, Shape as _, Vec2};
 use serde_json::{Value, json};
@@ -105,6 +105,9 @@ pub(crate) struct Transform {
     lifted: Vec<LayerId>,
     under: Option<Frame>,
     drawn: Vec<(usize, Frame)>,
+    /// Whether the move copies its layers, as Alt held at its press does
+    /// with Photoshop's Move tool: the originals stay where they are.
+    copies: bool,
 }
 
 impl Transform {
@@ -149,6 +152,16 @@ impl Transform {
             lifted,
             under,
             drawn,
+            copies: false,
+        }
+    }
+
+    /// The move as a copy, which leaves the originals on the page.
+    pub fn copying(self) -> Self {
+        Self {
+            copies: true,
+            under: None,
+            ..self
         }
     }
 
@@ -211,11 +224,17 @@ impl Transform {
     }
 
     pub fn cursor(&self) -> CursorIcon {
-        self.mode.cursor()
+        match self.copies {
+            true => CursorIcon::Copy,
+            false => self.mode.cursor(),
+        }
     }
 
     /// The edit the drag leaves, if it changed anything.
     pub fn finish(self, cx: &Context) -> Vec<Effect> {
+        if self.copies {
+            return self.copied();
+        }
         let ops: Vec<Op> = match self.mode {
             Mode::Resize(handle) => self
                 .controls
@@ -243,6 +262,35 @@ impl Transform {
             label: self.mode.label().to_owned(),
             ops,
         })]
+    }
+
+    /// The edit a copying move leaves: each layer duplicated above itself and
+    /// the copy carried where the drag went, the copies selected, as
+    /// Photoshop's Move tool leaves them; nothing for a click.
+    fn copied(&self) -> Vec<Effect> {
+        if self.current == self.start {
+            return Vec::new();
+        }
+        let mut ops = Vec::new();
+        let mut copies = Vec::new();
+        for control in &self.controls {
+            let mut copy = control.clone();
+            copy.layer = LayerId(Uuid::now_v7());
+            ops.push(Op::DuplicateLayer {
+                layer: Ref::from(control.layer),
+                id: Some(Ref::from(copy.layer)),
+                index: None,
+            });
+            ops.push(transformed(&copy, self.by(control)));
+            copies.push(copy.layer);
+        }
+        vec![
+            Effect::Edit(Edit {
+                label: "duplicate_layers".to_owned(),
+                ops,
+            }),
+            Effect::Selection(copies),
+        ]
     }
 
     /// The controls, where the drag puts them.

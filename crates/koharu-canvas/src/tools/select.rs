@@ -34,7 +34,7 @@ pub(crate) fn press(cx: &Context, sample: Sample) -> Press {
         .iter()
         .any(|control| cx.selection.contains(control.layer) && control.contains(page));
     if inside && !additive {
-        return Press::starts(drag(cx, cx.selection.ids(), page));
+        return Press::starts(drag(cx, cx.selection.ids(), sample));
     }
     let Some(target) = cx.snapshot.hit(page).map(|control| control.layer) else {
         return Press::starts(Gesture::Marquee(Marquee {
@@ -49,7 +49,7 @@ pub(crate) fn press(cx: &Context, sample: Sample) -> Press {
         (false, false) => vec![target],
     };
     Press {
-        gesture: next.contains(&target).then(|| drag(cx, &next, page)),
+        gesture: next.contains(&target).then(|| drag(cx, &next, sample)),
         effects: vec![Effect::Selection(next)],
         anchors: None,
     }
@@ -83,10 +83,15 @@ pub(crate) fn hover(cx: &Context, page: Point) -> Option<LayerId> {
     cx.snapshot.hit(page).map(|control| control.layer)
 }
 
-/// A move of `selection`'s unlocked layers from `page`.
-fn drag(cx: &Context, selection: &[LayerId], page: Point) -> Gesture {
+/// A move of `selection`'s unlocked layers from `sample`, of copies of them
+/// while Alt is held, as Photoshop's Move tool copies.
+fn drag(cx: &Context, selection: &[LayerId], sample: Sample) -> Gesture {
     let controls = movable(cx, selection).cloned().collect();
-    Gesture::Transform(Transform::new(cx, Mode::Move, page, controls))
+    let transform = Transform::new(cx, Mode::Move, sample.page, controls);
+    Gesture::Transform(match sample.modifiers.alt() {
+        true => transform.copying(),
+        false => transform,
+    })
 }
 
 /// An arrow key's move of the selection `by` page pixels, as Photoshop's

@@ -795,6 +795,46 @@ fn a_ctrl_click_on_a_side_or_a_corner_writes_nothing() {
     }
 }
 
+/// An Alt-drag copies the layer where the drag goes and selects the copy,
+/// the original staying, as Photoshop's Move tool copies; an Alt-click
+/// copies nothing.
+#[test]
+fn an_alt_drag_copies_the_layer_where_it_goes() {
+    let Some(mut fixture) = unscaled(red_square()) else {
+        return;
+    };
+    let square = layers(&fixture)[0];
+    let alt_drag = |canvas: &mut Canvas, to: (f64, f64)| {
+        let mut effects = canvas
+            .input(down((75.0, 75.0), Modifiers::ALT))
+            .expect("input");
+        effects.extend(canvas.input(drag(1, to)).expect("input"));
+        effects.extend(canvas.input(up(1, to)).expect("input"));
+        effects
+    };
+    let effects = alt_drag(&mut fixture.canvas, (75.0, 75.0));
+    assert!(apply(&mut fixture, effects).is_empty());
+    let effects = alt_drag(&mut fixture.canvas, (95.0, 105.0));
+    let copied = selections(&effects);
+    assert_eq!(apply(&mut fixture, effects), ["duplicate_layers"]);
+    let [copy] = copied.last().expect("a selection")[..] else {
+        panic!("one copy");
+    };
+    assert_eq!(layers(&fixture).len(), 2);
+    let origin = |id| {
+        let path = layer(&fixture, id)["path"]
+            .as_str()
+            .expect("a path")
+            .to_owned();
+        BezPath::from_svg(&path)
+            .expect("a path")
+            .bounding_box()
+            .origin()
+    };
+    assert!(close(origin(square), Point::new(50.0, 50.0)));
+    assert!(close(origin(copy), Point::new(70.0, 80.0)));
+}
+
 #[test]
 fn a_locked_layer_does_not_move() {
     let Some(mut fixture) = unscaled(vec![shape(
