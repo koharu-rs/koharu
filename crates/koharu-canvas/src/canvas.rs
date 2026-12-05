@@ -107,9 +107,6 @@ pub struct Canvas {
     /// What the last draw showed: a draw that would show the same does
     /// nothing.
     drawn: Option<Look>,
-    /// A press that committed typing, which `resume` goes on with once the
-    /// host shows the commit.
-    pressed: Option<(u64, Option<PointerButton>, Sample)>,
 }
 
 /// What a draw shows: everything it reads, compared in one place.
@@ -181,7 +178,6 @@ impl Canvas {
             generation: 0,
             target: None,
             drawn: None,
-            pressed: None,
         }
     }
 
@@ -228,7 +224,6 @@ impl Canvas {
         if other {
             self.deselect();
             self.source = None;
-            self.pressed = None;
         }
         self.snapshot = Some(snapshot);
         self.generation += 1;
@@ -241,7 +236,7 @@ impl Canvas {
         let shown = |facing: Option<&Facing>| facing.map(|f| (f.snapshot.page().id, f.side));
         let other = shown(self.facing.as_ref()) != shown(facing.as_ref());
         if facing.is_some() {
-            self.cancel();
+            self.gesture = None;
         }
         self.facing = facing;
         self.generation += 1;
@@ -473,8 +468,7 @@ impl Canvas {
         self.apply(effects)
     }
 
-    /// Typing's commit, unapplied, for a press to answer with what else it
-    /// does.
+    /// Typing's commit, unapplied, for a press to answer.
     fn commit_typing(&mut self) -> Vec<Effect> {
         let (Some(typing), Some(snapshot)) = (self.typing.take(), &self.snapshot) else {
             return Vec::new();
@@ -569,7 +563,6 @@ impl Canvas {
     /// Drops a gesture in progress; it writes nothing.
     pub fn cancel(&mut self) {
         self.gesture = None;
-        self.pressed = None;
     }
 
     /// The pointer's shape, in CSS's names: the running gesture's, a
@@ -605,7 +598,6 @@ impl Canvas {
         if self.facing.is_some() {
             return Ok(Vec::new());
         }
-        let resumed = self.resume()?;
         let effects = match event {
             PointerEvent::Down(PointerButtonEvent {
                 button,
@@ -675,21 +667,7 @@ impl Canvas {
                 }
             }
         };
-        Ok([resumed, self.apply(effects)].concat())
-    }
-
-    /// Goes on with a press that committed typing, which the host calls once
-    /// it shows the commit, so the press's gesture starts from the text as
-    /// committed; the next pointer event goes on with it otherwise. Returns
-    /// what the press does.
-    pub fn resume(&mut self) -> anyhow::Result<Vec<Effect>> {
-        match self.pressed.take() {
-            Some((pointer, button, sample)) => {
-                let effects = self.down(pointer, button, sample)?;
-                Ok(self.apply(effects))
-            }
-            None => Ok(Vec::new()),
-        }
+        Ok(self.apply(effects))
     }
 
     /// What tools read: `None` before a frame is shown.
@@ -729,29 +707,18 @@ impl Canvas {
             return Ok(Vec::new());
         }
         let primary = button == Some(PointerButton::Primary);
-        let mut effects = Vec::new();
         if primary && let Some(typing) = &mut self.typing {
-            // A press on the text puts its caret; one away commits it and
-            // goes on as a press, as Photoshop's Type tool does.
+            // A press on the text puts its caret; one away only commits it,
+            // whatever the tool, as Photoshop's click to commit does.
             if typing.covers(sample.page, self.view.page_length(TYPING_SLACK)) {
                 typing.press(sample.page, sample.modifiers.shift(), sample.clicks);
                 typing.dragging = Some(pointer);
                 return Ok(Vec::new());
             }
-            effects = self.commit_typing();
-            // The show of the commit would drop a gesture started now as
-            // another writer's change, and the text as committed moves its
-            // handles: the press waits for `resume`.
-            if effects
-                .iter()
-                .any(|effect| matches!(effect, Effect::Edit(_)))
-            {
-                self.pressed = Some((pointer, button, sample));
-                return Ok(effects);
-            }
+            return Ok(self.commit_typing());
         }
         let Some(cx) = self.context() else {
-            return Ok(effects);
+            return Ok(Vec::new());
         };
         // The Type tool types into the text it's pressed on, as a double
         // click with the select tool does.
@@ -764,8 +731,7 @@ impl Canvas {
             typing.press(sample.page, false, 1);
             typing.dragging = Some(pointer);
             self.typing = Some(typing);
-            effects.push(Effect::Selection(vec![layer]));
-            return Ok(effects);
+            return Ok(vec![Effect::Selection(vec![layer])]);
         }
         let press = match (self.tool, button) {
             // The middle button pans whatever the tool, as the pan tool
@@ -819,8 +785,7 @@ impl Canvas {
         if let Some(anchors) = press.anchors {
             self.selection.set_anchors(anchors);
         }
-        effects.extend(press.effects);
-        Ok(effects)
+        Ok(press.effects)
     }
 
     /// The pointer passed through `samples`, oldest first.

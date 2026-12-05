@@ -62,10 +62,6 @@ release that follow.
 - **A gesture changes nothing.** It reads the canvas and answers effects: an
   edit, a new selection, a camera, a cursor, or a request to the host. The
   canvas applies those on its own state and passes the rest on.
-- **A press that commits typing waits for the commit.** A press away from a
-  text being typed answers the commit alone, and goes on as its tool's press
-  once the host shows it and calls `resume`, or at the next pointer event, so
-  its gesture starts from the text as committed.
 - **A new layer arrives selected**, in the same answer as the edit that makes
   it, so a text typed with the text tool is selected the moment it's added.
 - **The brush stays the host's.** A request such as Alt and the wheel asks the

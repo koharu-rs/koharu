@@ -566,19 +566,11 @@ pub fn key(app: &Arc<App>, event: &KeyEvent) {
 /// again, and draws again, showing the page as its edits left it.
 pub(super) fn carry(app: &Arc<App>, effects: Vec<Effect>) {
     let edited = app.handle(effects);
-    let mut resumed = Ok(Vec::new());
     change(|main| {
         if let (Some(snapshot), Some(canvas)) = (edited, &mut main.canvas) {
             canvas.show(snapshot);
-            // A press that committed typing goes on once the commit shows.
-            resumed = canvas.resume();
         }
     });
-    match resumed {
-        Ok(effects) if !effects.is_empty() => carry(app, effects),
-        Ok(_) => {}
-        Err(error) => tracing::error!("the canvas failed a pointer event: {error:#}"),
-    }
 }
 
 /// `event` as the canvas takes it, a W3C keyboard event; winit's named keys,
@@ -644,15 +636,20 @@ fn web(scale: f64, send: impl FnOnce(&BrowserHost, &MouseEvent)) {
 /// pointer is over it.
 fn canvas(app: &Arc<App>, window: &dyn Window, event: PointerEvent) {
     let left = matches!(event, PointerEvent::Leave(_));
-    let answer = with(|main| main.canvas.as_mut().map(|canvas| canvas.input(event)));
+    let answer = with(|main| {
+        let canvas = main.canvas.as_mut()?;
+        Some(
+            canvas
+                .input(event)
+                .map(|effects| (effects, canvas.cursor())),
+        )
+    });
     match answer.flatten() {
-        Some(Ok(effects)) => {
-            carry(app, effects);
-            // Read once carried, as a press that committed typing goes on there.
-            let cursor = with(|main| main.canvas.as_ref().map(Canvas::cursor)).flatten();
-            if !left && let Some(cursor) = cursor {
+        Some(Ok((effects, cursor))) => {
+            if !left {
                 set_cursor(window, cursor);
             }
+            carry(app, effects);
         }
         Some(Err(error)) => tracing::error!("the canvas failed a pointer event: {error:#}"),
         None => {}
