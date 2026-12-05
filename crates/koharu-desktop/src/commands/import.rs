@@ -136,19 +136,10 @@ pub async fn import(
     let dialog = rfd::AsyncFileDialog::new().set_parent(&window);
     let picked: Vec<PathBuf> = match source {
         ImportSource::Files => {
-            // On Linux rfd hands the desktop portal, or zenity, `*.<extension>`
-            // globs, which are compared case-sensitively, so each letter
-            // becomes a class of both cases, `*.[jJ][pP][gG]`, as GTK does for
-            // the portal. Other platforms match extensions in any case.
-            let extensions = EXTENSIONS.map(|extension| {
-                if cfg!(target_os = "linux") {
-                    extension
-                        .chars()
-                        .flat_map(|c| ['[', c.to_ascii_lowercase(), c.to_ascii_uppercase(), ']'])
-                        .collect()
-                } else {
-                    extension.to_owned()
-                }
+            // rfd's `*.jpg` globs are case-sensitive on Linux; GTK makes them `*.[jJ][pP][gG]` too.
+            let extensions = EXTENSIONS.map(|e| match cfg!(target_os = "linux") {
+                true => String::from_iter(e.chars().map(|c| format!("[{c}{}]", c.to_uppercase()))),
+                false => e.to_owned(),
             });
             match dialog.add_filter("Pages", &extensions).pick_files().await {
                 Some(files) => files.iter().map(|file| file.path().to_owned()).collect(),

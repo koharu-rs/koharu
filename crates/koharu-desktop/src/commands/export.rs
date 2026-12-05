@@ -172,20 +172,15 @@ pub async fn export(
     let dialog = rfd::AsyncFileDialog::new().set_parent(&window);
     let destination = match format.extension() {
         None => dialog.pick_folder().await,
-        Some(extension) => {
-            // A glob of both cases on Linux, as import's Pages filter, so an
-            // existing `page.PNG` is listed too.
-            let pattern: String = if cfg!(target_os = "linux") {
-                extension
-                    .chars()
-                    .flat_map(|c| ['[', c.to_ascii_lowercase(), c.to_ascii_uppercase(), ']'])
-                    .collect()
-            } else {
-                extension.to_owned()
+        Some(e) => {
+            // Both cases on Linux, as import's Pages filter.
+            let pattern = match cfg!(target_os = "linux") {
+                true => String::from_iter(e.chars().map(|c| format!("[{c}{}]", c.to_uppercase()))),
+                false => e.to_owned(),
             };
             dialog
-                .set_file_name(format!("{name}.{extension}"))
-                .add_filter(extension.to_uppercase(), &[pattern])
+                .set_file_name(format!("{name}.{e}"))
+                .add_filter(e.to_uppercase(), &[pattern])
                 .save_file()
                 .await
         }
