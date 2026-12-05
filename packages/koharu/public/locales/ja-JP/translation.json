@@ -643,6 +643,11 @@
     "updateToMatch": "{{name}}をこのテキストに合わせて更新",
     "weight": "{{name}}の太さ"
   },
+  "tabs": {
+    "close": "{{name}} を閉じる",
+    "label": "開いているプロジェクト",
+    "open": "別のプロジェクトを開く"
+  },
   "tools": {
     "aligned": "調整あり",
     "antialias": "アンチエイリアス",

@@ -643,6 +643,11 @@
     "updateToMatch": "按此文本更新{{name}}",
     "weight": "{{name}}字重"
   },
+  "tabs": {
+    "close": "关闭 {{name}}",
+    "label": "打开的项目",
+    "open": "打开其他项目"
+  },
   "tools": {
     "aligned": "对齐",
     "antialias": "消除锯齿",

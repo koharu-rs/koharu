@@ -643,6 +643,11 @@
     "updateToMatch": "Atualizar {{name}} para corresponder",
     "weight": "Peso de {{name}}"
   },
+  "tabs": {
+    "close": "Fechar {{name}}",
+    "label": "Projetos abertos",
+    "open": "Abrir outro projeto"
+  },
   "tools": {
     "aligned": "Alinhado",
     "antialias": "Suavização de serrilhado",

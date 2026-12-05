@@ -55,7 +55,7 @@ pub async fn get_page_thumbnail(app: State<'_, Arc<App>>, page: PageId) -> Resul
 #[tauri::command]
 #[specta::specta]
 pub fn get_shown_page(app: State<'_, Arc<App>>) -> Option<PageId> {
-    app.project.lock().as_ref().and_then(|project| project.page)
+    app.projects.lock().front().and_then(|project| project.page)
 }
 
 /// Shows `page` on the canvas, with `facing` beside it in a two-page spread.
@@ -74,8 +74,8 @@ pub async fn show(
     Ok(tokio::task::spawn_blocking(move || -> anyhow::Result<_> {
         let _showing = showing;
         let alone = {
-            let mut project = app.project.lock();
-            let project = project.as_mut().context("no project is open")?;
+            let mut projects = app.projects.lock();
+            let project = projects.front_mut().context("no project is open")?;
             let pages = project.session.lock().project();
             pages.page(page)?;
             if let Some(facing) = facing {

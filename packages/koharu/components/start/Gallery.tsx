@@ -98,6 +98,8 @@ export function Gallery() {
     onMutate: () => setReading(false),
     onSuccess: (reading) => {
       remember(reading)
+      // Its tab comes forward, which tells nothing when it was in front already.
+      useKoharuStore.setState({ startOpen: false })
       return refresh(projectKey, pageKey)
     },
   })

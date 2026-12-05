@@ -100,6 +100,8 @@ impl Typing {
                 self.insert(text)?;
                 taken
             }
+            // The host's, which moves between its projects' tabs with it.
+            Key::Named(NamedKey::Tab) if modifiers.ctrl() => Keyed::Pass,
             // The input method's own presses, which compose through its
             // events, and keys that type nothing.
             Key::Named(

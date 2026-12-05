@@ -526,7 +526,8 @@ pub fn pointer(app: &Arc<App>, window: &dyn Window, pointer: Pointer) {
 /// Routes a key: to the canvas first while it holds the keyboard, after a
 /// press on it, as Photoshop's document window takes the keys once clicked,
 /// and on to the page when the canvas leaves the key. Tab passed on moves the
-/// page's focus, so the page holds the keyboard after it.
+/// page's focus, so the page holds the keyboard after it; with Ctrl it moves
+/// between the projects' tabs instead, and the keyboard stays where it was.
 pub fn key(app: &Arc<App>, event: &KeyEvent) {
     let taken = with(|main| {
         // While the canvas types, it takes the keys unless a field of the
@@ -551,6 +552,7 @@ pub fn key(app: &Arc<App>, event: &KeyEvent) {
     let held = with(|main| {
         if event.state == ElementState::Pressed
             && event.logical_key == WinitKey::Named(NamedKey::Tab)
+            && !main.input.modifiers.control_key()
         {
             main.input.keyboard = Side::Web;
         }

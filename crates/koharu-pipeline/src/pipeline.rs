@@ -108,7 +108,8 @@ impl Pipeline {
         self.send(Command::Unload);
     }
 
-    /// Forgets the translation conversation of a project that closed.
+    /// Stops the runs of a project that closed, as `stop` stops every run,
+    /// and forgets its translation conversation; other projects' runs go on.
     pub fn close(&self, project: ProjectId) {
         self.send(Command::Close(project));
     }
