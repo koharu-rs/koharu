@@ -1,6 +1,7 @@
 'use client'
 
 import {
+  isCancelledError,
   MutationCache,
   MutationObserver,
   QueryCache,
@@ -81,6 +82,7 @@ export function showError(title: string, description: string): void {
 
 /** A failed command's toast: the desktop rejects with its error's message. */
 function report(error: unknown): void {
+  if (isCancelledError(error)) return
   showError(
     i18n.t('errors.actionFailed'),
     error instanceof Error
@@ -126,24 +128,37 @@ export function send<Args extends unknown[]>(
     .finally(() => observer.reset())
 }
 
+let lastPageEvent: { page: PageId | null } | undefined
+
+export function rememberPageEvent(page: PageId | null): void {
+  lastPageEvent = { page }
+}
+
 const projectQuery = queryOptions({
   queryKey: projectKey,
-  queryFn: async (): Promise<ProjectView | null> => {
+  queryFn: async ({ signal }): Promise<ProjectView | null> => {
+    const cached = queryClient.getQueryData<ProjectView | null>(projectKey)
+    if (cached) {
+      const { pages, meta } = (await commands.query({ query: 'get_project' })) as ProjectAnswer
+      const latest = queryClient.getQueryData<ProjectView | null>(projectKey)
+      return latest ? { ...latest, pages, meta } : null
+    }
+    const beforePageEvent = lastPageEvent
     const name = await commands.getOpenProject()
+    signal.throwIfAborted()
     if (name === null) return null
     const [page, project, history] = await Promise.all([
       commands.getShownPage(),
       commands.query({ query: 'get_project' }),
       commands.query({ query: 'get_history' }),
     ])
-    const known = queryClient.getQueryData<ProjectView | null>(projectKey)
     return {
       name,
-      page,
+      page: lastPageEvent && lastPageEvent !== beforePageEvent ? lastPageEvent.page : page,
       pages: (project as ProjectAnswer).pages,
       history: history as History,
       meta: (project as ProjectAnswer).meta,
-      revisions: known?.name === name ? known.revisions : {},
+      revisions: {},
     }
   },
 })
@@ -162,7 +177,7 @@ const fontsQuery = queryOptions({
   queryFn: () => commands.listFonts(),
 })
 
-/** The open project, read again after every change the desktop tells. */
+/** The open project, with history and navigation supplied by desktop events. */
 export function useProject(enabled = true) {
   return useQuery({ ...projectQuery, enabled })
 }
