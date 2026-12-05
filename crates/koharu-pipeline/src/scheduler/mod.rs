@@ -159,23 +159,33 @@ impl Scheduler {
                 outcome: Outcome::Done,
             }),
             Command::Run(run) => self.runs.push(run),
-            Command::Stop => {
-                // Each task's call waiting for the GPU is dropped unrun.
-                for run in std::mem::take(&mut self.runs) {
-                    run.cancel.cancel();
-                    self.emit(Event::Ended {
-                        run: run.id,
-                        outcome: Outcome::Stopped,
-                    });
-                }
-                self.rest();
-            }
+            Command::Stop => self.stop(|_| true),
             Command::Unload => self
                 .gpu
                 .run(Turn::Upkeep, |models| models.retain(&HashSet::new())),
             Command::Settle => self.settle(),
-            Command::Close(project) => self.conversations.close(project),
+            Command::Close(project) => {
+                self.stop(|run| run.project == project);
+                self.conversations.close(project);
+            }
         }
+    }
+
+    /// Stops the runs `stopped` picks, running and queued: each task's call
+    /// waiting for the GPU is dropped unrun.
+    fn stop(&mut self, stopped: impl Fn(&Run) -> bool) {
+        for run in std::mem::take(&mut self.runs) {
+            if stopped(&run) {
+                run.cancel.cancel();
+                self.emit(Event::Ended {
+                    run: run.id,
+                    outcome: Outcome::Stopped,
+                });
+            } else {
+                self.runs.push(run);
+            }
+        }
+        self.rest();
     }
 
     fn done(&mut self, joined: Result<(task::Id, anyhow::Result<()>), JoinError>) {

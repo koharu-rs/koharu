@@ -303,7 +303,8 @@ changing the model or the instructions, loses nothing.
   on. Any other
   failure would come again with the next page, so it ends its run, a panic
   included. What it finished stays. Stopping is the same without the error, for
-  every run, and cuts short a diffusion model's redraw under way.
+  every run, or for the runs of a project that closes, and cuts short a
+  diffusion model's redraw under way.
 
 ## 6. Settings
 
