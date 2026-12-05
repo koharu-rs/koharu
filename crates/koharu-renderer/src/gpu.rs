@@ -223,6 +223,8 @@ impl Gpu {
         // validation errors of whatever uses it follow from that.
         match short.or(invalid) {
             Some(error) => Err(anyhow!("the GPU failed: {error}")),
+            // A lost device's errors go to neither scope.
+            None if self.lost() => Err(anyhow!("the GPU device was lost")),
             None => result,
         }
     }
