@@ -33,7 +33,7 @@ use specta::Type;
 use tauri::{State, Window};
 use tauri_runtime_cef::CefRuntime;
 
-use super::{Result, dialog_extension, import::PDF_SCALE};
+use super::{Result, import::PDF_SCALE};
 use crate::app::App;
 
 /// What the pages go out as: a folder of images or of PSDs, a CBZ of
@@ -173,9 +173,19 @@ pub async fn export(
     let destination = match format.extension() {
         None => dialog.pick_folder().await,
         Some(extension) => {
+            // A glob of both cases on Linux, as import's Pages filter, so an
+            // existing `page.PNG` is listed too.
+            let pattern: String = if cfg!(target_os = "linux") {
+                extension
+                    .chars()
+                    .flat_map(|c| ['[', c.to_ascii_lowercase(), c.to_ascii_uppercase(), ']'])
+                    .collect()
+            } else {
+                extension.to_owned()
+            };
             dialog
                 .set_file_name(format!("{name}.{extension}"))
-                .add_filter(extension.to_uppercase(), &[dialog_extension(extension)])
+                .add_filter(extension.to_uppercase(), &[pattern])
                 .save_file()
                 .await
         }

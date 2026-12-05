@@ -36,22 +36,6 @@ impl<E: Into<anyhow::Error>> From<E> for Error {
 
 pub type Result<T> = std::result::Result<T, Error>;
 
-/// A file extension for an rfd dialog's filter, matching it in any case. On
-/// Linux rfd hands the desktop portal, or zenity, `*.<extension>` globs,
-/// which are compared case-sensitively, so each letter becomes a class of
-/// both cases, `*.[jJ][pP][gG]`, as GTK does for the portal. Other platforms
-/// match extensions in any case.
-fn dialog_extension(extension: &str) -> String {
-    if cfg!(target_os = "linux") {
-        extension
-            .chars()
-            .flat_map(|c| ['[', c.to_ascii_lowercase(), c.to_ascii_uppercase(), ']'])
-            .collect()
-    } else {
-        extension.to_owned()
-    }
-}
-
 /// Bytes a command answers as an `ArrayBuffer`, not a JSON array of numbers.
 pub struct Bytes(pub Vec<u8>);
 

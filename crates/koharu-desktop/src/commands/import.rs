@@ -44,7 +44,7 @@ use specta::Type;
 use tauri::{State, Window};
 use tauri_runtime_cef::CefRuntime;
 
-use super::{Result, dialog_extension};
+use super::Result;
 use crate::{app::App, profile, strip};
 
 /// An image as a file of the project, and the regions of it its pages show
@@ -135,14 +135,26 @@ pub async fn import(
 ) -> Result<Option<PageId>> {
     let dialog = rfd::AsyncFileDialog::new().set_parent(&window);
     let picked: Vec<PathBuf> = match source {
-        ImportSource::Files => match dialog
-            .add_filter("Pages", &EXTENSIONS.map(dialog_extension))
-            .pick_files()
-            .await
-        {
-            Some(files) => files.iter().map(|file| file.path().to_owned()).collect(),
-            None => return Ok(None),
-        },
+        ImportSource::Files => {
+            // On Linux rfd hands the desktop portal, or zenity, `*.<extension>`
+            // globs, which are compared case-sensitively, so each letter
+            // becomes a class of both cases, `*.[jJ][pP][gG]`, as GTK does for
+            // the portal. Other platforms match extensions in any case.
+            let extensions = EXTENSIONS.map(|extension| {
+                if cfg!(target_os = "linux") {
+                    extension
+                        .chars()
+                        .flat_map(|c| ['[', c.to_ascii_lowercase(), c.to_ascii_uppercase(), ']'])
+                        .collect()
+                } else {
+                    extension.to_owned()
+                }
+            });
+            match dialog.add_filter("Pages", &extensions).pick_files().await {
+                Some(files) => files.iter().map(|file| file.path().to_owned()).collect(),
+                None => return Ok(None),
+            }
+        }
         ImportSource::Folder => match dialog.pick_folder().await {
             Some(folder) => vec![folder.path().to_owned()],
             None => return Ok(None),
