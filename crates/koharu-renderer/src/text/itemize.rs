@@ -294,7 +294,9 @@ fn is_exclamation(ch: char) -> bool {
 /// digits, such as `CEO`, `BOSS`, or `MP3`, stands upright on its own, one
 /// character under another, as JLREQ and CLREQ set single alphanumerics and
 /// acronyms; a word with a lowercase letter turns sideways, as they set
-/// words. A word is on its own when, past spaces, no ASCII letter, digit, or
+/// words. A word is its whole run of ASCII letters and digits, past `range`,
+/// so a span's edge, such as a colour on one letter, doesn't change how it
+/// stands. It's on its own when, past spaces, no ASCII letter, digit, or
 /// punctuation but `!` and `?` is beside it, so a word of a Latin phrase,
 /// such as `I LOVE YOU` or `T-shirt`, turns with the phrase.
 fn upright_groups(text: &str, range: Range<usize>) -> Vec<(Range<usize>, Option<Orientation>)> {
@@ -321,24 +323,26 @@ fn upright_groups(text: &str, range: Range<usize>) -> Vec<(Range<usize>, Option<
             count += 1;
             chars.next();
         }
-        let run = &text[group_start..group_end];
-        // Past the range too: a span's edge can cut a word.
-        let (before, after) = (
-            text[..group_start].chars().rev().find(|ch| *ch != ' '),
-            text[group_end..].chars().find(|ch| *ch != ' '),
-        );
-        let letter = |ch: Option<char>| ch.is_some_and(|ch| ch.is_ascii_alphabetic());
+        let word_start = text[..group_start]
+            .trim_end_matches(|ch: char| ch.is_ascii_alphanumeric())
+            .len();
+        let word_end = text[group_end..]
+            .find(|ch: char| !ch.is_ascii_alphanumeric())
+            .map_or(text.len(), |at| group_end + at);
+        let whole = &text[word_start..word_end];
         let latin =
             |ch: Option<char>| ch.is_some_and(|ch| ch.is_ascii_graphic() && !is_exclamation(ch));
         let group = match word {
-            true if run.bytes().all(|byte| byte.is_ascii_digit()) => (count <= 2
-                && !letter(text[..group_start].chars().next_back())
-                && !letter(text[group_end..].chars().next()))
-            .then_some(Orientation::TateChuYoko),
+            // A cell is one run, and a run one span's, so a number's cell
+            // ends at its span's edge.
+            true if whole.bytes().all(|byte| byte.is_ascii_digit()) => {
+                (count <= 2).then_some(Orientation::TateChuYoko)
+            }
             true => {
-                let capitals = !run.bytes().any(|byte| byte.is_ascii_lowercase());
-                ((count == 1 || capitals) && !latin(before) && !latin(after))
-                    .then_some(Orientation::Upright)
+                let alone = !latin(text[..word_start].chars().rev().find(|ch| *ch != ' '))
+                    && !latin(text[word_end..].chars().find(|ch| *ch != ' '));
+                let capitals = !whole.bytes().any(|byte| byte.is_ascii_lowercase());
+                (alone && (whole.len() == 1 || capitals)).then_some(Orientation::Upright)
             }
             false => (count >= 2).then_some(Orientation::TateChuYoko),
         };
@@ -524,6 +528,49 @@ mod tests {
             .into_iter()
             .map(|(range, group)| (&text[range], group))
             .collect()
+    }
+
+    #[test]
+    fn a_colour_on_one_letter_leaves_its_word_upright() {
+        // `CEO` with only its C coloured, as the type bar colours a
+        // selection, which cuts the word between two spans.
+        let text = "是CEO吗";
+        let mut styled = Styled {
+            vertical: true,
+            ..styled(text)
+        };
+        let font = styled.spans[0].fonts.clone();
+        styled.spans = [
+            (0..3, Color::BLACK),
+            (3..4, Color::from_rgb8(255, 0, 0)),
+            (4..text.len(), Color::BLACK),
+        ]
+        .into_iter()
+        .map(|(range, fill)| Span {
+            range,
+            fonts: font.clone(),
+            size: 16.0,
+            fill,
+            stroke: None,
+            orientation: Set::Mixed,
+            tracking: 0.0,
+        })
+        .collect();
+        let levels = BidiInfo::new(&styled.text, None).levels;
+        let (runs, _) = itemize(&styled, &levels);
+        let parts: Vec<(&str, Orientation)> = runs
+            .iter()
+            .map(|run| (&text[run.range.clone()], run.orientation))
+            .collect();
+        assert_eq!(
+            parts,
+            [
+                ("是", Orientation::Upright),
+                ("C", Orientation::Upright),
+                ("EO", Orientation::Upright),
+                ("吗", Orientation::Upright),
+            ]
+        );
     }
 
     #[test]
