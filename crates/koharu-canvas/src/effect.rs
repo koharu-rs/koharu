@@ -17,6 +17,9 @@ pub enum Effect {
     Edit(Edit),
     Selection(Vec<LayerId>),
     Camera(TranslateScale),
+    /// The view's turn the rotate view tool asks for, in radians clockwise,
+    /// which the canvas applies as it does a camera.
+    Turn(f64),
     /// The colour picked, opaque.
     Color(Rgba),
     /// An area to run inpainting on, its pixels and their 8-bit coverage, and

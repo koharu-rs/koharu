@@ -337,6 +337,15 @@ impl Screen {
         });
     }
 
+    /// Puts the view upright again.
+    pub fn reset_turn(&self) {
+        self.change(|main| {
+            if let Some(canvas) = &mut main.canvas {
+                canvas.reset_turn();
+            }
+        });
+    }
+
     /// The interface's selection; another layer commits typing.
     pub fn select(&self, app: Arc<App>, layers: Vec<LayerId>) {
         self.answer(app, move |main| {

@@ -835,6 +835,48 @@ fn an_alt_drag_copies_the_layer_where_it_goes() {
     assert!(close(origin(copy), Point::new(70.0, 80.0)));
 }
 
+/// The rotate view tool turns the view about its middle, Shift holding it to
+/// 15° steps, and a click hits what shows under it; Escape puts it upright,
+/// as Photoshop's Rotate View and Reset View do.
+#[test]
+fn the_rotate_view_tool_turns_the_view_and_escape_puts_it_back() {
+    let Some(mut fixture) = unscaled(red_square()) else {
+        return;
+    };
+    let square = layers(&fixture)[0];
+    let canvas = &mut fixture.canvas;
+    canvas.set_tool(Tool::Rotate);
+    // From right of the middle at (200, 200) to below it: a quarter turn.
+    canvas.input(down((300.0, 200.0), SHIFT)).expect("input");
+    let turn = PointerEvent::Move(PointerUpdate {
+        pointer: mouse(1),
+        current: state((205.0, 300.0), SHIFT),
+        coalesced: Vec::new(),
+        predicted: Vec::new(),
+    });
+    canvas.input(turn).expect("input");
+    let release = PointerEvent::Up(PointerButtonEvent {
+        button: Some(PointerButton::Primary),
+        pointer: mouse(1),
+        state: state((205.0, 300.0), SHIFT),
+    });
+    canvas.input(release).expect("input");
+    let placed = canvas.placement().expect("a camera");
+    assert!((placed.turn - 90.0).abs() < 1e-9, "{placed:?}");
+    // The square's middle, (75, 75), turns about (200, 200) to (325, 75).
+    canvas.set_tool(Tool::Select);
+    let effects = gesture(canvas, (325.0, 75.0), (325.0, 75.0));
+    assert_eq!(selections(&effects), [vec![square]]);
+    canvas.set_tool(Tool::Rotate);
+    let escape = key_down(
+        Key::Named(NamedKey::Escape),
+        Code::Escape,
+        Modifiers::default(),
+    );
+    assert!(canvas.key(&escape).expect("a key").is_some());
+    assert_eq!(canvas.placement().map(|placed| placed.turn), Some(0.0));
+}
+
 #[test]
 fn a_locked_layer_does_not_move() {
     let Some(mut fixture) = unscaled(vec![shape(

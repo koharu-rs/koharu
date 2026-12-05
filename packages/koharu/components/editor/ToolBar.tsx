@@ -11,6 +11,7 @@ import {
   MousePointer2,
   Pipette,
   Plus,
+  RotateCw,
   ScanText,
   SplinePointer,
   SquareDashed,
@@ -21,9 +22,10 @@ import {
 import { useTranslation } from 'react-i18next'
 
 import { ColorWell } from '@/components/controls/ColorWell'
-import { usePage } from '@/lib/queries'
+import { send, usePage } from '@/lib/queries'
 import { useKeyboard, useShortcut } from '@/lib/shortcuts'
 import { maxBrushDiameter, MIN_BRUSH_DIAMETER, useKoharuStore, type CanvasTool } from '@/lib/store'
+import { commands } from '@koharu/ipc/protocol'
 import { Button } from '@koharu/ui/components/button'
 import { Checkbox } from '@koharu/ui/components/checkbox'
 import {
@@ -84,6 +86,7 @@ const tools = [
   ['remove', Remove],
   ['clone_stamp', Stamp],
   ['pan', Hand],
+  ['rotate', RotateCw],
 ] as const satisfies ReadonlyArray<readonly [CanvasTool, typeof MousePointer2]>
 
 export function ToolBar() {
@@ -102,9 +105,10 @@ export function ToolBar() {
       className={`absolute z-20 flex w-11 flex-col rounded-2xl border border-border bg-[var(--surface-floating)] p-1 shadow-[var(--shadow-toolrail)] ${rulers ? 'top-7 left-7' : 'top-3 left-3'}`}
     >
       <div className='flex flex-col items-center py-0.5'>
-        {tools.map(([tool, Icon], index) => (
+        {tools.map(([tool, Icon]) => (
           <div key={tool} className='contents'>
-            {index === tools.length - 1 && <span className='my-1 h-px w-5 bg-border' />}
+            {/* The view's tools apart from the page's. */}
+            {tool === 'pan' && <span className='my-1 h-px w-5 bg-border' />}
             <Tooltip>
               <TooltipTrigger
                 render={
@@ -117,6 +121,8 @@ export function ToolBar() {
                     data-active={active === tool}
                     className='relative text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground disabled:opacity-30 data-[active=true]:bg-accent data-[active=true]:text-accent-foreground'
                     onClick={() => setTool(tool)}
+                    // A double click on Rotate View puts the view upright, as Photoshop's does.
+                    onDoubleClick={tool === 'rotate' ? () => send(commands.resetView) : undefined}
                   />
                 }
               >

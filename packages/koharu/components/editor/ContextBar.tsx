@@ -39,20 +39,38 @@ export function ContextBar({
     whileElementsMounted: autoUpdate,
   })
 
-  // The selection as the canvas shows it, which moves and resizes with the canvas.
+  // The selection as the canvas shows it, which moves and resizes with the canvas: the box around
+  // its corners, turned with the view.
   useLayoutEffect(() => {
     const canvas = refs.floating.current?.parentElement
     if (!canvas || !camera) return
+    const turn = (camera.turn * Math.PI) / 180
+    const [cos, sin] = [Math.cos(turn), Math.sin(turn)]
+    const shown = (x: number, y: number) => {
+      const [across, down] = [
+        x * camera.zoom + camera.x - camera.about_x,
+        y * camera.zoom + camera.y - camera.about_y,
+      ]
+      return [
+        camera.about_x + across * cos - down * sin,
+        camera.about_y + across * sin + down * cos,
+      ]
+    }
+    const { x, y, width, height } = bounds
+    const corners = [
+      shown(x, y),
+      shown(x + width, y),
+      shown(x, y + height),
+      shown(x + width, y + height),
+    ]
+    const xs = corners.map(([along]) => along)
+    const ys = corners.map(([, across]) => across)
     refs.setReference({
       contextElement: canvas,
       getBoundingClientRect: () => {
         const { left, top } = canvas.getBoundingClientRect()
-        return new DOMRect(
-          left + bounds.x * camera.zoom + camera.x,
-          top + bounds.y * camera.zoom + camera.y,
-          bounds.width * camera.zoom,
-          bounds.height * camera.zoom,
-        )
+        const [x0, y0] = [Math.min(...xs), Math.min(...ys)]
+        return new DOMRect(left + x0, top + y0, Math.max(...xs) - x0, Math.max(...ys) - y0)
       },
     })
   }, [bounds, camera, refs])

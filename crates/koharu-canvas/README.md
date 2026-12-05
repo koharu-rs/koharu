@@ -23,7 +23,7 @@ same way and undo the same way.
 | input | W3C pointer events: one stream for mouse, pen, and touch, each with its position, buttons, and pressure; and W3C keyboard events while the host gives the canvas the keys. A key it doesn't take goes back to the host, and a key whose press it took stays its own until released, so holding it never reaches the host halfway. While typing, the text takes its keys, repeats included, and the input method's composition | Pointer Events [Pointer Events]; UI Events [UI Events key] |
 | typing | the text typed into: its rich text as typed, its caret and selection, the style held at the caret for the next characters, and the input method's composition, laid out on every change and drawn in its layer's place. Two clicks on it select a word, three its line, and four its paragraph. Undo and Redo take what's typed back and on, a run of typing or of deleting at once, and leave the project's history alone, which would change the text under it. The type bar styles its selected characters and sets ruby over them, or changes the ruby of the base the caret is in, the text as it was kept until the field closes, so cancelling puts it back; moving the caret or changing the text closes it. Leaving it commits one step, none when nothing changed, and a new text is added only with characters in it; a press away from it only commits it, whatever the tool. A box shows its frame's handles, and a drag on one resizes the box, as its own step for a layer, typing going on. A press just outside it, or one with Ctrl or Command, moves it as its own step and typing goes on; Escape drops what was typed | Photoshop edits a type layer in place on its canvas, its input method composing inline [Photoshop inline input], and styles selected characters from its Character panel [Photoshop type]; it keeps an edit when focus moves on [Photoshop edit type], commits type at a click away [Photoshop CC 2019 type], and moves it from just outside it or with Ctrl held [Photoshop type move]; Photoshop Elements selects a word, a line, and a paragraph at two, three, and four clicks, and resizes a type's bounding box by its handles [Elements type keys]; Clip Studio Paint sets a reading over the selected text [CSP readings] |
 | cursor | CSS cursors, which the host shows | the CSS `cursor` property [CSS UI] |
-| view | where the page shows: the canvas's place in the window, its scale factor, and the camera from page points to the screen's pixels, with pan and zoom. Pointer events become page points here and nowhere else | |
+| view | where the page shows: the canvas's place in the window, its scale factor, and the camera from page points to the screen's pixels, with pan and zoom, and the view's turn about the middle of what shows the page, which turns the canvas and not the page. Pointer events become page points here and nowhere else; a pan and a zoom work before the turn, so they follow the pointer, and the rulers keep the page's own axes | Photoshop's Rotate View turns the canvas, not the image [Photoshop rotate view] |
 | rulers | while the host shows them, along the viewport's top and left, in page pixels from the page's top left: a number at the least step of 1, 2, or 5 × 10ⁿ pixels that keeps the numbers 50 pixels apart on screen, ten ticks to a step, and on each a marker at the pointer. They draw over everything, the page fits in what they leave, and a press on them does nothing | Photoshop's rulers run along the window's top and left, and their markers show the pointer's position [Photoshop rulers]; Clip Studio Paint's ruler bar [CSP grid] |
 | grid | while the host shows it, a line every set number of page pixels from the page's top left, each span cut into subdivisions that draw fainter; a level whose lines would fall under 8 pixels apart on screen isn't drawn. While it also snaps, a moved layer's sides or middle, a resized side of a layer not turned, and a drafted text box's or block's corners go to the nearest line within 8 pixels on screen, and Ctrl or Command held lets go. The middle is there so a text centres | Photoshop sets a gridline's spacing and its subdivisions [Photoshop grid], snaps to the grid only while it shows, within about 8 pixels, and lets go while Ctrl is held with the Move tool [Photoshop snapping]; Clip Studio Paint cuts its grid into 4 divisions by default and snaps to it from the View menu [CSP grid] |
 | what's shown | the frame the renderer last drew, the page and project it drew, and what each shown layer offers: its frame, its handles, and how it resizes and turns | |
@@ -51,6 +51,7 @@ pointer hits is what the user sees.
 | remove | paints the area for the inpainting model to redraw, as the pipeline's area run takes it, onto the selected raster or clean-up, or a raster it adds and selects | |
 | colour picker | the page's own pixel under the pointer, not the screen's | |
 | pan | drags the view; the wheel and a pinch move and zoom it | |
+| rotate view | turns the view as the pointer goes round its middle, Shift holding it to 15° steps; Escape, or a double click on its button, puts it upright | Photoshop's Rotate View tool, R, resets by Reset View or a double click on it [Photoshop rotate view], and keeps to 15° steps with Shift and resets with Escape [Photoshop Essentials rotate view] |
 
 ## 3. Gestures
 
@@ -76,8 +77,9 @@ Read in November and December 2026.
   paths], [Photoshop path selection], [Photoshop anchor points], [InDesign paths], [Photoshop
   inline input], [Photoshop marquee], [Photoshop lasso], [Photoshop selections], [Photoshop
   Generative Fill], [Photoshop rulers], [Photoshop grid], [Photoshop snapping], [Photoshop edit
-  type], [Photoshop type move], [Photoshop new type over type], [Elements type keys], [Elements move keys]
-- Photoshop Essentials: [Photoshop CC 2019 type]
+  type], [Photoshop type move], [Photoshop new type over type], [Elements type keys], [Elements move keys],
+  [Photoshop rotate view]
+- Photoshop Essentials: [Photoshop CC 2019 type], [Photoshop Essentials rotate view]
 - Clip Studio Paint: [CSP layer masks], [CSP brush dynamics], [CSP frames], [CSP readings], [CSP
   text editing], [CSP grid]
 - ABBYY: [FineReader areas]
@@ -96,6 +98,8 @@ Read in November and December 2026.
 [Photoshop edit type]: https://helpx.adobe.com/photoshop/desktop/text-typography/get-started-with-text/edit-text-on-a-type-layer.html
 [Photoshop type move]: https://community.adobe.com/questions-712/area-around-active-text-for-repositioning-has-narrowed-and-clicking-outside-it-commits-the-text-1155357
 [Photoshop CC 2019 type]: https://www.photoshopessentials.com/basics/type-changes-photoshop-cc-2019/
+[Photoshop Essentials rotate view]: https://www.photoshopessentials.com/basics/photoshop-rotate-view-tool/
+[Photoshop rotate view]: https://helpx.adobe.com/photoshop/using/tool-techniques/rotate-view-tool.html
 [Photoshop new type over type]: https://community.adobe.com/questions-712/type-tool-edits-existing-text-instead-of-creating-a-new-layer-photoshop-20-0-5-1079860
 [Elements type keys]: https://helpx.adobe.com/photoshop-elements/desktop/keyboard-shortcuts/keys-using-text.html
 [Elements move keys]: https://helpx.adobe.com/photoshop-elements/desktop/keyboard-shortcuts/keys-selecting-moving-objects.html

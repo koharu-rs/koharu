@@ -38,11 +38,15 @@ export interface CanvasBrush {
 }
 
 /** Where the page shows: a page point `p` sits at `p * zoom + (x, y)` in CSS pixels from the
- * canvas element's corner, as the native canvas publishes it. */
+ * canvas element's corner, turned `turn` degrees clockwise about `(about_x, about_y)`, as the
+ * native canvas publishes it. */
 export interface Camera {
   zoom: number
   x: number
   y: number
+  turn: number
+  about_x: number
+  about_y: number
 }
 
 /** The right pane's tabs. */

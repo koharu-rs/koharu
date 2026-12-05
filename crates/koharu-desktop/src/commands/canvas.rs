@@ -111,6 +111,14 @@ pub fn set_zoom(app: State<'_, Arc<App>>, zoom: f64) {
     app.screen.zoom_to(zoom);
 }
 
+/// Puts the view upright, as Photoshop's Reset View and a double click on its
+/// Rotate View tool do.
+#[tauri::command]
+#[specta::specta]
+pub fn reset_view(app: State<'_, Arc<App>>) {
+    app.screen.reset_turn();
+}
+
 /// The selection the Layers panel made.
 #[tauri::command]
 #[specta::specta]

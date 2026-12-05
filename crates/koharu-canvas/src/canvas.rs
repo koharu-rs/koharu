@@ -38,7 +38,7 @@ use crate::{
     tools::{
         self,
         brush::{Source, coverage},
-        pan::Pan,
+        pan::{Pan, Turn},
         text::Draft,
     },
     typing::{Keyed, RubyEdit, Typed, Typing},
@@ -122,6 +122,7 @@ struct Look {
     /// The camera's, which has no equality of its own.
     translation: Vec2,
     zoom: f64,
+    turn: f64,
     /// A count every `show` bumps, not the frame's revision: a frame of
     /// the same revision draws differently once `[renderer]` changes.
     generation: u64,
@@ -295,6 +296,11 @@ impl Canvas {
     /// a page pixel.
     pub fn zoom_to(&mut self, zoom: f64) {
         self.view.zoom_to(zoom);
+    }
+
+    /// Puts the view upright again, as Photoshop's Reset View does.
+    pub fn reset_turn(&mut self) {
+        self.view.set_turn(0.0);
     }
 
     /// Fits the page in the viewport, and keeps it fitted as the viewport
@@ -510,6 +516,15 @@ impl Canvas {
                 }
                 Keyed::Pass => None,
             });
+        }
+        // Escape puts the view upright again with the rotate view tool, as
+        // Photoshop's Reset View does.
+        if self.tool == Tool::Rotate
+            && event.state == KeyState::Down
+            && event.key == Key::Named(NamedKey::Escape)
+        {
+            self.reset_turn();
+            return Ok(Some(Vec::new()));
         }
         if self.follows_modifiers(event) {
             return Ok(Some(Vec::new()));
@@ -784,7 +799,10 @@ impl Canvas {
             // The middle button pans whatever the tool, as the pan tool
             // does, and the host's Space held picks it.
             (_, Some(PointerButton::Auxiliary)) | (Tool::Pan, Some(PointerButton::Primary)) => {
-                Press::starts(Gesture::Pan(Pan::new(sample, self.view.camera())))
+                Press::starts(Gesture::Pan(Pan::new(sample, &self.view)))
+            }
+            (Tool::Rotate, Some(PointerButton::Primary)) => {
+                Press::starts(Gesture::Turn(Turn::new(sample, &self.view)))
             }
             (Tool::Select, Some(PointerButton::Primary)) => tools::select::press(&cx, sample),
             (Tool::DirectSelect, Some(PointerButton::Primary)) => tools::direct::press(&cx, sample),
@@ -1004,6 +1022,10 @@ impl Canvas {
                     self.view.set_camera(camera);
                     Some(Effect::Camera(self.view.camera()))
                 }
+                Effect::Turn(turn) => {
+                    self.view.set_turn(turn);
+                    Some(Effect::Turn(turn))
+                }
                 effect => Some(effect),
             })
             .collect()
@@ -1058,6 +1080,7 @@ impl Canvas {
             size: self.view.size(),
             translation: self.view.camera().translation,
             zoom: self.view.camera().scale,
+            turn: self.view.turn(),
             generation: self.generation,
             lifted: gesture.map_or_else(Vec::new, |gesture| gesture.lifted().to_vec()),
             scale: self.view.scale(),

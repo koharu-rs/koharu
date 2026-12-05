@@ -439,8 +439,8 @@ impl App {
                     self.emit(events::SELECTION, layers);
                     Ok(())
                 }
-                // The screen tells the camera itself.
-                Effect::Camera(_) => Ok(()),
+                // The screen tells the camera itself, the view's turn with it.
+                Effect::Camera(_) | Effect::Turn(_) => Ok(()),
                 Effect::Color(color) => {
                     tracing::info!(?color, "color picked");
                     self.emit(events::COLOR, color);

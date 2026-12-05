@@ -65,7 +65,7 @@ impl Host {
                     self.refresh()?;
                 }
                 Effect::Selection(layers) => tracing::info!("selected {layers:?}"),
-                Effect::Camera(_) => {}
+                Effect::Camera(_) | Effect::Turn(_) => {}
                 Effect::Color(color) => {
                     self.brush.color = color;
                     self.canvas.set_brush(self.brush);
