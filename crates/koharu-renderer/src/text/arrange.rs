@@ -12,7 +12,7 @@ use unicode_bidi::{BidiInfo, Level};
 
 use super::{
     ResolvedText, TextRun,
-    breaks::{Break, Segment},
+    breaks::{Break, Segment, TAB},
     emphasis::{self, ShapedMark},
     fit::{Placed, PlacedLine},
     itemize::{Orientation, Run},
@@ -561,6 +561,15 @@ fn position(
                 .any(char::is_alphanumeric);
         for glyph in &piece {
             if glyph.cluster >= hang {
+                continue;
+            }
+            // A tab draws nothing, and takes the pen to the next tab stop
+            // from where the line started, as `lines::after` measured it.
+            if styled.text[glyph.cluster..].starts_with('\t') {
+                let every = styled.spans[run.span].size * TAB * scale;
+                let to = start + ((pen - start) / every).floor() * every + every;
+                placed(glyph.cluster, pen..to);
+                pen = to;
                 continue;
             }
             let (x_offset, y_offset) = (glyph.x_offset * scale, glyph.y_offset * scale);

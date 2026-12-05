@@ -125,6 +125,12 @@ impl Typing {
                 self.insert(text)?;
                 taken
             }
+            // Tab types a tab, which goes to the next tab stop, as
+            // Photoshop's does.
+            Key::Named(NamedKey::Tab) if !chord => {
+                self.insert("\t")?;
+                taken
+            }
             // The input method's own presses, which compose through its
             // events, and keys that type nothing.
             Key::Named(
