@@ -450,6 +450,11 @@ impl App {
                     self.emit(events::BRUSH_DIAMETER, diameter);
                     Ok(())
                 }
+                Effect::Tool(tool) => {
+                    tracing::info!(?tool, "tool picked");
+                    self.emit(events::TOOL, tool);
+                    Ok(())
+                }
                 Effect::Notice(notice) => {
                     tracing::info!(?notice, "canvas notice");
                     self.emit(events::NOTICE, notice);

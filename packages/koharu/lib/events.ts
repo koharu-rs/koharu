@@ -54,6 +54,7 @@ export function hear(active: () => boolean): Promise<void> {
       const store = useKoharuStore.getState()
       store.setBrush({ ...store.brush, diameter })
     }),
+    listen(events.tool, (tool) => useKoharuStore.getState().setTool(tool)),
     listen(events.notice, (notice) =>
       toast.add({ type: 'info', title: i18n.t(`canvas.notice.${notice}`, { alt: altLabel }) }),
     ),

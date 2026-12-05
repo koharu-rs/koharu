@@ -47,6 +47,10 @@ use crate::{
 /// being typed.
 const TYPING_SLACK: f64 = 4.0;
 
+/// How far past `TYPING_SLACK`, in device-independent pixels, a press moves
+/// the text being typed, as Photoshop's Type tool does just outside its text.
+const TYPING_MOVE: f64 = 8.0;
+
 /// A page shown beside the canvas's own in a two-page spread, as a book's
 /// facing pages are, on its `side`. A spread is only read: while one shows,
 /// the canvas takes no input and draws no overlay, so its pages' places
@@ -299,8 +303,12 @@ impl Canvas {
 
     /// The tool the host picked. A gesture in progress is cancelled, and
     /// typing is committed, as Photoshop commits type on another tool;
-    /// returns what that commit does.
+    /// returns what that commit does. The tool in use changes nothing, as
+    /// the host sets back one the canvas picked.
     pub fn set_tool(&mut self, tool: Tool) -> Vec<Effect> {
+        if tool == self.tool {
+            return Vec::new();
+        }
         self.cancel();
         self.tool = tool;
         self.finish_typing()
@@ -563,6 +571,9 @@ impl Canvas {
     /// Drops a gesture in progress; it writes nothing.
     pub fn cancel(&mut self) {
         self.gesture = None;
+        if let Some(typing) = &mut self.typing {
+            typing.stop_moving();
+        }
     }
 
     /// The pointer's shape, in CSS's names: the running gesture's, a
@@ -578,11 +589,15 @@ impl Canvas {
         {
             return Some(CursorIcon::Default);
         }
-        if let (Some(typing), Some(sample)) = (&self.typing, self.pointer)
-            && (typing.dragging.is_some()
-                || typing.covers(sample.page, self.view.page_length(TYPING_SLACK)))
-        {
-            return Some(CursorIcon::Text);
+        if let (Some(typing), Some(sample)) = (&self.typing, self.pointer) {
+            if typing.moving.is_some() || moves(typing, &self.view, sample) {
+                return Some(CursorIcon::Move);
+            }
+            if typing.dragging.is_some()
+                || typing.covers(sample.page, self.view.page_length(TYPING_SLACK))
+            {
+                return Some(CursorIcon::Text);
+            }
         }
         let mode = match (self.tool, self.pointer, self.context()) {
             (Tool::Select, Some(sample), Some(cx)) => {
@@ -708,8 +723,13 @@ impl Canvas {
         }
         let primary = button == Some(PointerButton::Primary);
         if primary && let Some(typing) = &mut self.typing {
-            // A press on the text puts its caret; one away only commits it,
-            // whatever the tool, as Photoshop's click to commit does.
+            // A press with Ctrl or just outside the text moves it; one on it
+            // puts its caret; one away only commits it, whatever the tool, as
+            // Photoshop's Type tool and its click to commit do.
+            if moves(typing, &self.view, sample) {
+                typing.start_move(pointer, sample.page);
+                return Ok(Vec::new());
+            }
             if typing.covers(sample.page, self.view.page_length(TYPING_SLACK)) {
                 typing.press(sample.page, sample.modifiers.shift(), sample.clicks);
                 typing.dragging = Some(pointer);
@@ -731,7 +751,14 @@ impl Canvas {
             typing.press(sample.page, false, 1);
             typing.dragging = Some(pointer);
             self.typing = Some(typing);
-            return Ok(vec![Effect::Selection(vec![layer])]);
+            let mut effects = vec![Effect::Selection(vec![layer])];
+            // A double click with the select tool picks the type tool, as one
+            // with Photoshop's Move tool does.
+            if self.tool != Tool::Text {
+                self.tool = Tool::Text;
+                effects.push(Effect::Tool(Tool::Text));
+            }
+            return Ok(effects);
         }
         let press = match (self.tool, button) {
             // The middle button pans whatever the tool, as the pan tool
@@ -788,6 +815,26 @@ impl Canvas {
         Ok(press.effects)
     }
 
+    /// Carries the text being typed that `pointer` moves on to `sample`, its
+    /// bounds snapping as a move's do; whether `pointer` moves it.
+    fn carry_typing(&mut self, pointer: u64, sample: &Sample) -> bool {
+        let Some(moving) = self
+            .typing
+            .as_ref()
+            .and_then(|typing| typing.moving)
+            .filter(|moving| moving.pointer == pointer)
+        else {
+            return false;
+        };
+        let to = self.context().map_or(sample.page, |cx| {
+            tools::transform::carried(&cx, moving.bounds, moving.start, sample)
+        });
+        if let Some(typing) = &mut self.typing {
+            typing.move_by(to - moving.start);
+        }
+        true
+    }
+
     /// The pointer passed through `samples`, oldest first.
     fn moved(&mut self, pointer: u64, samples: &[Sample]) -> Vec<Effect> {
         let Some(&last) = samples.last() else {
@@ -798,6 +845,9 @@ impl Canvas {
             && typing.dragging == Some(pointer)
         {
             typing.drag(last.page);
+            return Vec::new();
+        }
+        if self.carry_typing(pointer, &last) {
             return Vec::new();
         }
         match self.gesture.take() {
@@ -834,6 +884,9 @@ impl Canvas {
         {
             typing.dragging = None;
             return Ok(Vec::new());
+        }
+        if self.carry_typing(pointer, &sample) {
+            return Ok(self.typing.as_mut().map_or_else(Vec::new, Typing::end_move));
         }
         if self
             .gesture
@@ -1259,6 +1312,17 @@ impl Canvas {
 /// A pointer's id, 0 for one that has none.
 fn id(pointer: &PointerInfo) -> u64 {
     pointer.pointer_id.map_or(0, |id| id.get_inner().get())
+}
+
+/// Whether a press at `sample` moves the text being typed: one with Ctrl,
+/// or Command on macOS, or one just outside the text, as Photoshop's Type
+/// tool moves it.
+fn moves(typing: &Typing, view: &View, sample: Sample) -> bool {
+    if tools::command(sample.modifiers) {
+        return true;
+    }
+    let within = |reach| typing.covers(sample.page, view.page_length(reach));
+    within(TYPING_SLACK + TYPING_MOVE) && !within(TYPING_SLACK)
 }
 
 /// The text a press at `page` types into: the topmost text or block it

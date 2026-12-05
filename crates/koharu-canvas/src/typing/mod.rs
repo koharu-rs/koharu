@@ -15,7 +15,7 @@ use koharu_renderer::{Lettering, Renderer};
 use koharu_scene::{
     CharStyle, Content, Edit, LayerId, Op, Page, Project, Projection, RichText, Text, Uuid,
 };
-use kurbo::{Line, Point, Rect};
+use kurbo::{Affine, Line, Point, Rect, Vec2};
 
 pub(crate) use self::keys::Keyed;
 pub use self::style::{CharKey, RubyBase, RubyEdit, Typed};
@@ -32,6 +32,20 @@ enum Target {
     Layer(LayerId),
     /// A new text, which the commit adds.
     New,
+}
+
+/// The text being moved by a pointer, as Photoshop's Type tool moves it from
+/// just outside it or with Ctrl held.
+#[derive(Clone, Copy)]
+pub(crate) struct Moving {
+    pub pointer: u64,
+    pub start: Point,
+    /// The text's bounds on the page when the move started, which snap as a
+    /// move's do.
+    pub bounds: Rect,
+    /// The text's place when the move started.
+    from: Projection,
+    by: Vec2,
 }
 
 /// The input method's text while it composes.
@@ -71,6 +85,7 @@ pub(crate) struct Typing {
     lettering: Lettering,
     /// The pointer dragging a selection across it.
     pub dragging: Option<u64>,
+    pub moving: Option<Moving>,
 }
 
 impl Typing {
@@ -127,6 +142,7 @@ impl Typing {
             version: 0,
             lettering,
             dragging: None,
+            moving: None,
         })
     }
 
@@ -419,6 +435,56 @@ impl Typing {
         let offset = self.hit(page);
         if offset != self.caret {
             self.place(offset, true);
+        }
+    }
+
+    /// Starts moving the text with `pointer`, pressed at `page`.
+    pub fn start_move(&mut self, pointer: u64, page: Point) {
+        self.moving = Some(Moving {
+            pointer,
+            start: page,
+            // The press itself where the text's perspective can't map them.
+            bounds: self
+                .base
+                .transform
+                .map_rect(self.lettering.bounds())
+                .unwrap_or(Rect::from_points(page, page)),
+            from: self.base.transform,
+            by: Vec2::ZERO,
+        });
+    }
+
+    /// Puts the text being moved `by` from where the move started.
+    pub fn move_by(&mut self, by: Vec2) {
+        if let Some(moving) = &mut self.moving {
+            moving.by = by;
+            self.base.transform = Projection::from(Affine::translate(by)) * moving.from;
+            self.version += 1;
+        }
+    }
+
+    /// Ends the move: the step that carries a layer's text where it went,
+    /// none for a new text, which its commit adds there.
+    pub fn end_move(&mut self) -> Vec<Effect> {
+        match (self.moving.take(), self.target) {
+            (Some(moving), Target::Layer(layer)) if moving.by != Vec2::ZERO => {
+                vec![Effect::Edit(Edit {
+                    label: "move".to_owned(),
+                    ops: vec![Op::TransformLayer {
+                        layer: layer.into(),
+                        transform: Affine::translate(moving.by).into(),
+                    }],
+                })]
+            }
+            _ => Vec::new(),
+        }
+    }
+
+    /// Puts a text being moved back, as a cancelled gesture is dropped.
+    pub fn stop_moving(&mut self) {
+        if let Some(moving) = self.moving.take() {
+            self.base.transform = moving.from;
+            self.version += 1;
         }
     }
 

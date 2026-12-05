@@ -3,7 +3,7 @@
 
 use std::marker::PhantomData;
 
-use koharu_canvas::{Camera, Notice, Typed};
+use koharu_canvas::{Camera, Notice, Tool, Typed};
 use koharu_pipeline::Event as PipelineEvent;
 use koharu_runtime::Transfer;
 use koharu_scene::{Bounds, Change, LayerId, PageId, Rgba};
@@ -65,6 +65,9 @@ pub const TYPING: Event<Option<Typed>> = Event::new("typing");
 pub const COLOR: Event<Rgba> = Event::new("color");
 /// The brush diameter Alt and the wheel asked for, in page pixels.
 pub const BRUSH_DIAMETER: Event<f64> = Event::new("brush_diameter");
+/// The tool the canvas picked, as a double click on a text picks the type
+/// tool.
+pub const TOOL: Event<Tool> = Event::new("tool");
 pub const NOTICE: Event<Notice> = Event::new("notice");
 pub const PIPELINE: Event<PipelineEvent> = Event::new("pipeline");
 /// A model or font file's download, as it goes.
@@ -85,6 +88,7 @@ pub fn bindings(types: &mut Types) -> Vec<(&'static str, DataType)> {
         TYPING.binding(types),
         COLOR.binding(types),
         BRUSH_DIAMETER.binding(types),
+        TOOL.binding(types),
         NOTICE.binding(types),
         PIPELINE.binding(types),
         DOWNLOAD.binding(types),

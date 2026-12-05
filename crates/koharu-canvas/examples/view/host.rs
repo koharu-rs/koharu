@@ -77,6 +77,7 @@ impl Host {
                     self.brush.diameter = diameter;
                     self.canvas.set_brush(self.brush);
                 }
+                Effect::Tool(tool) => tracing::info!("picked {tool:?}"),
                 Effect::Notice(notice) => tracing::warn!("{notice:?}"),
                 Effect::Copy(text) => {
                     tracing::info!("copied {text:?}; the example has no clipboard")

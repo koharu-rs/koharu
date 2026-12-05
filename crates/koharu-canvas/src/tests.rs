@@ -2242,6 +2242,62 @@ fn typing_into_a_text_edits_it_at_the_click_in_one_step() {
     assert!(fixture.canvas.typing().is_none());
 }
 
+/// A double click on a text with the select tool types into it with the
+/// type tool, and a press just outside it or one with Ctrl moves it, typing
+/// going on, as Photoshop's Move and Type tools do.
+#[test]
+fn a_double_click_picks_the_type_tool_and_a_press_beside_the_text_moves_it() {
+    let Some(mut fixture) = unscaled(typed_text(json!("Hello"))) else {
+        return;
+    };
+    let text = layers(&fixture)[0];
+    let double = PointerEvent::Down(PointerButtonEvent {
+        button: Some(PointerButton::Primary),
+        pointer: mouse(1),
+        state: PointerState {
+            count: 2,
+            ..state((101.0, 220.0), Modifiers::default())
+        },
+    });
+    let effects = fixture.canvas.input(double).expect("input");
+    assert!(matches!(
+        effects[..],
+        [Effect::Selection(_), Effect::Tool(Tool::Text)]
+    ));
+    fixture.canvas.input(up(1, (101.0, 220.0))).expect("input");
+    // The host sets the tool it was told back, which keeps typing.
+    assert!(fixture.canvas.set_tool(Tool::Text).is_empty());
+    let effects = gesture(&mut fixture.canvas, (92.0, 220.0), (142.0, 260.0));
+    assert_eq!(apply(&mut fixture, effects), ["move"]);
+    let mut effects = fixture
+        .canvas
+        .input(down((300.0, 380.0), CONTROL))
+        .expect("input");
+    effects.extend(
+        fixture
+            .canvas
+            .input(drag(1, (310.0, 390.0)))
+            .expect("input"),
+    );
+    effects.extend(fixture.canvas.input(up(1, (310.0, 390.0))).expect("input"));
+    assert_eq!(apply(&mut fixture, effects), ["move"]);
+    press_key(
+        &mut fixture.canvas,
+        NamedKey::End,
+        Code::End,
+        Modifiers::default(),
+    );
+    type_text(&mut fixture.canvas, "!");
+    let effects = press_key(&mut fixture.canvas, NamedKey::Enter, Code::Enter, CONTROL);
+    assert_eq!(apply(&mut fixture, effects), ["set_text"]);
+    let value = layer(&fixture, text);
+    assert_eq!(value["content"], json!([{"insert": "Hello!"}]));
+    assert_eq!(
+        value["transform"],
+        json!([[1.0, 0.0, 160.0], [0.0, 1.0, 250.0]])
+    );
+}
+
 #[test]
 fn styling_a_typed_selection_marks_those_characters_and_a_caret_holds_it() {
     let Some(mut fixture) = unscaled(typed_text(json!("Hello world"))) else {

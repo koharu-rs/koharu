@@ -7,6 +7,8 @@ use kurbo::TranslateScale;
 use serde::Serialize;
 use specta::Type;
 
+use crate::Tool;
+
 /// What a gesture did, for the host to act on.
 #[derive(Clone, Debug)]
 pub enum Effect {
@@ -28,6 +30,10 @@ pub enum Effect {
     /// The brush diameter Alt and the wheel ask for, in page pixels; the
     /// host owns the brush, and sets it with `Canvas::set_brush`.
     BrushDiameter(f64),
+    /// The tool the canvas picked, as a double click on a text with the
+    /// select tool picks the type tool; the host shows it, and setting it
+    /// back with `Canvas::set_tool` changes nothing.
+    Tool(Tool),
     Notice(Notice),
     /// Text for the host's clipboard, copied or cut while typing.
     Copy(String),

@@ -171,16 +171,7 @@ impl Transform {
         let snap = Snap::of(cx, last);
         let first = self.controls.first();
         self.current = match (self.mode, snap) {
-            // The moved bounds' nearest side or middle on each axis.
-            (Mode::Move, Some(snap)) => {
-                let moved = self.bounds + (last.page - self.start);
-                let Point { x, y } = moved.center();
-                last.page
-                    + Vec2::new(
-                        snap.by(&[moved.x0, x, moved.x1]),
-                        snap.by(&[moved.y0, y, moved.y1]),
-                    )
-            }
+            (Mode::Move, _) => carried(cx, self.bounds, self.start, last),
             // A side a resize drags goes where the pointer goes, on the
             // page's axes while the layer's sides run along them.
             (Mode::Resize(_), Some(snap)) if first.is_some_and(Control::upright) => {
@@ -325,6 +316,22 @@ impl Snap {
     fn point(self, point: Point) -> Point {
         Point::new(point.x + self.by(&[point.x]), point.y + self.by(&[point.y]))
     }
+}
+
+/// Where a move of `bounds` pressed at `start` takes `sample`'s page point:
+/// the moved bounds' nearest side or middle on each axis on the grid's lines
+/// while it snaps.
+pub(crate) fn carried(cx: &Context, bounds: Rect, start: Point, sample: &Sample) -> Point {
+    let Some(snap) = Snap::of(cx, sample) else {
+        return sample.page;
+    };
+    let moved = bounds + (sample.page - start);
+    let Point { x, y } = moved.center();
+    sample.page
+        + Vec2::new(
+            snap.by(&[moved.x0, x, moved.x1]),
+            snap.by(&[moved.y0, y, moved.y1]),
+        )
 }
 
 /// `sample`'s page point, on the grid's nearest lines while it snaps.

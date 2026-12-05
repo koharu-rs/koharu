@@ -1610,6 +1610,8 @@ export const events = {
     listen<Rgba>('color', (event) => handler(event.payload)),
   brushDiameter: (handler: (payload: number) => void): Promise<UnlistenFn> =>
     listen<number>('brush_diameter', (event) => handler(event.payload)),
+  tool: (handler: (payload: Tool) => void): Promise<UnlistenFn> =>
+    listen<Tool>('tool', (event) => handler(event.payload)),
   notice: (handler: (payload: Notice) => void): Promise<UnlistenFn> =>
     listen<Notice>('notice', (event) => handler(event.payload)),
   pipeline: (handler: (payload: PipelineEvent) => void): Promise<UnlistenFn> =>
