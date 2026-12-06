@@ -1,5 +1,7 @@
 //! A page's turn of the conversation.
 
+use std::collections::BTreeMap;
+
 use anyhow::{Context as _, Result, anyhow, bail, ensure};
 use koharu_llm::{
     KOHARU, PromptError,
@@ -16,7 +18,7 @@ use koharu_llm::{
 use rig_memory::estimate_message_tokens;
 use serde_json::{Map, Value, json};
 
-use super::{Conversation, Exchange};
+use super::{Conversation, Exchange, NOISE_TOKEN};
 use crate::stages::Failed;
 
 pub(super) struct Turn<'a> {
@@ -29,6 +31,7 @@ pub(super) struct Turn<'a> {
     /// The page, which the model sees with its texts.
     image: Option<&'a str>,
     reasoning: Option<Reasoning>,
+    sfx: &'a [(String, &'static str)],
 }
 
 impl<'a> Turn<'a> {
@@ -48,7 +51,13 @@ impl<'a> Turn<'a> {
             texts,
             image,
             reasoning,
+            sfx: &[],
         }
+    }
+
+    pub(super) fn with_sfx(mut self, sfx: &'a [(String, &'static str)]) -> Self {
+        self.sfx = sfx;
+        self
     }
 
     /// The page's translations, asked after as many exchanges of `history` as
@@ -59,20 +68,32 @@ impl<'a> Turn<'a> {
         history: &[Exchange],
         model: &DynModel<Completion>,
     ) -> Result<Vec<String>> {
-        let message = self.message(model);
+        let is_koharu = model
+            .spec()
+            .is_some_and(|spec| spec.provider.vendor() == KOHARU);
+        let system_prompt = if is_koharu {
+            self.system.clone()
+        } else {
+            format!(
+                "{}\n\nIf an entry is purely OCR noise or unreadable artwork symbols rather than dialogue, narration, sign text, or SFX, output exactly \"{NOISE_TOKEN}\" for that key.",
+                self.system
+            )
+        };
+        let message = self.message(model, is_koharu, conversation.glossary());
         // What every request sends beside the history, as rig estimates it.
         let system = Message::System {
-            content: self.system.clone(),
+            content: system_prompt.clone(),
         };
         let asked = estimate_message_tokens(&system) + estimate_message_tokens(&message);
         let window = conversation.window(history, asked, model);
-        let (mut translations, mut usage, mut sent) = self.ask(model, &message, window).await?;
+        let (mut translations, mut usage, mut sent) =
+            self.ask(model, &system_prompt, &message, window).await?;
         // A small model can answer a page with its answer to the page
         // before, word for word, as Index-Translate 2B did on one of 16
         // Blue Archive pages; without that answer to copy, it reads the page.
         if self.echoes(&translations, history.last()) {
             tracing::info!("the answer echoed the page before's; asking again without the history");
-            (translations, usage, sent) = self.ask(model, &message, &[]).await?;
+            (translations, usage, sent) = self.ask(model, &system_prompt, &message, &[]).await?;
         }
         conversation.record(window, sent, asked, &usage);
         Ok(translations)
@@ -84,6 +105,7 @@ impl<'a> Turn<'a> {
     async fn ask<'h>(
         &self,
         model: &DynModel<Completion>,
+        system_prompt: &str,
         message: &Message,
         history: &'h [Exchange],
     ) -> Result<(Vec<String>, Usage, &'h [Exchange])> {
@@ -92,7 +114,7 @@ impl<'a> Turn<'a> {
             options = options.reasoning(reasoning);
         }
         let builder = koharu_llm::answers(model, schema(&self.keys)?)
-            .preamble(&self.system)
+            .preamble(system_prompt)
             .options(options);
         // Koharu's own models get the target as their chat template's
         // `target_lang`, which PLaMo 3 Translate's reads; a hosted model would
@@ -142,7 +164,12 @@ impl<'a> Turn<'a> {
 
     /// The page's texts, after the page itself when the model sees it, which
     /// one that reads no images doesn't.
-    fn message(&self, model: &DynModel<Completion>) -> Message {
+    fn message(
+        &self,
+        model: &DynModel<Completion>,
+        is_koharu: bool,
+        glossary: &BTreeMap<String, String>,
+    ) -> Message {
         let mut content = Vec::new();
         match self.image {
             Some(image) if model.spec().is_some_and(|spec| spec.input.image) => {
@@ -157,6 +184,34 @@ impl<'a> Turn<'a> {
                 tracing::warn!("the translation model reads no images; leaving the page's out")
             }
             None => {}
+        }
+        if !is_koharu {
+            let mut hints = Vec::new();
+            for (src, tgt) in glossary {
+                if self.texts.iter().any(|t| t.contains(src.as_str())) {
+                    hints.push(format!("- {src} => {tgt}"));
+                }
+            }
+            if hints.len() < 12 {
+                for (src, tgt) in glossary.iter().take(24) {
+                    let line = format!("- {src} => {tgt}");
+                    if !hints.contains(&line) {
+                        hints.push(line);
+                    }
+                    if hints.len() >= 24 {
+                        break;
+                    }
+                }
+            }
+            for (jp, tgt) in self.sfx {
+                hints.push(format!("- {jp} => {tgt}"));
+            }
+            if !hints.is_empty() {
+                content.push(UserContent::text(format!(
+                    "Terminology (follow consistently for names and SFX):\n{}",
+                    hints.join("\n")
+                )));
+            }
         }
         content.push(UserContent::text(self.page.clone()));
         Message::from(content)
@@ -297,7 +352,14 @@ fn answers(answer: &str, keys: &[String]) -> Result<Vec<String>> {
     let translations = keys
         .iter()
         .map(|key| match answer.remove(key) {
-            Some(Value::String(text)) if !text.trim().is_empty() => Ok(text.trim().to_owned()),
+            Some(Value::String(text)) if !text.trim().is_empty() => {
+                let trimmed = text.trim();
+                if trimmed.eq_ignore_ascii_case(NOISE_TOKEN) {
+                    Ok(NOISE_TOKEN.to_owned())
+                } else {
+                    Ok(trimmed.to_owned())
+                }
+            }
             Some(Value::String(_)) => bail!("the answer leaves text {key} blank"),
             Some(_) => bail!("the answer for text {key} isn't text"),
             None => bail!("the answer leaves text {key} out"),
@@ -362,5 +424,37 @@ mod tests {
             ```"#
         };
         assert_eq!(answers(fenced, &keys).expect("an answer"), ["One", "Two"]);
+        assert_eq!(
+            answers(r#"{"1": " <noise> ", "2": "Two"}"#, &keys).expect("noise"),
+            [NOISE_TOKEN, "Two"]
+        );
+    }
+
+    #[tokio::test]
+    async fn hosted_models_receive_noise_and_sfx_while_koharu_stays_strict() -> Result<()> {
+        let sfx = vec![("ゴゴゴ".to_owned(), "MENACE / RUMBLE")];
+        let hosted = MockCompletionModel::from_turns([MockTurn::text(r#"{"1": "RUMBLE"}"#)]);
+        let koharu = MockCompletionModel::from_turns([MockTurn::text(r#"{"1": "Rumble"}"#)])
+            .priced_as(ModelSpec::new(ProviderId::declare(KOHARU)?, "index"));
+        let texts = ["ゴゴゴ".to_owned()];
+
+        Turn::new("Translate.".to_owned(), "en".to_owned(), &texts, None, None)
+            .with_sfx(&sfx)
+            .take(&mut Conversation::default(), &[], &hosted.clone().erase())
+            .await?;
+        let hosted_req = &hosted.requests()[0];
+        let hosted_dbg = format!("{hosted_req:?}");
+        assert!(hosted_dbg.contains(NOISE_TOKEN));
+        assert!(hosted_dbg.contains("MENACE"));
+
+        Turn::new("Translate.".to_owned(), "en".to_owned(), &texts, None, None)
+            .with_sfx(&sfx)
+            .take(&mut Conversation::default(), &[], &koharu.clone().erase())
+            .await?;
+        let koharu_req = &koharu.requests()[0];
+        let koharu_dbg = format!("{koharu_req:?}");
+        assert!(!koharu_dbg.contains(NOISE_TOKEN));
+        assert!(!koharu_dbg.contains("MENACE"));
+        Ok(())
     }
 }
