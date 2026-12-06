@@ -13,8 +13,9 @@ use ui_events::{
     ScrollDelta,
     keyboard::{Code, Key, KeyState, KeyboardEvent, Modifiers, NamedKey},
     pointer::{
-        PointerButton, PointerButtonEvent, PointerEvent, PointerGesture, PointerGestureEvent,
-        PointerId, PointerInfo, PointerScrollEvent, PointerState, PointerType, PointerUpdate,
+        PointerButton, PointerButtonEvent, PointerButtons, PointerEvent, PointerGesture,
+        PointerGestureEvent, PointerId, PointerInfo, PointerScrollEvent, PointerState, PointerType,
+        PointerUpdate,
     },
 };
 
@@ -2730,4 +2731,142 @@ fn an_input_methods_composition_shows_until_it_commits() {
         panic!("one layer");
     };
     assert_eq!(layer(&fixture, added)["content"], json!([{"insert": "你"}]));
+}
+
+/// `button` of the mouse pressed, or let go, at `at`, with `held` the
+/// buttons down after it.
+fn button(
+    pressed: bool,
+    button: PointerButton,
+    held: &[PointerButton],
+    at: (f64, f64),
+) -> PointerEvent {
+    let mut buttons = PointerButtons::new();
+    for &held in held {
+        buttons.insert(held);
+    }
+    let event = PointerButtonEvent {
+        button: Some(button),
+        pointer: mouse(1),
+        state: PointerState {
+            buttons,
+            ..state(at, Modifiers::default())
+        },
+    };
+    match pressed {
+        true => PointerEvent::Down(event),
+        false => PointerEvent::Up(event),
+    }
+}
+
+/// A gesture is its button's: another button pressed or let go during it
+/// changes nothing, and it ends when its own button is let go.
+#[test]
+fn a_gesture_ends_only_when_its_own_button_is_let_go() {
+    use PointerButton::{Auxiliary as Middle, Primary as Left, Secondary as Right};
+    let Some(mut fixture) = unscaled_of((100, 100), Vec::new()) else {
+        return;
+    };
+    fixture.canvas.set_tool(Tool::Draw);
+    fixture.canvas.set_brush(brush(10.0, [1.0, 0.0, 0.0, 1.0]));
+    let input = |fixture: &mut Fixture, event| fixture.canvas.input(event).expect("input");
+    // Right tapped mid-stroke: one stroke, painted on to where left lets go.
+    let mut effects = input(&mut fixture, button(true, Left, &[Left], (10.0, 20.0)));
+    effects.extend(input(&mut fixture, drag(1, (30.0, 20.0))));
+    effects.extend(input(
+        &mut fixture,
+        button(true, Right, &[Left, Right], (30.0, 20.0)),
+    ));
+    effects.extend(input(
+        &mut fixture,
+        button(false, Right, &[Left], (30.0, 20.0)),
+    ));
+    effects.extend(input(&mut fixture, drag(1, (90.0, 20.0))));
+    effects.extend(input(&mut fixture, button(false, Left, &[], (90.0, 20.0))));
+    assert_eq!(apply(&mut fixture, effects), ["paint"]);
+    let raster = layers(&fixture)[0];
+    assert_eq!(pixel(&fixture, raster, (80, 20)), [255, 0, 0, 255]);
+    // Right held from before: letting it go doesn't end the stroke.
+    let mut effects = input(&mut fixture, button(true, Right, &[Right], (10.0, 50.0)));
+    effects.extend(input(
+        &mut fixture,
+        button(true, Left, &[Right, Left], (10.0, 50.0)),
+    ));
+    effects.extend(input(
+        &mut fixture,
+        button(false, Right, &[Left], (10.0, 50.0)),
+    ));
+    effects.extend(input(&mut fixture, drag(1, (90.0, 50.0))));
+    effects.extend(input(&mut fixture, button(false, Left, &[], (90.0, 50.0))));
+    assert_eq!(apply(&mut fixture, effects), ["paint"]);
+    assert_eq!(pixel(&fixture, raster, (80, 50)), [255, 0, 0, 255]);
+    // Left let go before right: the stroke ends there, and right's release
+    // after it does nothing.
+    let mut effects = input(&mut fixture, button(true, Left, &[Left], (10.0, 80.0)));
+    effects.extend(input(
+        &mut fixture,
+        button(true, Right, &[Left, Right], (10.0, 80.0)),
+    ));
+    effects.extend(input(
+        &mut fixture,
+        button(false, Left, &[Right], (10.0, 80.0)),
+    ));
+    assert_eq!(apply(&mut fixture, effects), ["paint"]);
+    let effects = input(&mut fixture, button(false, Right, &[], (10.0, 80.0)));
+    assert_eq!(apply(&mut fixture, effects), Vec::<String>::new());
+    // A middle pan ends with its button; left, pressed during it, then
+    // moves nothing until it's pressed again.
+    let panning = |effects: &[Effect]| {
+        effects
+            .iter()
+            .any(|effect| matches!(effect, Effect::Camera(_)))
+    };
+    input(&mut fixture, button(true, Middle, &[Middle], (50.0, 60.0)));
+    input(
+        &mut fixture,
+        button(true, Left, &[Middle, Left], (50.0, 60.0)),
+    );
+    assert!(panning(&input(&mut fixture, drag(1, (60.0, 60.0)))));
+    input(&mut fixture, button(false, Middle, &[Left], (60.0, 60.0)));
+    let mut effects = input(&mut fixture, drag(1, (90.0, 90.0)));
+    assert!(!panning(&effects));
+    effects.extend(input(&mut fixture, button(false, Left, &[], (90.0, 90.0))));
+    assert_eq!(apply(&mut fixture, effects), Vec::<String>::new());
+}
+
+/// A drag of the text typed into is the primary button's too: a right
+/// press and release during it change nothing, and it ends when left is let
+/// go.
+#[test]
+fn a_text_drag_ends_only_when_the_primary_button_is_let_go() {
+    use PointerButton::{Primary as Left, Secondary as Right};
+    let Some(mut fixture) = unscaled(typed_text(json!("Hello"))) else {
+        return;
+    };
+    let text = layers(&fixture)[0];
+    fixture.canvas.set_tool(Tool::Text);
+    gesture(&mut fixture.canvas, (101.0, 220.0), (101.0, 220.0));
+    let input = |fixture: &mut Fixture, event| fixture.canvas.input(event).expect("input");
+    // A press just beside the text moves it.
+    let mut effects = input(&mut fixture, button(true, Left, &[Left], (92.0, 220.0)));
+    effects.extend(input(&mut fixture, drag(1, (117.0, 240.0))));
+    effects.extend(input(
+        &mut fixture,
+        button(true, Right, &[Left, Right], (117.0, 240.0)),
+    ));
+    effects.extend(input(
+        &mut fixture,
+        button(false, Right, &[Left], (117.0, 240.0)),
+    ));
+    effects.extend(input(&mut fixture, drag(1, (142.0, 260.0))));
+    effects.extend(input(
+        &mut fixture,
+        button(false, Left, &[], (142.0, 260.0)),
+    ));
+    assert_eq!(apply(&mut fixture, effects), ["move"]);
+    assert_eq!(
+        layer(&fixture, text)["transform"],
+        json!([[1.0, 0.0, 150.0], [0.0, 1.0, 240.0]])
+    );
+    assert!(fixture.canvas.is_typing());
 }
