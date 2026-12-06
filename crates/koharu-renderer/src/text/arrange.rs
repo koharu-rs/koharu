@@ -11,7 +11,7 @@ use kurbo::{Affine, Rect, Vec2};
 use unicode_bidi::{BidiInfo, Level};
 
 use super::{
-    ResolvedText, TextRun,
+    ResolvedText, Shadow, TextRun,
     breaks::{Break, Segment, TAB, next_stop},
     emphasis::{self, ShapedMark},
     fit::{Placed, PlacedLine},
@@ -186,11 +186,25 @@ pub(super) fn arrange(
         .flat_map(|(glyphs, run)| glyphs.ink(run.size))
         .chain(bounds)
         .reduce(|bounds, ink| bounds.union(ink));
+    let stroke_reach = |run: &TextRun| {
+        run.stroke.map_or(0.0, |(_, width)| width)
+            + run.outer_stroke.map_or(0.0, |(_, width)| width)
+    };
     let grown = drawn()
-        .map(|(glyphs, run)| {
-            glyphs.font.growth(run.size) + run.stroke.map_or(0.0, |(_, width)| width)
-        })
+        .map(|(glyphs, run)| glyphs.font.growth(run.size) + stroke_reach(run))
         .fold(0.0, f32::max);
+    let base_bounds = bounds
+        .unwrap_or(placed.frame)
+        .inflate(f64::from(grown), f64::from(grown));
+    let full_bounds = drawn()
+        .filter_map(|(_, run)| run.shadow)
+        .fold(base_bounds, |acc, shadow| {
+            let pad = f64::from(shadow.blur.max(0.0));
+            let shifted = (base_bounds
+                + kurbo::Vec2::new(f64::from(shadow.offset[0]), f64::from(shadow.offset[1])))
+            .inflate(pad, pad);
+            acc.union(shifted)
+        });
     let utf16 = |at: &usize| utf16(&styled.text, *at);
     Ok(TextLayout {
         runs,
@@ -213,9 +227,7 @@ pub(super) fn arrange(
             line_height: styled.line_height,
             uncovered: uncovered(shaped),
         },
-        bounds: bounds
-            .unwrap_or(placed.frame)
-            .inflate(f64::from(grown), f64::from(grown)),
+        bounds: full_bounds,
     })
 }
 
@@ -695,7 +707,16 @@ fn runs(shaped: &ShapedText, glyphs: &[Positioned], scale: f32) -> (Vec<GlyphRun
             faux_italic: font.lean() != 0.0,
             size: span.size * scale,
             fill: span.fill,
+            gradient_fill: span.gradient_fill,
             stroke: span.stroke.map(|(color, width)| (color, width * scale)),
+            outer_stroke: span
+                .outer_stroke
+                .map(|(color, width)| (color, width * scale)),
+            shadow: span.shadow.map(|shadow| Shadow {
+                color: shadow.color,
+                offset: [shadow.offset[0] * scale, shadow.offset[1] * scale],
+                blur: shadow.blur * scale,
+            }),
             tracking: span.tracking,
         });
         glyph_runs.push(GlyphRun {
@@ -850,7 +871,10 @@ mod tests {
                 fonts: vec![font],
                 size: 16.0,
                 fill: koharu_scene::Color::BLACK,
+                gradient_fill: None,
                 stroke: None,
+                outer_stroke: None,
+                shadow: None,
                 orientation: koharu_scene::Orientation::Mixed,
                 tracking: 0.0,
             }],

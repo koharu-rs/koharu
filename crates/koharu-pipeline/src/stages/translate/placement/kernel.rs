@@ -183,6 +183,13 @@ impl Kernels {
             (read.stroke.zip(self.stroke)).is_some_and(|(own, dialogue)| own >= HEAVY * dialogue);
         (kernel, heavy.then_some(BOLD))
     }
+
+    pub(super) fn detected(&self, id: LayerId) -> bool {
+        self.reads
+            .get(&id)
+            .and_then(Read::top)
+            .is_some_and(|(_, sum, _)| sum >= SURE)
+    }
 }
 
 /// Whether `group` is antique or mincho, which the font network confuses.

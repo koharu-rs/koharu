@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 
 pub use self::model::Recognizer;
-use super::{Member, Task, action, key, writable};
+use super::{Member, Task, action, detect::Detection, key, writable};
 use crate::{PipelineConfig, Stage};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -77,9 +77,22 @@ pub(crate) async fn recognize(task: &Task, config: &PipelineConfig) -> anyhow::R
                     if writable(&project, block).is_none() {
                         continue;
                     }
+                    let score = project
+                        .layer(block.into())
+                        .ok()
+                        .and_then(|layer| layer.attributes.get("koharu"))
+                        .and_then(|ns| ns.get("detection"))
+                        .and_then(|value| Detection::deserialize(value).ok())
+                        .map_or(1.0, |det| det.score);
+                    let keep = should_keep_ocr_detection(&text, score);
+                    let patch = if keep {
+                        json!({"source": {"content": text, "language": language}})
+                    } else {
+                        json!({"source": {"content": "", "language": language}, "cleanup": {"visible": false}})
+                    };
                     ops.push(koharu_scene::Op::UpdateLayer {
                         layer: block.into(),
-                        patch: json!({"source": {"content": text, "language": language}}),
+                        patch,
                     });
                     ops.push(koharu_scene::Op::SetAttribute {
                         layer: block.into(),
@@ -154,5 +167,99 @@ fn blank(crop: &mut RgbImage, rect: Rect, own: LayerId, masks: &[(LayerId, Rect,
         if held(&others, px, py) && !held(&mine, px, py) {
             *pixel = Rgb(median);
         }
+    }
+}
+
+fn is_meaningful_ocr_text(text: &str) -> bool {
+    let s = text.trim();
+    if s.is_empty() {
+        return false;
+    }
+    let has_meaningful = s.chars().any(|ch| {
+        ch.is_ascii_alphanumeric()
+            || matches!(
+                ch as u32,
+                0x3040..=0x30FF | 0x3400..=0x4DBF | 0x4E00..=0x9FFF | 0xAC00..=0xD7AF
+            )
+            || matches!(
+                ch,
+                '!' | '?'
+                    | '！'
+                    | '？'
+                    | '…'
+                    | '—'
+                    | '―'
+                    | '♡'
+                    | '♥'
+                    | '♪'
+                    | '♫'
+                    | '★'
+                    | '☆'
+            )
+    });
+    if has_meaningful {
+        return true;
+    }
+    let speckle_only = s.chars().all(|ch| {
+        ch.is_whitespace()
+            || matches!(
+                ch,
+                '.' | ','
+                    | '-'
+                    | '_'
+                    | '|'
+                    | '/'
+                    | '\\'
+                    | '~'
+                    | '`'
+                    | '\''
+                    | '"'
+                    | ':'
+                    | ';'
+                    | '^'
+                    | '='
+                    | '+'
+                    | '*'
+                    | '<'
+                    | '>'
+                    | '('
+                    | ')'
+                    | '['
+                    | ']'
+                    | '{'
+                    | '}'
+                    | '・'
+            )
+    });
+    if speckle_only {
+        return false;
+    }
+    s.chars().count() >= 2
+}
+
+fn should_keep_ocr_detection(text: &str, detection_score: f32) -> bool {
+    if !is_meaningful_ocr_text(text) {
+        return false;
+    }
+    let s = text.trim();
+    if detection_score < 0.12 && s.len() == 1 && s.is_ascii() && s != "!" && s != "?" {
+        return false;
+    }
+    true
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn filters_speckle_and_low_score_ascii_singletons() {
+        assert!(!should_keep_ocr_detection("", 0.9));
+        assert!(!should_keep_ocr_detection("... ---", 0.9));
+        assert!(!should_keep_ocr_detection("a", 0.08));
+        assert!(should_keep_ocr_detection("!", 0.08));
+        assert!(should_keep_ocr_detection("？", 0.08));
+        assert!(should_keep_ocr_detection("え", 0.08));
+        assert!(should_keep_ocr_detection("a", 0.5));
     }
 }

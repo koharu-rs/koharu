@@ -56,6 +56,6 @@ fn agents_patch_a_block_and_read_it_in_its_page() {
     };
     assert_eq!(
         (project.version.as_str(), project.pages.len()),
-        ("1.6.0", 1)
+        ("1.7.0", 1)
     );
 }

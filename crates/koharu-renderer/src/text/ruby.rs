@@ -61,7 +61,10 @@ pub(super) fn style(content: &RichText, styled: &Styled) -> Vec<Ruby> {
                 fonts: first.fonts.clone(),
                 size: size * SIZE,
                 fill: first.fill,
+                gradient_fill: None,
                 stroke: first.stroke,
+                outer_stroke: None,
+                shadow: None,
                 // A ruby stands as its base does, but never as one cell.
                 orientation: match first.orientation {
                     Set::TateChuYoko => Set::Mixed,

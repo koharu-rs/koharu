@@ -13,6 +13,7 @@ export const recognizers: Record<Recognizer, string> = {
 
 export const inpainters: Record<Inpainter, string> = {
   lama: 'LaMa',
+  'hayai-nano': 'Hayai Inpaint Nano',
   'flux3-klein': 'FLUX.3 Klein',
   'qwen-image': 'Qwen-Image 2.1 Turbo',
 }
