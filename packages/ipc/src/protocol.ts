@@ -206,8 +206,12 @@ export type CharKey =
   | 'italic'
   | 'size'
   | 'fill'
+  | 'gradient_fill'
   | 'stroke'
   | 'stroke_width'
+  | 'outer_stroke'
+  | 'outer_stroke_width'
+  | 'shadow'
   | 'orientation'
   | 'emphasis'
   | 'tracking'
@@ -222,8 +226,16 @@ export type CharStyle = {
   italic?: boolean | null
   size?: number | null
   fill?: Rgba | null
+  /**  Bottom colour of a top-to-bottom linear gradient from `fill`. */
+  gradient_fill?: Rgba | null
   stroke?: Rgba | null
   stroke_width?: number | null
+  /**  Outer keyline colour drawn outside `stroke`. */
+  outer_stroke?: Rgba | null
+  /**  Width of the outer keyline past `stroke`, in points. */
+  outer_stroke_width?: number | null
+  /**  Drop shadow cast beneath the text. */
+  shadow?: TextShadow | null
   /**  How the characters stand in a vertical column. */
   orientation?: Orientation | null
   /**  The mark set beside each character. */
@@ -521,7 +533,7 @@ export type ImportSource =
   | 'clipboard'
 
 /**  The inpainters, by id in the section and by name. */
-export type Inpainter = 'lama' | 'flux3-klein' | 'qwen-image'
+export type Inpainter = 'lama' | 'hayai-nano' | 'flux3-klein' | 'qwen-image'
 
 export type InpainterConfig = {
   /**  What cleans pages and the Remove brush's areas. */
@@ -1268,6 +1280,14 @@ export type Text = {
   transform?: Projection
 }
 
+/**  A drop shadow cast beneath a text's glyphs and strokes. */
+export type TextShadow = {
+  color: Rgba
+  offset_x: number
+  offset_y: number
+  blur?: number
+}
+
 /**  A text's character and paragraph values. */
 export type TextStyle = {
   chars?: CharStyle
@@ -1454,7 +1474,7 @@ export const commands = {
   redo: () => runner('redo', (options) => invoke<null>('redo', {}, options)),
   /** Goes to the project as it was after `step` steps, as a click in Photoshop's History panel does; 0 is the project as it opened. */
   goTo: (step: number) => runner('go_to', (options) => invoke<null>('go_to', { step }, options)),
-  /** The page as it renders, `HEIGHT` pixels tall, as WebP: drawn twice as large and shrunk, as masks' edges are jagged drawn at that size. */
+  /** The page as it renders, `HEIGHT` pixels tall, or `WEBP_WIDEST` wide for a page too wide for that, as WebP: drawn twice as large and shrunk, as masks' edges are jagged drawn at that size. */
   getPageThumbnail: (page: PageId) =>
     runner('get_page_thumbnail', (options) =>
       invoke<ArrayBuffer>('get_page_thumbnail', { page }, options),
