@@ -66,8 +66,10 @@ release that follow.
 - **A new layer arrives selected**, in the same answer as the edit that makes
   it, so a text typed with the text tool is selected the moment it's added.
 - **A gesture is its button's.** Another button pressed or let go during it
-  changes nothing, as W3C Pointer Events chords buttons, and it ends when its
-  own button is let go.
+  changes nothing, and it ends when its own button is let go, as Photoshop
+  keeps drawing through a pen's side switch pressed mid-stroke
+  [Photoshop side switch] and W3C Pointer Events chords buttons
+  [Pointer Events].
 - **The brush stays the host's.** A request such as Alt and the wheel asks the
   host to change the brush, and the host decides.
 
@@ -85,6 +87,7 @@ Read in November and December 2026.
 - Photoshop Essentials: [Photoshop CC 2019 type], [Photoshop Essentials rotate view]
 - Clip Studio Paint: [CSP layer masks], [CSP brush dynamics], [CSP frames], [CSP readings], [CSP
   text editing], [CSP grid]
+- CELSYS support: [Photoshop side switch]
 - ABBYY: [FineReader areas]
 
 [Pointer Events]: https://www.w3.org/TR/pointerevents3/
@@ -120,4 +123,5 @@ Read in November and December 2026.
 [Photoshop rulers]: https://helpx.adobe.com/photoshop/using/rulers.html
 [Photoshop grid]: https://helpx.adobe.com/photoshop/desktop/use-grids-measurement-guides/alignment-grids-guides/set-guide-and-grid-preferences.html
 [Photoshop snapping]: https://helpx.adobe.com/photoshop/desktop/create-masks/layer-masks/position-elements-with-snapping.html
+[Photoshop side switch]: https://www.clip-studio.com/clip_site/support/request/detail/svc/54/tid/81141
 [CSP grid]: https://help.clip-studio.com/en-us/manual_en/270_canvas/Using_the_ruler_bar_and_grid.htm
