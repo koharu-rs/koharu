@@ -2732,10 +2732,11 @@ fn an_input_methods_composition_shows_until_it_commits() {
     assert_eq!(layer(&fixture, added)["content"], json!([{"insert": "你"}]));
 }
 
-/// While type is edited, as in Photoshop, point text is underlined along its
-/// baseline, with no box around it, and a text box's frame is dashed.
+/// While type is edited, point text shows nothing but its caret, so nothing
+/// runs alongside the caret, and a text box its frame dashed, as Photoshop
+/// outlines a paragraph type's box.
 #[test]
-fn typed_point_text_shows_its_baseline_and_a_typed_box_its_frame_dashed() {
+fn typed_point_text_shows_only_its_caret_and_a_typed_box_its_frame_dashed() {
     let Some(mut fixture) = unscaled(Vec::new()) else {
         return;
     };
@@ -2747,15 +2748,17 @@ fn typed_point_text_shows_its_baseline_and_a_typed_box_its_frame_dashed() {
     type_text(canvas, "Hello");
     canvas.draw().expect("a draw");
     let snapshot = canvas.snapshot().expect("pixels");
-    let marked = |ys: std::ops::RangeInclusive<u32>| {
-        ys.flat_map(|y| (102..150).map(move |x| (x, y)))
-            .filter(|&(x, y)| selection(snapshot.get_pixel(x, y).0))
-            .count()
-    };
-    // Under the letters, which stand on their baseline at 222, and nothing
-    // across their tops, where a box would run.
-    assert!(marked(222..=224) > 10, "{}", marked(222..=224));
-    assert_eq!(marked(195..=208), 0);
+    // In each row across the letters, at most the caret's pixel or two: no
+    // line along them, as a box's side or a baseline would run.
+    let widest = (185..240)
+        .map(|y| {
+            (90..250)
+                .filter(|&x| selection(snapshot.get_pixel(x, y).0))
+                .count()
+        })
+        .max()
+        .unwrap_or(0);
+    assert!(widest <= 2, "{widest}");
     let effects = press_key(canvas, NamedKey::Escape, Code::Escape, Modifiers::default());
     apply(&mut fixture, effects);
 

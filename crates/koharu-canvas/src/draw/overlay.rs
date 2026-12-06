@@ -132,9 +132,9 @@ impl<'a, 'g> Overlay<'a, 'g> {
         }
     }
 
-    /// A line of a text being typed, its caret or a baseline: `line`, which
-    /// `map` takes to the viewport, a device-independent pixel wide.
-    pub fn line(&mut self, line: Line, map: Projection) {
+    /// The typing caret: `line`, which `map` takes to the viewport, a
+    /// device-independent pixel wide.
+    pub fn caret(&mut self, line: Line, map: Projection) {
         let selection = color(self.colors.selection);
         if let Some(line) = mapped(line, map) {
             self.stroked(Stroke::new(self.view.scale()), selection, &line);

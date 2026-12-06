@@ -1166,7 +1166,7 @@ impl Canvas {
         let gesture = self.gesture.as_ref().map(|active| &active.gesture);
         let dragged = gesture.map(Gesture::dragged).unwrap_or_default();
         // The text typed into shows as typed, not as the page last drew it,
-        // and with its typing guides in place of its Story frame.
+        // so Story leaves out the frame the page last drew for it.
         let typed = self.typing.as_ref().and_then(Typing::target);
         if self.story.shown {
             for (layer, control) in self.story_controls(&cx, &dragged) {
@@ -1262,24 +1262,22 @@ impl Canvas {
             }
         }
         if let Some(typing) = &self.typing {
-            let to_screen = Projection::from(self.view.to_screen()) * typing.transform();
-            // As Photoshop draws type while it's edited: a box its frame
-            // dashed, with its handles, and a path its frame dashed, the text
-            // flush against them; horizontal point text a line along each
-            // line's baseline, and no box. Nothing runs alongside the caret.
+            // As Photoshop draws type while it's edited, a box shows its frame
+            // dashed, with its handles, and a path its frame dashed, so a
+            // caret on the frame shows between the dashes, and point text
+            // shows no box. Photoshop also underlines point type's baseline;
+            // Koharu leaves that out, as it would run beside an input
+            // method's composition underline.
             if let Some(control) = typing.control() {
                 overlay.dashed(control.outline());
                 overlay.handles(&control);
             } else if let Some(frame) = frame_outline(typing.text()) {
                 overlay.dashed(&frame);
-            } else {
-                for baseline in typing.lettering().baselines() {
-                    overlay.line(baseline, to_screen);
-                }
             }
+            let to_screen = Projection::from(self.view.to_screen()) * typing.transform();
             overlay.composing(&typing.composing(), to_screen, typing.vertical());
             if typing.caret_shows(Instant::now()) {
-                overlay.line(typing.caret(), to_screen);
+                overlay.caret(typing.caret(), to_screen);
             }
         }
         if self.ringed()
