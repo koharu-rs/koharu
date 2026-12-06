@@ -27,10 +27,22 @@ pub struct CharStyle {
     pub size: Option<f64>,
     #[serde(default)]
     pub fill: Option<Rgba>,
+    /// Bottom colour of a top-to-bottom linear gradient from `fill`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gradient_fill: Option<Rgba>,
     #[serde(default)]
     pub stroke: Option<Rgba>,
     #[serde(default)]
     pub stroke_width: Option<f64>,
+    /// Outer keyline colour drawn outside `stroke`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub outer_stroke: Option<Rgba>,
+    /// Width of the outer keyline past `stroke`, in points.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub outer_stroke_width: Option<f64>,
+    /// Drop shadow cast beneath the text.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shadow: Option<TextShadow>,
     /// How the characters stand in a vertical column.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub orientation: Option<Orientation>,
@@ -40,6 +52,17 @@ pub struct CharStyle {
     /// Space after each character, in thousandths of an em.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tracking: Option<f64>,
+}
+
+/// A drop shadow cast beneath a text's glyphs and strokes.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, Type, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct TextShadow {
+    pub color: Rgba,
+    pub offset_x: f64,
+    pub offset_y: f64,
+    #[serde(default)]
+    pub blur: f64,
 }
 
 impl CharStyle {
@@ -52,8 +75,12 @@ impl CharStyle {
             italic: self.italic.or(base.italic),
             size: self.size.or(base.size),
             fill: self.fill.or(base.fill),
+            gradient_fill: self.gradient_fill.or(base.gradient_fill),
             stroke: self.stroke.or(base.stroke),
             stroke_width: self.stroke_width.or(base.stroke_width),
+            outer_stroke: self.outer_stroke.or(base.outer_stroke),
+            outer_stroke_width: self.outer_stroke_width.or(base.outer_stroke_width),
+            shadow: self.shadow.or(base.shadow),
             orientation: self.orientation.or(base.orientation),
             emphasis: self.emphasis.or(base.emphasis),
             tracking: self.tracking.or(base.tracking),

@@ -33,6 +33,14 @@ pub(crate) use self::{
 };
 pub use self::{label::Label, lettering::Lettering};
 
+/// A drop shadow cast beneath a run, scaled to the layout's size.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Shadow {
+    pub color: Color,
+    pub offset: [f32; 2],
+    pub blur: f32,
+}
+
 /// Laid-out text, as a run of one face at one size and paint.
 #[derive(Clone, Debug, PartialEq)]
 pub struct TextRun {
@@ -46,8 +54,14 @@ pub struct TextRun {
     /// The size it was drawn at.
     pub size: f32,
     pub fill: Color,
+    /// Bottom colour of a vertical linear gradient from `fill`.
+    pub gradient_fill: Option<Color>,
     /// The stroke colour and width.
     pub stroke: Option<(Color, f32)>,
+    /// The outer keyline colour and width past `stroke`.
+    pub outer_stroke: Option<(Color, f32)>,
+    /// The drop shadow cast beneath the run.
+    pub shadow: Option<Shadow>,
     /// The space after each character, in thousandths of an em.
     pub tracking: f32,
 }

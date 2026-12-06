@@ -357,32 +357,74 @@ pub(crate) fn type_layer(
 
     let mut blocks = vec![block(*b"TySh", data)];
     let stroke = text.runs[0].stroke;
-    if let Some((color, width)) = stroke
-        && text.runs.iter().all(|run| run.stroke == stroke)
-    {
-        // An effect's size is in page pixels, where the renderer's stroke
-        // grows with the layer's transform.
-        let scale = transform.determinant().abs().sqrt();
-        blocks.push(stroke_effect(color, f64::from(width) * scale));
+    let uniform_stroke = stroke.filter(|_| text.runs.iter().all(|run| run.stroke == stroke));
+    let outer_stroke = text.runs[0].outer_stroke;
+    let uniform_outer =
+        outer_stroke.filter(|_| text.runs.iter().all(|run| run.outer_stroke == outer_stroke));
+    let shadow = text.runs[0].shadow;
+    let uniform_shadow = shadow.filter(|_| text.runs.iter().all(|run| run.shadow == shadow));
+
+    let scale = transform.determinant().abs().sqrt();
+    let fx_stroke = match (uniform_stroke, uniform_outer) {
+        (Some((_, inner_w)), Some((outer_c, outer_w))) => {
+            Some((outer_c, (f64::from(inner_w) + f64::from(outer_w)) * scale))
+        }
+        (Some((color, width)), None) => Some((color, f64::from(width) * scale)),
+        (None, Some((color, width))) => Some((color, f64::from(width) * scale)),
+        (None, None) => None,
+    };
+    let fx_shadow = uniform_shadow.map(|shadow| (shadow, scale));
+    if fx_stroke.is_some() || fx_shadow.is_some() {
+        blocks.push(layer_effects(fx_stroke, fx_shadow));
     }
     Some(blocks)
 }
 
-fn stroke_effect(color: Color, width: f64) -> TaggedBlock {
-    let stroke = Descriptor::new("FrFX")
-        .with("enab", Value::Boolean(true))
-        .with("present", Value::Boolean(true))
-        .with("showInDialog", Value::Boolean(true))
-        .with("Styl", enumerated("FStl", "OutF"))
-        .with("PntT", enumerated("FrFl", "SClr"))
-        .with("Md  ", enumerated("BlnM", "Nrml"))
-        .with("Opct", opacity(color))
-        .with("Sz  ", unit(b"#Pxl", width))
-        .with("Clr ", rgb(color));
-    let effects = Descriptor::new("null")
+fn layer_effects(
+    stroke: Option<(Color, f64)>,
+    shadow: Option<(koharu_renderer::Shadow, f64)>,
+) -> TaggedBlock {
+    let mut effects = Descriptor::new("null")
         .with("masterFXSwitch", Value::Boolean(true))
-        .with("Scl ", unit(b"#Prc", 100.0))
-        .with("FrFX", Value::Descriptor(stroke));
+        .with("Scl ", unit(b"#Prc", 100.0));
+    if let Some((color, width)) = stroke {
+        let frfx = Descriptor::new("FrFX")
+            .with("enab", Value::Boolean(true))
+            .with("present", Value::Boolean(true))
+            .with("showInDialog", Value::Boolean(true))
+            .with("Styl", enumerated("FStl", "OutF"))
+            .with("PntT", enumerated("FrFl", "SClr"))
+            .with("Md  ", enumerated("BlnM", "Nrml"))
+            .with("Opct", opacity(color))
+            .with("Sz  ", unit(b"#Pxl", width))
+            .with("Clr ", rgb(color));
+        effects = effects.with("FrFX", Value::Descriptor(frfx));
+    }
+    if let Some((shadow, scale)) = shadow {
+        let dx = f64::from(shadow.offset[0]) * scale;
+        let dy = f64::from(shadow.offset[1]) * scale;
+        let distance = dx.hypot(dy);
+        let angle = if distance > 1e-6 {
+            dy.atan2(-dx).to_degrees()
+        } else {
+            135.0
+        };
+        let drsh = Descriptor::new("DrSh")
+            .with("enab", Value::Boolean(true))
+            .with("present", Value::Boolean(true))
+            .with("showInDialog", Value::Boolean(true))
+            .with("Md  ", enumerated("BlnM", "Nrml"))
+            .with("Clr ", rgb(shadow.color))
+            .with("Opct", opacity(shadow.color))
+            .with("uglg", Value::Boolean(false))
+            .with("lagl", unit(b"#Ang", angle))
+            .with("Dstn", unit(b"#Pxl", distance))
+            .with("Ckmt", unit(b"#Pxl", 0.0))
+            .with("blur", unit(b"#Pxl", f64::from(shadow.blur) * scale))
+            .with("Nose", unit(b"#Prc", 0.0))
+            .with("AntA", Value::Boolean(true));
+        effects = effects.with("DrSh", Value::Descriptor(drsh));
+    }
     let mut data = 0u32.to_be_bytes().to_vec();
     data.extend(versioned(effects));
     block(*b"lfx2", data)

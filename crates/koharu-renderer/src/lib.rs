@@ -15,4 +15,4 @@ pub use frame::{Drawn, Frame, Raster};
 pub use gpu::{Drawing, Gpu};
 pub use pixels::image_reader;
 pub use renderer::Renderer;
-pub use text::{Label, Lettering, ResolvedText, TextRun};
+pub use text::{Label, Lettering, ResolvedText, Shadow, TextRun};

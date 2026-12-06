@@ -15,8 +15,12 @@ pub enum CharKey {
     Italic,
     Size,
     Fill,
+    GradientFill,
     Stroke,
     StrokeWidth,
+    OuterStroke,
+    OuterStrokeWidth,
+    Shadow,
     Orientation,
     Emphasis,
     Tracking,
@@ -82,11 +86,24 @@ pub(super) fn shared(mut styles: impl Iterator<Item = CharStyle>) -> (CharStyle,
         differs(CharKey::Italic, chars.italic == style.italic);
         differs(CharKey::Size, chars.size == style.size);
         differs(CharKey::Fill, chars.fill == style.fill);
+        differs(
+            CharKey::GradientFill,
+            chars.gradient_fill == style.gradient_fill,
+        );
         differs(CharKey::Stroke, chars.stroke == style.stroke);
         differs(
             CharKey::StrokeWidth,
             chars.stroke_width == style.stroke_width,
         );
+        differs(
+            CharKey::OuterStroke,
+            chars.outer_stroke == style.outer_stroke,
+        );
+        differs(
+            CharKey::OuterStrokeWidth,
+            chars.outer_stroke_width == style.outer_stroke_width,
+        );
+        differs(CharKey::Shadow, chars.shadow == style.shadow);
         differs(CharKey::Orientation, chars.orientation == style.orientation);
         differs(CharKey::Emphasis, chars.emphasis == style.emphasis);
         differs(CharKey::Tracking, chars.tracking == style.tracking);
@@ -98,8 +115,12 @@ pub(super) fn shared(mut styles: impl Iterator<Item = CharStyle>) -> (CharStyle,
             CharKey::Italic => chars.italic = None,
             CharKey::Size => chars.size = None,
             CharKey::Fill => chars.fill = None,
+            CharKey::GradientFill => chars.gradient_fill = None,
             CharKey::Stroke => chars.stroke = None,
             CharKey::StrokeWidth => chars.stroke_width = None,
+            CharKey::OuterStroke => chars.outer_stroke = None,
+            CharKey::OuterStrokeWidth => chars.outer_stroke_width = None,
+            CharKey::Shadow => chars.shadow = None,
             CharKey::Orientation => chars.orientation = None,
             CharKey::Emphasis => chars.emphasis = None,
             CharKey::Tracking => chars.tracking = None,

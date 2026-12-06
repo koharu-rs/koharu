@@ -8,6 +8,7 @@ use hypher::Lang;
 use koharu_scene::{Align, CharStyle, Color, Direction, Emphasis, Frame, Orientation, Text};
 
 use super::{
+    Shadow,
     emphasis::Mark,
     ruby::{self, Ruby},
 };
@@ -43,8 +44,12 @@ pub(super) struct Span {
     pub fonts: Vec<Font>,
     pub size: f32,
     pub fill: Color,
+    pub gradient_fill: Option<Color>,
     /// The colour and width of a stroke.
     pub stroke: Option<(Color, f32)>,
+    /// The colour and width of an outer keyline past `stroke`.
+    pub outer_stroke: Option<(Color, f32)>,
+    pub shadow: Option<Shadow>,
     /// How it stands in a column.
     pub orientation: Orientation,
     /// The space after each character, in thousandths of an em.
@@ -80,12 +85,24 @@ impl Styled {
                 fonts: fonts(&style, &[&span.insert, ruby, &mark].concat())?,
                 size: style.size.unwrap_or(24.0) as f32,
                 fill: style.fill.map_or(Color::BLACK, Color::from),
+                gradient_fill: style.gradient_fill.map(Color::from),
                 stroke: match (style.stroke, style.stroke_width) {
                     (Some(color), Some(width)) if width > 0.0 => {
                         Some((Color::from(color), width as f32))
                     }
                     _ => None,
                 },
+                outer_stroke: match (style.outer_stroke, style.outer_stroke_width) {
+                    (Some(color), Some(width)) if width > 0.0 => {
+                        Some((Color::from(color), width as f32))
+                    }
+                    _ => None,
+                },
+                shadow: style.shadow.map(|shadow| Shadow {
+                    color: Color::from(shadow.color),
+                    offset: [shadow.offset_x as f32, shadow.offset_y as f32],
+                    blur: shadow.blur.max(0.0) as f32,
+                }),
                 orientation: style.orientation.unwrap_or_default(),
                 tracking: style.tracking.unwrap_or_default() as f32,
             });
