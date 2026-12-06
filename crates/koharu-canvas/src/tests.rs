@@ -2732,11 +2732,11 @@ fn an_input_methods_composition_shows_until_it_commits() {
     assert_eq!(layer(&fixture, added)["content"], json!([{"insert": "你"}]));
 }
 
-/// While type is edited, point text shows nothing but its caret, so nothing
-/// runs alongside the caret, and a text box its frame dashed, as Photoshop
-/// outlines a paragraph type's box.
+/// While type is edited, point text shows what it covers dashed and a text
+/// box its frame dashed, as Photoshop outlines a paragraph type's box, so a
+/// caret on the edge shows between the dashes.
 #[test]
-fn typed_point_text_shows_only_its_caret_and_a_typed_box_its_frame_dashed() {
+fn a_typed_text_is_outlined_in_dashes() {
     let Some(mut fixture) = unscaled(Vec::new()) else {
         return;
     };
@@ -2748,17 +2748,18 @@ fn typed_point_text_shows_only_its_caret_and_a_typed_box_its_frame_dashed() {
     type_text(canvas, "Hello");
     canvas.draw().expect("a draw");
     let snapshot = canvas.snapshot().expect("pixels");
-    // In each row across the letters, at most the caret's pixel or two: no
-    // line along them, as a box's side or a baseline would run.
-    let widest = (185..240)
-        .map(|y| {
-            (90..250)
-                .filter(|&x| selection(snapshot.get_pixel(x, y).0))
-                .count()
-        })
-        .max()
-        .unwrap_or(0);
-    assert!(widest <= 2, "{widest}");
+    // A row along the letters' edge marked in dashes, with gaps between its
+    // first mark and its last, where a solid outline would have none.
+    let dashed = (185..240).any(|y| {
+        let marks: Vec<u32> = (90..250)
+            .filter(|&x| selection(snapshot.get_pixel(x, y).0))
+            .collect();
+        match (marks.first(), marks.last()) {
+            (Some(first), Some(last)) => marks.len() > 10 && last - first + 1 > marks.len() as u32,
+            _ => false,
+        }
+    });
+    assert!(dashed);
     let effects = press_key(canvas, NamedKey::Escape, Code::Escape, Modifiers::default());
     apply(&mut fixture, effects);
 
@@ -2775,7 +2776,8 @@ fn typed_point_text_shows_only_its_caret_and_a_typed_box_its_frame_dashed() {
         .collect();
     assert!(along.contains(&true) && along.contains(&false), "{along:?}");
 
-    // With Story shown, a text's frame, but not while it's typed into.
+    // With Story shown, a text's frame, solid, but while it's typed into its
+    // dashed outline in place of that frame.
     let Some(mut fixture) = unscaled(typed_text(json!("Hi"))) else {
         return;
     };
@@ -2785,15 +2787,17 @@ fn typed_point_text_shows_only_its_caret_and_a_typed_box_its_frame_dashed() {
         shown: true,
         hovered: None,
     });
-    let top = |canvas: &mut Canvas| {
+    let top = |canvas: &mut Canvas| -> Vec<bool> {
         canvas.draw().expect("a draw");
         let snapshot = canvas.snapshot().expect("pixels");
         (110..130)
-            .filter(|&x| (198..=202).any(|y| selection(snapshot.get_pixel(x, y).0)))
-            .count()
+            .map(|x| (198..=202).any(|y| selection(snapshot.get_pixel(x, y).0)))
+            .collect()
     };
-    assert!(top(canvas) > 0);
+    let shown = top(canvas);
+    assert!(!shown.contains(&false), "{shown:?}");
     gesture(canvas, (110.0, 220.0), (110.0, 220.0));
     assert!(canvas.is_typing());
-    assert_eq!(top(canvas), 0);
+    let typed = top(canvas);
+    assert!(typed.contains(&true) && typed.contains(&false), "{typed:?}");
 }

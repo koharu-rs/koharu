@@ -1262,19 +1262,25 @@ impl Canvas {
             }
         }
         if let Some(typing) = &self.typing {
-            // As Photoshop draws type while it's edited, a box shows its frame
-            // dashed, with its handles, and a path its frame dashed, so a
-            // caret on the frame shows between the dashes, and point text
-            // shows no box. Photoshop also underlines point type's baseline;
-            // Koharu leaves that out, as it would run beside an input
-            // method's composition underline.
+            let map = typing.transform();
+            // A box shows its frame dashed, with its handles, and a path its
+            // frame dashed, as Photoshop outlines a paragraph type's box
+            // while it's edited; point text what it covers, dashed too, where
+            // Photoshop draws a line along the baseline instead, which would
+            // run beside an input method's composition underline. A caret on
+            // the edge shows between the dashes; an empty text shows only its
+            // caret, which its outline would cover.
             if let Some(control) = typing.control() {
                 overlay.dashed(control.outline());
                 overlay.handles(&control);
             } else if let Some(frame) = frame_outline(typing.text()) {
                 overlay.dashed(&frame);
+            } else if !typing.lettering().is_empty()
+                && let Some(bounds) = map.map_path(&typing.lettering().bounds().to_path(0.1), 0.1)
+            {
+                overlay.dashed(&bounds);
             }
-            let to_screen = Projection::from(self.view.to_screen()) * typing.transform();
+            let to_screen = Projection::from(self.view.to_screen()) * map;
             overlay.composing(&typing.composing(), to_screen, typing.vertical());
             if typing.caret_shows(Instant::now()) {
                 overlay.caret(typing.caret(), to_screen);

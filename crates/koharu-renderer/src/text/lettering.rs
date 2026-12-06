@@ -187,6 +187,12 @@ impl Lettering {
         }
     }
 
+    /// Whether it has no characters.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.empty
+    }
+
     /// What fitting drew it at; 1 at its set size.
     #[must_use]
     pub fn scale(&self) -> f32 {
