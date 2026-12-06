@@ -2833,3 +2833,40 @@ fn a_gesture_ends_only_when_its_own_button_is_let_go() {
     effects.extend(input(&mut fixture, button(false, Left, &[], (90.0, 90.0))));
     assert_eq!(apply(&mut fixture, effects), Vec::<String>::new());
 }
+
+/// A drag of the text typed into is the primary button's too: a right
+/// press and release during it change nothing, and it ends when left is let
+/// go.
+#[test]
+fn a_text_drag_ends_only_when_the_primary_button_is_let_go() {
+    use PointerButton::{Primary as Left, Secondary as Right};
+    let Some(mut fixture) = unscaled(typed_text(json!("Hello"))) else {
+        return;
+    };
+    let text = layers(&fixture)[0];
+    fixture.canvas.set_tool(Tool::Text);
+    gesture(&mut fixture.canvas, (101.0, 220.0), (101.0, 220.0));
+    let input = |fixture: &mut Fixture, event| fixture.canvas.input(event).expect("input");
+    // A press just beside the text moves it.
+    let mut effects = input(&mut fixture, button(true, Left, &[Left], (92.0, 220.0)));
+    effects.extend(input(&mut fixture, drag(1, (117.0, 240.0))));
+    effects.extend(input(
+        &mut fixture,
+        button(true, Right, &[Left, Right], (117.0, 240.0)),
+    ));
+    effects.extend(input(
+        &mut fixture,
+        button(false, Right, &[Left], (117.0, 240.0)),
+    ));
+    effects.extend(input(&mut fixture, drag(1, (142.0, 260.0))));
+    effects.extend(input(
+        &mut fixture,
+        button(false, Left, &[], (142.0, 260.0)),
+    ));
+    assert_eq!(apply(&mut fixture, effects), ["move"]);
+    assert_eq!(
+        layer(&fixture, text)["transform"],
+        json!([[1.0, 0.0, 150.0], [0.0, 1.0, 240.0]])
+    );
+    assert!(fixture.canvas.is_typing());
+}
