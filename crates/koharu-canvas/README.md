@@ -65,6 +65,9 @@ release that follow.
   canvas applies those on its own state and passes the rest on.
 - **A new layer arrives selected**, in the same answer as the edit that makes
   it, so a text typed with the text tool is selected the moment it's added.
+- **A gesture is its button's.** Another button pressed or let go during it
+  changes nothing, as W3C Pointer Events chords buttons, and it ends when its
+  own button is let go.
 - **The brush stays the host's.** A request such as Alt and the wheel asks the
   host to change the brush, and the host decides.
 
