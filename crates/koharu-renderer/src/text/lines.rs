@@ -3,7 +3,7 @@
 
 use std::ops::Range;
 
-use super::breaks::{Break, Segment};
+use super::breaks::{Break, Segment, next_stop};
 
 /// How lines fill their room.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -34,8 +34,18 @@ pub(super) fn length(segments: &[Segment], range: Range<usize>, scale: f32) -> f
     let Some(last) = range.end.checked_sub(1).map(|at| &segments[at]) else {
         return 0.0;
     };
-    let advance: f32 = segments[range.clone()].iter().map(|m| m.advance).sum();
-    ended(advance, last, scale)
+    let before = segments[range.start..range.end - 1].iter().fold(0.0, after);
+    ended(before + last.advance, last, scale)
+}
+
+/// Where a line's pen stands past `segment`, from `at`, at the set size: on
+/// by its advance, or at the next tab stop past its text when it ends with a
+/// tab, which a line's last segment hangs instead.
+fn after(at: f32, segment: &Segment) -> f32 {
+    match segment.tab {
+        Some((tab, every)) => next_stop(at + segment.advance - tab, every),
+        None => at + segment.advance,
+    }
 }
 
 /// The length of a line whose segments advance `advance`, ending with
@@ -88,15 +98,15 @@ fn ends(
     scale: f32,
     room: f32,
 ) -> impl Iterator<Item = (usize, f32)> + '_ {
-    let mut advance = 0.0;
+    let mut at = 0.0;
     let mut stop = false;
     (start + 1..=segments.len()).map_while(move |end| {
         if stop {
             return None;
         }
         let last = &segments[end - 1];
-        advance += last.advance;
-        let used = ended(advance, last, scale);
+        let used = ended(at + last.advance, last, scale);
+        at = after(at, last);
         let long = used > room * 2.0 + 1.0;
         stop = last.after == Break::Mandatory
             || (long && end > start + 1 && last.after != Break::Hyphen);
@@ -217,6 +227,7 @@ mod tests {
             visible_end: 0,
             advance: advance + 1.0,
             trailing: 1.0,
+            tab: None,
             hyphen: 0.0,
             after: Break::Normal,
             punctuation: false,

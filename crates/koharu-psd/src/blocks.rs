@@ -297,6 +297,7 @@ pub(crate) fn type_layer(
             faux_italic: run.faux_italic,
             size: f64::from(run.size),
             fill: run.fill.components,
+            tracking: f64::from(run.tracking),
         });
     }
     let engine_data = engine_data::encode(&engine_data::Type {

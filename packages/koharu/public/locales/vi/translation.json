@@ -152,6 +152,7 @@
       "delete_pages": "Xóa trang",
       "detect": "Phát hiện vùng chữ",
       "distort": "Bóp méo",
+      "duplicate_layers": "Nhân bản lớp",
       "edit_frame": "Sửa khung",
       "erase": "Tẩy",
       "import": "Nhập trang",
@@ -221,6 +222,8 @@
     "borderWidth": "Độ dày viền",
     "chooseBorderWidth": "Chọn độ dày viền",
     "chooseFontSize": "Chọn cỡ chữ",
+    "chooseLeading": "Chọn khoảng cách dòng",
+    "chooseTracking": "Chọn giãn chữ",
     "emphasis": "Dấu nhấn",
     "emphasisMarks": {
       "circle": "Tròn đặc",
@@ -246,6 +249,7 @@
     },
     "fontWeight": "Độ đậm",
     "horizontal": "Ngang",
+    "leading": "Khoảng cách dòng (%)",
     "opacity": "Độ mờ đục",
     "orientation": "Hướng ký tự",
     "orientations": {
@@ -260,6 +264,7 @@
     "text": "Văn bản",
     "textColor": "Màu chữ",
     "textDirection": "Hướng chữ",
+    "tracking": "Giãn chữ (1/1000 em)",
     "translation": "Bản dịch",
     "type": "Kiểu chữ",
     "vertical": "Dọc"
@@ -461,8 +466,11 @@
       "title": "Thư viện truyện"
     },
     "keyboard": {
+      "biggerType": "Tăng cỡ chữ",
       "description": "Phím của từng lệnh và công cụ, ban đầu giống Photoshop. Bấm vào một phím, rồi nhấn phím muốn dùng thay thế.",
       "layers": "Lớp và Lời thoại",
+      "looserLeading": "Tăng khoảng cách dòng",
+      "looserTracking": "Tăng giãn chữ",
       "move": "Chuyển",
       "moveDescription": "{{key}} hiện là phím của {{holder}}, mục này sẽ không còn phím nào.",
       "moveTitle": "Chuyển {{key}} sang {{command}}?",
@@ -471,7 +479,10 @@
       "press": "Nhấn một phím…",
       "resetAll": "Đặt lại tất cả",
       "search": "Tìm lệnh",
+      "smallerType": "Giảm cỡ chữ",
       "text": "Văn bản",
+      "tighterLeading": "Giảm khoảng cách dòng",
+      "tighterTracking": "Giảm giãn chữ",
       "title": "Bàn phím",
       "tools": "Công cụ"
     },
@@ -671,6 +682,7 @@
     "marquee": "Chọn vùng chữ nhật",
     "pan": "Di chuyển khung nhìn",
     "remove": "Gỡ bỏ",
+    "rotate": "Xoay khung nhìn",
     "select": "Chọn",
     "text": "Văn bản",
     "tolerance": "Dung sai",

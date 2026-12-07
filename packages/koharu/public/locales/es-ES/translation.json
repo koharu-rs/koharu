@@ -152,6 +152,7 @@
       "delete_pages": "Eliminar páginas",
       "detect": "Detección",
       "distort": "Distorsionar",
+      "duplicate_layers": "Duplicar capas",
       "edit_frame": "Editar marco",
       "erase": "Borrar",
       "import": "Importar páginas",
@@ -221,6 +222,8 @@
     "borderWidth": "Ancho del contorno",
     "chooseBorderWidth": "Elegir ancho del contorno",
     "chooseFontSize": "Elegir tamaño de fuente",
+    "chooseLeading": "Elegir interlineado",
+    "chooseTracking": "Elegir tracking",
     "emphasis": "Marcas de énfasis",
     "emphasisMarks": {
       "circle": "Círculo",
@@ -246,6 +249,7 @@
     },
     "fontWeight": "Grosor de fuente",
     "horizontal": "Horizontal",
+    "leading": "Interlineado (%)",
     "opacity": "Opacidad",
     "orientation": "Orientación de los caracteres",
     "orientations": {
@@ -260,6 +264,7 @@
     "text": "Texto",
     "textColor": "Color del texto",
     "textDirection": "Dirección del texto",
+    "tracking": "Tracking (1/1000 em)",
     "translation": "Traducción",
     "type": "Tipografía",
     "vertical": "Vertical"
@@ -461,8 +466,11 @@
       "title": "Galería"
     },
     "keyboard": {
+      "biggerType": "Aumentar tamaño de fuente",
       "description": "La tecla de cada comando y herramienta, las de Photoshop para empezar. Haz clic en una tecla y pulsa la que quieras usar en su lugar.",
       "layers": "Capas y Guion",
+      "looserLeading": "Aumentar interlineado",
+      "looserTracking": "Aumentar tracking",
       "move": "Mover",
       "moveDescription": "{{key}} es ahora de {{holder}}, que se quedará sin tecla.",
       "moveTitle": "¿Mover {{key}} a {{command}}?",
@@ -471,7 +479,10 @@
       "press": "Pulsa una tecla…",
       "resetAll": "Restablecer todo",
       "search": "Buscar comandos",
+      "smallerType": "Reducir tamaño de fuente",
       "text": "Texto",
+      "tighterLeading": "Reducir interlineado",
+      "tighterTracking": "Reducir tracking",
       "title": "Teclado",
       "tools": "Herramientas"
     },
@@ -671,6 +682,7 @@
     "marquee": "Marco rectangular",
     "pan": "Desplazar",
     "remove": "Eliminar",
+    "rotate": "Rotar vista",
     "select": "Seleccionar",
     "text": "Texto",
     "tolerance": "Tolerancia",

@@ -153,12 +153,16 @@ export type Brush = {
 /**
  *  Where the page shows, for the interface over the canvas: a page point `p`
  *  sits at `p * zoom + (x, y)` in device-independent pixels from the
- *  viewport's corner.
+ *  viewport's corner, turned `turn` degrees clockwise about
+ *  `(about_x, about_y)`.
  */
 export type Camera = {
   zoom: number
   x: number
   y: number
+  turn: number
+  about_x: number
+  about_y: number
 }
 
 /**
@@ -206,6 +210,7 @@ export type CharKey =
   | 'stroke_width'
   | 'orientation'
   | 'emphasis'
+  | 'tracking'
 
 /**
  *  Character values; each is also a mark key on a span, and a mark wins for
@@ -223,6 +228,8 @@ export type CharStyle = {
   orientation?: Orientation | null
   /**  The mark set beside each character. */
   emphasis?: Emphasis | null
+  /**  Space after each character, in thousandths of an em. */
+  tracking?: number | null
 }
 
 /**  The app's theme colours the canvas draws with. */
@@ -1328,6 +1335,8 @@ export type Tool =
    */
   | 'clone_stamp'
   | 'pan'
+  /**  Photoshop's Rotate View: turns the view, not the page. */
+  | 'rotate'
 
 /**  One transfer's whole state. */
 export type Transfer = {
@@ -1593,6 +1602,8 @@ export const commands = {
   /** Zooms about the canvas's centre, `zoom` CSS pixels to a page pixel, as the status bar's slider sets it. */
   setZoom: (zoom: number) =>
     runner('set_zoom', (options) => invoke<null>('set_zoom', { zoom }, options)),
+  /** Puts the view upright, as Photoshop's Reset View and a double click on its Rotate View tool do. */
+  resetView: () => runner('reset_view', (options) => invoke<null>('reset_view', {}, options)),
   /** The selection the Layers panel made. */
   select: (layers: LayerId[]) =>
     runner('select', (options) => invoke<null>('select', { layers }, options)),
@@ -1617,6 +1628,8 @@ export const events = {
     listen<LayerId[]>('selection', (event) => handler(event.payload)),
   selectionBounds: (handler: (payload: Bounds | null) => void): Promise<UnlistenFn> =>
     listen<Bounds | null>('selection_bounds', (event) => handler(event.payload)),
+  fitScale: (handler: (payload: number | null) => void): Promise<UnlistenFn> =>
+    listen<number | null>('fit_scale', (event) => handler(event.payload)),
   area: (handler: (payload: Bounds | null) => void): Promise<UnlistenFn> =>
     listen<Bounds | null>('area', (event) => handler(event.payload)),
   camera: (handler: (payload: Camera) => void): Promise<UnlistenFn> =>
@@ -1627,6 +1640,8 @@ export const events = {
     listen<Rgba>('color', (event) => handler(event.payload)),
   brushDiameter: (handler: (payload: number) => void): Promise<UnlistenFn> =>
     listen<number>('brush_diameter', (event) => handler(event.payload)),
+  tool: (handler: (payload: Tool) => void): Promise<UnlistenFn> =>
+    listen<Tool>('tool', (event) => handler(event.payload)),
   notice: (handler: (payload: Notice) => void): Promise<UnlistenFn> =>
     listen<Notice>('notice', (event) => handler(event.payload)),
   pipeline: (handler: (payload: PipelineEvent) => void): Promise<UnlistenFn> =>

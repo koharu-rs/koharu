@@ -152,6 +152,7 @@
       "delete_pages": "删脱页面",
       "detect": "检测",
       "distort": "扭曲",
+      "duplicate_layers": "复制图层",
       "edit_frame": "编辑文字框",
       "erase": "擦脱",
       "import": "导入页面",
@@ -221,6 +222,8 @@
     "borderWidth": "描边宽度",
     "chooseBorderWidth": "选描边宽度",
     "chooseFontSize": "选字体大小",
+    "chooseLeading": "选行距",
+    "chooseTracking": "选字距",
     "emphasis": "着重号",
     "emphasisMarks": {
       "circle": "实心圆",
@@ -246,6 +249,7 @@
     },
     "fontWeight": "字体粗细",
     "horizontal": "横排",
+    "leading": "行距 (%)",
     "opacity": "不透明度",
     "orientation": "字符朝向",
     "orientations": {
@@ -260,6 +264,7 @@
     "text": "文本",
     "textColor": "文本颜色",
     "textDirection": "文本方向",
+    "tracking": "字距 (1/1000 em)",
     "translation": "译文",
     "type": "排版",
     "vertical": "竖排"
@@ -461,8 +466,11 @@
       "title": "图库"
     },
     "keyboard": {
+      "biggerType": "放大字体",
       "description": "每只命令搭工具个键，一开始搭 Photoshop 一样。点一只键，再揿侬要换上去个键。",
       "layers": "图层搭故事",
+      "looserLeading": "放大行距",
+      "looserTracking": "放大字距",
       "move": "移过去",
       "moveDescription": "{{key}} 现在是“{{holder}}”个键，移脱以后伊就呒没键了。",
       "moveTitle": "要拿 {{key}} 移到“{{command}}”哦？",
@@ -471,7 +479,10 @@
       "press": "揿一只键…",
       "resetAll": "统统重置",
       "search": "搜命令",
+      "smallerType": "缩小字体",
       "text": "文本",
+      "tighterLeading": "缩小行距",
+      "tighterTracking": "缩小字距",
       "title": "键盘",
       "tools": "工具"
     },
@@ -671,6 +682,7 @@
     "marquee": "矩形选框",
     "pan": "平移",
     "remove": "移除",
+    "rotate": "旋转视图",
     "select": "选择",
     "text": "文本",
     "tolerance": "容差",

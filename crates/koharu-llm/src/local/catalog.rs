@@ -1255,6 +1255,80 @@ pub(crate) static MODELS: &[Entry] = &[
         },
         languages: None,
     },
+    Entry {
+        id: "plamo-3-translate-0.8b",
+        name: "PLaMo 3 Translate 0.8B",
+        repository: Repository::model(
+            "pfnet/plamo-3-translate-0.8b-GGUF",
+            "7de4409f84a9d70e3a5e87b81e84883d49f77b58",
+        ),
+        quantizations: &[
+            Quantization::new("Q4_K_M", "Q4_K_M", "plamo-3-translate-0.8b-Q4_K_M.gguf"),
+            Quantization::new("Q2_K", "Q2_K", "plamo-3-translate-0.8b-Q2_K.gguf"),
+            Quantization::new("Q3_K_M", "Q3_K_M", "plamo-3-translate-0.8b-Q3_K_M.gguf"),
+            Quantization::new("Q4_0", "Q4_0", "plamo-3-translate-0.8b-Q4_0.gguf"),
+        ],
+        projector: None,
+        markup: None,
+        kind: Some(TRANSLATION),
+        sampling: GREEDY,
+        languages: None,
+    },
+    Entry {
+        id: "plamo-3-translate-2b",
+        name: "PLaMo 3 Translate 2B",
+        repository: Repository::model(
+            "pfnet/plamo-3-translate-2b-GGUF",
+            "caf0267797e8a4ae418e7d8c480746be2ea6040c",
+        ),
+        quantizations: &[
+            Quantization::new("Q4_K_M", "Q4_K_M", "plamo-3-translate-2b-Q4_K_M.gguf"),
+            Quantization::new("Q2_K", "Q2_K", "plamo-3-translate-2b-Q2_K.gguf"),
+            Quantization::new("Q3_K_M", "Q3_K_M", "plamo-3-translate-2b-Q3_K_M.gguf"),
+            Quantization::new("Q4_0", "Q4_0", "plamo-3-translate-2b-Q4_0.gguf"),
+        ],
+        projector: None,
+        markup: None,
+        kind: Some(TRANSLATION),
+        sampling: GREEDY,
+        languages: None,
+    },
+    Entry {
+        id: "plamo-3-translate-8b",
+        name: "PLaMo 3 Translate 8B",
+        repository: Repository::model(
+            "pfnet/plamo-3-translate-8b-GGUF",
+            "724c63780fbdbd821c86d7b3378a630b10176246",
+        ),
+        quantizations: &[
+            Quantization::new("Q4_K_M", "Q4_K_M", "plamo-3-translate-8b-Q4_K_M.gguf"),
+            Quantization::new("Q2_K", "Q2_K", "plamo-3-translate-8b-Q2_K.gguf"),
+            Quantization::new("Q3_K_M", "Q3_K_M", "plamo-3-translate-8b-Q3_K_M.gguf"),
+        ],
+        projector: None,
+        markup: None,
+        kind: Some(TRANSLATION),
+        sampling: GREEDY,
+        languages: None,
+    },
+    Entry {
+        id: "plamo-3-translate-31b",
+        name: "PLaMo 3 Translate 31B",
+        repository: Repository::model(
+            "pfnet/plamo-3-translate-31b-GGUF",
+            "7d170d025221a9301f2eec5e38cb3d2361814339",
+        ),
+        quantizations: &[
+            Quantization::new("Q4_K_M", "Q4_K_M", "plamo-3-translate-31b-Q4_K_M.gguf"),
+            Quantization::new("Q2_K", "Q2_K", "plamo-3-translate-31b-Q2_K.gguf"),
+            Quantization::new("Q3_K_M", "Q3_K_M", "plamo-3-translate-31b-Q3_K_M.gguf"),
+        ],
+        projector: None,
+        markup: None,
+        kind: Some(TRANSLATION),
+        sampling: GREEDY,
+        languages: None,
+    },
 ];
 
 #[cfg(test)]

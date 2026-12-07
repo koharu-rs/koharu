@@ -1,11 +1,17 @@
-//! Moving the view: the pan gesture, the wheel, and pinch. Each answers the
-//! camera it wants, which the canvas clamps.
+//! Moving the view: the pan gesture, the wheel, pinch, and the view's turn.
+//! Each answers the camera or the turn it wants, which the canvas applies.
+
+use std::f64::consts::{PI, TAU};
 
 use kurbo::{Point, TranslateScale, Vec2};
 use ui_events::ScrollDelta;
 
-use super::command;
-use crate::{Effect, gesture::Context, view::Sample};
+use super::{TURN, command};
+use crate::{
+    Effect,
+    gesture::Context,
+    view::{Sample, View},
+};
 
 /// How far Alt and a notch of the wheel change the brush, in page pixels,
 /// as the editor's did.
@@ -19,26 +25,60 @@ const WHEEL_ZOOM: f64 = 0.0015;
 const LINE: f64 = 100.0;
 
 /// The camera dragged from where it was when the pointer was at `from` in
-/// the viewport, which moves with the camera.
+/// the viewport, which moves with the camera; both before the view's turn.
 pub(crate) struct Pan {
     from: Point,
     camera: TranslateScale,
 }
 
 impl Pan {
-    pub fn new(sample: Sample, camera: TranslateScale) -> Self {
+    pub fn new(sample: Sample, view: &View) -> Self {
         Self {
-            from: sample.screen,
-            camera,
+            from: view.unturned(sample.screen),
+            camera: view.camera(),
+        }
+    }
+
+    pub fn moved(&self, view: &View, samples: &[Sample]) -> Vec<Effect> {
+        samples
+            .last()
+            .map(|last| Effect::Camera(self.camera + (view.unturned(last.screen) - self.from)))
+            .into_iter()
+            .collect()
+    }
+}
+
+/// The view turned as the pointer goes round its middle, from the turn it
+/// had at the press, as Photoshop's Rotate View turns the canvas; Shift keeps
+/// it to 15° steps.
+pub(crate) struct Turn {
+    middle: Point,
+    /// The pointer's angle about the middle at the press.
+    from: f64,
+    turn: f64,
+}
+
+impl Turn {
+    pub fn new(sample: Sample, view: &View) -> Self {
+        let middle = view.middle();
+        Self {
+            middle,
+            from: (sample.screen - middle).atan2(),
+            turn: view.turn(),
         }
     }
 
     pub fn moved(&self, samples: &[Sample]) -> Vec<Effect> {
-        samples
-            .last()
-            .map(|last| Effect::Camera(self.camera + (last.screen - self.from)))
-            .into_iter()
-            .collect()
+        let Some(last) = samples.last() else {
+            return Vec::new();
+        };
+        let turn = self.turn + (last.screen - self.middle).atan2() - self.from;
+        let turn = match last.modifiers.shift() {
+            true => (turn / TURN).round() * TURN,
+            false => turn,
+        };
+        // Within half a turn either way, so a full one comes back to 0.
+        vec![Effect::Turn((turn + PI).rem_euclid(TAU) - PI)]
     }
 }
 
@@ -74,7 +114,7 @@ pub(crate) fn wheel(cx: &Context, sample: Sample, delta: ScrollDelta) -> Vec<Eff
                 true => Vec2::new(delta.y, 0.0),
                 false => delta,
             };
-            cx.view.camera() - delta
+            cx.view.camera() - cx.view.unturned_by(delta)
         }
     };
     vec![Effect::Camera(camera)]

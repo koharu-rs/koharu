@@ -30,6 +30,15 @@ pub(crate) fn preload_dictionary() {
 const HYPHENATION_KEEPS: usize = 2;
 /// What a mandatory break ends with, which belongs to no line.
 pub(super) const LINE_ENDS: [char; 5] = ['\n', '\r', '\u{0085}', '\u{2028}', '\u{2029}'];
+/// How far apart the default tab stops stand along a line, in ems of the
+/// tab's size, measured from where the line starts.
+pub(super) const TAB: f32 = 4.0;
+
+/// The first tab stop past `at` along a line, the stops `every` apart from
+/// its start.
+pub(super) fn next_stop(at: f32, every: f32) -> f32 {
+    (at / every).floor() * every + every
+}
 
 /// Where lines may break: between words, then also at each word's middle
 /// hyphenation point, so no word takes two hyphens, then at all of them.
@@ -68,6 +77,9 @@ pub(super) struct Segment {
     pub advance: f32,
     /// Trailing white space, which hangs past a line's end.
     pub trailing: f32,
+    /// A tab it ends with: its glyph's advance, which the way to the next
+    /// tab stop takes the place of, and how far apart the stops are.
+    pub tab: Option<(f32, f32)>,
     /// The hyphen drawn when a line ends after a `Hyphen` break.
     pub hyphen: f32,
     pub after: Break,
@@ -337,10 +349,19 @@ fn measure(
             }
         }
     }
+    // A line breaks after a tab, so one ends its piece.
+    let tab = styled.text[range.clone()].ends_with('\t').then(|| {
+        let at = range.end - 1;
+        (
+            advance(at..range.end),
+            styled.spans[styled.span_at(at)].size * TAB,
+        )
+    });
     Segment {
         visible_end,
         advance: advance(range.clone()),
         trailing: advance(visible_end..range.end),
+        tab,
         hyphen: match after {
             Break::Hyphen => shaped.hyphen(styled.span_at(range.end.saturating_sub(1))),
             _ => 0.0,
@@ -363,6 +384,7 @@ mod tests {
     use crate::{
         fonts::Library,
         text::{
+            lines,
             shape::shape_run,
             style::{Span, Styled},
         },
@@ -390,6 +412,7 @@ mod tests {
                 fill: Color::BLACK,
                 stroke: None,
                 orientation: koharu_scene::Orientation::Mixed,
+                tracking: 0.0,
             }],
             vertical: false,
             align: Align::Start,
@@ -492,6 +515,25 @@ mod tests {
             .map(|(range, ..)| &text[range])
             .collect();
         assert_eq!(unknown, ["Gwaa", "aaah! ", "Hmmm"]);
+    }
+
+    /// A tab ends its piece, and the line goes on from the next stop, 4 ems
+    /// apart; a line it ends hangs it, as other white space.
+    #[test]
+    fn a_tab_takes_the_line_to_the_next_stop() -> anyhow::Result<()> {
+        let styled = styled("ab\tcd");
+        let shaped = ShapedText::new(&styled)?;
+        let segments = segments(&shaped, Breaking::Words);
+        let [first, second] = &segments[..] else {
+            panic!("two pieces: {segments:?}");
+        };
+        assert!(first.tab.is_some());
+        // 16-pixel text stops every 64 pixels.
+        let both = lines::length(&segments, 0..2, 1.0);
+        assert!((both - (64.0 + second.advance)).abs() < 1e-3, "{both}");
+        let alone = lines::length(&segments, 0..1, 1.0);
+        assert!((alone - (first.advance - first.trailing)).abs() < 1e-3);
+        Ok(())
     }
 
     #[test]

@@ -6,15 +6,44 @@ import { TypeBar } from '@/components/editor/TypeBar'
 import { fontsKey, pageKey, preferencesKey, queryClient } from '@/lib/queries'
 import { setStyle } from '@/lib/scene'
 import { useKoharuStore } from '@/lib/store'
-import { commands, type Change, type Layer, type Op } from '@koharu/ipc/protocol'
+import { commands, type Change, type Layer, type Op, type Value } from '@koharu/ipc/protocol'
 
 const bounds = { x: 0, y: 0, width: 80, height: 40 }
 const content = [{ insert: 'Hello' }]
 const base = { visible: true, locked: false, opacity: 1, blend: 'normal', attributes: {} } as const
+const changed = {
+  revision: '2',
+  created: [],
+  layers: [],
+  pages: { added: [], removed: [], changed: [], reordered: false },
+  history: { current: 1, steps: [] },
+} satisfies Change
+
+/** Shows the type bar on `layers`, all selected, and spies on the edits it sends. */
+function showBar(layers: Layer[]) {
+  queryClient.setQueryData(pageKey, { id: 'p', size: bounds, background: null, layers })
+  queryClient.setQueryData(preferencesKey, { renderer: {} })
+  queryClient.setQueryData(fontsKey, [])
+  useKoharuStore.setState({ selectedLayers: layers.map(({ id }) => id), selectionBounds: bounds })
+  const edit = vi.spyOn(commands, 'edit').mockResolvedValue(changed)
+  render(
+    <QueryClientProvider client={queryClient}>
+      <TypeBar />
+    </QueryClientProvider>,
+  )
+  return edit
+}
+
+/** Whether `op` changes a frame: a text's own, or a block's translation's. */
+function framed(op: Op): boolean {
+  if (op.op !== 'update_layer') return false
+  const patch = op.patch as { frame?: Value; translation?: { frame?: Value } }
+  return patch.frame !== undefined || patch.translation?.frame !== undefined
+}
 
 /** Selects a balloon's translation in a path and one outside balloons in a box, both fitted by
  * `fit`, then a growing box, point text, and a block not translated yet, and picks `choice` in
- * the type bar's font size menu. Returns the frame edits it sent. */
+ * the type bar's font size menu. Returns the frame ops of each edit it sent. */
 async function chooseSize(fit: 'none' | 'best', choice: string): Promise<() => Op[][]> {
   const layers: Layer[] = [
     {
@@ -50,26 +79,10 @@ async function chooseSize(fit: 'none' | 'best', choice: string): Promise<() => O
       source: { content, frame: { box: { bounds } } },
     },
   ]
-  queryClient.setQueryData(pageKey, { id: 'p', size: bounds, background: null, layers })
-  queryClient.setQueryData(preferencesKey, { renderer: {} })
-  queryClient.setQueryData(fontsKey, [])
-  useKoharuStore.setState({ selectedLayers: layers.map(({ id }) => id), selectionBounds: bounds })
-  const edit = vi.spyOn(commands, 'edit').mockResolvedValue({
-    revision: '2',
-    created: [],
-    layers: [],
-    pages: { added: [], removed: [], changed: [], reordered: false },
-    history: { current: 1, steps: [] },
-  } satisfies Change)
-  render(
-    <QueryClientProvider client={queryClient}>
-      <TypeBar />
-    </QueryClientProvider>,
-  )
+  const edit = showBar(layers)
   fireEvent.click(screen.getByLabelText('Choose font size'))
   fireEvent.click(await screen.findByRole('menuitemradio', { name: choice }))
-  return () =>
-    edit.mock.calls.filter(([{ label }]) => label === 'update_layer').map(([{ ops }]) => ops)
+  return () => edit.mock.calls.map(([{ ops }]) => ops.filter(framed))
 }
 
 const translated = (layer: string, frame: 'box' | 'path', fit: string): Op => ({
@@ -79,7 +92,7 @@ const translated = (layer: string, frame: 'box' | 'path', fit: string): Op => ({
 })
 
 describe('type bar font size', () => {
-  it('stops each fitted frame, a box or a path, fitting a chosen size, in one step', async () => {
+  it("stops each fitted frame, a box or a path, fitting a chosen size, in the size's step", async () => {
     const frameEdits = await chooseSize('best', '24')
     await waitFor(() =>
       expect(frameEdits()).toEqual([
@@ -107,15 +120,42 @@ describe('type bar font size', () => {
   })
 })
 
+describe('type bar on locked texts', () => {
+  it('changes the selected texts not locked, themselves or by a group, in one step', async () => {
+    const text = (id: string, locked = false): Layer => ({
+      ...base,
+      id,
+      name: id,
+      locked,
+      kind: 'text',
+      content,
+      frame: 'point',
+    })
+    const group: Layer = {
+      ...base,
+      id: 'group',
+      name: 'group',
+      locked: true,
+      kind: 'group',
+      children: [text('grouped')],
+    }
+    const edit = showBar([text('free'), text('held', true), group])
+    fireEvent.click(screen.getByLabelText('Vertical'))
+    await waitFor(() => expect(edit).toHaveBeenCalledTimes(1))
+    expect(edit.mock.calls[0][0].ops).toEqual([
+      { op: 'update_layer', layer: 'free', patch: { direction: 'vertical' } },
+    ])
+  })
+
+  it('takes no input when every selected text is locked', () => {
+    showBar([{ ...base, id: 'held', name: 'held', locked: true, kind: 'text', content }])
+    expect(screen.getByTestId('type-bar')).toHaveAttribute('inert')
+  })
+})
+
 describe('restyling a text', () => {
   it('takes its characters own size off and keeps their ruby', async () => {
-    const edit = vi.spyOn(commands, 'edit').mockResolvedValue({
-      revision: '2',
-      created: [],
-      layers: [],
-      pages: { added: [], removed: [], changed: [], reordered: false },
-      history: { current: 1, steps: [] },
-    } satisfies Change)
+    const edit = vi.spyOn(commands, 'edit').mockResolvedValue(changed)
     const spans = [{ insert: 'sword', ruby: 'Excalibur', attributes: { size: 40, weight: 700 } }]
     const layer: Layer = { ...base, id: 't', name: 't', kind: 'text', content: spans }
     await setStyle([layer], { chars: { size: 24 } })

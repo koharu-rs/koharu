@@ -276,6 +276,16 @@ fn shape_text(
             }
         }
     }
+    // Tracking spaces each character after it, as Photoshop's does, along
+    // a column as along a line; a tate-chu-yoko cell keeps its em.
+    let tracking = span.tracking * span.size / 1000.0;
+    if tracking != 0.0 && run.orientation != Orientation::TateChuYoko {
+        for glyphs in glyphs.chunk_by_mut(|a, b| a.cluster == b.cluster) {
+            if let Some(last) = glyphs.last_mut() {
+                last.advance += tracking;
+            }
+        }
+    }
     Ok(glyphs)
 }
 
@@ -326,6 +336,7 @@ mod tests {
                 fill: Color::BLACK,
                 stroke: None,
                 orientation: koharu_scene::Orientation::Mixed,
+                tracking: 0.0,
             }],
             vertical: false,
             align: Align::Start,
@@ -352,6 +363,21 @@ mod tests {
             .find(|glyph| glyph.cluster == 4)
             .context("the mark is shaped")?;
         assert_ne!(mark.id, 0);
+        Ok(())
+    }
+
+    /// Tracking adds its thousandths of an em after each character.
+    #[test]
+    fn tracking_spaces_each_character_after_it() -> Result<()> {
+        let width = |styled: &Styled| -> Result<f32> {
+            let shaped = ShapedText::new(styled)?;
+            Ok(shaped.glyphs.iter().map(|glyph| glyph.advance).sum())
+        };
+        let plain = styled("Dogo");
+        let mut tracked = styled("Dogo");
+        tracked.spans[0].tracking = 250.0;
+        // Four characters, each a quarter of the 16-pixel em further on.
+        assert!((width(&tracked)? - width(&plain)? - 16.0).abs() < 1e-3);
         Ok(())
     }
 }

@@ -152,6 +152,7 @@
       "delete_pages": "Excluir páginas",
       "detect": "Detecção",
       "distort": "Distorcer",
+      "duplicate_layers": "Duplicar camadas",
       "edit_frame": "Editar quadro",
       "erase": "Apagar",
       "import": "Importar páginas",
@@ -221,6 +222,8 @@
     "borderWidth": "Largura do contorno",
     "chooseBorderWidth": "Escolher largura do contorno",
     "chooseFontSize": "Escolher tamanho da fonte",
+    "chooseLeading": "Escolher entrelinha",
+    "chooseTracking": "Escolher tracking",
     "emphasis": "Marcas de ênfase",
     "emphasisMarks": {
       "circle": "Círculo",
@@ -246,6 +249,7 @@
     },
     "fontWeight": "Peso da fonte",
     "horizontal": "Horizontal",
+    "leading": "Entrelinha (%)",
     "opacity": "Opacidade",
     "orientation": "Orientação dos caracteres",
     "orientations": {
@@ -260,6 +264,7 @@
     "text": "Texto",
     "textColor": "Cor do texto",
     "textDirection": "Direção do texto",
+    "tracking": "Tracking (1/1000 em)",
     "translation": "Tradução",
     "type": "Tipografia",
     "vertical": "Vertical"
@@ -461,8 +466,11 @@
       "title": "Galeria"
     },
     "keyboard": {
+      "biggerType": "Aumentar tamanho da fonte",
       "description": "A tecla de cada comando e ferramenta, as do Photoshop para começar. Clique em uma tecla e pressione a que quer usar no lugar dela.",
       "layers": "Camadas e História",
+      "looserLeading": "Aumentar entrelinha",
+      "looserTracking": "Aumentar tracking",
       "move": "Mover",
       "moveDescription": "{{key}} é de {{holder}} agora, que ficará sem tecla.",
       "moveTitle": "Mover {{key}} para {{command}}?",
@@ -471,7 +479,10 @@
       "press": "Pressione uma tecla…",
       "resetAll": "Redefinir tudo",
       "search": "Pesquisar comandos",
+      "smallerType": "Diminuir tamanho da fonte",
       "text": "Texto",
+      "tighterLeading": "Diminuir entrelinha",
+      "tighterTracking": "Diminuir tracking",
       "title": "Teclado",
       "tools": "Ferramentas"
     },
@@ -671,6 +682,7 @@
     "marquee": "Letreiro retangular",
     "pan": "Mover",
     "remove": "Remover",
+    "rotate": "Girar visualização",
     "select": "Selecionar",
     "text": "Texto",
     "tolerance": "Tolerância",

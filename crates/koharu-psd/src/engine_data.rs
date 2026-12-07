@@ -12,8 +12,8 @@ pub(crate) enum Shape {
 }
 
 /// A style run: its length in UTF-16 units, its index in the font set, the
-/// bold and italic faked for its face, its size, and its fill as straight RGBA
-/// from 0 to 1.
+/// bold and italic faked for its face, its size, its fill as straight RGBA
+/// from 0 to 1, and its tracking.
 pub(crate) struct Run {
     pub length: usize,
     pub font: usize,
@@ -21,6 +21,8 @@ pub(crate) struct Run {
     pub faux_italic: bool,
     pub size: f64,
     pub fill: [f32; 4],
+    /// The space after each character, in thousandths of an em.
+    pub tracking: f64,
 }
 
 pub(crate) struct Type<'a> {
@@ -267,6 +269,7 @@ fn style(run: &Run) -> Value {
         ("AutoLeading", Bool(true)),
         ("AutoKerning", Bool(true)),
         ("Kerning", Int(0)),
+        ("Tracking", Int(run.tracking.round() as i32)),
         ("FillColor", color(run.fill)),
     ])
 }

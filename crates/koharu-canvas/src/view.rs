@@ -1,7 +1,8 @@
 //! Where the page shows: the canvas's place in the window, its scale factor,
 //! the rulers along its top and left, and the camera from page points to the
-//! viewport's physical pixels, with the editor's pan and zoom. Pointer events
-//! become page points here, and nowhere else.
+//! viewport's physical pixels, with the editor's pan and zoom and the turn
+//! Photoshop's Rotate View gives the canvas. Pointer events become page points
+//! here, and nowhere else.
 
 use kurbo::{Affine, Point, Rect, Size, TranslateScale, Vec2};
 use serde::Serialize;
@@ -39,12 +40,16 @@ pub(crate) struct Sample {
 
 /// Where the page shows, for the interface over the canvas: a page point `p`
 /// sits at `p * zoom + (x, y)` in device-independent pixels from the
-/// viewport's corner.
+/// viewport's corner, turned `turn` degrees clockwise about
+/// `(about_x, about_y)`.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Type)]
 pub struct Camera {
     pub zoom: f64,
     pub x: f64,
     pub y: f64,
+    pub turn: f64,
+    pub about_x: f64,
+    pub about_y: f64,
 }
 
 pub(crate) struct View {
@@ -53,6 +58,10 @@ pub(crate) struct View {
     /// Physical pixels to a device-independent one.
     scale: f64,
     camera: TranslateScale,
+    /// How far the view turns the page clockwise about the middle of what
+    /// shows it, in radians, over the camera, as Photoshop's Rotate View
+    /// turns the canvas and not the page.
+    turn: f64,
     /// Whether the camera follows the viewport's size, until the user moves
     /// it.
     fitted: bool,
@@ -68,6 +77,7 @@ impl Default for View {
             viewport: Rect::ZERO,
             scale: 1.0,
             camera: TranslateScale::default(),
+            turn: 0.0,
             fitted: true,
             page: Size::ZERO,
             rulers: false,
@@ -120,13 +130,25 @@ impl View {
         self.camera
     }
 
+    pub fn turn(&self) -> f64 {
+        self.turn
+    }
+
+    pub fn set_turn(&mut self, turn: f64) {
+        self.turn = turn;
+    }
+
     /// The camera in device-independent pixels, while the viewport shows a
     /// page.
     pub fn placement(&self) -> Option<Camera> {
+        let about = self.middle();
         (!self.viewport.is_zero_area() && !self.page.is_zero_area()).then(|| Camera {
             zoom: self.camera.scale / self.scale,
             x: self.camera.translation.x / self.scale,
             y: self.camera.translation.y / self.scale,
+            turn: self.turn.to_degrees(),
+            about_x: about.x / self.scale,
+            about_y: about.y / self.scale,
         })
     }
 
@@ -180,7 +202,28 @@ impl View {
     /// stays where it is, within the zoom's range.
     pub fn zoomed(&self, at: Point, factor: f64) -> TranslateScale {
         let zoom = (self.camera.scale * factor).clamp(ZOOM.0, ZOOM.1);
-        TranslateScale::from_scale_about(zoom / self.camera.scale, at) * self.camera
+        TranslateScale::from_scale_about(zoom / self.camera.scale, self.unturned(at)) * self.camera
+    }
+
+    /// The middle of what shows the page, which the view turns about.
+    pub fn middle(&self) -> Point {
+        self.area().center()
+    }
+
+    /// The view's turn, about its middle.
+    pub fn turning(&self) -> Affine {
+        Affine::rotate_about(self.turn, self.middle())
+    }
+
+    /// `by` in the viewport as the camera has it, before the view's turn.
+    pub fn unturned_by(&self, by: Vec2) -> Vec2 {
+        (Affine::rotate(-self.turn) * by.to_point()).to_vec2()
+    }
+
+    /// `screen` in the viewport as the camera has it, before the view's
+    /// turn, where a pan and a zoom work.
+    pub fn unturned(&self, screen: Point) -> Point {
+        self.turning().inverse() * screen
     }
 
     /// A pointer's state, in window pixels, as the canvas uses it.
@@ -200,7 +243,7 @@ impl View {
 
     /// The page point the viewport shows at `screen`.
     pub fn page_point(&self, screen: Point) -> Point {
-        self.camera.inverse() * screen
+        self.camera.inverse() * self.unturned(screen)
     }
 
     /// `dip` device-independent pixels on screen, in page units.
@@ -210,7 +253,7 @@ impl View {
 
     /// From page points to the viewport's physical pixels.
     pub fn to_screen(&self) -> Affine {
-        Affine::from(self.camera)
+        self.turning() * Affine::from(self.camera)
     }
 
     pub fn size(&self) -> Size {

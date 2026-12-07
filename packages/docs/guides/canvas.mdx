@@ -7,7 +7,7 @@ The toolbar on the canvas picks the tool. **Layers** on the right edits the show
 
 ## Navigate and select
 
-Use **Pan** to move the view and the zoom slider in the status bar to change zoom. **View → Zoom In** and **View → Zoom Out**, `Ctrl+=` and `Ctrl+-` or `Command+=` and `Command+-`, step through preset zoom levels about the view's center. **View → Fit Window**, `Ctrl+0` or `Command+0`, fits the active page, and **View → 100%**, `Ctrl+1` or `Command+1`, shows it at 100%. Switching pages fits the new page. When a page's edges don't show against the area around it, as a black page's in the dark theme, pick another color for that area in **Settings → Canvas**.
+Use **Pan** to move the view and the zoom slider in the status bar to change zoom. Drag with **Rotate View**, `R`, to turn the view, as you'd turn paper to draw, holding `Shift` for 15° steps; `Esc`, or a double-click on its button, puts it upright. It turns only the view, not the page. **View → Zoom In** and **View → Zoom Out**, `Ctrl+=` and `Ctrl+-` or `Command+=` and `Command+-`, step through preset zoom levels about the view's center. **View → Fit Window**, `Ctrl+0` or `Command+0`, fits the active page, and **View → 100%**, `Ctrl+1` or `Command+1`, shows it at 100%. Switching pages fits the new page. When a page's edges don't show against the area around it, as a black page's in the dark theme, pick another color for that area in **Settings → Canvas**.
 
 Use **Select** to pick layers. Click a layer, hold `Shift`, `Ctrl`, or `Command` to add or remove one, or drag from an empty spot to select with a marquee. Drag a selection to move it, or press an arrow key to move it one pixel, ten with `Shift`. Resize and rotate handles appear for a single selection; a multiple selection can only be moved. Locked layers do not move.
 
@@ -44,11 +44,16 @@ As with Photoshop's Free Transform, hold `Ctrl` or `Command` and drag a side of 
   </Tab>
   <Tab title='Text'>
     Click with **Text** to start point text, or drag to start a text box, and type on the canvas, as
-    in Photoshop. Click a text with **Text**, or double-click it with **Select**, to type into it
-    where you clicked; drag across it to select characters, or double-click a word. `Ctrl`+`Enter`
-    or `Enter` on the number pad keeps what you typed, as clicking away or choosing another tool
-    does, and `Esc` drops it. Each time you type into a text is one undo step, and a new text is
-    added only once it has characters. Then adjust [typography](/guides/typesetting).
+    in Photoshop. Click a text with **Text**, or double-click it with **Select**, which switches to
+    **Text**, to type into it where you clicked; `Shift`-click a text with **Text** to start a new
+    one over it instead. Drag across a text to select characters, or double-click a word,
+    triple-click a line, and click four times for a paragraph. Drag a handle of a text box while you
+    type to resize the box. To move the text while you type, drag from just outside it, or drag
+    anywhere with `Ctrl` held. `Ctrl`+`Enter` or `Enter` on the number pad keeps what you typed, as
+    clicking away or choosing another tool does, and `Esc` drops it. `Tab` types a tab, which goes
+    on to the next tab stop, every 4 ems. A click away only keeps it, so click again to start the
+    next text. Each time you type into a text is one undo step, and a new text is added only once it
+    has characters. Then adjust [typography](/guides/typesetting).
   </Tab>
   <Tab title='Text block'>
     Drag with **Text block** over text that detection missed. It adds a text block with the box as

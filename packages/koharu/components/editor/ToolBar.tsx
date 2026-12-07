@@ -11,6 +11,7 @@ import {
   MousePointer2,
   Pipette,
   Plus,
+  RotateCw,
   ScanText,
   SplinePointer,
   SquareDashed,
@@ -21,9 +22,10 @@ import {
 import { useTranslation } from 'react-i18next'
 
 import { ColorWell } from '@/components/controls/ColorWell'
-import { usePage } from '@/lib/queries'
-import { useKeyboard } from '@/lib/shortcuts'
+import { send, usePage } from '@/lib/queries'
+import { useKeyboard, useShortcut } from '@/lib/shortcuts'
 import { maxBrushDiameter, MIN_BRUSH_DIAMETER, useKoharuStore, type CanvasTool } from '@/lib/store'
+import { commands } from '@koharu/ipc/protocol'
 import { Button } from '@koharu/ui/components/button'
 import { Checkbox } from '@koharu/ui/components/checkbox'
 import {
@@ -42,6 +44,7 @@ import {
 import { Slider } from '@koharu/ui/components/slider'
 import { Toggle } from '@koharu/ui/components/toggle'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@koharu/ui/components/tooltip'
+import { clamp } from '@koharu/ui/lib/utils'
 
 /** Photoshop's Remove tool icon, the Spot Healing Brush's band-aid across the corner with a
  * sparkle, drawn from Lucide's band-aid and its sparkles' plus. */
@@ -84,6 +87,7 @@ const tools = [
   ['remove', Remove],
   ['clone_stamp', Stamp],
   ['pan', Hand],
+  ['rotate', RotateCw],
 ] as const satisfies ReadonlyArray<readonly [CanvasTool, typeof MousePointer2]>
 
 export function ToolBar() {
@@ -102,9 +106,10 @@ export function ToolBar() {
       className={`absolute z-20 flex w-11 flex-col rounded-2xl border border-border bg-[var(--surface-floating)] p-1 shadow-[var(--shadow-toolrail)] ${rulers ? 'top-7 left-7' : 'top-3 left-3'}`}
     >
       <div className='flex flex-col items-center py-0.5'>
-        {tools.map(([tool, Icon], index) => (
+        {tools.map(([tool, Icon]) => (
           <div key={tool} className='contents'>
-            {index === tools.length - 1 && <span className='my-1 h-px w-5 bg-border' />}
+            {/* The view's tools apart from the page's. */}
+            {tool === 'pan' && <span className='my-1 h-px w-5 bg-border' />}
             <Tooltip>
               <TooltipTrigger
                 render={
@@ -117,6 +122,8 @@ export function ToolBar() {
                     data-active={active === tool}
                     className='relative text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground disabled:opacity-30 data-[active=true]:bg-accent data-[active=true]:text-accent-foreground'
                     onClick={() => setTool(tool)}
+                    // A double click on Rotate View puts the view upright, as Photoshop's does.
+                    onDoubleClick={tool === 'rotate' ? () => send(commands.resetView) : undefined}
                   />
                 }
               >
@@ -153,6 +160,16 @@ export function ToolBar() {
   )
 }
 
+/** How far [ and ] step the brush, by the size it's at, as users find Photoshop's: a pixel up to
+ * 10, then 5 up to 50, 10 up to 100, 25 up to 200, 50 up to 300, and 100 past that. */
+const brushSteps = [
+  [10, 1],
+  [50, 5],
+  [100, 10],
+  [200, 25],
+  [300, 50],
+] as const
+
 function BrushSize({ value, onChange }: { value: number; onChange: (value: number) => void }) {
   const { t } = useTranslation()
   const roundedValue = Math.round(value)
@@ -161,6 +178,15 @@ function BrushSize({ value, onChange }: { value: number; onChange: (value: numbe
   // Photoshop's brush picker shows the tip over its size; the tip grows with the size, up to
   // its box at the page's largest brush.
   const tip = clamp(2 + (16 * value) / maxSize, 2, 18)
+  useShortcut(
+    ['smallerBrush', 'biggerBrush'],
+    (shortcut) => {
+      const up = shortcut === 'biggerBrush'
+      const step = brushSteps.find(([below]) => (up ? value < below : value <= below))?.[1] ?? 100
+      onChange(Math.max(value + (up ? step : -step), MIN_BRUSH_DIAMETER))
+    },
+    { preventDefault: true },
+  )
 
   return (
     <Popover>
@@ -335,8 +361,4 @@ function Aligned() {
       <TooltipContent side='right'>{t('tools.aligned')}</TooltipContent>
     </Tooltip>
   )
-}
-
-function clamp(value: number, min: number, max: number): number {
-  return Math.min(max, Math.max(min, Number.isFinite(value) ? value : min))
 }

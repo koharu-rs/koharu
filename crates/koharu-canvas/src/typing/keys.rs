@@ -1,6 +1,7 @@
 //! The keys while typing, as Photoshop's Type tool takes them: text, line
 //! breaks, deleting, moving and selecting by grapheme, word, line, and text,
-//! and the clipboard. A chord typing doesn't use goes to the host.
+//! the clipboard, and Undo and Redo of what's typed. A chord typing doesn't
+//! use goes to the host.
 
 use koharu_scene::Direction;
 use ui_events::keyboard::{Code, Key, KeyState, KeyboardEvent, NamedKey};
@@ -48,6 +49,14 @@ impl Typing {
                 self.delete(true, word)?;
                 taken
             }
+            // Alt and an arrow are the type bar's, as Photoshop's tracking
+            // and leading keys are.
+            Key::Named(
+                NamedKey::ArrowLeft
+                | NamedKey::ArrowRight
+                | NamedKey::ArrowUp
+                | NamedKey::ArrowDown,
+            ) if modifiers.alt() && !chord => Keyed::Pass,
             // Along a column the caret runs down; across, columns run right
             // to left.
             Key::Named(arrow @ (NamedKey::ArrowLeft | NamedKey::ArrowRight)) => {
@@ -70,13 +79,22 @@ impl Typing {
                 self.edge(*edge == NamedKey::End, word, shift);
                 taken
             }
-            Key::Character(text) if chord => match text.to_lowercase().as_str() {
-                "a" => {
+            // With Shift, only Redo is typing's, so the type bar's keys, such
+            // as Ctrl+Shift+C to centre, reach the host.
+            Key::Character(text) if chord && shift => match letter(text, event.code) {
+                Some('z') => {
+                    self.undo(true)?;
+                    taken
+                }
+                _ => Keyed::Pass,
+            },
+            Key::Character(text) if chord => match letter(text, event.code) {
+                Some('a') => {
                     self.select_all();
                     taken
                 }
-                "c" => Keyed::Taken(self.copied()),
-                "x" => {
+                Some('c') => Keyed::Taken(self.copied()),
+                Some('x') => {
                     let copied = self.copied();
                     // A caret has nothing to cut; `delete` there would take
                     // the grapheme before it.
@@ -85,10 +103,17 @@ impl Typing {
                     }
                     Keyed::Taken(copied)
                 }
-                "v" => Keyed::Taken(vec![Effect::Paste]),
-                // Undo and redo inside a session aren't kept; the history's
-                // would change the text under it.
-                "z" | "y" => taken,
+                Some('v') => Keyed::Taken(vec![Effect::Paste]),
+                // Undo and Redo take the text typed back and on, not the
+                // project's history, which would change the text under it.
+                Some('z') => {
+                    self.undo(false)?;
+                    taken
+                }
+                Some('y') => {
+                    self.undo(true)?;
+                    taken
+                }
                 _ => Keyed::Pass,
             },
             // Alt alone opens a menu by its letter, except on macOS, where
@@ -102,6 +127,12 @@ impl Typing {
             }
             // The host's, which moves between its projects' tabs with it.
             Key::Named(NamedKey::Tab) if modifiers.ctrl() => Keyed::Pass,
+            // Tab types a tab, which goes to the next tab stop, as
+            // Photoshop's does.
+            Key::Named(NamedKey::Tab) if !chord => {
+                self.insert("\t")?;
+                taken
+            }
             // The input method's own presses, which compose through its
             // events, and keys that type nothing.
             Key::Named(
@@ -123,4 +154,26 @@ impl Typing {
             false => vec![Effect::Copy(text)],
         }
     }
+}
+
+/// The letter of a chord typing takes, `text` typed by the key at `code`:
+/// the one it types, or, on a layout whose key types no Latin letter, such as
+/// Russian, the one it types on a US layout, as Windows takes a shortcut by
+/// its virtual key there. AZERTY's and QWERTZ's Z stays the key that types Z.
+fn letter(text: &str, code: Code) -> Option<char> {
+    if text.is_ascii() {
+        return text
+            .chars()
+            .next()
+            .map(|letter| letter.to_ascii_lowercase());
+    }
+    Some(match code {
+        Code::KeyA => 'a',
+        Code::KeyC => 'c',
+        Code::KeyV => 'v',
+        Code::KeyX => 'x',
+        Code::KeyY => 'y',
+        Code::KeyZ => 'z',
+        _ => return None,
+    })
 }

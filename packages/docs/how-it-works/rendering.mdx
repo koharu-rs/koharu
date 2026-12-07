@@ -31,14 +31,15 @@ An image with no profile, or with one that isn't valid, is taken as sRGB. A page
 
 Vertical columns run right to left, following the W3C's Japanese and Chinese layout requirements and CSS's vertical writing.
 
-| Characters                                         | In a column                                                              |
-| -------------------------------------------------- | ------------------------------------------------------------------------ |
-| Latin letters and longer numbers                   | Turned a quarter clockwise                                               |
-| A number of one or two digits outside a Latin word | Upright in one cell, as CSS's `text-combine-upright: digits 2`           |
-| `!` and `?`                                        | Full width; a run of two or three sits upright in one cell               |
-| `、` and `。`                                      | Their vertical forms in the cell's corner; Chinese centres them          |
-| `〜`, `…`, `—`, `・`, `：`                         | Centred across the column, or turned where the font has no vertical form |
-| `「` or `『` opening a line                        | The line starts at the bracket's ink, without the half em before it      |
+| Characters                                                          | In a column                                                                             |
+| ------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| Latin letters and longer numbers                                    | Turned a quarter clockwise                                                              |
+| A single Latin letter, or a word of capitals and digits, on its own | Upright, one under another, as the W3C's requirements set a single letter or an acronym |
+| A number of one or two digits outside a Latin word                  | Upright in one cell, as CSS's `text-combine-upright: digits 2`                          |
+| `!` and `?`                                                         | Full width; a run of two or three sits upright in one cell                              |
+| `、` and `。`                                                       | Their vertical forms in the cell's corner; Chinese centres them                         |
+| `〜`, `…`, `—`, `・`, `：`                                          | Centred across the column, or turned where the font has no vertical form                |
+| `「` or `『` opening a line                                         | The line starts at the bracket's ink, without the half em before it                     |
 
 Check punctuation, small kana, and Latin runs in the font you chose: its vertical forms and metrics still decide how they look.
 

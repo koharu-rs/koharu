@@ -548,9 +548,9 @@ fn box_text_resizes_both_ways_from_a_corner() {
 /// While the grid shows, a move puts the nearest of the text's sides or its
 /// middle on a line within 8 pixels, and not while Ctrl is held, as
 /// Photoshop's Move tool snaps; Shift turns it in 15° steps, as it holds
-/// Photoshop's Free Transform.
+/// Photoshop's Free Transform, and keeps a move along an axis.
 #[test]
-fn a_move_snaps_to_the_grid_but_with_ctrl_and_shift_turns_in_steps() {
+fn a_move_snaps_to_the_grid_but_with_ctrl_and_shift_keeps_to_steps() {
     let Some(mut fixture) = unscaled(vec![json!({"op": "add_layer", "page": "$page", "index": 0,
     "layer": {
         "kind": "text", "content": "Hello",
@@ -628,6 +628,15 @@ fn a_move_snaps_to_the_grid_but_with_ctrl_and_shift_turns_in_steps() {
     let across = turned * Point::new(1.0, 0.0) - turned * Point::ZERO;
     let step = 15f64.to_radians();
     assert!(close(across.to_point(), Point::new(step.cos(), step.sin())));
+
+    // A drag 30 right and 7 down from the middle moves it right only.
+    let effects = held(&mut fixture.canvas, (157.0, 70.0), (187.0, 77.0), SHIFT);
+    assert_eq!(apply(&mut fixture, effects), ["move"]);
+    let moved = affine(&layer(&fixture, text)["transform"]);
+    assert!(close(
+        (moved.translation() - turned.translation()).to_point(),
+        Point::new(30.0, 0.0)
+    ));
 }
 
 /// Ctrl on a side skews the text along that side, anywhere along it, the
@@ -784,6 +793,88 @@ fn a_ctrl_click_on_a_side_or_a_corner_writes_nothing() {
         effects.extend(canvas.input(up(1, (at.x, at.y))).expect("input"));
         assert!(apply(&mut fixture, effects).is_empty(), "{local:?}");
     }
+}
+
+/// An Alt-drag copies the layer where the drag goes and selects the copy,
+/// the original staying, as Photoshop's Move tool copies; an Alt-click
+/// copies nothing.
+#[test]
+fn an_alt_drag_copies_the_layer_where_it_goes() {
+    let Some(mut fixture) = unscaled(red_square()) else {
+        return;
+    };
+    let square = layers(&fixture)[0];
+    let alt_drag = |canvas: &mut Canvas, to: (f64, f64)| {
+        let mut effects = canvas
+            .input(down((75.0, 75.0), Modifiers::ALT))
+            .expect("input");
+        effects.extend(canvas.input(drag(1, to)).expect("input"));
+        effects.extend(canvas.input(up(1, to)).expect("input"));
+        effects
+    };
+    let effects = alt_drag(&mut fixture.canvas, (75.0, 75.0));
+    assert!(apply(&mut fixture, effects).is_empty());
+    let effects = alt_drag(&mut fixture.canvas, (95.0, 105.0));
+    let copied = selections(&effects);
+    assert_eq!(apply(&mut fixture, effects), ["duplicate_layers"]);
+    let [copy] = copied.last().expect("a selection")[..] else {
+        panic!("one copy");
+    };
+    assert_eq!(layers(&fixture).len(), 2);
+    let origin = |id| {
+        let path = layer(&fixture, id)["path"]
+            .as_str()
+            .expect("a path")
+            .to_owned();
+        BezPath::from_svg(&path)
+            .expect("a path")
+            .bounding_box()
+            .origin()
+    };
+    assert!(close(origin(square), Point::new(50.0, 50.0)));
+    assert!(close(origin(copy), Point::new(70.0, 80.0)));
+}
+
+/// The rotate view tool turns the view about its middle, Shift holding it to
+/// 15° steps, and a click hits what shows under it; Escape puts it upright,
+/// as Photoshop's Rotate View and Reset View do.
+#[test]
+fn the_rotate_view_tool_turns_the_view_and_escape_puts_it_back() {
+    let Some(mut fixture) = unscaled(red_square()) else {
+        return;
+    };
+    let square = layers(&fixture)[0];
+    let canvas = &mut fixture.canvas;
+    canvas.set_tool(Tool::Rotate);
+    // From right of the middle at (200, 200) to below it: a quarter turn.
+    canvas.input(down((300.0, 200.0), SHIFT)).expect("input");
+    let turn = PointerEvent::Move(PointerUpdate {
+        pointer: mouse(1),
+        current: state((205.0, 300.0), SHIFT),
+        coalesced: Vec::new(),
+        predicted: Vec::new(),
+    });
+    canvas.input(turn).expect("input");
+    let release = PointerEvent::Up(PointerButtonEvent {
+        button: Some(PointerButton::Primary),
+        pointer: mouse(1),
+        state: state((205.0, 300.0), SHIFT),
+    });
+    canvas.input(release).expect("input");
+    let placed = canvas.placement().expect("a camera");
+    assert!((placed.turn - 90.0).abs() < 1e-9, "{placed:?}");
+    // The square's middle, (75, 75), turns about (200, 200) to (325, 75).
+    canvas.set_tool(Tool::Select);
+    let effects = gesture(canvas, (325.0, 75.0), (325.0, 75.0));
+    assert_eq!(selections(&effects), [vec![square]]);
+    canvas.set_tool(Tool::Rotate);
+    let escape = key_down(
+        Key::Named(NamedKey::Escape),
+        Code::Escape,
+        Modifiers::default(),
+    );
+    assert!(canvas.key(&escape).expect("a key").is_some());
+    assert_eq!(canvas.placement().map(|placed| placed.turn), Some(0.0));
 }
 
 #[test]
@@ -2165,6 +2256,33 @@ fn type_text(canvas: &mut Canvas, text: &str) {
     }
 }
 
+#[test]
+fn shortcuts_while_typing_take_the_typed_letter_or_its_us_key_without_latin_letters() {
+    let Some(mut fixture) = unscaled(Vec::new()) else {
+        return;
+    };
+    fixture.canvas.set_tool(Tool::Text);
+    gesture(&mut fixture.canvas, (30.0, 40.0), (30.0, 40.0));
+    type_text(&mut fixture.canvas, "Hi");
+    let mut chord = |key: &str, code: Code| {
+        let pressed = key_down(Key::Character(key.into()), code, CONTROL);
+        let taken = fixture.canvas.key(&pressed).expect("a key");
+        taken.map(|effects| match &effects[..] {
+            [Effect::Copy(text)] => text.clone(),
+            _ => String::new(),
+        })
+    };
+    // Russian: Ф selects all, С copies and Я is undo, by their US keys.
+    assert_eq!(chord("ф", Code::KeyA).as_deref(), Some(""));
+    assert_eq!(chord("с", Code::KeyC).as_deref(), Some("Hi"));
+    assert_eq!(chord("я", Code::KeyZ).as_deref(), Some(""));
+    // AZERTY's W sits on the US Z key and isn't undo; its Z is.
+    assert_eq!(chord("w", Code::KeyZ), None);
+    assert_eq!(chord("z", Code::KeyW).as_deref(), Some(""));
+    // Spanish Ñ has no US letter key.
+    assert_eq!(chord("ñ", Code::Semicolon), None);
+}
+
 /// A 40-pixel point text of `content` with its origin at (100, 200).
 fn typed_text(content: Value) -> Vec<Value> {
     vec![
@@ -2196,6 +2314,41 @@ fn escape_or_an_empty_commit_adds_no_text() {
     let effects = press_key(&mut fixture.canvas, NamedKey::Enter, Code::Enter, CONTROL);
     assert!(apply(&mut fixture, effects).is_empty());
     assert!(layers(&fixture).is_empty());
+}
+
+/// Undo while typing takes back the run of characters typed last at once,
+/// and Redo brings it back, the project's history untouched.
+#[test]
+fn undo_and_redo_while_typing_take_a_run_of_typing_back_and_on() {
+    let Some(mut fixture) = unscaled(Vec::new()) else {
+        return;
+    };
+    let chord = |canvas: &mut Canvas, key: &str, modifiers: Modifiers| {
+        let pressed = key_down(Key::Character(key.into()), Code::KeyZ, modifiers);
+        let effects = canvas.key(&pressed).expect("a key");
+        assert_eq!(effects.map(|effects| effects.is_empty()), Some(true));
+    };
+    fixture.canvas.set_tool(Tool::Text);
+    gesture(&mut fixture.canvas, (30.0, 40.0), (30.0, 40.0));
+    type_text(&mut fixture.canvas, "ab");
+    chord(&mut fixture.canvas, "z", CONTROL);
+    type_text(&mut fixture.canvas, "x");
+    let effects = press_key(&mut fixture.canvas, NamedKey::Enter, Code::Enter, CONTROL);
+    assert_eq!(apply(&mut fixture, effects), ["add_text"]);
+    let text = layers(&fixture)[0];
+    gesture(&mut fixture.canvas, (31.0, 50.0), (31.0, 50.0));
+    press_key(
+        &mut fixture.canvas,
+        NamedKey::End,
+        Code::End,
+        Modifiers::default(),
+    );
+    type_text(&mut fixture.canvas, "yz");
+    chord(&mut fixture.canvas, "z", CONTROL);
+    chord(&mut fixture.canvas, "z", CONTROL | SHIFT);
+    let effects = press_key(&mut fixture.canvas, NamedKey::Enter, Code::Enter, CONTROL);
+    assert_eq!(apply(&mut fixture, effects), ["set_text"]);
+    assert_eq!(layer(&fixture, text)["content"], json!([{"insert": "xyz"}]));
 }
 
 #[test]
@@ -2232,18 +2385,157 @@ fn typing_into_a_text_edits_it_at_the_click_in_one_step() {
         Modifiers::default(),
     );
     type_text(&mut fixture.canvas, "Oh ");
-    // A click away commits it as one step, and starts the next text.
+    // A click away commits it as one step, and starts no next text.
     let effects = gesture(&mut fixture.canvas, (300.0, 380.0), (300.0, 380.0));
     assert_eq!(apply(&mut fixture, effects), ["set_text"]);
     assert_eq!(
         layer(&fixture, text)["content"],
         json!([{"insert": "Oh Hello!"}])
     );
+    assert!(fixture.canvas.typing().is_none());
+}
+
+/// Three clicks on the text typed into select its line, and four its
+/// paragraph, as Photoshop's Type tool does; a Shift-click with the type tool
+/// starts a new text over it.
+#[test]
+fn clicks_select_a_line_and_a_paragraph_and_shift_starts_a_new_text() {
+    let Some(mut fixture) = unscaled(vec![json!({
+        "op": "add_layer", "page": "$page", "index": 0, "layer": {
+            "kind": "text", "content": "One two three",
+            "style": {"chars": {"size": 40}},
+            "frame": {"box": {"bounds": {"x": 0, "y": 0, "width": 100, "height": 40}, "fit": "grow"}},
+            "transform": [[1.0, 0.0, 100.0], [0.0, 1.0, 200.0]],
+        }
+    })]) else {
+        return;
+    };
+    fixture.canvas.set_tool(Tool::Text);
+    let selected = |canvas: &mut Canvas, clicks: u8| {
+        let press = PointerEvent::Down(PointerButtonEvent {
+            button: Some(PointerButton::Primary),
+            pointer: mouse(1),
+            state: PointerState {
+                count: clicks,
+                ..state((110.0, 220.0), Modifiers::default())
+            },
+        });
+        canvas.input(press).expect("input");
+        canvas.input(up(1, (110.0, 220.0))).expect("input");
+        let copy = key_down(Key::Character("c".into()), Code::KeyC, CONTROL);
+        let effects = canvas.key(&copy).expect("a key").expect("typing takes it");
+        effects.into_iter().find_map(|effect| match effect {
+            Effect::Copy(text) => Some(text),
+            _ => None,
+        })
+    };
+    assert_eq!(selected(&mut fixture.canvas, 1), None);
+    assert_eq!(selected(&mut fixture.canvas, 3).as_deref(), Some("One"));
+    assert_eq!(
+        selected(&mut fixture.canvas, 4).as_deref(),
+        Some("One two three")
+    );
+    gesture(&mut fixture.canvas, (300.0, 380.0), (300.0, 380.0));
+    let shifted = fixture
+        .canvas
+        .input(down((110.0, 220.0), SHIFT))
+        .expect("input");
+    assert!(selections(&shifted).is_empty());
+    fixture.canvas.input(up(1, (110.0, 220.0))).expect("input");
     assert!(
         fixture
             .canvas
             .typing()
             .is_some_and(|typing| typing.layer.is_none())
+    );
+}
+
+/// A box text being typed shows its frame's handles, and a drag on one
+/// resizes the box as its own step, typing going on, as Photoshop's
+/// paragraph type box does.
+#[test]
+fn a_handle_of_a_box_being_typed_resizes_it() {
+    let Some(mut fixture) = unscaled(vec![json!({
+        "op": "add_layer", "page": "$page", "index": 0, "layer": {
+            "kind": "text", "content": "Hello world",
+            "style": {"chars": {"size": 20}},
+            "frame": {"box": {"bounds": {"x": 0, "y": 0, "width": 200, "height": 60}, "fit": "none"}},
+            "transform": [[1.0, 0.0, 100.0], [0.0, 1.0, 200.0]],
+        }
+    })]) else {
+        return;
+    };
+    let text = layers(&fixture)[0];
+    fixture.canvas.set_tool(Tool::Text);
+    gesture(&mut fixture.canvas, (110.0, 210.0), (110.0, 210.0));
+    assert!(fixture.canvas.is_typing());
+    // The host's type bar keeps off the bottom handles, reached 7 around,
+    // not only off the text above them.
+    let bounds = fixture.canvas.selection_bounds().expect("bounds");
+    assert!(bounds.y1 >= 260.0 + 7.0 - 0.01, "{bounds:?}");
+    // The right side, caught along its length.
+    let effects = gesture(&mut fixture.canvas, (300.0, 230.0), (250.0, 230.0));
+    assert_eq!(apply(&mut fixture, effects), ["resize"]);
+    assert!(fixture.canvas.is_typing());
+    assert_eq!(
+        layer(&fixture, text)["frame"]["box"]["bounds"],
+        json!({"x": 0.0, "y": 0.0, "width": 150.0, "height": 60.0})
+    );
+}
+
+/// A double click on a text with the select tool types into it with the
+/// type tool, and a press just outside it or one with Ctrl moves it, typing
+/// going on, as Photoshop's Move and Type tools do.
+#[test]
+fn a_double_click_picks_the_type_tool_and_a_press_beside_the_text_moves_it() {
+    let Some(mut fixture) = unscaled(typed_text(json!("Hello"))) else {
+        return;
+    };
+    let text = layers(&fixture)[0];
+    let double = PointerEvent::Down(PointerButtonEvent {
+        button: Some(PointerButton::Primary),
+        pointer: mouse(1),
+        state: PointerState {
+            count: 2,
+            ..state((101.0, 220.0), Modifiers::default())
+        },
+    });
+    let effects = fixture.canvas.input(double).expect("input");
+    assert!(matches!(
+        effects[..],
+        [Effect::Selection(_), Effect::Tool(Tool::Text)]
+    ));
+    fixture.canvas.input(up(1, (101.0, 220.0))).expect("input");
+    // The host sets the tool it was told back, which keeps typing.
+    assert!(fixture.canvas.set_tool(Tool::Text).is_empty());
+    let effects = gesture(&mut fixture.canvas, (92.0, 220.0), (142.0, 260.0));
+    assert_eq!(apply(&mut fixture, effects), ["move"]);
+    let mut effects = fixture
+        .canvas
+        .input(down((300.0, 380.0), CONTROL))
+        .expect("input");
+    effects.extend(
+        fixture
+            .canvas
+            .input(drag(1, (310.0, 390.0)))
+            .expect("input"),
+    );
+    effects.extend(fixture.canvas.input(up(1, (310.0, 390.0))).expect("input"));
+    assert_eq!(apply(&mut fixture, effects), ["move"]);
+    press_key(
+        &mut fixture.canvas,
+        NamedKey::End,
+        Code::End,
+        Modifiers::default(),
+    );
+    type_text(&mut fixture.canvas, "!");
+    let effects = press_key(&mut fixture.canvas, NamedKey::Enter, Code::Enter, CONTROL);
+    assert_eq!(apply(&mut fixture, effects), ["set_text"]);
+    let value = layer(&fixture, text);
+    assert_eq!(value["content"], json!([{"insert": "Hello!"}]));
+    assert_eq!(
+        value["transform"],
+        json!([[1.0, 0.0, 160.0], [0.0, 1.0, 250.0]])
     );
 }
 

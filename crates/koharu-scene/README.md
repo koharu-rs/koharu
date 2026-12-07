@@ -44,7 +44,7 @@ fix writes.
 | identity | a stored id that never changes, through undo and redo | PSD `lyid` [PSD spec]; Figma node `id` [Figma nodes]; Krita layer `uuid` [Krita file] |
 | `name` | string | PSD layer name [PSD spec]; Figma `name` [Figma nodes]; OpenRaster `name` [OpenRaster] |
 | `visible` | bool; hiding a group hides everything in it | PSD visible flag [PSD spec]; Figma `visible` [Figma nodes]; SVG `display: none` hides descendants [SVG rendering] |
-| `locked` | bool | Figma `locked` [Figma node properties]; PSD lock settings [PSD spec] |
+| `locked` | bool; a locked layer and everything in it take no edit but showing or hiding, and its own lock while no layer above it is locked | Figma `locked` [Figma node properties]; PSD lock settings [PSD spec]; "Locked layers can be shown or hidden" [Photoshop layers guide] |
 | `opacity` | 0 to 1 | Figma `opacity` [Figma node properties]; OpenRaster `opacity` [OpenRaster] |
 | `blend` | normal, multiply, screen, and the other standard modes; pass-through for groups | PSD blend keys [PSD spec]; Figma `BlendMode`, including `PASS_THROUGH` [Figma property types]; OpenRaster `composite-op` [OpenRaster] |
 | `attributes` | see [section 3](#3-attributes) | |
@@ -112,8 +112,9 @@ translation.
 |---|---|---|
 | `content` | rich text: spans in order, each a string with its character marks and its ruby; a plain string is one unmarked span | Figma `characterStyleOverrides` and `styleOverrideTable` [Figma nodes]; Clip Studio Paint colours selected letters [CSP text editing] |
 | `ruby` | a span's: a string set small beside its characters, such as their reading; neighbouring spans with the same ruby are one base, which it's set over once, so one base can hold several styles | Clip Studio Paint's Reading string, which goes over a selected target string [CSP vertical text]; InDesign's `rubyString`, on characters and not on a character style [InDesign characters] [InDesign character styles] |
-| `orientation` | a character key: how characters stand in a vertical column, `mixed` (Latin letters and digits sideways and the rest upright, a number of one or two digits and two or three `!` and `?` in one cell), `upright`, `sideways`, or `tate_chu_yoko`, side by side in one upright cell; horizontal text has no use for it | CSS `text-orientation` and `text-combine-upright: all` [CSS writing modes]; Clip Studio Paint's TateChuYoko on the selected text [CSP font]; Photoshop's Tate-Chu-Yoko and Standard Vertical Roman Alignment [Photoshop Asian type]; InDesign's `tatechuyoko`, on characters and character styles [InDesign characters] [InDesign character styles] |
+| `orientation` | a character key: how characters stand in a vertical column, `mixed` (Latin letters and digits sideways and the rest upright, a single Latin letter or a word of capitals and digits on its own upright, a number of one or two digits and two or three `!` and `?` in one cell), `upright`, `sideways`, or `tate_chu_yoko`, side by side in one upright cell; horizontal text has no use for it | CSS `text-orientation` and `text-combine-upright: all` [CSS writing modes]; Clip Studio Paint's TateChuYoko on the selected text [CSP font]; Photoshop's Tate-Chu-Yoko and Standard Vertical Roman Alignment [Photoshop Asian type]; InDesign's `tatechuyoko`, on characters and character styles [InDesign characters] [InDesign character styles] |
 | `emphasis` | a character key: the mark set beside each character, `none` or one of CSS's five shapes, filled or open: `dot`, `circle`, `double_circle`, `triangle`, and `sesame`, and `open_dot` and so on | CSS `text-emphasis-style` [CSS text decoration]; InDesign's Kenten, one list of marks, on characters and character styles [InDesign kenten] [InDesign character styles] |
+| `tracking` | a character key: the space after each character, in thousandths of an em, negative to set them closer | Photoshop's tracking, which a negative value sets closer [Photoshop leading], and a PSD type layer stores in thousandths of an em [PSD spec]; CSS `letter-spacing` [CSS letter-spacing] |
 | `style` | the layer-wide character and paragraph values | Figma `TypeStyle` on the node [Figma property types]; Photoshop formats "selected characters or an entire type layer" [Photoshop characters] |
 | `frame` | none (point text), a box (paragraph text), or a closed path that the text fills; a box or path frame also has a `fit` and an `anchor` | Photoshop point type, paragraph type [Photoshop type], and text inside a shape [Photoshop text in shapes]; Figma `textAutoResize` `WIDTH_AND_HEIGHT` and `NONE` [Figma text resize]; Clip Studio Paint point text and text boxes [CSP text] and balloon text [CSP balloons] |
 | `fit` | `shrink` (the default): text that would overflow shrinks just enough to fit, down to half its set size, and past that it overflows; `none`: the set size always; `grow`, for a box only: the box keeps its inline size, and its block size follows the text, growing away from its `anchor`; `best`: the text grows or shrinks to the largest size the frame holds, shrinking as `shrink` does down to half its set size and then on until it fits | PowerPoint shrinks placeholder text "as you type" by default, and with fitting stopped the text "will overfill the box" [PowerPoint placeholders] [PowerPoint autofit]; Google Slides "Shrink text on overflow" and "Resize shape to fit text" [Google Slides fitting]; Keynote fits text to most text boxes by default [Keynote autosize]; Figma `HEIGHT` [Figma text resize]; InDesign Auto-Size [InDesign auto-size]; a SwiftUI minimum scale factor of 0.5 draws text "as small as half" [SwiftUI minimum scale]; Publisher's Best Fit shrinks or grows text to fill its box [Publisher copyfitting] |
@@ -122,7 +123,7 @@ translation.
 | `language` | one BCP 47 tag; `und` when undetermined | SVG `systemLanguage` [SVG structure]; C2PA `sourceLanguage` and `targetLanguage` [C2PA actions] |
 
 The character keys are font family, weight, italic, size, fill colour, stroke
-colour, stroke width, orientation, and emphasis. Each is both a `style` key and a mark key, and a mark
+colour, stroke width, orientation, emphasis, and tracking. Each is both a `style` key and a mark key, and a mark
 wins over `style` for its span. Alignment is a paragraph key that lives only in
 `style` and applies to the whole text, like `textAlignHorizontal` in a Figma
 node's `TypeStyle` [Figma property types]. Its values are `start`, `center`,
@@ -537,7 +538,7 @@ agent.
 
 ## Sources
 
-Read in October and November 2026.
+Read from October to December 2026.
 
 - Adobe: [PSD spec], [Photoshop Background], [Photoshop type], [Photoshop
   characters], [Photoshop type shortcuts], [Photoshop text in shapes],
@@ -545,7 +546,8 @@ Read in October and November 2026.
   [Photoshop Smart Object copies], [Photoshop artboards], [Photoshop Generative
   Fill], [Photoshop Content-Aware Fill], [Photoshop Content Credentials],
   [Photoshop leading], [Photoshop History panel], [Photoshop combine
-  variations], [Photoshop transform], [Lightroom masking],
+  variations], [Photoshop transform], [Photoshop layers guide],
+  [Lightroom masking],
   [InDesign auto-size], [InDesign alignment], [InDesign characters], [InDesign
   character styles], [InDesign styles], [InDesign kenten], [Photoshop Asian
   type], [Acrobat OCR]
@@ -561,9 +563,9 @@ Read in October and November 2026.
 - Google and Apple: [Google Slides fitting], [Google Docs styles], [Keynote
   autosize], [SwiftUI minimum scale]
 - W3C: [SVG structure], [SVG rendering], [SVG paths], [SVG image], [SVG text
-  inside shapes dropped], [Media Fragments], [CSS masking], [CSS text], [CSS align], [CSS
-  line-height], [CSS font synthesis], [CSS writing modes], [CSS text
-  decoration], [JLREQ]
+  inside shapes dropped], [Media Fragments], [CSS masking], [CSS text], [CSS
+  letter-spacing], [CSS align], [CSS line-height], [CSS font synthesis], [CSS
+  writing modes], [CSS text decoration], [JLREQ]
 - Document and translation formats: [PAGE-XML], [XLIFF]
 - Lettering and manga translation: [Comics Kingdom], [Manga balloon basics],
   [Search and Destroy letters], [Manga translation II], [Manga font kinds],
@@ -596,6 +598,7 @@ Read in October and November 2026.
 [Photoshop transform]: https://helpx.adobe.com/photoshop/using/free-transformations-images-shapes-paths.html
 [Photoshop leading]: https://helpx.adobe.com/photoshop/desktop/text-typography/characters-glyphs/adjust-line-and-character-spacing.html
 [Photoshop History panel]: https://helpx.adobe.com/photoshop/desktop/get-started/set-up-toolbars-panels/history-panel-overview.html
+[Photoshop layers guide]: https://digitalliteracy.blogs.wesleyan.edu/files/2018/08/PS-How-to-use-layers-2018.pdf
 [CSP pages]: https://help.clip-studio.com/en-us/manual_en/570_pages/Management_Files_and_Page_Files.htm
 [CSP page size]: https://help.clip-studio.com/en-us/manual_en/210_file/Change_canvas_size_and_settings.htm
 [CSP layers]: https://help.clip-studio.com/en-us/manual_en/180_layers/Basic_operations.htm
@@ -637,6 +640,7 @@ Read in October and November 2026.
 [Media Fragments]: https://www.w3.org/TR/media-frags/#naming-space
 [CSS masking]: https://www.w3.org/TR/css-masking-1/#the-mask-composite
 [CSS text]: https://www.w3.org/TR/css-text-3/#text-align-property
+[CSS letter-spacing]: https://www.w3.org/TR/css-text-3/#letter-spacing-property
 [CSS align]: https://www.w3.org/TR/css-align-3/#distribution-block
 [CSS font synthesis]: https://www.w3.org/TR/css-fonts-4/#font-synthesis-intro
 [CSS line-height]: https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/line-height

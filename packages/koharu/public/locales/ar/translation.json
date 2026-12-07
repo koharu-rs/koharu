@@ -152,6 +152,7 @@
       "delete_pages": "حذف الصفحات",
       "detect": "الكشف",
       "distort": "تشويه",
+      "duplicate_layers": "نسخ الطبقات",
       "edit_frame": "تحرير الإطار",
       "erase": "مسح",
       "import": "استيراد الصفحات",
@@ -221,6 +222,8 @@
     "borderWidth": "عرض الحدود",
     "chooseBorderWidth": "اختر عرض الحدود",
     "chooseFontSize": "اختر حجم الخط",
+    "chooseLeading": "اختر تباعد الأسطر",
+    "chooseTracking": "اختر تتبع الأحرف",
     "emphasis": "علامات التوكيد",
     "emphasisMarks": {
       "circle": "دائرة",
@@ -246,6 +249,7 @@
     },
     "fontWeight": "وزن الخط",
     "horizontal": "أفقي",
+    "leading": "تباعد الأسطر (%)",
     "opacity": "العتامة",
     "orientation": "اتجاه الأحرف",
     "orientations": {
@@ -260,6 +264,7 @@
     "text": "نص",
     "textColor": "لون النص",
     "textDirection": "اتجاه النص",
+    "tracking": "تتبع الأحرف (1/1000 em)",
     "translation": "الترجمة",
     "type": "النوع",
     "vertical": "عمودي"
@@ -461,8 +466,11 @@
       "title": "المعرض"
     },
     "keyboard": {
+      "biggerType": "تكبير حجم الخط",
       "description": "مفتاح كل أمر وأداة، وهي مفاتيح Photoshop في البداية. انقر على مفتاح، ثم اضغط المفتاح الذي تريد استخدامه بدلًا منه.",
       "layers": "الطبقات والقصة",
+      "looserLeading": "زيادة تباعد الأسطر",
+      "looserTracking": "زيادة تتبع الأحرف",
       "move": "نقل",
       "moveDescription": "{{key}} مستخدم الآن لـ {{holder}}، وسيبقى بلا مفتاح.",
       "moveTitle": "نقل {{key}} إلى {{command}}؟",
@@ -471,7 +479,10 @@
       "press": "اضغط مفتاحًا…",
       "resetAll": "إعادة تعيين الكل",
       "search": "البحث في الأوامر",
+      "smallerType": "تصغير حجم الخط",
       "text": "نص",
+      "tighterLeading": "تقليل تباعد الأسطر",
+      "tighterTracking": "تقليل تتبع الأحرف",
       "title": "لوحة المفاتيح",
       "tools": "الأدوات"
     },
@@ -671,6 +682,7 @@
     "marquee": "التحديد المستطيل",
     "pan": "تحريك",
     "remove": "إزالة",
+    "rotate": "تدوير العرض",
     "select": "تحديد",
     "text": "نص",
     "tolerance": "التفاوت",

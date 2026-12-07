@@ -292,12 +292,12 @@ impl<'a, 'g> Overlay<'a, 'g> {
         }
     }
 
-    /// A selection rectangle over the page.
+    /// A selection rectangle over the page, turned with the view.
     pub fn marquee(&mut self, rect: Rect) {
-        let rect = self.view.to_screen().transform_rect_bbox(rect);
+        let path = self.view.to_screen() * rect.to_path(0.1);
         let selection = color(self.colors.selection);
-        self.filled(Affine::IDENTITY, selection.with_alpha(0.1), &rect);
-        self.stroked(Stroke::new(self.view.scale()), selection, &rect);
+        self.filled(Affine::IDENTITY, selection.with_alpha(0.1), &path);
+        self.stroked(Stroke::new(self.view.scale()), selection, &path);
     }
 
     /// A page path as marching ants, as Photoshop draws a selection's edge:
@@ -312,11 +312,11 @@ impl<'a, 'g> Overlay<'a, 'g> {
 
     /// A page rectangle outlined in dashes, as a frame being dragged out.
     pub fn dashed(&mut self, rect: Rect) {
-        let rect = self.view.to_screen().transform_rect_bbox(rect);
+        let path = self.view.to_screen() * rect.to_path(0.1);
         let scale = self.view.scale();
         let dashed = Stroke::new(scale).with_dashes(0.0, [4.0 * scale, 3.0 * scale]);
         let selection = color(self.colors.selection);
-        self.stroked(dashed, selection, &rect);
+        self.stroked(dashed, selection, &path);
     }
 
     /// A page path filled through the camera.
@@ -379,8 +379,13 @@ impl<'a, 'g> Overlay<'a, 'g> {
         let Some(step) = grid.step() else {
             return;
         };
-        let camera = self.view.camera();
-        let shown = page.intersect(camera.inverse() * self.view.size().to_rect());
+        // Laid out on the camera's axes, before the view's turn, which
+        // turns them as it does the page.
+        let (camera, turning) = (self.view.camera(), self.view.turning());
+        let unturned = turning
+            .inverse()
+            .transform_rect_bbox(self.view.size().to_rect());
+        let shown = page.intersect(camera.inverse() * unturned);
         let densest = DENSEST * self.view.scale();
         if shown.width() <= 0.0
             || shown.height() <= 0.0
@@ -401,14 +406,14 @@ impl<'a, 'g> Overlay<'a, 'g> {
         if step * camera.scale >= densest {
             let faint = Color::from_rgba8(128, 128, 128, 64);
             self.filled(
-                Affine::IDENTITY,
+                turning,
                 faint,
                 &rects(subdivisions.into_iter().map(|(_, line)| line)),
             );
         }
         let grey = Color::from_rgba8(128, 128, 128, 128);
         self.filled(
-            Affine::IDENTITY,
+            turning,
             grey,
             &rects(gridlines.into_iter().map(|(_, line)| line)),
         );

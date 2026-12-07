@@ -37,6 +37,9 @@ pub struct CharStyle {
     /// The mark set beside each character.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub emphasis: Option<Emphasis>,
+    /// Space after each character, in thousandths of an em.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tracking: Option<f64>,
 }
 
 impl CharStyle {
@@ -53,16 +56,18 @@ impl CharStyle {
             stroke_width: self.stroke_width.or(base.stroke_width),
             orientation: self.orientation.or(base.orientation),
             emphasis: self.emphasis.or(base.emphasis),
+            tracking: self.tracking.or(base.tracking),
         }
     }
 }
 
-// `mixed` turns Latin letters and digits sideways and stands the rest
-// upright, short numbers and `!?` runs in one cell; `upright` stands every
-// character one under another; `sideways` turns them all a quarter clockwise,
-// as one line; and `tate_chu_yoko` sets them side by side in one upright cell:
-// CSS's `text-orientation`, and the tate-chu-yoko of Photoshop, Clip Studio
-// Paint, and CSS's `text-combine-upright: all`. The doc comments stay short, as
+// `mixed` turns Latin letters and digits sideways and stands the rest upright,
+// a lone letter or word of capitals and digits upright too, short numbers and
+// `!?` runs in one cell; `upright` stands every character one under another;
+// `sideways` turns them all a quarter clockwise, as one line; and
+// `tate_chu_yoko` sets them side by side in one upright cell: CSS's
+// `text-orientation`, and the tate-chu-yoko of Photoshop, Clip Studio Paint,
+// and CSS's `text-combine-upright: all`. The doc comments stay short, as
 // agents' tools inline them wherever a character style goes.
 /// How characters stand in a vertical column.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, Type, JsonSchema)]

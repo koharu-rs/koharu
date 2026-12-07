@@ -65,7 +65,7 @@ impl Host {
                     self.refresh()?;
                 }
                 Effect::Selection(layers) => tracing::info!("selected {layers:?}"),
-                Effect::Camera(_) => {}
+                Effect::Camera(_) | Effect::Turn(_) => {}
                 Effect::Color(color) => {
                     self.brush.color = color;
                     self.canvas.set_brush(self.brush);
@@ -77,6 +77,7 @@ impl Host {
                     self.brush.diameter = diameter;
                     self.canvas.set_brush(self.brush);
                 }
+                Effect::Tool(tool) => tracing::info!("picked {tool:?}"),
                 Effect::Notice(notice) => tracing::warn!("{notice:?}"),
                 Effect::Copy(text) => {
                     tracing::info!("copied {text:?}; the example has no clipboard")

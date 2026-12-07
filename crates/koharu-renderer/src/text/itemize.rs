@@ -72,8 +72,8 @@ pub(super) fn itemize(styled: &Styled, levels: &[Level]) -> (Vec<Run>, Vec<char>
             (true, Set::Mixed) => upright_groups(&styled.text, piece)
                 .into_iter()
                 .flat_map(|(part, group)| match group {
-                    true => vec![(part, Orientation::TateChuYoko)],
-                    false => orientations(&styled.text, part, font_at),
+                    Some(orientation) => vec![(part, orientation)],
+                    None => orientations(&styled.text, part, font_at),
                 })
                 .collect(),
         };
@@ -285,26 +285,35 @@ fn is_exclamation(ch: char) -> bool {
     matches!(ch, '!' | '?' | '！' | '？')
 }
 
-/// `range` cut around what vertical text sets upright side by side in one
-/// cell: two or three `!` and `?`, and a number of one or two digits, as
-/// CSS's `text-combine-upright: digits 2` sets it, unless it's part of a
-/// Latin word; each part says whether it is such a group. A longer number
-/// turns sideways as a word does.
-fn upright_groups(text: &str, range: Range<usize>) -> Vec<(Range<usize>, bool)> {
+/// `range` cut around what vertical text sets upright by what's beside it,
+/// each group with how it stands; the rest, `None`, turns as `orientations`
+/// says. Two or three `!` and `?`, and a number of one or two digits that
+/// isn't part of a Latin word, sit side by side in one cell, as CSS's
+/// `text-combine-upright: digits 2` sets a number; a longer one turns
+/// sideways as a word does. A single letter, or a Latin word of capitals and
+/// digits, such as `CEO`, `BOSS`, or `MP3`, stands upright on its own, one
+/// character under another, as JLREQ and CLREQ set single alphanumerics and
+/// acronyms; a word with a lowercase letter turns sideways, as they set
+/// words. A word is its whole run of ASCII letters and digits, past `range`,
+/// so a span's edge, such as a colour on one letter, doesn't change how it
+/// stands. It's on its own when, past spaces, no ASCII letter, digit, or
+/// punctuation but `!` and `?` is beside it, so a word of a Latin phrase,
+/// such as `I LOVE YOU` or `T-shirt`, turns with the phrase.
+fn upright_groups(text: &str, range: Range<usize>) -> Vec<(Range<usize>, Option<Orientation>)> {
     let mut parts = Vec::new();
     let mut start = range.start;
     let mut chars = text[range.clone()].char_indices().peekable();
     while let Some((offset, ch)) = chars.next() {
-        let digits = ch.is_ascii_digit();
-        if !digits && !is_exclamation(ch) {
+        let word = ch.is_ascii_alphanumeric();
+        if !word && !is_exclamation(ch) {
             continue;
         }
         let group_start = range.start + offset;
         let mut group_end = group_start + ch.len_utf8();
         let mut count = 1;
         while let Some(&(next, next_ch)) = chars.peek() {
-            let joins = match digits {
-                true => next_ch.is_ascii_digit(),
+            let joins = match word {
+                true => next_ch.is_ascii_alphanumeric(),
                 false => is_exclamation(next_ch) && count < 3,
             };
             if !joins {
@@ -314,26 +323,40 @@ fn upright_groups(text: &str, range: Range<usize>) -> Vec<(Range<usize>, bool)> 
             count += 1;
             chars.next();
         }
-        let in_word = |ch: Option<char>| ch.is_some_and(|ch| ch.is_ascii_alphabetic());
-        let grouped = match digits {
-            true => {
-                count <= 2
-                    && !in_word(text[..group_start].chars().next_back())
-                    && !in_word(text[group_end..].chars().next())
+        let word_start = text[..group_start]
+            .trim_end_matches(|ch: char| ch.is_ascii_alphanumeric())
+            .len();
+        let word_end = text[group_end..]
+            .find(|ch: char| !ch.is_ascii_alphanumeric())
+            .map_or(text.len(), |at| group_end + at);
+        let whole = &text[word_start..word_end];
+        let latin =
+            |ch: Option<char>| ch.is_some_and(|ch| ch.is_ascii_graphic() && !is_exclamation(ch));
+        let group = match word {
+            // A cell is one run, and a run one span's, so a number's cell
+            // ends at its span's edge.
+            true if whole.bytes().all(|byte| byte.is_ascii_digit()) => {
+                (count <= 2).then_some(Orientation::TateChuYoko)
             }
-            false => count >= 2,
+            true => {
+                let alone = !latin(text[..word_start].chars().rev().find(|ch| *ch != ' '))
+                    && !latin(text[word_end..].chars().find(|ch| *ch != ' '));
+                let capitals = !whole.bytes().any(|byte| byte.is_ascii_lowercase());
+                (alone && (whole.len() == 1 || capitals)).then_some(Orientation::Upright)
+            }
+            false => (count >= 2).then_some(Orientation::TateChuYoko),
         };
-        if !grouped {
+        let Some(orientation) = group else {
             continue;
-        }
+        };
         if start < group_start {
-            parts.push((start..group_start, false));
+            parts.push((start..group_start, None));
         }
-        parts.push((group_start..group_end, true));
+        parts.push((group_start..group_end, Some(orientation)));
         start = group_end;
     }
     if start < range.end {
-        parts.push((start..range.end, false));
+        parts.push((start..range.end, None));
     }
     parts
 }
@@ -371,6 +394,7 @@ mod tests {
                 fill: Color::BLACK,
                 stroke: None,
                 orientation: koharu_scene::Orientation::Mixed,
+                tracking: 0.0,
             }],
             vertical: false,
             align: Align::Start,
@@ -404,6 +428,7 @@ mod tests {
             fill: Color::BLACK,
             stroke: None,
             orientation: koharu_scene::Orientation::Mixed,
+            tracking: 0.0,
         };
         let styled = Styled {
             spans: vec![span(0..4), span(4..text.len())],
@@ -477,6 +502,7 @@ mod tests {
             fill: Color::BLACK,
             stroke: None,
             orientation,
+            tracking: 0.0,
         })
         .collect();
         let levels = BidiInfo::new(&styled.text, None).levels;
@@ -495,21 +521,92 @@ mod tests {
         );
     }
 
-    #[test]
-    fn vertical_text_sets_two_or_three_exclamations_upright() {
-        let text = "あ!?い!!!!う!";
-        let parts: Vec<(&str, bool)> = upright_groups(text, 0..text.len())
+    /// The text of each part `upright_groups` cuts `text` into, with how it
+    /// stands.
+    fn groups(text: &str) -> Vec<(&str, Option<Orientation>)> {
+        upright_groups(text, 0..text.len())
             .into_iter()
-            .map(|(range, upright)| (&text[range], upright))
+            .map(|(range, group)| (&text[range], group))
+            .collect()
+    }
+
+    #[test]
+    fn a_colour_on_one_letter_leaves_its_word_upright() {
+        // `CEO` with only its C coloured, as the type bar colours a
+        // selection, which cuts the word between two spans.
+        let text = "是CEO吗";
+        let mut styled = Styled {
+            vertical: true,
+            ..styled(text)
+        };
+        let font = styled.spans[0].fonts.clone();
+        styled.spans = [
+            (0..3, Color::BLACK),
+            (3..4, Color::from_rgb8(255, 0, 0)),
+            (4..text.len(), Color::BLACK),
+        ]
+        .into_iter()
+        .map(|(range, fill)| Span {
+            range,
+            fonts: font.clone(),
+            size: 16.0,
+            fill,
+            stroke: None,
+            orientation: Set::Mixed,
+            tracking: 0.0,
+        })
+        .collect();
+        let levels = BidiInfo::new(&styled.text, None).levels;
+        let (runs, _) = itemize(&styled, &levels);
+        let parts: Vec<(&str, Orientation)> = runs
+            .iter()
+            .map(|run| (&text[run.range.clone()], run.orientation))
             .collect();
         assert_eq!(
             parts,
             [
-                ("あ", false),
-                ("!?", true),
-                ("い", false),
-                ("!!!", true),
-                ("!う!", false)
+                ("是", Orientation::Upright),
+                ("C", Orientation::Upright),
+                ("EO", Orientation::Upright),
+                ("吗", Orientation::Upright),
+            ]
+        );
+    }
+
+    #[test]
+    fn vertical_text_sets_two_or_three_exclamations_upright() {
+        let cell = Some(Orientation::TateChuYoko);
+        assert_eq!(
+            groups("あ!?い!!!!う!"),
+            [
+                ("あ", None),
+                ("!?", cell),
+                ("い", None),
+                ("!!!", cell),
+                ("!う!", None)
+            ]
+        );
+    }
+
+    #[test]
+    fn vertical_text_stands_a_letter_or_a_word_of_capitals_on_its_own_upright() {
+        let upright = Some(Orientation::Upright);
+        assert_eq!(
+            groups("M式、我是 CEO，OK!?Mr、ok、MP3、HELLO、5G和mp3、T-shirt、I LOVE YOU"),
+            [
+                ("M", upright),
+                ("式、我是 ", None),
+                ("CEO", upright),
+                ("，", None),
+                ("OK", upright),
+                ("!?", Some(Orientation::TateChuYoko)),
+                ("Mr、ok、", None),
+                ("MP3", upright),
+                ("、", None),
+                ("HELLO", upright),
+                ("、", None),
+                ("5G", upright),
+                ("和mp3、T-shirt、I LOVE YOU", None),
             ]
         );
     }
@@ -556,19 +653,17 @@ mod tests {
 
     #[test]
     fn vertical_text_sets_a_number_of_one_or_two_digits_upright() {
-        let text = "第1话已有15年333次A12";
-        let parts: Vec<(&str, bool)> = upright_groups(text, 0..text.len())
-            .into_iter()
-            .map(|(range, upright)| (&text[range], upright))
-            .collect();
+        let cell = Some(Orientation::TateChuYoko);
         assert_eq!(
-            parts,
+            groups("第1话已有15年333次A12或x12"),
             [
-                ("第", false),
-                ("1", true),
-                ("话已有", false),
-                ("15", true),
-                ("年333次A12", false),
+                ("第", None),
+                ("1", cell),
+                ("话已有", None),
+                ("15", cell),
+                ("年333次", None),
+                ("A12", Some(Orientation::Upright)),
+                ("或x12", None),
             ]
         );
     }

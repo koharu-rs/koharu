@@ -91,11 +91,12 @@ fn change(change: impl FnOnce(&mut Main)) {
             main.handle.clone(),
             main.moved(),
             main.selection_moved(),
+            main.scale_moved(),
             main.area_moved(),
             main.typing_moved(),
         )
     });
-    let Some((handle, camera, selection, area, typing)) = moved else {
+    let Some((handle, camera, selection, scale, area, typing)) = moved else {
         return;
     };
     if let Some(camera) = camera {
@@ -103,6 +104,9 @@ fn change(change: impl FnOnce(&mut Main)) {
     }
     if let Some(bounds) = selection {
         events::SELECTION_BOUNDS.tell(&handle, bounds);
+    }
+    if let Some(scale) = scale {
+        events::FIT_SCALE.tell(&handle, scale);
     }
     if let Some(bounds) = area {
         events::AREA.tell(&handle, bounds);
@@ -233,13 +237,20 @@ impl Screen {
         });
     }
 
-    /// Commits typing, as leaving its page does.
-    pub fn finish_typing(&self, app: Arc<App>) {
+    /// Commits typing, as leaving its page does, and returns once the commit
+    /// is in the project.
+    pub async fn finish_typing(&self, app: Arc<App>) {
         self.answer(app, |main| {
             main.canvas
                 .as_mut()
                 .map_or_else(Vec::new, Canvas::finish_typing)
         });
+        // Changes run in the order asked, so this one runs after the commit.
+        let (done, finished) = oneshot::channel();
+        self.change(move |_| {
+            let _ = done.send(());
+        });
+        let _ = finished.await;
     }
 
     /// Styles what's being typed, as the type bar asks: the selected
@@ -366,6 +377,15 @@ impl Screen {
         });
     }
 
+    /// Puts the view upright again.
+    pub fn reset_turn(&self) {
+        self.change(|main| {
+            if let Some(canvas) = &mut main.canvas {
+                canvas.reset_turn();
+            }
+        });
+    }
+
     /// The interface's selection; another layer commits typing.
     pub fn select(&self, app: Arc<App>, layers: Vec<LayerId>) {
         self.answer(app, move |main| {
@@ -467,6 +487,9 @@ struct Main {
     camera: Option<Camera>,
     /// Where the selection lies on the page, as the interface last heard it.
     selection: Option<Bounds>,
+    /// The scale fitting draws the selection's text at, as the interface last
+    /// heard it.
+    scale: Option<f64>,
     /// Where the canvas's area lies on the page, as the interface last heard
     /// it.
     area: Option<Bounds>,
@@ -552,6 +575,21 @@ impl Main {
     }
 
     fn set_canvas(&mut self, canvas: Option<Canvas>) {
+        // Typing commits into the canvas's own project, which may have closed.
+        // The same project shown again has lost its pages, and the text too.
+        if let Some(old) = &mut self.canvas
+            && canvas
+                .as_ref()
+                .is_none_or(|new| !Arc::ptr_eq(new.session(), old.session()))
+        {
+            for effect in old.finish_typing() {
+                if let Effect::Edit(edit) = effect
+                    && let Err(error) = old.session().lock().apply(edit)
+                {
+                    tracing::error!("failed to commit the canvas's typing: {error:#}");
+                }
+            }
+        }
         let (viewport, scale, settings) = (self.physical_viewport(), self.scale(), self.settings);
         self.canvas = canvas.map(|mut canvas| {
             canvas.set_viewport(viewport, scale);
@@ -602,6 +640,16 @@ impl Main {
         (self.selection != bounds).then(|| {
             self.selection = bounds;
             bounds
+        })
+    }
+
+    /// The scale fitting draws the selection's text at, if that changed since
+    /// the interface last heard it.
+    fn scale_moved(&mut self) -> Option<Option<f64>> {
+        let scale = self.canvas.as_ref().and_then(Canvas::fit_scale);
+        (self.scale != scale).then(|| {
+            self.scale = scale;
+            scale
         })
     }
 
@@ -949,6 +997,7 @@ pub fn open(
         settings: Settings::default(),
         camera: None,
         selection: None,
+        scale: None,
         area: None,
         typed: None,
         caret: None,
@@ -1084,17 +1133,19 @@ fn copy_frames() {
     });
 }
 
-/// Routes `pointer` as the main window would have, with Ctrl and Alt held for
-/// it as `ctrl` and `alt` say, since the window reports modifiers apart from
-/// the pointer. The debug build's `debug_pointer` calls it on the main thread.
+/// Routes `pointer` as the main window would have, with Ctrl, Alt, and Shift
+/// held for it as `ctrl`, `alt`, and `shift` say, since the window reports
+/// modifiers apart from the pointer. The debug build's `debug_pointer` calls
+/// it on the main thread.
 #[cfg(debug_assertions)]
-pub fn feed(app: &Arc<App>, pointer: Pointer, ctrl: bool, alt: bool) {
+pub fn feed(app: &Arc<App>, pointer: Pointer, ctrl: bool, alt: bool, shift: bool) {
     let Some(window) = with(|main| main.window()).flatten() else {
         return;
     };
     let mut modifiers = winit::keyboard::ModifiersState::empty();
     modifiers.set(winit::keyboard::ModifiersState::CONTROL, ctrl);
     modifiers.set(winit::keyboard::ModifiersState::ALT, alt);
+    modifiers.set(winit::keyboard::ModifiersState::SHIFT, shift);
     let Some(held) = with(|main| std::mem::replace(&mut main.input.modifiers, modifiers)) else {
         return;
     };
@@ -1112,7 +1163,11 @@ pub fn on_window_event(app: &Arc<App>, label: &str, window: Arc<dyn Window>, eve
     match event {
         // The surface holds the window, which must go before the runtime
         // lets it go, and CEF's browser goes before CEF does.
-        WindowEvent::Destroyed => drop(WINDOW.take()),
+        WindowEvent::Destroyed => {
+            // As Koharu quits, what's typed goes into the project.
+            with(|main| main.set_canvas(None));
+            drop(WINDOW.take());
+        }
         WindowEvent::RedrawRequested => {
             with(|main| main.present(&window));
         }

@@ -615,8 +615,8 @@ impl App {
                     self.emit(events::SELECTION, layers);
                     Ok(())
                 }
-                // The screen tells the camera itself.
-                Effect::Camera(_) => Ok(()),
+                // The screen tells the camera itself, the view's turn with it.
+                Effect::Camera(_) | Effect::Turn(_) => Ok(()),
                 Effect::Color(color) => {
                     tracing::info!(?color, "color picked");
                     self.emit(events::COLOR, color);
@@ -624,6 +624,11 @@ impl App {
                 }
                 Effect::BrushDiameter(diameter) => {
                     self.emit(events::BRUSH_DIAMETER, diameter);
+                    Ok(())
+                }
+                Effect::Tool(tool) => {
+                    tracing::info!(?tool, "tool picked");
+                    self.emit(events::TOOL, tool);
                     Ok(())
                 }
                 Effect::Notice(notice) => {

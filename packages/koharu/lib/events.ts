@@ -55,6 +55,7 @@ export function hear(active: () => boolean): Promise<void> {
     listen(events.selectionBounds, (selectionBounds) =>
       useKoharuStore.setState({ selectionBounds }),
     ),
+    listen(events.fitScale, (fitScale) => useKoharuStore.setState({ fitScale })),
     listen(events.area, (area) => useKoharuStore.setState({ area })),
     listen(events.typing, (typing) => useKoharuStore.setState({ typing })),
     listen(events.color, (color) => receivePickedColor(toHex(color))),
@@ -62,6 +63,7 @@ export function hear(active: () => boolean): Promise<void> {
       const store = useKoharuStore.getState()
       store.setBrush({ ...store.brush, diameter })
     }),
+    listen(events.tool, (tool) => useKoharuStore.getState().setTool(tool)),
     listen(events.notice, (notice) =>
       toast.add({ type: 'info', title: i18n.t(`canvas.notice.${notice}`, { alt: altLabel }) }),
     ),
@@ -90,7 +92,7 @@ function receiveChapter(loading: Loading): void {
  * in front included, since its pages' revisions aren't. Those of the project it takes the place of
  * stay until its pages take theirs: read again, they'd be asked of the wrong project. A project
  * closing behind the one in front changes only the tabs. The same tabs told again, after changes
- * the interface missed, have the project in front read again, its thumbnails too, and its pages'
+ * the interface missed, have the project in front read again, its thumbnails and the pages Story lists too, and its pages'
  * selection starts again from the page shown, as those changes may have taken selected pages
  * away. */
 function receiveProjects(tabs: Tabs): void {
@@ -115,7 +117,9 @@ function receiveProjects(tabs: Tabs): void {
     queryClient.setQueryData(projectKey, null)
     queryClient.setQueryData(pageKey, null)
   } else {
-    void refresh(projectKey, pageKey, ...(turned ? [] : [thumbnailKey])).catch(() => undefined)
+    void refresh(projectKey, pageKey, ...(turned ? [] : [pagesKey, thumbnailKey])).catch(
+      () => undefined,
+    )
   }
 }
 
@@ -132,7 +136,8 @@ function receivePage(page: PageId | null): void {
 }
 
 /** An edit, undo, or redo, from whichever writer: the pages it took away leave the selection, and
- * the project and its shown page are read again, and so are the pages Story lists. */
+ * the project and its shown page are read again, and so are the pages it names that Story lists.
+ * The scene names every page whose layers, pixels, or styles changed. */
 function receiveChange(change: Change): void {
   const { selectedPages, selectPages } = useKoharuStore.getState()
   const kept = selectedPages.filter((page) => !change.pages.removed.includes(page))
@@ -157,5 +162,9 @@ function receiveChange(change: Change): void {
     type: 'inactive',
     predicate: ({ queryKey }) => named.includes(queryKey[1] as PageId),
   })
-  void refresh(projectKey, pageKey, pagesKey).catch(() => undefined)
+  // A page's first read still under way may answer from before the change, and a refetch would
+  // join it rather than start again, so it's dropped first.
+  const stories = named.map((page) => [...pagesKey, page])
+  for (const queryKey of stories) void queryClient.cancelQueries({ queryKey, exact: true })
+  void refresh(projectKey, pageKey, ...stories).catch(() => undefined)
 }

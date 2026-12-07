@@ -19,6 +19,7 @@ pub enum CharKey {
     StrokeWidth,
     Orientation,
     Emphasis,
+    Tracking,
 }
 
 /// What the type bar's ruby field does to the text being typed.
@@ -88,6 +89,7 @@ pub(super) fn shared(mut styles: impl Iterator<Item = CharStyle>) -> (CharStyle,
         );
         differs(CharKey::Orientation, chars.orientation == style.orientation);
         differs(CharKey::Emphasis, chars.emphasis == style.emphasis);
+        differs(CharKey::Tracking, chars.tracking == style.tracking);
     }
     for key in &mixed {
         match key {
@@ -100,6 +102,7 @@ pub(super) fn shared(mut styles: impl Iterator<Item = CharStyle>) -> (CharStyle,
             CharKey::StrokeWidth => chars.stroke_width = None,
             CharKey::Orientation => chars.orientation = None,
             CharKey::Emphasis => chars.emphasis = None,
+            CharKey::Tracking => chars.tracking = None,
         }
     }
     (chars, mixed)

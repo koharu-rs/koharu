@@ -152,6 +152,7 @@
       "delete_pages": "페이지 삭제",
       "detect": "감지",
       "distort": "왜곡",
+      "duplicate_layers": "레이어 복제",
       "edit_frame": "프레임 편집",
       "erase": "지우기",
       "import": "페이지 가져오기",
@@ -221,6 +222,8 @@
     "borderWidth": "테두리 너비",
     "chooseBorderWidth": "테두리 너비 선택",
     "chooseFontSize": "글꼴 크기 선택",
+    "chooseLeading": "행간 선택",
+    "chooseTracking": "자간 선택",
     "emphasis": "강조점",
     "emphasisMarks": {
       "circle": "원",
@@ -246,6 +249,7 @@
     },
     "fontWeight": "글꼴 굵기",
     "horizontal": "가로쓰기",
+    "leading": "행간 (%)",
     "opacity": "불투명도",
     "orientation": "글자 방향",
     "orientations": {
@@ -260,6 +264,7 @@
     "text": "텍스트",
     "textColor": "텍스트 색상",
     "textDirection": "텍스트 방향",
+    "tracking": "자간 (1/1000 em)",
     "translation": "번역",
     "type": "타이포그래피",
     "vertical": "세로쓰기"
@@ -461,8 +466,11 @@
       "title": "갤러리"
     },
     "keyboard": {
+      "biggerType": "글꼴 크기 키우기",
       "description": "각 명령과 도구의 키입니다. 처음에는 Photoshop과 같습니다. 키를 클릭한 다음 대신 쓸 키를 누르세요.",
       "layers": "레이어 및 스토리",
+      "looserLeading": "행간 늘리기",
+      "looserTracking": "자간 늘리기",
       "move": "옮기기",
       "moveDescription": "{{key}} 키는 지금 \"{{holder}}\"의 키이며, 옮기면 해당 항목에는 키가 없어집니다.",
       "moveTitle": "{{key}} 키를 \"{{command}}\"(으)로 옮길까요?",
@@ -471,7 +479,10 @@
       "press": "키를 누르세요…",
       "resetAll": "모두 재설정",
       "search": "명령 검색",
+      "smallerType": "글꼴 크기 줄이기",
       "text": "텍스트",
+      "tighterLeading": "행간 줄이기",
+      "tighterTracking": "자간 줄이기",
       "title": "키보드",
       "tools": "도구"
     },
@@ -671,6 +682,7 @@
     "marquee": "사각형 선택 윤곽",
     "pan": "이동",
     "remove": "제거",
+    "rotate": "회전 보기",
     "select": "선택",
     "text": "텍스트",
     "tolerance": "허용치",

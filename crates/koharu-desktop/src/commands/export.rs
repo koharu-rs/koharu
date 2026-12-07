@@ -174,10 +174,15 @@ pub async fn export(
     let dialog = rfd::AsyncFileDialog::new().set_parent(&window);
     let destination = match format.extension() {
         None => dialog.pick_folder().await,
-        Some(extension) => {
+        Some(e) => {
+            // Both cases on Linux, as import's Pages filter.
+            let pattern = match cfg!(target_os = "linux") {
+                true => String::from_iter(e.chars().map(|c| format!("[{c}{}]", c.to_uppercase()))),
+                false => e.to_owned(),
+            };
             dialog
-                .set_file_name(format!("{name}.{extension}"))
-                .add_filter(extension.to_uppercase(), &[extension])
+                .set_file_name(format!("{name}.{e}"))
+                .add_filter(e.to_uppercase(), &[pattern])
                 .save_file()
                 .await
         }
@@ -185,6 +190,8 @@ pub async fn export(
     let Some(destination) = destination.map(|picked| picked.path().to_owned()) else {
         return Ok(());
     };
+    // What's being typed is exported too.
+    app.screen.finish_typing(Arc::clone(&app)).await;
     let app = Arc::clone(&app);
     tokio::task::spawn_blocking(move || {
         write(

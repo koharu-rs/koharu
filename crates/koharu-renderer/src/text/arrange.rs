@@ -12,7 +12,7 @@ use unicode_bidi::{BidiInfo, Level};
 
 use super::{
     ResolvedText, TextRun,
-    breaks::{Break, Segment},
+    breaks::{Break, Segment, TAB, next_stop},
     emphasis::{self, ShapedMark},
     fit::{Placed, PlacedLine},
     itemize::{Orientation, Run},
@@ -563,6 +563,15 @@ fn position(
             if glyph.cluster >= hang {
                 continue;
             }
+            // A tab draws nothing, and takes the pen to the next tab stop
+            // from where the line started, as `lines::after` measured it.
+            if styled.text[glyph.cluster..].starts_with('\t') {
+                let every = styled.spans[run.span].size * TAB * scale;
+                let to = start + next_stop(pen - start, every);
+                placed(glyph.cluster, pen..to);
+                pen = to;
+                continue;
+            }
             let (x_offset, y_offset) = (glyph.x_offset * scale, glyph.y_offset * scale);
             // A mark on a column's centre line is centred across it by its
             // ink, whichever way it stands, as JLREQ centres `！`, `？`, `…`,
@@ -687,6 +696,7 @@ fn runs(shaped: &ShapedText, glyphs: &[Positioned], scale: f32) -> (Vec<GlyphRun
             size: span.size * scale,
             fill: span.fill,
             stroke: span.stroke.map(|(color, width)| (color, width * scale)),
+            tracking: span.tracking,
         });
         glyph_runs.push(GlyphRun {
             font: font.clone(),
@@ -842,6 +852,7 @@ mod tests {
                 fill: koharu_scene::Color::BLACK,
                 stroke: None,
                 orientation: koharu_scene::Orientation::Mixed,
+                tracking: 0.0,
             }],
             vertical: false,
             align: Align::Start,
@@ -1169,6 +1180,13 @@ mod tests {
         let text = koharu_scene::Text {
             content: "AV".into(),
             direction: koharu_scene::Direction::Vertical,
+            style: koharu_scene::TextStyle {
+                chars: koharu_scene::CharStyle {
+                    orientation: Some(koharu_scene::Orientation::Sideways),
+                    ..koharu_scene::CharStyle::default()
+                },
+                ..koharu_scene::TextStyle::default()
+            },
             ..koharu_scene::Text::default()
         };
         let layout = crate::text::layout(&text, |_, _| Ok(vec![font.clone()]))?.expect("a layout");

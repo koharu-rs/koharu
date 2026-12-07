@@ -47,6 +47,17 @@ const names: Record<Shortcut, ParseKeys> = {
   layers: 'settings.keyboard.layers',
   bold: 'inspector.fontStyles.bold',
   italic: 'inspector.fontStyles.italic',
+  biggerType: 'settings.keyboard.biggerType',
+  smallerType: 'settings.keyboard.smallerType',
+  alignStart: 'inspector.alignLeft',
+  alignCenter: 'inspector.alignCenter',
+  alignEnd: 'inspector.alignRight',
+  tighterLeading: 'settings.keyboard.tighterLeading',
+  looserLeading: 'settings.keyboard.looserLeading',
+  tighterTracking: 'settings.keyboard.tighterTracking',
+  looserTracking: 'settings.keyboard.looserTracking',
+  smallerBrush: 'tools.decreaseBrushSize',
+  biggerBrush: 'tools.increaseBrushSize',
   ...(Object.fromEntries(tools.map((tool) => [tool, `tools.${tool}`])) as Record<Tool, ParseKeys>),
 }
 
@@ -57,8 +68,23 @@ const groups: [ParseKeys, Shortcut[]][] = [
     'menu.view',
     ['zoomIn', 'zoomOut', 'fit', 'actualSize', 'original', 'rulers', 'grid', 'snap', 'layers'],
   ],
-  ['settings.keyboard.text', ['bold', 'italic']],
-  ['settings.keyboard.tools', tools],
+  [
+    'settings.keyboard.text',
+    [
+      'bold',
+      'italic',
+      'biggerType',
+      'smallerType',
+      'tighterLeading',
+      'looserLeading',
+      'tighterTracking',
+      'looserTracking',
+      'alignStart',
+      'alignCenter',
+      'alignEnd',
+    ],
+  ],
+  ['settings.keyboard.tools', [...tools, 'smallerBrush', 'biggerBrush']],
 ]
 
 /** A key, named as `label`, and the shortcut it moves to from `holder`. */
