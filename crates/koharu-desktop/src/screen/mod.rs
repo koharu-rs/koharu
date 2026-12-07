@@ -1027,9 +1027,14 @@ fn add_webview(window: &tauri::Window<CefRuntime>, url: WebviewUrl, shared: bool
         // The app's window opens no DevTools window, debug builds' Ctrl+Shift+I included;
         // their DevTools protocol on port 4000 is the runtime's, and stays.
         .devtools(false)
-        .on_page_load(|_, payload| {
-            if payload.event() == PageLoadEvent::Started {
-                focus_page();
+        .on_page_load(|webview, payload| match payload.event() {
+            PageLoadEvent::Started => focus_page(),
+            // The canvas places itself by the page's CSS pixels at the window's
+            // scale, so a zoom Chromium kept in the profile would shrink it.
+            PageLoadEvent::Finished => {
+                if let Err(error) = webview.set_zoom(1.0) {
+                    tracing::warn!("failed to reset the interface's zoom: {error}");
+                }
             }
         })
         // The runtime makes the render handler, which gives the window its
