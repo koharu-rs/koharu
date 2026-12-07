@@ -5726,6 +5726,7 @@ dependencies = [
  "specta-serde",
  "specta-typescript",
  "specta-util",
+ "sysinfo",
  "tauri",
  "tauri-plugin-log",
  "tauri-plugin-opener",

@@ -31,6 +31,7 @@ use schemars::JsonSchema;
 use serde::Deserialize;
 use serde_json::Value;
 use specta::Type;
+use sysinfo::{MemoryRefreshKind, System};
 use tauri::{State, Window};
 use tauri_runtime_cef::CefRuntime;
 
@@ -394,17 +395,22 @@ fn write(
 }
 
 /// The most an export holds of pages drawn and not yet written: 512 MiB of
-/// pixels, sixteen 3840×2160 pages or thirty-two 1711×2400 ones.
+/// pixels, sixteen 3840×2160 pages or thirty-two 1711×2400 ones. Less when
+/// the machine is nearly out of memory.
 const DRAWN_BYTES: u64 = 512 << 20;
+
+/// The memory an export leaves the rest of the machine: it holds pages
+/// alongside the one being drawn only from what's free beyond this.
+const SPARE_BYTES: u64 = 1 << 30;
 
 /// Hands `write` each of `runs` in turn, as `join` draws it and `format`
 /// encodes it. Drawing takes the session, so the runs are drawn one after
 /// another on this thread, and each is encoded across rayon while the next
 /// is drawn. Encoding leaves one of rayon's threads free, for the drawing
 /// and the canvas: no run is drawn while the others each have one waiting
-/// to be encoded or written, or while those hold `DRAWN_BYTES`. A run that
-/// fails to draw is the last drawn, and `write` has the failure after the
-/// runs before it.
+/// to be encoded or written, or while those hold `DRAWN_BYTES`, or more
+/// than the memory free beyond `SPARE_BYTES`. A run that fails to draw is
+/// the last drawn, and `write` has the failure after the runs before it.
 fn encoded(
     runs: &[Run],
     format: ImageFormat,
@@ -413,6 +419,16 @@ fn encoded(
 ) -> anyhow::Result<()> {
     let threads = rayon::current_num_threads().saturating_sub(1).max(1);
     let bytes = |run: &Run| u64::from(run.width) * u64::from(run.height) * 4;
+    // The runs held are counted at twice their pixels, for the copies their
+    // encoders make, against what's free beyond `SPARE_BYTES`. It's asked
+    // before each run, so an export on a machine nearly out of memory, from
+    // the start or once another app takes it, draws a run only once the one
+    // before is written.
+    let mut memory = System::new();
+    let mut room = || {
+        memory.refresh_memory_specifics(MemoryRefreshKind::nothing().with_ram());
+        DRAWN_BYTES.min(memory.available_memory().saturating_sub(SPARE_BYTES) / 2)
+    };
     // In place, so only the encoding goes to rayon's threads, and waiting
     // here for a run, on the export's own blocking thread, holds none of
     // them. The scope ends once every encoding it started has, and passes an
@@ -422,7 +438,7 @@ fn encoded(
         for run in runs {
             loop {
                 let held: u64 = pending.iter().map(|(run, _)| bytes(run)).sum();
-                if pending.len() < threads && held + bytes(run) <= DRAWN_BYTES {
+                if pending.len() < threads && held + bytes(run) <= room() {
                     break;
                 }
                 let Some((done, encoding)) = pending.pop_front() else {
