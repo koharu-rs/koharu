@@ -1,25 +1,24 @@
-//! The ops a run writes: each block's clean-up, or the area's raster and its
-//! mask, or the area of the layer it goes onto, with the C2PA action recording
-//! what made them.
+//! The ops a run writes: each block's clean-up, or the area of the layer it
+//! goes onto, or a variation of the area's fill, with the C2PA action
+//! recording what made them.
 
 use anyhow::Result;
 use image::{DynamicImage, GrayImage, RgbImage, imageops};
-use koharu_scene::{LayerId, Op, PageId, Project, Rect, Ref, Session, Tile};
+use koharu_scene::{Content, LayerId, Op, PageId, Project, Rect, Ref, Session, Tile};
 use serde_json::{Value, json};
 
 use super::{
-    Cleanup, Target, Work,
+    Cleanup, Destination, Target, Work, fill,
     windows::{self, Window},
 };
 use crate::stages::{action, writable};
 
-/// The ops for `work`; an area's goes onto layer `to`, or a new one named
-/// `name`, and `made` is the model's action.
+/// The ops for `work`; an area's variation is named `name`, and `made` is the
+/// model's action.
 pub(super) fn ops(
     session: &Session,
     page: PageId,
     work: Work,
-    to: Option<LayerId>,
     made: &Value,
     name: &str,
 ) -> Result<Vec<Op>> {
@@ -36,16 +35,29 @@ pub(super) fn ops(
             .filter(|cleanup| current(project, cleanup))
             .flat_map(|cleanup| cleaned(cleanup, &image, &windows, made))
             .collect()),
-        Target::Area { rect, mask } => {
-            if let Some(layer) = to {
-                return onto(session, page, layer, (rect, &mask), &image, made);
-            }
+        Target::Area {
+            rect,
+            mask,
+            to: Destination::Onto(layer),
+        } => onto(session, page, layer, (rect, &mask), &image, made),
+        Target::Area {
+            rect,
+            mask,
+            to: Destination::Fill(key),
+        } => {
             // An area is one region, so an edit model drew it in one window.
             let drawn = match windows.as_slice() {
                 [(window, drawn)] => (window.rect, opaque(drawn)),
                 _ => (rect, rgba(&image, rect, |_, _| 255)),
             };
-            layer(project, page, name, made, drawn, (rect, mask.into_raw()))
+            variation(
+                project,
+                page,
+                &key,
+                (name, made),
+                drawn,
+                (rect, mask.into_raw()),
+            )
         }
     }
 }
@@ -196,13 +208,16 @@ fn laid(session: &Session, layer: LayerId, rect: Rect, mask: &GrayImage, new: &[
     })
 }
 
-/// The area's new raster, named after its prompt, on top of the page, with
-/// `drawn` as its pixels and `limit`, the area, as its mask.
-fn layer(
+/// The ops adding `drawn` as a variation of the fill of the area with `key`,
+/// shown and hiding the others, or making the fill: a group on top of the
+/// page, named after the prompt, limited by a mask to the area, `limit`, as
+/// Photoshop's Generative Layer holds a fill's variations under the
+/// selection's mask. A locked fill takes none, so a new one does.
+fn variation(
     project: &Project,
     page: PageId,
-    name: &str,
-    made: &Value,
+    key: &str,
+    (name, made): (&str, &Value),
     drawn: (Rect, Vec<u8>),
     limit: (Rect, Vec<u8>),
 ) -> Result<Vec<Op>> {
@@ -210,35 +225,64 @@ fn layer(
         return Ok(Vec::new());
     };
     let label = |label: &str| Ref::try_from(label.to_owned()).map_err(anyhow::Error::msg);
-    Ok(vec![
-        serde_json::from_value(json!({
-            "op": "add_layer",
-            "id": "$inpainted",
-            "page": page,
-            "index": at.layers.len(),
-            "layer": {"kind": "raster", "name": name, "attributes": {
-                "c2pa": {"inpainting": made},
-            }},
-        }))?,
-        serde_json::from_value(json!({
-            "op": "add_layer",
-            "id": "$limit",
-            "page": page,
-            "parent": "$inpainted",
-            "index": 0,
-            "layer": {"kind": "mask"},
-        }))?,
-        Op::WritePixels {
-            layer: label("$inpainted")?,
-            rect: drawn.0,
-            pixels: drawn.1,
-        },
-        Op::WritePixels {
-            layer: label("$limit")?,
-            rect: limit.0,
-            pixels: limit.1,
-        },
-    ])
+    let fill = fill(project, page, key).filter(|fill| project.locked_at(fill.id).is_none());
+    let mut ops = match fill {
+        Some(fill) => fill
+            .children
+            .iter()
+            .filter(|child| child.visible && !matches!(child.content, Content::Mask(_)))
+            .map(|child| {
+                serde_json::from_value(json!({
+                    "op": "update_layer",
+                    "layer": child.id,
+                    "patch": {"visible": false},
+                }))
+            })
+            .collect::<Result<_, _>>()?,
+        None => vec![
+            serde_json::from_value(json!({
+                "op": "add_layer",
+                "id": "$fill",
+                "page": page,
+                "index": at.layers.len(),
+                "layer": {"kind": "group", "name": name, "attributes": {
+                    "fill": {"area": key},
+                }},
+            }))?,
+            serde_json::from_value(json!({
+                "op": "add_layer",
+                "id": "$limit",
+                "page": page,
+                "parent": "$fill",
+                "index": 0,
+                "layer": {"kind": "mask"},
+            }))?,
+            Op::WritePixels {
+                layer: label("$limit")?,
+                rect: limit.0,
+                pixels: limit.1,
+            },
+        ],
+    };
+    let (parent, index) = fill.map_or((json!("$fill"), 1), |fill| {
+        (json!(fill.id), fill.children.len())
+    });
+    ops.push(serde_json::from_value(json!({
+        "op": "add_layer",
+        "id": "$variation",
+        "page": page,
+        "parent": parent,
+        "index": index,
+        "layer": {"kind": "raster", "name": name, "attributes": {
+            "c2pa": {"inpainting": made},
+        }},
+    }))?);
+    ops.push(Op::WritePixels {
+        layer: label("$variation")?,
+        rect: drawn.0,
+        pixels: drawn.1,
+    });
+    Ok(ops)
 }
 
 /// All of `image` as opaque RGBA.
@@ -305,10 +349,11 @@ mod tests {
                 target: Target::Area {
                     rect,
                     mask: area.clone(),
+                    to: Destination::Onto(layer),
                 },
                 windows: Vec::new(),
             };
-            let ops = ops(&session, page, work, Some(layer), &json!({}), "")?;
+            let ops = ops(&session, page, work, &json!({}), "")?;
             session.apply(Edit {
                 label: "inpaint".to_owned(),
                 ops,
@@ -327,6 +372,70 @@ mod tests {
         assert_eq!(first(block.cleanup.id, 20)?, [0, 0, 0, 0, 0, 0, 255, 255]);
         assert_eq!(first(block.mask.id, 20)?, [0, 255]);
         assert_eq!(session.project().layers_of(page)?.len(), 2);
+        Ok(())
+    }
+
+    /// A fill of an area adds a variation to the fill already there for it,
+    /// shown over the others, which are hidden, and a fill of another area
+    /// makes its own.
+    #[test]
+    fn a_fill_of_the_same_area_adds_a_variation() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let mut session =
+            Session::create(dir.path().join("test.khr"), koharu_scene::Meta::default())?;
+        let change = session.apply(Edit {
+            label: "test".to_owned(),
+            ops: serde_json::from_value(json!([
+                {"op": "add_page", "index": 0, "size": {"width": 64, "height": 64}},
+            ]))?,
+        })?;
+        let page = change.pages.added[0];
+        let rect = Rect {
+            x: 8,
+            y: 8,
+            width: 4,
+            height: 4,
+        };
+        let mut fill = |key: &str, name: &str| -> Result<()> {
+            let work = Work {
+                image: RgbImage::new(64, 64),
+                mask: GrayImage::new(64, 64),
+                regions: Vec::new(),
+                target: Target::Area {
+                    rect,
+                    mask: GrayImage::from_pixel(4, 4, Luma([255])),
+                    to: Destination::Fill(key.to_owned()),
+                },
+                windows: Vec::new(),
+            };
+            let ops = ops(&session, page, work, &json!({}), name)?;
+            session.apply(Edit {
+                label: "fill".to_owned(),
+                ops,
+            })?;
+            Ok(())
+        };
+        fill("a", "first")?;
+        fill("a", "second")?;
+        fill("b", "other")?;
+        let project = session.project();
+        let page = project.page(page)?;
+        let fills: Vec<_> = page
+            .layers
+            .iter()
+            .map(|layer| &layer.attributes["fill"]["area"])
+            .collect();
+        assert_eq!(fills, [&json!("a"), &json!("b")]);
+        let variations: Vec<_> = page.layers[0]
+            .children
+            .iter()
+            .map(|layer| (layer.name.as_str(), layer.visible))
+            .collect();
+        assert_eq!(variations, [("", true), ("first", false), ("second", true)]);
+        assert!(matches!(
+            page.layers[0].children[0].content,
+            Content::Mask(_)
+        ));
         Ok(())
     }
 }

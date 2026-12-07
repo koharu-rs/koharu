@@ -1,6 +1,6 @@
 //! Inpainting: each block's clean-up, the scan redrawn without its
-//! lettering under its mask, and a painted area's new raster layer. The fill
-//! tiers rebuild what they can; the inpainting model redraws the rest in
+//! lettering under its mask, and a painted area, onto a raster or as a
+//! variation of its fill. The fill tiers rebuild what they can; the inpainting model redraws the rest in
 //! windows. LaMa's redraw is kept under the mask. An edit model redraws its
 //! whole window, and the clean-up or raster keeps it all, shown through the
 //! mask, as Photoshop keeps a Generative Fill result whole under its layer
@@ -21,8 +21,9 @@ use std::sync::Arc;
 use anyhow::Result;
 use image::{GrayImage, RgbImage};
 use indoc::indoc;
-use koharu_scene::{LayerId, Rect, Tiles};
+use koharu_scene::{Layer, LayerId, PageId, Project, Rect, Tiles};
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 use tokio::runtime::Handle;
 use tokio_util::task::AbortOnDropHandle;
 
@@ -68,12 +69,37 @@ impl Default for InpainterConfig {
     }
 }
 
-/// A painted area to inpaint, its own prompt, and the layer its result goes
-/// onto, or a new one's.
+/// A painted area to inpaint, its own prompt, and where its result goes.
 pub(crate) struct AreaWork {
     pub(crate) area: Area,
     pub(crate) prompt: Option<String>,
-    pub(crate) layer: Option<LayerId>,
+    pub(crate) to: Destination,
+}
+
+#[derive(Clone)]
+pub(crate) enum Destination {
+    /// Onto a raster or a block's clean-up.
+    Onto(LayerId),
+    /// A variation of the fill of the area with this key, or of a new one.
+    Fill(String),
+}
+
+/// The topmost layer of `page` holding the variations of the area with `key`,
+/// as Photoshop's Generative Layer holds a fill's.
+fn fill<'a>(project: &'a Project, page: PageId, key: &str) -> Option<&'a Layer> {
+    project
+        .layers_of(page)
+        .ok()?
+        .into_iter()
+        .rev()
+        .find(|layer| {
+            layer
+                .attributes
+                .get("fill")
+                .and_then(|fill| fill.get("area"))
+                .and_then(Value::as_str)
+                == Some(key)
+        })
 }
 
 /// A page's scan as it's being filled, and what the model redraws in it.
@@ -90,10 +116,11 @@ struct Work {
 
 enum Target {
     Blocks(Vec<Cleanup>),
-    /// The area's rectangle and its mask over it.
+    /// The area's rectangle, its mask over it, and where its result goes.
     Area {
         rect: Rect,
         mask: GrayImage,
+        to: Destination,
     },
 }
 
@@ -124,7 +151,7 @@ pub(crate) async fn inpaint(
         let _span =
             tracing::info_span!("read", stage = %Stage::Inpaint, page = reader.index + 1).entered();
         match &painted {
-            Some(area) => read::area(&reader, &area.area),
+            Some(area) => read::area(&reader, area),
             None => read::blocks(&reader),
         }
     })
@@ -136,7 +163,6 @@ pub(crate) async fn inpaint(
     let model = config.inpainter.model;
     // An area's own prompt names its layer, as Photoshop names a Generative
     // Fill's layer after its prompt.
-    let layer = area.as_ref().and_then(|area| area.layer);
     let own = area.and_then(|area| area.prompt.clone());
     // The clean-up's prompt asks the model to keep everything but the
     // lettering; an area's own asks it for something new.
@@ -168,7 +194,7 @@ pub(crate) async fn inpaint(
     let made = action("c2pa.created", &model.to_string(), parameters);
     member
         .apply(Stage::Inpaint, move |session| {
-            write::ops(session, page, work, layer, &made, &name)
+            write::ops(session, page, work, &made, &name)
         })
         .await
 }

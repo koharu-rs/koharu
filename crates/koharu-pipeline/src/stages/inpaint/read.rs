@@ -10,7 +10,7 @@ use koharu_scene::{Content, Layer, LayerId, PageId, Project, Rect};
 use kurbo::{BezPath, Shape as _};
 
 use super::{
-    Cleanup, Target, Work,
+    AreaWork, Cleanup, Destination, Target, Work, fill,
     flat::{self, Place, Verdict},
     masked,
     windows::Region,
@@ -45,13 +45,15 @@ pub(super) fn blocks(member: &Member) -> Result<Option<Work>> {
 /// show, as Photoshop's Remove tool samples all layers, so another stroke
 /// builds on them. Text is left out, as Clip Studio Paint's tools that refer
 /// to other layers can leave out text layers, since it changes after and
-/// would stay baked into the fill. A page without a scan has nothing to fill.
-pub(super) fn area(member: &Member, area: &Area) -> Result<Option<Work>> {
-    let Some(image) = drawn(member)? else {
+/// would stay baked into the fill. So is the area's own fill, as each of a
+/// Photoshop Generative Layer's variations is drawn from what's under it. A
+/// page without a scan has nothing to fill.
+pub(super) fn area(member: &Member, area: &AreaWork) -> Result<Option<Work>> {
+    let Some(image) = drawn(member, &area.to)? else {
         return Ok(None);
     };
     let (width, height) = image.dimensions();
-    let Some((rect, mask)) = painted(area, width, height) else {
+    let Some((rect, mask)) = painted(&area.area, width, height) else {
         return Ok(None);
     };
     let limit =
@@ -60,7 +62,11 @@ pub(super) fn area(member: &Member, area: &Area) -> Result<Option<Work>> {
         image,
         mask,
         regions: vec![Region { rect, panel: None }],
-        target: Target::Area { rect, mask: limit },
+        target: Target::Area {
+            rect,
+            mask: limit,
+            to: area.to.clone(),
+        },
         windows: Vec::new(),
     }))
 }
@@ -143,19 +149,24 @@ fn tiers(
     (mask, regions)
 }
 
-/// The page as the app draws it without its lettering, or `None` without a
-/// scan.
-fn drawn(member: &Member) -> Result<Option<RgbImage>> {
+/// The page as the app draws it without its lettering or the fill `to` adds
+/// to, or `None` without a scan.
+fn drawn(member: &Member, to: &Destination) -> Result<Option<RgbImage>> {
     let frame = {
         let session = member.session.lock();
-        let scanned = session
-            .project()
+        let project = session.project();
+        let scanned = project
             .page(member.page)
             .is_ok_and(|page| page.background.is_some());
         if !scanned {
             return Ok(None);
         }
-        Renderer::get().render(&session, member.page)?.unlettered()
+        let own = match to {
+            Destination::Fill(key) => fill(&project, member.page, key).map(|fill| fill.id),
+            Destination::Onto(_) => None,
+        };
+        let frame = Renderer::get().render(&session, member.page)?;
+        frame.unlettered().without(own.as_slice())
     };
     Ok(Some(
         DynamicImage::ImageRgba8(frame.rasterize()?.image).to_rgb8(),
@@ -235,9 +246,10 @@ mod tests {
 
     /// The Remove brush fills over its page as drawn: a raster painted over
     /// the scan shows to the model, as an earlier removal does, while a
-    /// block's translation doesn't.
+    /// block's translation doesn't. Generative Fill leaves out the area's own
+    /// fill too, which the Remove brush sees.
     #[test]
-    fn an_area_is_filled_over_the_page_as_drawn_without_its_lettering() {
+    fn an_area_is_filled_over_the_page_as_drawn_without_its_lettering_or_own_fill() {
         if Gpu::get().is_err() {
             eprintln!("skipped without a GPU");
             return;
@@ -249,6 +261,16 @@ mod tests {
             .write_to(&mut Cursor::new(&mut scan), ImageFormat::Png)
             .expect("a PNG");
         let black = [0u8, 0, 0, 255].repeat(48 * 48);
+        let covered = [0u8, 0, 0, 255].repeat(64 * 64);
+        let area = Area {
+            rect: Rect {
+                x: 0,
+                y: 0,
+                width: 128,
+                height: 64,
+            },
+            pixels: vec![255; 128 * 64],
+        };
         let ops = vec![
             json!({"op": "add_page", "id": "$page", "index": 0, "background": Hash::of(&scan)}),
             json!({"op": "add_layer", "id": "$paint", "page": "$page", "index": 0, "layer": {"kind": "raster"}}),
@@ -262,6 +284,13 @@ mod tests {
                     "transform": [[1.0, 0.0, 64.0], [0.0, 1.0, 0.0]],
                 },
             }}),
+            json!({"op": "add_layer", "id": "$fill", "page": "$page", "index": 2, "layer": {
+                "kind": "group", "attributes": {"fill": {"area": area.key()}},
+            }}),
+            json!({"op": "add_layer", "id": "$variation", "page": "$page", "parent": "$fill", "index": 0,
+                "layer": {"kind": "raster"}}),
+            json!({"op": "write_pixels", "layer": "$variation", "rect": {"x": 64, "y": 0, "width": 64, "height": 64},
+                "pixels": covered}),
         ];
         let mut ops: Vec<Op> = ops
             .into_iter()
@@ -295,6 +324,7 @@ mod tests {
         .to_rgb8();
         assert!(dark(&drawn, 64) > 100, "the translation draws");
 
+        let paint = session.project().layers_of(page).expect("the page")[0].id;
         let member = Member {
             run: RunId(0),
             job: NodeIndex::new(0),
@@ -305,19 +335,24 @@ mod tests {
             cancel: CancellationToken::new(),
             started: Default::default(),
         };
-        let area = Area {
-            rect: Rect {
-                x: 0,
-                y: 0,
-                width: 128,
-                height: 64,
-            },
-            pixels: vec![255; 128 * 64],
+        let read = |to| {
+            let area = AreaWork {
+                area: area.clone(),
+                prompt: None,
+                to,
+            };
+            super::area(&member, &area)
+                .expect("the area read")
+                .expect("work on a page with a scan")
         };
-        let work = super::area(&member, &area)
-            .expect("the area read")
-            .expect("work on a page with a scan");
-        assert_eq!(work.image.get_pixel(32, 32).0, [0; 3], "the paint shows");
-        assert_eq!(dark(&work.image, 64), 0, "the translation is left out");
+        let filled = read(Destination::Fill(area.key()));
+        assert_eq!(filled.image.get_pixel(32, 32).0, [0; 3], "the paint shows");
+        assert_eq!(
+            dark(&filled.image, 64),
+            0,
+            "the translation and the fill are left out"
+        );
+        let removed = read(Destination::Onto(paint));
+        assert_eq!(dark(&removed.image, 64), 64 * 64, "the fill shows");
     }
 }

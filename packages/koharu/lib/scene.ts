@@ -69,6 +69,32 @@ export function deleteLayers(layers: LayerId[]): Promise<Change> {
   )
 }
 
+/** Shows one of a fill's variations and hides the others, as choosing one in Photoshop's
+ * Properties panel draws it. */
+export function chooseVariation(variations: Layer[], chosen: LayerId): Promise<Change> {
+  return edit(
+    'choose_variation',
+    variations
+      .filter((variation) => (variation.id === chosen) !== variation.visible)
+      .map((variation) => ({
+        op: 'update_layer',
+        layer: variation.id,
+        patch: { visible: variation.id === chosen },
+      })),
+  )
+}
+
+/** Deletes a fill's variation and shows the one before it, or after it when it's the first; the
+ * last one goes with its fill. */
+export function deleteVariation(fill: Layer, variations: Layer[], index: number): Promise<Change> {
+  const shown = variations[index === 0 ? 1 : index - 1]
+  if (!shown) return deleteLayers([fill.id])
+  return edit('delete_layers', [
+    { op: 'remove_layer', layer: variations[index].id },
+    { op: 'update_layer', layer: shown.id, patch: { visible: true } },
+  ])
+}
+
 /** What Delete does when the page has the keys: deletes the selected layers with those inside
  * them, leaving the locked ones, since the scene refuses a whole edit that removes one. A block's
  * selected part goes only with its block; the eraser clears a clean-up, and hiding a mask stops it

@@ -97,11 +97,15 @@
     "title": "Geri bildirim gönder"
   },
   "fill": {
+    "deleteVariation": "Varyasyonu sil",
     "deselect": "Seçimi Kaldır",
     "generate": "Oluştur",
     "model": "Dolgu modeli",
+    "next": "Sonraki varyasyon",
+    "previous": "Önceki varyasyon",
     "prompt": "Ne ekleneceğini açıklayın (isteğe bağlı)",
-    "title": "Üretken Dolgu"
+    "title": "Üretken Dolgu",
+    "variation": "Varyasyon {{index}} / {{count}}"
   },
   "fontPicker": {
     "addFavorite": "{{name}} yazı tipini favorilere ekle",
@@ -147,6 +151,7 @@
     "steps": {
       "add_layer": "Yeni katman",
       "add_text": "Metin ekle",
+      "choose_variation": "Varyasyon seç",
       "clone_stamp": "Klon Damgası",
       "delete_layers": "Katmanları sil",
       "delete_pages": "Sayfaları sil",

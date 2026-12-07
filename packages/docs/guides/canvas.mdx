@@ -36,11 +36,14 @@ As with Photoshop's Free Transform, hold `Ctrl` or `Command` and drag a side of 
     the area is **Generative Fill**. Pick the model it draws with, FLUX.3 Klein unless you pick
     another: it's the fill's own, apart from the inpainting model in **Settings → Pipeline**, which
     cleans pages and **Remove**'s strokes. Describe what to draw there and choose **Generate**, or
-    leave the prompt empty to use the **Prompt** in **Settings → Pipeline**. The result is added as
-    a new raster layer limited to the area, named after your prompt. The area stays marked, so you
-    can generate again, and a fill model that Settings doesn't use stays loaded for five minutes
-    after the last run, so generating again doesn't load it again. LaMa takes no prompt, so with it
-    the bar has no prompt field.
+    leave the prompt empty to use the **Prompt** in **Settings → Pipeline**. The result goes into a
+    new layer limited to the area, named after your prompt. The area stays marked, and each
+    **Generate** on it adds another variation to that layer, drawn in place of the others, as
+    Photoshop keeps a Generative Layer's variations. The bar's arrows step through them, its count
+    shows which one is drawn, and **Delete variation** drops that one; export draws the one shown. A
+    fill model that Settings doesn't use stays loaded for five minutes after the last run, so
+    generating again doesn't load it again. LaMa takes no prompt, so with it the bar has no prompt
+    field.
   </Tab>
   <Tab title='Text'>
     Click with **Text** to start point text, or drag to start a text box, and type on the canvas, as

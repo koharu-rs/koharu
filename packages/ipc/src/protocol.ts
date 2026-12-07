@@ -677,6 +677,15 @@ export type Loading = {
 }
 
 /**
+ *  Where the area lies on the page, and its key, which the fill that holds its
+ *  variations keeps as `fill.area`.
+ */
+export type MarkedArea = {
+  bounds: Bounds
+  key: string
+}
+
+/**
  *  Grey pixels that limit its parent's visibility, as Photoshop's and Clip
  *  Studio Paint's layer masks do; never drawn. Masks apply in order.
  */
@@ -1239,8 +1248,10 @@ export type Target =
   | ({ blocks: LayerId[] } & { area?: never; pages?: never })
   /**
    *  Inpainting only, onto `layer`, a raster or a block's clean-up, whose
-   *  mask opens there, or a new raster layer limited by a layer mask to the
-   *  area, as Photoshop's Generative Fill and Content-Aware Fill write one.
+   *  mask opens there, or else as a variation of the area's fill: a group
+   *  limited by a layer mask to the area, holding a raster for each result
+   *  and showing the newest, which a fill of the same area adds to, as
+   *  Photoshop's Generative Fill adds variations to its Generative Layer.
    *  Its prompt goes ahead of the inpainter section's; LaMa, which takes
    *  none, ignores it.
    */
@@ -1454,7 +1465,7 @@ export const commands = {
   redo: () => runner('redo', (options) => invoke<null>('redo', {}, options)),
   /** Goes to the project as it was after `step` steps, as a click in Photoshop's History panel does; 0 is the project as it opened. */
   goTo: (step: number) => runner('go_to', (options) => invoke<null>('go_to', { step }, options)),
-  /** The page as it renders, `HEIGHT` pixels tall, as WebP: drawn twice as large and shrunk, as masks' edges are jagged drawn at that size. */
+  /** The page as it renders, `HEIGHT` pixels tall, or `WEBP_WIDEST` wide for a page too wide for that, as WebP: drawn twice as large and shrunk, as masks' edges are jagged drawn at that size. */
   getPageThumbnail: (page: PageId) =>
     runner('get_page_thumbnail', (options) =>
       invoke<ArrayBuffer>('get_page_thumbnail', { page }, options),
@@ -1613,8 +1624,8 @@ export const events = {
     listen<Bounds | null>('selection_bounds', (event) => handler(event.payload)),
   fitScale: (handler: (payload: number | null) => void): Promise<UnlistenFn> =>
     listen<number | null>('fit_scale', (event) => handler(event.payload)),
-  area: (handler: (payload: Bounds | null) => void): Promise<UnlistenFn> =>
-    listen<Bounds | null>('area', (event) => handler(event.payload)),
+  area: (handler: (payload: MarkedArea | null) => void): Promise<UnlistenFn> =>
+    listen<MarkedArea | null>('area', (event) => handler(event.payload)),
   camera: (handler: (payload: Camera) => void): Promise<UnlistenFn> =>
     listen<Camera>('camera', (event) => handler(event.payload)),
   typing: (handler: (payload: Typed | null) => void): Promise<UnlistenFn> =>

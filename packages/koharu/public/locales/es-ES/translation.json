@@ -97,11 +97,15 @@
     "title": "Enviar comentarios"
   },
   "fill": {
+    "deleteVariation": "Eliminar variación",
     "deselect": "Deseleccionar",
     "generate": "Generar",
     "model": "Modelo de relleno",
+    "next": "Variación siguiente",
+    "previous": "Variación anterior",
     "prompt": "Describe qué añadir (opcional)",
-    "title": "Relleno generativo"
+    "title": "Relleno generativo",
+    "variation": "Variación {{index}} de {{count}}"
   },
   "fontPicker": {
     "addFavorite": "Añadir {{name}} a favoritas",
@@ -147,6 +151,7 @@
     "steps": {
       "add_layer": "Nueva capa",
       "add_text": "Añadir texto",
+      "choose_variation": "Elegir variación",
       "clone_stamp": "Tampón de clonar",
       "delete_layers": "Eliminar capas",
       "delete_pages": "Eliminar páginas",

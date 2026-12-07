@@ -97,11 +97,15 @@
     "title": "Envoyer un commentaire"
   },
   "fill": {
+    "deleteVariation": "Supprimer la variante",
     "deselect": "Désélectionner",
     "generate": "Générer",
     "model": "Modèle de remplissage",
+    "next": "Variante suivante",
+    "previous": "Variante précédente",
     "prompt": "Décrivez ce qu’il faut ajouter (facultatif)",
-    "title": "Remplissage génératif"
+    "title": "Remplissage génératif",
+    "variation": "Variante {{index}} sur {{count}}"
   },
   "fontPicker": {
     "addFavorite": "Ajouter {{name}} aux favoris",
@@ -147,6 +151,7 @@
     "steps": {
       "add_layer": "Nouveau calque",
       "add_text": "Ajouter du texte",
+      "choose_variation": "Choisir une variante",
       "clone_stamp": "Tampon de duplication",
       "delete_layers": "Supprimer des calques",
       "delete_pages": "Supprimer des pages",

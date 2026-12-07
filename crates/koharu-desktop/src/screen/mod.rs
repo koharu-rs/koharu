@@ -32,6 +32,7 @@ use koharu_canvas::{
     Brush, Camera, Canvas, Colors, Effect, Facing, Grid, Rect, RubyEdit, Snapshot, Stamp, Story,
     Tool, Typed, Vec2, Wand,
 };
+use koharu_pipeline::Area;
 use koharu_renderer::Gpu;
 use koharu_scene::{Bounds, CharStyle, LayerId, PageId};
 use tauri::{
@@ -63,7 +64,10 @@ pub use self::{
     keys::{Place, places},
     shared::sharing,
 };
-use crate::{app::App, events};
+use crate::{
+    app::App,
+    events::{self, MarkedArea},
+};
 
 /// The window's label in `tauri.conf.json`, and its webview's.
 pub const MAIN: &str = "main";
@@ -108,8 +112,8 @@ fn change(change: impl FnOnce(&mut Main)) {
     if let Some(scale) = scale {
         events::FIT_SCALE.tell(&handle, scale);
     }
-    if let Some(bounds) = area {
-        events::AREA.tell(&handle, bounds);
+    if let Some(area) = area {
+        events::AREA.tell(&handle, area);
     }
     if let Some(typed) = typing {
         events::TYPING.tell(&handle, typed);
@@ -461,9 +465,11 @@ struct Main {
     /// The scale fitting draws the selection's text at, as the interface last
     /// heard it.
     scale: Option<f64>,
-    /// Where the canvas's area lies on the page, as the interface last heard
-    /// it.
-    area: Option<Bounds>,
+    /// The canvas's count of its area's changes when the interface last heard
+    /// the area, which a new canvas starts again.
+    marked: Option<u64>,
+    /// The canvas's area, as the interface last heard it.
+    area: Option<MarkedArea>,
     /// What's being typed, as the interface last heard it.
     typed: Option<Typed>,
     /// The typing caret where the input method's candidate window was last
@@ -562,6 +568,7 @@ impl Main {
             }
         }
         let (viewport, scale, settings) = (self.physical_viewport(), self.scale(), self.settings);
+        self.marked = None;
         self.canvas = canvas.map(|mut canvas| {
             canvas.set_viewport(viewport, scale);
             canvas.set_tool(settings.tool);
@@ -624,16 +631,23 @@ impl Main {
         })
     }
 
-    /// Where the canvas's area lies on the page, if that moved since the
-    /// interface last heard it.
-    fn area_moved(&mut self) -> Option<Option<Bounds>> {
-        let area = self
-            .canvas
-            .as_ref()
+    /// The canvas's area, if it changed since the interface last heard it.
+    fn area_moved(&mut self) -> Option<Option<MarkedArea>> {
+        let canvas = self.canvas.as_ref();
+        let marked = canvas.map(Canvas::marked);
+        if self.marked == marked {
+            return None;
+        }
+        self.marked = marked;
+        let area = canvas
             .and_then(Canvas::area_bounds)
-            .map(bounds);
+            .zip(canvas.and_then(Canvas::area))
+            .map(|(on_page, (_, rect, pixels))| MarkedArea {
+                bounds: bounds(on_page),
+                key: Area { rect, pixels }.key(),
+            });
         (self.area != area).then(|| {
-            self.area = area;
+            self.area.clone_from(&area);
             area
         })
     }
@@ -969,6 +983,7 @@ pub fn open(
         camera: None,
         selection: None,
         scale: None,
+        marked: None,
         area: None,
         typed: None,
         caret: None,

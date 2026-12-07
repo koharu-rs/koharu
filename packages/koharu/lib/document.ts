@@ -42,6 +42,17 @@ export function findLayer(layers: Layer[], id: LayerId): Placed | undefined {
   return walkLayers(layers).find((placed) => placed.layer.id === id)
 }
 
+/** The topmost layer holding the variations of the area with `key`, which Generative Fill keeps
+ * as `fill.area`, as Photoshop's Generative Layer holds a fill's. */
+export function fillOf(layers: Layer[], key: string): Layer | undefined {
+  return walkLayers(layers).findLast(({ layer }) => layer.attributes.fill?.area === key)?.layer
+}
+
+/** A fill's variations, oldest first: what it holds but its mask. */
+export function variationsOf(fill: Layer): Layer[] {
+  return (fill.children ?? []).filter((child) => child.kind !== 'mask')
+}
+
 /** The page's layers among `selected`, in drawing order, leaving out those inside another, which
  * go where it goes. */
 export function outermostLayers(layers: Layer[], selected: LayerId[]): LayerId[] {

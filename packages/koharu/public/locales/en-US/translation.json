@@ -97,11 +97,15 @@
     "title": "Send Feedback"
   },
   "fill": {
+    "deleteVariation": "Delete variation",
     "deselect": "Deselect",
     "generate": "Generate",
     "model": "Fill model",
+    "next": "Next variation",
+    "previous": "Previous variation",
     "prompt": "Describe what to add (optional)",
-    "title": "Generative Fill"
+    "title": "Generative Fill",
+    "variation": "Variation {{index}} of {{count}}"
   },
   "fontPicker": {
     "addFavorite": "Add {{name}} to favorites",
@@ -147,6 +151,7 @@
     "steps": {
       "add_layer": "New layer",
       "add_text": "Add text",
+      "choose_variation": "Choose variation",
       "clone_stamp": "Clone Stamp",
       "delete_layers": "Delete layers",
       "delete_pages": "Delete pages",

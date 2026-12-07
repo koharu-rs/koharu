@@ -97,11 +97,15 @@
     "title": "피드백 보내기"
   },
   "fill": {
+    "deleteVariation": "변형 삭제",
     "deselect": "선택 해제",
     "generate": "생성",
     "model": "채우기 모델",
+    "next": "다음 변형",
+    "previous": "이전 변형",
     "prompt": "추가할 내용 설명(선택 사항)",
-    "title": "생성형 채우기"
+    "title": "생성형 채우기",
+    "variation": "변형 {{index}}/{{count}}"
   },
   "fontPicker": {
     "addFavorite": "{{name}}을(를) 즐겨찾기에 추가",
@@ -147,6 +151,7 @@
     "steps": {
       "add_layer": "새 레이어",
       "add_text": "텍스트 추가",
+      "choose_variation": "변형 선택",
       "clone_stamp": "복제 도장",
       "delete_layers": "레이어 삭제",
       "delete_pages": "페이지 삭제",
