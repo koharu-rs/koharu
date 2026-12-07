@@ -2,9 +2,9 @@
 //! goes onto, or a variation of the area's fill, with the C2PA action
 //! recording what made them.
 
-use anyhow::Result;
+use anyhow::{Result, anyhow};
 use image::{DynamicImage, GrayImage, RgbImage, imageops};
-use koharu_scene::{Content, LayerId, Op, PageId, Project, Rect, Ref, Session, Tile};
+use koharu_scene::{Content, Layer, LayerId, Op, PageId, Project, Rect, Ref, Session, Tile};
 use serde_json::{Value, json};
 
 use super::{
@@ -227,18 +227,10 @@ fn variation(
     let label = |label: &str| Ref::try_from(label.to_owned()).map_err(anyhow::Error::msg);
     let fill = fill(project, page, key).filter(|fill| project.locked_at(fill.id).is_none());
     let mut ops = match fill {
-        Some(fill) => fill
-            .children
-            .iter()
-            .filter(|child| child.visible && !matches!(child.content, Content::Mask(_)))
-            .map(|child| {
-                serde_json::from_value(json!({
-                    "op": "update_layer",
-                    "layer": child.id,
-                    "patch": {"visible": false},
-                }))
-            })
-            .collect::<Result<_, _>>()?,
+        Some(fill) => variations(fill)
+            .filter(|variation| variation.visible)
+            .map(|variation| shown(variation.id, false))
+            .collect::<Result<_>>()?,
         None => vec![
             serde_json::from_value(json!({
                 "op": "add_layer",
@@ -282,6 +274,71 @@ fn variation(
         rect: drawn.0,
         pixels: drawn.1,
     });
+    Ok(ops)
+}
+
+/// A fill's variations, oldest first: what it holds but its mask.
+fn variations(fill: &Layer) -> impl Iterator<Item = &Layer> {
+    fill.children
+        .iter()
+        .filter(|child| !matches!(child.content, Content::Mask(_)))
+}
+
+/// The fill holding `variation`.
+fn fill_of(project: &Project, variation: LayerId) -> Result<&Layer> {
+    project
+        .parent(variation)?
+        .1
+        .filter(|fill| {
+            fill.attributes
+                .get("fill")
+                .is_some_and(|fill| fill.contains_key("area"))
+        })
+        .ok_or_else(|| anyhow!("layer {variation} isn't a fill's variation"))
+}
+
+/// The op showing or hiding `layer`.
+fn shown(layer: LayerId, visible: bool) -> Result<Op> {
+    Ok(serde_json::from_value(json!({
+        "op": "update_layer",
+        "layer": layer,
+        "patch": {"visible": visible},
+    }))?)
+}
+
+/// The ops showing `variation` of its fill and hiding the others, as choosing
+/// one in Photoshop's Properties panel draws it, from the fill as it is, so a
+/// variation added since the interface last read it is hidden too.
+pub fn choose_variation(project: &Project, variation: LayerId) -> Result<Vec<Op>> {
+    variations(fill_of(project, variation)?)
+        .filter(|layer| (layer.id == variation) != layer.visible)
+        .map(|layer| shown(layer.id, layer.id == variation))
+        .collect()
+}
+
+/// The ops deleting `variation` of its fill, and showing the one before it,
+/// or after it when it's the first, when no other shows; the last one goes
+/// with its fill.
+pub fn delete_variation(project: &Project, variation: LayerId) -> Result<Vec<Op>> {
+    let fill = fill_of(project, variation)?;
+    let others: Vec<&Layer> = variations(fill)
+        .filter(|layer| layer.id != variation)
+        .collect();
+    let remove = |layer: LayerId| -> Result<Op> {
+        Ok(serde_json::from_value(
+            json!({"op": "remove_layer", "layer": layer}),
+        )?)
+    };
+    if others.is_empty() {
+        return Ok(vec![remove(fill.id)?]);
+    }
+    let mut ops = vec![remove(variation)?];
+    if !others.iter().any(|layer| layer.visible) {
+        let index = variations(fill)
+            .position(|layer| layer.id == variation)
+            .unwrap_or_default();
+        ops.push(shown(others[index.saturating_sub(1)].id, true)?);
+    }
     Ok(ops)
 }
 
@@ -436,6 +493,61 @@ mod tests {
             page.layers[0].children[0].content,
             Content::Mask(_)
         ));
+        Ok(())
+    }
+
+    /// Applies the ops `ops` makes for `layer` from the project as it is.
+    fn variation(
+        session: &mut Session,
+        ops: fn(&Project, LayerId) -> Result<Vec<Op>>,
+        layer: LayerId,
+    ) -> Result<()> {
+        let ops = ops(&session.project(), layer)?;
+        session.apply(Edit {
+            label: "variation".to_owned(),
+            ops,
+        })?;
+        Ok(())
+    }
+
+    /// Choosing a variation hides every other the fill holds now, one a fill
+    /// added since included; deleting the shown one shows the one before it,
+    /// and deleting the last deletes the fill.
+    #[test]
+    fn a_variation_is_chosen_and_deleted_from_the_fill_as_it_is() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let mut session =
+            Session::create(dir.path().join("test.khr"), koharu_scene::Meta::default())?;
+        let change = session.apply(Edit {
+            label: "test".to_owned(),
+            ops: serde_json::from_value(json!([
+                {"op": "add_page", "id": "$p", "index": 0, "size": {"width": 8, "height": 8}},
+                {"op": "add_layer", "id": "$fill", "page": "$p", "index": 0,
+                    "layer": {"kind": "group", "attributes": {"fill": {"area": "a"}}}},
+                {"op": "add_layer", "page": "$p", "parent": "$fill", "index": 0, "layer": {"kind": "mask"}},
+                {"op": "add_layer", "page": "$p", "parent": "$fill", "index": 1,
+                    "layer": {"kind": "raster", "visible": false}},
+                {"op": "add_layer", "page": "$p", "parent": "$fill", "index": 2,
+                    "layer": {"kind": "raster", "visible": false}},
+                {"op": "add_layer", "page": "$p", "parent": "$fill", "index": 3, "layer": {"kind": "raster"}},
+            ]))?,
+        })?;
+        let page = change.pages.added[0];
+        let shown = |session: &Session| -> Result<Vec<bool>> {
+            Ok(variations(&session.project().page(page)?.layers[0])
+                .map(|layer| layer.visible)
+                .collect())
+        };
+        let ids: Vec<LayerId> = variations(&session.project().page(page)?.layers[0])
+            .map(|layer| layer.id)
+            .collect();
+        variation(&mut session, choose_variation, ids[1])?;
+        assert_eq!(shown(&session)?, [false, true, false]);
+        variation(&mut session, delete_variation, ids[1])?;
+        assert_eq!(shown(&session)?, [true, false]);
+        variation(&mut session, delete_variation, ids[2])?;
+        variation(&mut session, delete_variation, ids[0])?;
+        assert!(session.project().page(page)?.layers.is_empty());
         Ok(())
     }
 }

@@ -15,7 +15,7 @@ use koharu_agent::{Agent, McpServer, Tools};
 use koharu_canvas::{Canvas, Effect, Facing, Side, Snapshot};
 use koharu_pipeline::{Area, Pipeline, PipelineConfig, Request, RunId, Stage, Target};
 use koharu_renderer::Renderer;
-use koharu_scene::{Change, EXTENSION, Edit, PageId, Session};
+use koharu_scene::{Change, EXTENSION, Edit, Op, PageId, Session};
 use parking_lot::Mutex;
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager as _};
@@ -309,6 +309,23 @@ impl App {
     pub fn edit(&self, edit: Edit) -> Result<Change> {
         tracing::info!(label = %edit.label, ops = edit.ops.len(), "edit");
         Ok(self.session()?.lock().apply(edit)?)
+    }
+
+    /// Applies the ops `ops` makes from the project as it is, under the same
+    /// lock, so no other writer's edit lands between the read and the write.
+    pub fn edit_with(
+        &self,
+        label: &str,
+        ops: impl FnOnce(&koharu_scene::Project) -> Result<Vec<Op>>,
+    ) -> Result<Change> {
+        let session = self.session()?;
+        let mut session = session.lock();
+        let ops = ops(&session.project())?;
+        tracing::info!(label, ops = ops.len(), "edit");
+        Ok(session.apply(Edit {
+            label: label.to_owned(),
+            ops,
+        })?)
     }
 
     /// Tells the interface `session`'s changes, and shows them on the canvas

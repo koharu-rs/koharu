@@ -9,7 +9,6 @@ import { ContextBar } from '@/components/editor/ContextBar'
 import { fillOf, variationsOf } from '@/lib/document'
 import { inpainters } from '@/lib/models'
 import { send, usePage, usePreferences, useSavePreferences } from '@/lib/queries'
-import { chooseVariation, deleteVariation } from '@/lib/scene'
 import { useKeyboard } from '@/lib/shortcuts'
 import { useKoharuStore, type CanvasTool } from '@/lib/store'
 import { commands, type Layer } from '@koharu/ipc/protocol'
@@ -95,7 +94,7 @@ function Variations({ fill }: { fill: Layer }) {
   const { t } = useTranslation()
   const variations = variationsOf(fill)
   const shown = variations.findLastIndex((variation) => variation.visible)
-  const choose = (index: number) => send(chooseVariation, variations, variations[index].id)
+  const choose = (index: number) => send(commands.chooseVariation, variations[index].id)
   return (
     <div className='flex items-center'>
       <IconButton
@@ -121,7 +120,7 @@ function Variations({ fill }: { fill: Layer }) {
       <IconButton
         label={t('fill.deleteVariation')}
         disabled={shown < 0}
-        onClick={() => send(deleteVariation, fill, variations, shown)}
+        onClick={() => send(commands.deleteVariation, variations[shown].id)}
       >
         <Trash2 className='size-3.5' />
       </IconButton>

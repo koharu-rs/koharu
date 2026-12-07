@@ -1607,6 +1607,16 @@ export const commands = {
   /** Fills the area the marquee, the lasso, and the magic wand marked with `model` after `prompt`, or the inpainter's own prompt when there's none, as Photoshop's Generative Fill does with the model its bar shows; `None` while no area is marked. The model is this run's only, in the settings' place. */
   fill: (prompt: string | null, model: Inpainter) =>
     runner('fill', (options) => invoke<RunId | null>('fill', { prompt, model }, options)),
+  /** Shows `variation` of its fill and hides the others, as choosing one in Photoshop's Properties panel draws it, decided under the project's lock, so a variation a fill added meanwhile is hidden too. */
+  chooseVariation: (variation: LayerId) =>
+    runner('choose_variation', (options) =>
+      invoke<Change>('choose_variation', { variation }, options),
+    ),
+  /** Deletes `variation` of its fill, showing a neighbour when no other shows, and the fill with its last one, decided under the project's lock. */
+  deleteVariation: (variation: LayerId) =>
+    runner('delete_variation', (options) =>
+      invoke<Change>('delete_variation', { variation }, options),
+    ),
   /** Drops the area the marquee, the lasso, and the magic wand marked, as Photoshop's Deselect does. */
   deselect: () => runner('deselect', (options) => invoke<null>('deselect', {}, options)),
 }

@@ -27,10 +27,13 @@ use serde_json::Value;
 use tokio::runtime::Handle;
 use tokio_util::task::AbortOnDropHandle;
 
-pub use self::model::Inpainter;
 use self::{
     flat::Fill,
     windows::{Region, Window},
+};
+pub use self::{
+    model::Inpainter,
+    write::{choose_variation, delete_variation},
 };
 use super::{Task, action, key};
 use crate::{Area, PipelineConfig, Stage};

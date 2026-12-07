@@ -45,9 +45,9 @@ pub(super) fn blocks(member: &Member) -> Result<Option<Work>> {
 /// show, as Photoshop's Remove tool samples all layers, so another stroke
 /// builds on them. Text is left out, as Clip Studio Paint's tools that refer
 /// to other layers can leave out text layers, since it changes after and
-/// would stay baked into the fill. So is the area's own fill, as each of a
-/// Photoshop Generative Layer's variations is drawn from what's under it. A
-/// page without a scan has nothing to fill.
+/// would stay baked into the fill. A fill's next variation reads only what's
+/// under the fill, as each of a Photoshop Generative Layer's variations is
+/// drawn from what's under it. A page without a scan has nothing to fill.
 pub(super) fn area(member: &Member, area: &AreaWork) -> Result<Option<Work>> {
     let Some(image) = drawn(member, &area.to)? else {
         return Ok(None);
@@ -149,8 +149,8 @@ fn tiers(
     (mask, regions)
 }
 
-/// The page as the app draws it without its lettering or the fill `to` adds
-/// to, or `None` without a scan.
+/// The page as the app draws it without its lettering, and only what's under
+/// the fill `to` adds to, or `None` without a scan.
 fn drawn(member: &Member, to: &Destination) -> Result<Option<RgbImage>> {
     let frame = {
         let session = member.session.lock();
@@ -161,12 +161,14 @@ fn drawn(member: &Member, to: &Destination) -> Result<Option<RgbImage>> {
         if !scanned {
             return Ok(None);
         }
-        let own = match to {
-            Destination::Fill(key) => fill(&project, member.page, key).map(|fill| fill.id),
-            Destination::Onto(_) => None,
-        };
-        let frame = Renderer::get().render(&session, member.page)?;
-        frame.unlettered().without(own.as_slice())
+        let frame = Renderer::get().render(&session, member.page)?.unlettered();
+        match to {
+            Destination::Fill(key) => match fill(&project, member.page, key) {
+                Some(fill) => frame.below(fill.id),
+                None => frame,
+            },
+            Destination::Onto(_) => frame,
+        }
     };
     Ok(Some(
         DynamicImage::ImageRgba8(frame.rasterize()?.image).to_rgb8(),
@@ -246,8 +248,9 @@ mod tests {
 
     /// The Remove brush fills over its page as drawn: a raster painted over
     /// the scan shows to the model, as an earlier removal does, while a
-    /// block's translation doesn't. Generative Fill leaves out the area's own
-    /// fill too, which the Remove brush sees.
+    /// block's translation doesn't. Generative Fill reads only what's under
+    /// the area's own fill, leaving out the fill and the paint over it, which
+    /// the Remove brush sees.
     #[test]
     fn an_area_is_filled_over_the_page_as_drawn_without_its_lettering_or_own_fill() {
         if Gpu::get().is_err() {
@@ -262,6 +265,7 @@ mod tests {
             .expect("a PNG");
         let black = [0u8, 0, 0, 255].repeat(48 * 48);
         let covered = [0u8, 0, 0, 255].repeat(64 * 64);
+        let over = [0u8, 0, 0, 255].repeat(64 * 32);
         let area = Area {
             rect: Rect {
                 x: 0,
@@ -291,6 +295,9 @@ mod tests {
                 "layer": {"kind": "raster"}}),
             json!({"op": "write_pixels", "layer": "$variation", "rect": {"x": 64, "y": 0, "width": 64, "height": 64},
                 "pixels": covered}),
+            json!({"op": "add_layer", "id": "$over", "page": "$page", "index": 3, "layer": {"kind": "raster"}}),
+            json!({"op": "write_pixels", "layer": "$over", "rect": {"x": 64, "y": 0, "width": 64, "height": 32},
+                "pixels": over}),
         ];
         let mut ops: Vec<Op> = ops
             .into_iter()
@@ -350,7 +357,7 @@ mod tests {
         assert_eq!(
             dark(&filled.image, 64),
             0,
-            "the translation and the fill are left out"
+            "the translation, the fill, and the paint over it are left out"
         );
         let removed = read(Destination::Onto(paint));
         assert_eq!(dark(&removed.image, 64), 64 * 64, "the fill shows");

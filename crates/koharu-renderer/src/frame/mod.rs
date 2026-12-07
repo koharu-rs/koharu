@@ -324,6 +324,39 @@ impl Frame {
         }))
     }
 
+    /// The same frame with only what draws under `layer`: what goes before it
+    /// in the page's order, in the groups holding it too, as each of a
+    /// Photoshop Generative Layer's variations is drawn from what's under it.
+    /// All of it when the frame doesn't draw `layer`.
+    #[must_use]
+    pub fn below(&self, layer: LayerId) -> Frame {
+        /// What goes before `layer` among `nodes`, setting `reached` at it. A
+        /// node holding `layer` is a group, which keeps only its children.
+        fn keep(nodes: &[Node], layer: LayerId, reached: &mut bool) -> Vec<Node> {
+            let mut kept = Vec::new();
+            for node in nodes {
+                if node.layer == Some(layer) {
+                    *reached = true;
+                } else {
+                    kept.push(Node {
+                        children: keep(&node.children, layer, reached),
+                        ..node.clone()
+                    });
+                }
+                if *reached {
+                    break;
+                }
+            }
+            kept
+        }
+        Self(Arc::new(FrameData {
+            page: self.0.page,
+            revision: self.0.revision.clone(),
+            area: self.0.area,
+            nodes: keep(&self.0.nodes, layer, &mut false),
+        }))
+    }
+
     /// The same frame with what each node draws carried along `by`, a map
     /// in page space, as a drag previews it: a text through any map, and
     /// anything else through an affine. Masks stay where they are, as a
