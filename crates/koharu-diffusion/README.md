@@ -19,7 +19,7 @@ crate adds safety, not behaviour.
 | parameters | built by chained setters, as Rust's `OpenOptions` is, and set by key on sd.cpp's option objects, so anything left unset is what sd.cpp would use; only the options Koharu's models use are named | sd.cpp's option keys [sd.cpp C API], `std::fs::OpenOptions` [Rust std] |
 | loading | a model's files are probed when it loads, so one that can't make images fails then; its weights are read in when a generation first needs them, as far as free memory holds, so a model that doesn't fit fails on its first generation | sd.cpp's context creation and `eager_load` [sd.cpp C API] |
 | placing weights | sd.cpp fits the weights into the device's free memory itself, then system memory | |
-| kernels | sd.cpp picks flash attention and direct convolution for each module and backend, so none is forced on or off | sd.cpp's automatic selection [sd.cpp backends] |
+| kernels | sd.cpp picks flash attention and direct convolution for each module and backend, unless a model forces flash attention on or off for all its modules, as sd.cpp's `--flash-attn` does, where sd.cpp's pick is measured to be slower | sd.cpp's automatic selection [sd.cpp backends] |
 | a schedule | a model whose checkpoint saves its own noise levels steps through them, in place of a step count | sd.cpp's custom sigmas [sd.cpp C API] |
 | stopping | a canceller stops a generation under way, or waiting for its turn, from another thread | `sd_cancel_generation` [sd.cpp header] |
 | turns | loading, generating, and freeing a model each take a turn on the device, as koharu-runtime gives them | |

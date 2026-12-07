@@ -11,6 +11,7 @@ use std::path::PathBuf;
 use anyhow::{Context as _, Result};
 use image::{DynamicImage, RgbImage};
 use koharu_diffusion::{Canceller, Context, ContextParams, ImageParams, VaeFormat};
+use koharu_runtime::Backend;
 
 #[derive(Debug)]
 pub(super) struct ModelPaths {
@@ -25,7 +26,7 @@ pub(super) struct Model(Context);
 impl Model {
     /// The model on `device`.
     pub(super) fn new(device: &crate::Device, paths: &ModelPaths) -> Result<Self> {
-        let params = ContextParams::new(&paths.transformer)
+        let mut params = ContextParams::new(&paths.transformer)
             .llm(&paths.text_encoder)
             .vae(&paths.vae)
             .vae_format(VaeFormat::Flux2)
@@ -35,6 +36,16 @@ impl Model {
             // (5.2 s to 3.4 s) in no more memory, within a level of the
             // stored weights' image at the same seed (PSNR 41 to 49 dB).
             .int8(true);
+        // sd.cpp keeps flash attention on Metal only if it is 5% faster on
+        // two small shapes it times as the model loads. On an M2 Max the two
+        // are that close, so 8 of 12 loads ran plain attention. A 1024x1024
+        // window and its reference make 8,272 tokens, where a step sampled
+        // 1.4 times as fast with flash attention (31.0 s to 22.7 s), within
+        // two levels of the image without it. Windows of 256 to 768 took 3%
+        // to 13% less a step with it.
+        if device.backend == Backend::Metal {
+            params = params.flash_attention(true);
+        }
         let context =
             Context::load(&params).context("failed to load FLUX.3 Image Klein components")?;
         Ok(Self(context))

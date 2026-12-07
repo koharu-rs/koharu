@@ -25,6 +25,7 @@ pub struct ContextParams {
     pub(crate) device: Option<String>,
     pub(crate) mmap: bool,
     pub(crate) int8: bool,
+    pub(crate) flash_attention: Option<bool>,
 }
 
 impl ContextParams {
@@ -39,6 +40,7 @@ impl ContextParams {
             device: None,
             mmap: false,
             int8: false,
+            flash_attention: None,
         }
     }
 
@@ -82,6 +84,16 @@ impl ContextParams {
     /// and Vulkan. Elsewhere, and for a layer it can't, they run as stored.
     pub fn int8(mut self, int8: bool) -> Self {
         self.int8 = int8;
+        self
+    }
+
+    /// Runs attention as one fused kernel where the backend has one, or as a
+    /// multiply, a softmax and a multiply, in every module. Unset, sd.cpp
+    /// turns it on for the CPU and for GPUs it knows have matrix cores, and
+    /// elsewhere only if it is 5% faster on two small shapes it times as the
+    /// model loads.
+    pub fn flash_attention(mut self, flash_attention: bool) -> Self {
+        self.flash_attention = Some(flash_attention);
         self
     }
 }
