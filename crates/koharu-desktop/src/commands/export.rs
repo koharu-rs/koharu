@@ -118,14 +118,19 @@ impl ImageFormat {
                     image.write_with_encoder(encoder)?
                 }
             }
-            // JPEG has no transparency, so the page is drawn over white, as
-            // Photoshop's JPEG export does. Overlay's rounding can leave that
-            // white's alpha at 254.
+            // JPEG has no transparency, so a page with any is drawn over
+            // white, as Photoshop's JPEG export does. Overlay's rounding can
+            // leave that white's alpha at 254.
             Self::Jpeg { quality } => {
-                let mut white =
-                    RgbaImage::from_pixel(image.width(), image.height(), Rgba([255; 4]));
-                imageops::overlay(&mut white, &image, 0, 0);
-                opaque(white)
+                let image = if image.pixels().all(|pixel| pixel[3] == u8::MAX) {
+                    image
+                } else {
+                    let mut white =
+                        RgbaImage::from_pixel(image.width(), image.height(), Rgba([255; 4]));
+                    imageops::overlay(&mut white, &image, 0, 0);
+                    white
+                };
+                opaque(image)
                     .write_with_encoder(JpegEncoder::new_with_quality(&mut bytes, quality))?
             }
             // libwebp leaves out the alpha of a page with no transparency.
