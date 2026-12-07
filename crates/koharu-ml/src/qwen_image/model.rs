@@ -11,6 +11,7 @@ use std::path::PathBuf;
 use anyhow::{Context as _, Result};
 use image::{DynamicImage, RgbaImage};
 use koharu_diffusion::{Canceller, Context, ContextParams, ImageParams};
+use koharu_runtime::Backend;
 
 #[derive(Debug)]
 pub(super) struct ModelPaths {
@@ -26,7 +27,7 @@ pub(super) struct Model(Context);
 impl Model {
     /// The model on `device`.
     pub(super) fn new(device: &crate::Device, paths: &ModelPaths) -> Result<Self> {
-        let params = ContextParams::new(&paths.transformer)
+        let mut params = ContextParams::new(&paths.transformer)
             .llm(&paths.text_encoder)
             .llm_vision(&paths.vision)
             .vae(&paths.vae)
@@ -37,6 +38,16 @@ impl Model {
             // at the same seed (PSNR 47 to 52 dB). The text encoder in INT8
             // saved under 30 ms more, so it runs as stored.
             .int8(true);
+        // As for FLUX.3, sd.cpp keeps flash attention on Metal only if it is
+        // 5% faster on two small shapes it times as the model loads. On an M2
+        // Max a 1024x1024 window, which with its reference and the prompt
+        // makes 8,233 tokens, took 185.8 s with it rather than 233.4 s and
+        // peaked at 5.8 GB rather than 10.3 GB, near the image without it
+        // (PSNR 47 to 56 dB from 512x512 to 1024x1024). Windows of 512x512
+        // and 768x768 took 5% and 12% less with it.
+        if device.backend == Backend::Metal {
+            params = params.flash_attention(true);
+        }
         let context =
             Context::load(&params).context("failed to load Qwen-Image 2.1 Turbo components")?;
         Ok(Self(context))
