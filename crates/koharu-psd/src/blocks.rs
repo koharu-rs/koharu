@@ -3,16 +3,16 @@
 //! Layouts follow Adobe's "Photoshop File Formats Specification" and, where
 //! it is silent, ag-psd (`src/additionalInfo.ts`, `src/descriptor.ts`).
 
+use craft_psd::{
+    TaggedBlock, VersionedDescriptor,
+    descriptor::{Descriptor, Id, UnicodeString, Value},
+    path::{PathData, PsdKnot, PsdSubpath, VectorMaskBlock},
+};
 use koharu_renderer::ResolvedText;
 use koharu_scene::{
     Align, Color, Direction, FillRule, Frame as TextFrame, Shape as SceneShape, Text,
 };
 use kurbo::{Affine, BezPath, PathEl, Point};
-use photocraft_psd::{
-    TaggedBlock, VersionedDescriptor,
-    descriptor::{Descriptor, Id, UnicodeString, Value},
-    path::{PathData, PsdKnot, PsdSubpath, VectorMaskBlock},
-};
 
 use crate::{
     Result,
