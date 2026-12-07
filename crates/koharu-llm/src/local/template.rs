@@ -28,6 +28,8 @@ pub(super) struct Rendering<'a> {
     pub(super) thinking: bool,
     /// What the template gets as `reasoning_effort`, which only some read.
     pub(super) effort: Option<&'a str>,
+    /// What the template gets as `target_lang`, which only some read.
+    pub(super) target: Option<&'a str>,
 }
 
 impl Template {
@@ -60,6 +62,7 @@ impl Template {
                 add_generation_prompt => true,
                 enable_thinking => rendering.thinking,
                 reasoning_effort => rendering.effort.map_or(Jinja::UNDEFINED, Jinja::from),
+                target_lang => rendering.target.map_or(Jinja::UNDEFINED, Jinja::from),
             })
             .context("couldn't render the GGUF's chat template")?;
         // Tokenizing adds the BOS token, so a template's own is dropped, as
@@ -130,6 +133,7 @@ mod tests {
                 tools: &[],
                 thinking: false,
                 effort: None,
+                target: None,
             })
             .unwrap();
         assert_eq!(prompt, "kept");
@@ -145,6 +149,7 @@ mod tests {
             tools: &[],
             thinking: true,
             effort,
+            target: None,
         };
         assert_eq!(template.render(&rendering(None)).unwrap(), "xhigh");
         assert_eq!(template.render(&rendering(Some("low"))).unwrap(), "low");
@@ -160,6 +165,7 @@ mod tests {
                 tools: &[],
                 thinking: false,
                 effort: None,
+                target: None,
             })
             .expect("the template renders");
         assert_eq!(prompt, "Hi\n");
@@ -174,6 +180,7 @@ mod tests {
                 tools: &[],
                 thinking: false,
                 effort: None,
+                target: None,
             })
             .unwrap();
         assert_eq!(prompt, "Hi");

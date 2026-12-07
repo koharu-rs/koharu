@@ -93,6 +93,8 @@ do: with the scene's own queries and edits, its undo and redo, and its history.
 
 - **Preferences** are `config.toml`'s sections, each handed to the component
   that owns it when saved.
+- **Typing** on the canvas commits before an export, and when the project
+  closes, another opens, or Koharu quits, as leaving its page does.
 - **Runs.** The pipeline's runs and the agent's run on the open project are told
   to the interface as they go; closing the project stops them.
 - **One instance.** Opening Koharu again, or a file with it, brings its window

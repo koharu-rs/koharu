@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { dropMoves } from '@/lib/document'
+import { dropMoves, removableLayers } from '@/lib/document'
 import type { Layer } from '@koharu/ipc/protocol'
 
 /** A shown, unlocked layer of `kind` holding `children`, with only what dropping reads. */
@@ -30,5 +30,20 @@ describe('dropMoves', () => {
       { layer: 'free', parent: 'balloon', index: 1 },
     ])
     expect(dropMoves(page, ['panel'], { target: 'balloon', zone: 'after' })).toBeNull()
+  })
+})
+
+describe('removableLayers', () => {
+  it('leaves what the scene refuses to delete: a lock on the layer, above it, or inside it', () => {
+    const locked = (layer: Layer): Layer => ({ ...layer, locked: true })
+    const page = [
+      layer('free', 'raster'),
+      locked(layer('held', 'raster')),
+      locked(layer('sfx', 'group', [layer('boom', 'raster')])),
+      layer('art', 'group', [locked(layer('sketch', 'raster')), layer('flats', 'raster')]),
+      layer('panel', 'group', [layer('inner', 'raster')]),
+    ]
+    const selected = ['free', 'held', 'boom', 'art', 'flats', 'panel', 'inner']
+    expect(removableLayers(page, selected)).toEqual(['free', 'flats', 'panel'])
   })
 })

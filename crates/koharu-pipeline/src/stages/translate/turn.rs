@@ -21,6 +21,8 @@ use crate::stages::Failed;
 
 pub(super) struct Turn<'a> {
     system: String,
+    /// The target, as [`super::target_lang`] writes it.
+    target: String,
     page: String,
     keys: Vec<String>,
     texts: &'a [String],
@@ -32,6 +34,7 @@ pub(super) struct Turn<'a> {
 impl<'a> Turn<'a> {
     pub(super) fn new(
         system: String,
+        target: String,
         texts: &'a [String],
         image: Option<&'a str>,
         reasoning: Option<Reasoning>,
@@ -39,6 +42,7 @@ impl<'a> Turn<'a> {
         let keys = keys(texts.len());
         Self {
             system,
+            target,
             page: numbered(&keys, texts),
             keys,
             texts,
@@ -87,10 +91,17 @@ impl<'a> Turn<'a> {
         if let Some(reasoning) = self.reasoning {
             options = options.reasoning(reasoning);
         }
-        let agent = koharu_llm::answers(model, schema(&self.keys)?)
+        let builder = koharu_llm::answers(model, schema(&self.keys)?)
             .preamble(&self.system)
-            .options(options)
-            .build();
+            .options(options);
+        // Koharu's own models get the target as their chat template's
+        // `target_lang`, which PLaMo 3 Translate's reads; a hosted model would
+        // refuse the parameter.
+        let agent = match model.spec().map(|spec| spec.provider.vendor()) {
+            Some(KOHARU) => builder.additional_params(json!({"target_lang": self.target})),
+            _ => builder,
+        }
+        .build();
         let request = |exchanges: &[Exchange]| {
             let history = exchanges.iter().flat_map(|it| it.messages.iter().cloned());
             agent.prompt(message.clone()).history(history)
@@ -316,7 +327,7 @@ mod tests {
         ])
         .priced_as(ModelSpec::new(ProviderId::declare(KOHARU)?, "mock"));
         let texts = ["ぎゃああ".to_owned()];
-        let answer = Turn::new("Translate.".to_owned(), &texts, None, None)
+        let answer = Turn::new("Translate.".to_owned(), "en".to_owned(), &texts, None, None)
             .take(&mut Conversation::default(), &[], &mock.clone().erase())
             .await?;
         assert_eq!(answer, ["Argh!"]);

@@ -1,5 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+#[cfg(target_os = "windows")]
+mod elevation;
 #[cfg(all(target_os = "linux", target_env = "gnu"))]
 mod mallinfo;
 
@@ -16,6 +18,9 @@ use tracing_subscriber::{Layer as _, filter::LevelFilter, layer::SubscriberExt a
 struct Cli {
     /// Project files to open, and images, comic archives, and PDFs to import.
     files: Vec<PathBuf>,
+    /// Marks the launch an elevated Koharu handed to Explorer on Windows.
+    #[arg(long, hide = true)]
+    de_elevated: bool,
 }
 
 #[tauri_runtime_cef::cef_entry_point]
@@ -33,6 +38,10 @@ fn main() {
     // First, before the runtime and the arguments: see `sentry::initialize`.
     let _guard = sentry::initialize();
     let cli = Cli::parse();
+    #[cfg(target_os = "windows")]
+    if elevation::hand_off(cli.de_elevated) {
+        return;
+    }
     panic::install();
     tracing::subscriber::set_global_default(
         tracing_subscriber::registry()

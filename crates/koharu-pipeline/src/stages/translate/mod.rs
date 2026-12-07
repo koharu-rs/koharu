@@ -152,6 +152,7 @@ pub(crate) async fn translate(
     let system = system(&translator)?;
     let turn = Turn::new(
         system,
+        target_lang(&translator.target),
         &page.texts,
         page.image.as_deref(),
         translator.reasoning,
@@ -320,11 +321,10 @@ fn written(project: &Project, translated: Vec<Translated>, config: &TranslatorCo
     ops
 }
 
-/// The target's plain English name from CLDR, such as Simplified Chinese.
-/// Chinese is named by its script, which its region implies, and another
-/// language drops a region its language implies, as ja-JP is Japanese. A
-/// language CLDR doesn't name fails, rather than going in as its tag.
-fn name(target: &LanguageIdentifier) -> Result<String> {
+/// The target as it's named: Chinese by its script, which its region implies,
+/// and another language without a region its language implies, as ja-JP is
+/// Japanese.
+fn named(target: &LanguageIdentifier) -> LanguageIdentifier {
     let mut target = target.clone();
     let expander = LocaleExpander::new_extended();
     if target.language == language!("zh") {
@@ -333,6 +333,22 @@ fn name(target: &LanguageIdentifier) -> Result<String> {
     } else {
         expander.minimize(&mut target);
     }
+    target
+}
+
+/// The target as PLaMo 3 Translate's chat template reads `target_lang`: the
+/// language and the script it's [`named`] by, in lower case, such as `zh-hans`.
+fn target_lang(target: &LanguageIdentifier) -> String {
+    let mut target = named(target);
+    target.region = None;
+    target.to_string().to_ascii_lowercase()
+}
+
+/// The target's plain English name from CLDR, such as Simplified Chinese, as
+/// it's [`named`]. A language CLDR doesn't name fails, rather than going in as
+/// its tag.
+fn name(target: &LanguageIdentifier) -> Result<String> {
+    let target = named(target);
     let english = DisplayNamesPreferences::from(&langid!("en"));
     let options = DisplayNamesOptions::default();
     let languages = LanguageDisplayNames::try_new(english, options)

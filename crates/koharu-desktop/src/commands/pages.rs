@@ -70,7 +70,7 @@ pub async fn show(
     // The interface's frame with a new layout waits for the page.
     let showing = app.screen.showing();
     // Typing on the page shown commits before the page changes.
-    app.screen.finish_typing(Arc::clone(&app));
+    app.screen.finish_typing(Arc::clone(&app)).await;
     Ok(tokio::task::spawn_blocking(move || -> anyhow::Result<_> {
         let _showing = showing;
         let alone = {

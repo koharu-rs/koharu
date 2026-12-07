@@ -510,6 +510,12 @@ impl Canvas {
         self.apply(effects)
     }
 
+    /// The project it edits, which a host letting it go commits its typing
+    /// into.
+    pub fn session(&self) -> &Arc<Mutex<Session>> {
+        &self.session
+    }
+
     /// Typing's commit, unapplied, for a press to answer.
     fn commit_typing(&mut self) -> Vec<Effect> {
         let (Some(typing), Some(snapshot)) = (self.typing.take(), &self.snapshot) else {
@@ -1032,10 +1038,13 @@ impl Canvas {
             return Ok(None);
         }
         let look = self.look();
+        // A lost GPU's texture goes before a failed draw could leave it for
+        // the window, which wgpu panics on sampling with the new GPU.
+        self.target.take_if(|target| target.gpu.lost());
         let sized = self
             .target
             .as_ref()
-            .is_some_and(|target| target.size() == (width, height) && !target.gpu.lost());
+            .is_some_and(|target| target.size() == (width, height));
         if sized && self.drawn.as_ref() == Some(&look) {
             return Ok(None);
         }

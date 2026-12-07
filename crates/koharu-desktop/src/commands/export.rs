@@ -202,6 +202,8 @@ pub async fn export(
     let Some(destination) = destination.map(|picked| picked.path().to_owned()) else {
         return Ok(());
     };
+    // What's being typed is exported too.
+    app.screen.finish_typing(Arc::clone(&app)).await;
     let app = Arc::clone(&app);
     tokio::task::spawn_blocking(move || {
         let session = app.session()?;
