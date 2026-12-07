@@ -76,6 +76,8 @@ pub(super) fn place(
             Some((id, block, text))
         })
         .collect();
+    // Each balloon floods once: the second pass cuts its rooms from the first's.
+    let mut floods = room::Floods::default();
     let rooms = room::for_blocks(
         project,
         on,
@@ -83,6 +85,7 @@ pub(super) fn place(
             .iter()
             .map(|(id, block, _)| Some((*id, block.role))),
         0.0,
+        &mut floods,
     )?;
     let mut letterings = requested
         .into_par_iter()
@@ -102,6 +105,7 @@ pub(super) fn place(
                     .map(|_| (lettering.id, lettering.block.role))
             }),
             SPLIT * size,
+            &mut floods,
         )?;
         letterings = letterings
             .into_par_iter()

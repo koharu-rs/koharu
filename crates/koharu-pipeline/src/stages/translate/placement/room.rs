@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use koharu_ml::koharu_layout_highres::{rooms, straddles};
+use koharu_ml::koharu_layout_highres::{Split, split, straddles};
 use koharu_scene::{Content, Layer, LayerId, Page, Project, Role};
 use kurbo::{BezPath, Rect, Shape as _};
 use rayon::prelude::*;
@@ -16,6 +16,10 @@ pub(super) struct Placement<'p> {
     pub(super) room: Option<(LayerId, Option<BezPath>)>,
 }
 
+/// Each balloon's flood by its id, kept from one placement pass for the next,
+/// which cuts its rooms reaching further.
+pub(super) type Floods = HashMap<LayerId, Split>;
+
 struct Requests<'a> {
     targets: Vec<(usize, LayerId)>,
     outline: &'a str,
@@ -23,14 +27,16 @@ struct Requests<'a> {
 }
 
 /// The resolved page, holder, and room for each request in input order.
-/// Balloons partition in parallel at this pass's expansion distance.
-/// An absent request keeps its old placement. Each block ID occurs at most
-/// once per pass so its room can be moved out of the partition.
+/// Balloons partition in parallel at this pass's expansion distance, each
+/// from its flood in `floods` when an earlier pass left one, else flooded
+/// and kept there. An absent request keeps its old placement. Each block ID
+/// occurs at most once per pass so its room can be moved out of the partition.
 pub(super) fn for_blocks<'p>(
     project: &'p Project,
     page: &'p Page,
     blocks: impl IntoIterator<Item = Option<(LayerId, Role)>>,
     past: f64,
+    floods: &mut Floods,
 ) -> Result<Vec<Placement<'p>>> {
     let mut requests = HashMap::<LayerId, Requests<'_>>::new();
     let mut result = Vec::new();
@@ -78,11 +84,27 @@ pub(super) fn for_blocks<'p>(
 
     let mut page_boxes = Vec::new();
     collect_texts(&page.layers, true, &mut page_boxes);
+    let kept = &*floods;
     let partitions = requests
         .into_par_iter()
-        .map(|(holder, request)| Ok((holder, partition(request, &page_boxes, past, rooms)?)))
+        .map(|(holder, request)| {
+            let mut flooded = None;
+            let placed = partition(request, &page_boxes, past, |outline, groups, past| {
+                if let Some(flood) = kept
+                    .get(&holder)
+                    .filter(|flood| flood.is_of(outline, groups))
+                {
+                    return flood.rooms(past);
+                }
+                flooded.insert(split(outline, groups)).rooms(past)
+            })?;
+            Ok((holder, placed, flooded))
+        })
         .collect::<Result<Vec<_>>>()?;
-    for (holder, placed) in partitions {
+    for (holder, placed, flooded) in partitions {
+        if let Some(split) = flooded {
+            floods.insert(holder, split);
+        }
         for (index, outline) in placed {
             result[index].room = Some((holder, Some(outline)));
         }

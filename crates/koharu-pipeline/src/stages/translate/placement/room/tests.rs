@@ -1,6 +1,7 @@
 use std::cell::Cell;
 
 use anyhow::{Context as _, Result as AnyResult};
+use koharu_ml::koharu_layout_highres::rooms;
 use koharu_scene::{Edit, Session};
 use kurbo::{Affine, PathEl, Point, Vec2};
 use serde_json::{Value, json};
@@ -292,13 +293,14 @@ fn shared_partitions_match_the_per_block_rooms() -> AnyResult<()> {
             .collect();
 
         let mut second_pass = requests.clone();
+        let mut floods = Floods::default();
         let mut page_boxes = Vec::new();
         collect_texts(&on.layers, true, &mut page_boxes);
         for (past, targets) in [
             (0., requests.as_slice()),
             (12.5 * spec.scale, requests.as_slice()),
         ] {
-            let placed = for_blocks(&project, on, targets.iter().copied(), past)?;
+            let placed = for_blocks(&project, on, targets.iter().copied(), past, &mut floods)?;
             let mut expected = Vec::new();
             for (index, (&target, got)) in targets.iter().zip(&placed).enumerate() {
                 let (id, role) = target.context("missing request")?;
@@ -373,7 +375,8 @@ fn shared_partitions_match_the_per_block_rooms() -> AnyResult<()> {
                 );
             }
             if past > 0. {
-                let second = for_blocks(&project, on, second_pass.iter().copied(), past)?;
+                let second =
+                    for_blocks(&project, on, second_pass.iter().copied(), past, &mut floods)?;
                 for ((target, first), second) in second_pass.iter().zip(placed).zip(second) {
                     let bits = |placement: &Placement<'_>| {
                         placement
@@ -430,6 +433,7 @@ fn shared_rooms_follow_interleaved_requests_across_balloons() -> AnyResult<()> {
             on,
             requests.iter().map(|(_, _, id, role)| Some((*id, *role))),
             7.5,
+            &mut Floods::default(),
         )
     })?;
     for ((holder, balloon, id, role), got) in requests.into_iter().zip(actual) {

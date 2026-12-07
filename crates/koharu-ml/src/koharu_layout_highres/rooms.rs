@@ -126,9 +126,92 @@ pub fn straddles(outline: &BezPath, boxes: &[Rect]) -> bool {
 /// chord too, which aren't drawn, so a text may keep less of a margin from
 /// them than from the outline.
 pub fn rooms(outline: &BezPath, groups: &[Vec<Rect>], reach: f64) -> Vec<BezPath> {
-    let whole = || vec![outline.clone(); groups.len()];
+    split(outline, groups).rooms(reach)
+}
+
+/// A balloon flooded among its groups of boxes, which [`Split::rooms`] cuts
+/// into rooms reaching any distance, so passes that reach differently flood
+/// the balloon once.
+pub struct Split {
+    outline: BezPath,
+    groups: Vec<Vec<Rect>>,
+    /// None for fewer than two groups, which each get the whole outline.
+    flood: Option<Flood>,
+}
+
+/// The flood's window in page pixels, what of it lies outside the outline,
+/// the group each pixel inside went to, and the groups across the edge.
+struct Flood {
+    x: u32,
+    y: u32,
+    width: u32,
+    height: u32,
+    outside: GrayImage,
+    labels: ImageBuffer<Luma<u32>, Vec<u32>>,
+    straddles: Vec<bool>,
+}
+
+impl Split {
+    /// Whether this is `outline` flooded among `groups`.
+    pub fn is_of(&self, outline: &BezPath, groups: &[Vec<Rect>]) -> bool {
+        self.outline == *outline && self.groups == groups
+    }
+
+    /// One room for each group, as [`rooms`] gives them for `reach`.
+    pub fn rooms(&self, reach: f64) -> Vec<BezPath> {
+        let Some(Flood {
+            x,
+            y,
+            width,
+            height,
+            outside,
+            labels,
+            straddles,
+        }) = &self.flood
+        else {
+            return vec![self.outline.clone(); self.groups.len()];
+        };
+        let (outline, groups) = (&self.outline, &self.groups);
+        let (x, y, width, height) = (*x, *y, *width, *height);
+        (1..=groups.len() as u32)
+            .map(|label| {
+                let group = label as usize - 1;
+                if straddles[group]
+                    && let Some(bounds) = groups[group].iter().copied().reduce(|a, b| a.union(b))
+                {
+                    return bounds.to_path(0.1);
+                }
+                let mut room = GrayImage::from_fn(width, height, |lx, ly| {
+                    Luma([u8::from(labels.get_pixel(lx, ly)[0] == label) * u8::MAX])
+                });
+                if reach > 0.0 {
+                    let near = euclidean_squared_distance_transform(&room);
+                    for (lx, ly, pixel) in room.enumerate_pixels_mut() {
+                        let other = labels.get_pixel(lx, ly)[0];
+                        if outside.get_pixel(lx, ly)[0] == 0
+                            && (other == 0 || !straddles[other as usize - 1])
+                            && near.get_pixel(lx, ly)[0] <= reach * reach
+                        {
+                            *pixel = Luma([u8::MAX]);
+                        }
+                    }
+                }
+                outline_of(&room, x.saturating_sub(1), y.saturating_sub(1))
+                    .unwrap_or_else(|| outline.clone())
+            })
+            .collect()
+    }
+}
+
+/// The balloon `outline` flooded among `groups` as [`rooms`] floods it,
+/// short of growing any room past its borders.
+pub fn split(outline: &BezPath, groups: &[Vec<Rect>]) -> Split {
     if groups.len() < 2 {
-        return whole();
+        return Split {
+            outline: outline.clone(),
+            groups: groups.to_vec(),
+            flood: None,
+        };
     }
     let straddles: Vec<bool> = groups
         .iter()
@@ -269,33 +352,19 @@ pub fn rooms(outline: &BezPath, groups: &[Vec<Rect>], reach: f64) -> Vec<BezPath
             labels.put_pixel(lx, ly, Luma([group as u32 + 1]));
         }
     }
-    (1..=groups.len() as u32)
-        .map(|label| {
-            let group = label as usize - 1;
-            if straddles[group]
-                && let Some(bounds) = groups[group].iter().copied().reduce(|a, b| a.union(b))
-            {
-                return bounds.to_path(0.1);
-            }
-            let mut room = GrayImage::from_fn(width, height, |lx, ly| {
-                Luma([u8::from(labels.get_pixel(lx, ly)[0] == label) * u8::MAX])
-            });
-            if reach > 0.0 {
-                let near = euclidean_squared_distance_transform(&room);
-                for (lx, ly, pixel) in room.enumerate_pixels_mut() {
-                    let other = labels.get_pixel(lx, ly)[0];
-                    if outside.get_pixel(lx, ly)[0] == 0
-                        && (other == 0 || !straddles[other as usize - 1])
-                        && near.get_pixel(lx, ly)[0] <= reach * reach
-                    {
-                        *pixel = Luma([u8::MAX]);
-                    }
-                }
-            }
-            outline_of(&room, x.saturating_sub(1), y.saturating_sub(1))
-                .unwrap_or_else(|| outline.clone())
-        })
-        .collect()
+    Split {
+        outline: outline.clone(),
+        groups: groups.to_vec(),
+        flood: Some(Flood {
+            x,
+            y,
+            width,
+            height,
+            outside,
+            labels,
+            straddles,
+        }),
+    }
 }
 
 /// Each local pixel set where `page` puts it outside `outline`, as
