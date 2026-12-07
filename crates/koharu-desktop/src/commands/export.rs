@@ -4,9 +4,10 @@
 //! dialog, and the agent's `export` tool is told.
 
 use std::{
+    collections::VecDeque,
     io::Write as _,
     path::{Path, PathBuf},
-    sync::Arc,
+    sync::{Arc, mpsc},
 };
 
 use anyhow::{Context as _, anyhow, ensure};
@@ -348,10 +349,10 @@ fn write(
     };
     match format {
         ExportFormat::Images(format) => {
-            for run in runs(&project, pages, format)? {
-                let image = join(&run).and_then(|image| format.encode(image));
-                file(format!("{}.{}", run.number, format.extension()), image)?;
-            }
+            let runs = runs(&project, pages, format)?;
+            encoded(&runs, format, join, |run, bytes| {
+                file(format!("{}.{}", run.number, format.extension()), bytes)
+            })?;
         }
         ExportFormat::Psd(labels) => {
             for (number, page) in pages {
@@ -365,10 +366,10 @@ fn write(
             // Already-compressed images gain nothing from deflate.
             let options = ::zip::write::SimpleFileOptions::default()
                 .compression_method(::zip::CompressionMethod::Stored);
-            for run in runs {
+            encoded(&runs, format, join, |run, bytes| {
                 archive.start_file(format!("{}.{}", run.number, format.extension()), options)?;
-                archive.write_all(&format.encode(join(&run)?)?)?;
-            }
+                Ok(archive.write_all(&bytes?)?)
+            })?;
             archive.finish()?;
             written.extend(file_name(destination));
         }
@@ -390,6 +391,66 @@ fn write(
         }
     }
     Ok(written)
+}
+
+/// The most an export holds of pages drawn and not yet written: 512 MiB of
+/// pixels, sixteen 3840×2160 pages or thirty-two 1711×2400 ones.
+const DRAWN_BYTES: u64 = 512 << 20;
+
+/// Hands `write` each of `runs` in turn, as `join` draws it and `format`
+/// encodes it. Drawing takes the session, so the runs are drawn one after
+/// another on this thread, and each is encoded across rayon while the next
+/// is drawn. Encoding leaves one of rayon's threads free, for the drawing
+/// and the canvas: no run is drawn while the others each have one waiting
+/// to be encoded or written, or while those hold `DRAWN_BYTES`. A run that
+/// fails to draw is the last drawn, and `write` has the failure after the
+/// runs before it.
+fn encoded(
+    runs: &[Run],
+    format: ImageFormat,
+    join: impl Fn(&Run) -> anyhow::Result<RgbaImage>,
+    mut write: impl FnMut(&Run, anyhow::Result<Vec<u8>>) -> anyhow::Result<()>,
+) -> anyhow::Result<()> {
+    let threads = rayon::current_num_threads().saturating_sub(1).max(1);
+    let bytes = |run: &Run| u64::from(run.width) * u64::from(run.height) * 4;
+    // In place, so only the encoding goes to rayon's threads, and waiting
+    // here for a run, on the export's own blocking thread, holds none of
+    // them. The scope ends once every encoding it started has, and passes an
+    // encoder's panic on.
+    rayon::in_place_scope(|scope| {
+        let mut pending: VecDeque<(&Run, mpsc::Receiver<_>)> = VecDeque::new();
+        for run in runs {
+            loop {
+                let held: u64 = pending.iter().map(|(run, _)| bytes(run)).sum();
+                if pending.len() < threads && held + bytes(run) <= DRAWN_BYTES {
+                    break;
+                }
+                let Some((done, encoding)) = pending.pop_front() else {
+                    break;
+                };
+                write(done, encoding.recv().context("an encoder panicked")?)?;
+            }
+            let (sender, encoding) = mpsc::sync_channel(1);
+            let image = join(run);
+            let failed = image.is_err();
+            match image {
+                Ok(image) => scope.spawn(move |_| {
+                    let _ = sender.send(format.encode(image));
+                }),
+                Err(error) => {
+                    let _ = sender.send(Err(error));
+                }
+            }
+            pending.push_back((run, encoding));
+            if failed {
+                break;
+            }
+        }
+        for (run, encoding) in pending {
+            write(run, encoding.recv().context("an encoder panicked")?)?;
+        }
+        Ok(())
+    })
 }
 
 /// Pages that go out as one image: a page, or a run of the pages a long strip
