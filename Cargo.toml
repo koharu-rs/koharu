@@ -58,7 +58,7 @@ bytesize = "2.7.0"
 cef = { version = "=156.6.0", default-features = false, features = ["accelerated_osr"] }
 clap = { version = "4.6.7", features = ["derive"] }
 color = "0.3.3"
-craft-psd = { git = "https://github.com/storytold/craft-libs", rev = "392b8720cd25ba00bb1cc9d3a8b3c895cfa04259" }
+craft-psd = { git = "https://github.com/storytold/craft-libs", rev = "f116cce875594b8012b772b1a9d0f1854973da2e" }
 criterion = { version = "0.8.2", features = ["html_reports"] }
 cursor-icon = "1.2.0"
 derive_more = { version = "2.1.1", features = ["display", "from", "from_str"] }

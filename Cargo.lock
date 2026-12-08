@@ -2100,7 +2100,7 @@ dependencies = [
 [[package]]
 name = "craft-psd"
 version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=392b8720cd25ba00bb1cc9d3a8b3c895cfa04259#392b8720cd25ba00bb1cc9d3a8b3c895cfa04259"
+source = "git+https://github.com/storytold/craft-libs?rev=f116cce875594b8012b772b1a9d0f1854973da2e#f116cce875594b8012b772b1a9d0f1854973da2e"
 dependencies = [
  "encoding_rs",
  "flate2",
