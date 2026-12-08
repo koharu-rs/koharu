@@ -47,9 +47,9 @@ use tauri_runtime_cef::CefRuntime;
 use super::Result;
 use crate::{app::App, profile, strip};
 
-/// An image as a file of the project, and the regions of it its pages show
-/// when it's a long strip.
-type Pages = (NamedImage, Option<Vec<koharu_scene::Rect>>);
+/// An image's name, the image as a file of the project, and the regions of
+/// it its pages show when it's a long strip.
+type Pages = (Option<String>, Vec<u8>, Option<Vec<koharu_scene::Rect>>);
 
 #[derive(Clone, Debug, Deserialize, Type)]
 #[serde(rename_all = "snake_case")]
@@ -248,7 +248,7 @@ fn read_paths(picked: Vec<PathBuf>) -> anyhow::Result<Vec<Pages>> {
             for (name, image) in read(&path)? {
                 let image = profile::to_srgb(image)?;
                 let regions = strip::regions(&image)?;
-                pages.push(((name, image), regions));
+                pages.push((name, image, regions));
             }
             anyhow::Ok(pages)
         })
@@ -287,7 +287,7 @@ fn add(app: &App, pages: Vec<Pages>) -> anyhow::Result<Option<PageId>> {
 /// region of it, from `index` on, as one undo step.
 fn adding(mut index: usize, pages: Vec<Pages>) -> Edit {
     let mut ops = Vec::new();
-    for ((name, bytes), regions) in pages {
+    for (name, bytes, regions) in pages {
         let background = Some(Hash::of(&bytes));
         ops.push(Op::AddFile { bytes });
         let regions = match regions {
@@ -330,7 +330,7 @@ fn pasted() -> anyhow::Result<Vec<Pages>> {
         )
         .context("failed to encode the clipboard's image")?;
     let regions = strip::regions(&png)?;
-    Ok(vec![((None, png), regions)])
+    Ok(vec![(None, png, regions)])
 }
 
 /// An archive's images in name order, numbers by value.
