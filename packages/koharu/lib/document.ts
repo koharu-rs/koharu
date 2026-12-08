@@ -38,6 +38,14 @@ export function walkLayers(layers: Layer[], ancestors: Layer[] = []): Placed[] {
   ])
 }
 
+/** What Select All Layers selects: every layer, those inside panels, balloons, and groups among
+ * them, as Photoshop's selects every layer, but the masks, which Photoshop keeps on their layer. */
+export function allLayers(layers: Layer[]): LayerId[] {
+  return walkLayers(layers)
+    .filter(({ layer }) => layer.kind !== 'mask')
+    .map(({ layer }) => layer.id)
+}
+
 export function findLayer(layers: Layer[], id: LayerId): Placed | undefined {
   return walkLayers(layers).find((placed) => placed.layer.id === id)
 }

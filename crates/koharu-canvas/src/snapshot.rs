@@ -106,22 +106,6 @@ impl Snapshot {
             .find(|control| control.layer == layer)
     }
 
-    /// `ids` and every layer inside them, as selecting a panel, a balloon, or
-    /// a group in Layers selects what it holds for the host's type bar.
-    pub(crate) fn holding(&self, ids: &[LayerId]) -> Vec<LayerId> {
-        fn walk(layers: &[Layer], out: &mut Vec<LayerId>) {
-            for layer in layers {
-                out.push(layer.id);
-                walk(&layer.children, out);
-            }
-        }
-        let mut out = ids.to_vec();
-        for layer in ids.iter().filter_map(|&id| self.layer(id)) {
-            walk(&layer.children, &mut out);
-        }
-        out
-    }
-
     /// A layer's own values, a block's parts not among them.
     pub(crate) fn layer(&self, id: LayerId) -> Option<&Layer> {
         self.project.layer(id).ok()
