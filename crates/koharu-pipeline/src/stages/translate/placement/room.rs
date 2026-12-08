@@ -1,3 +1,5 @@
+use std::collections::HashSet;
+
 use koharu_ml::koharu_layout_highres::{rooms, straddles};
 use koharu_scene::{Content, Layer, LayerId, Role};
 use kurbo::{BezPath, Shape as _};
@@ -19,15 +21,16 @@ pub(super) fn room(
     layers: &[Layer],
     block: LayerId,
     past: f64,
+    excluded: &HashSet<LayerId>,
 ) -> Result<Option<BezPath>> {
     let outline = BezPath::from_svg(outline.as_str())
         .map_err(|_| Error::invalid("a balloon's outline isn't a path"))?;
     let mut texts = Vec::new();
-    collect_texts(children, false, &mut texts);
+    collect_texts(children, false, excluded, &mut texts);
     let at = texts.iter().position(|(id, _)| *id == block);
     let own = texts.len();
     let reach = outline.bounding_box();
-    collect_texts(layers, true, &mut texts);
+    collect_texts(layers, true, excluded, &mut texts);
     let groups: Vec<Vec<kurbo::Rect>> = texts
         .iter()
         .enumerate()
@@ -50,18 +53,26 @@ pub(super) fn room(
         .map(simplified))
 }
 
-/// The text blocks among `layers`, and among their children when `deep`,
-/// with where their sources lie.
-fn collect_texts(layers: &[Layer], deep: bool, found: &mut Vec<(LayerId, kurbo::Rect)>) {
+/// The active text blocks among `layers`, and among their children when `deep`,
+/// with where their sources lie. Blocks discarded as noise/hidden clean-up are skipped
+/// so surviving siblings take the full balloon room.
+fn collect_texts(
+    layers: &[Layer],
+    deep: bool,
+    excluded: &HashSet<LayerId>,
+    found: &mut Vec<(LayerId, kurbo::Rect)>,
+) {
     for layer in layers {
         if let Content::Block(text) = &layer.content
             && text.role == Role::Text
+            && !excluded.contains(&layer.id)
+            && (text.cleanup.visible || text.translation.is_some())
             && let Some(rect) = text.source.bounds()
         {
             found.push((layer.id, rect));
         }
         if deep {
-            collect_texts(&layer.children, deep, found);
+            collect_texts(&layer.children, deep, excluded, found);
         }
     }
 }

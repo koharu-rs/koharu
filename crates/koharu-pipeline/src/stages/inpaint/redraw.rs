@@ -3,7 +3,7 @@
 //! lettering is redrawn once.
 
 use anyhow::Result;
-use image::{GrayImage, Luma, RgbImage, imageops};
+use image::{GrayImage, Luma, Rgb, RgbImage, imageops};
 use koharu_scene::Rect;
 use tokio_util::sync::CancellationToken;
 
@@ -60,11 +60,12 @@ pub(super) fn windows(
         let kept = drawn.enumerate_pixels().all(|(cx, cy, pixel)| {
             cut.get_pixel(cx, cy).0[0] != 0 || crop.get_pixel(cx, cy) == pixel
         });
-        let redrawn = if kept {
+        let mut redrawn = if kept {
             drawn
         } else {
             tone::matched(&crop, &align::aligned(&crop, &drawn, &cut), &cut, beneath)
         };
+        suppress_chroma_bleed(&crop, &mut redrawn, &cut);
         paste(&mut work.image, (x, y), &own, &redrawn);
         if inpainter.generative() {
             work.windows.push((window, redrawn));
@@ -96,5 +97,62 @@ fn paste(image: &mut RgbImage, (x, y): (u32, u32), mask: &GrayImage, redrawn: &R
         if pixel.0[0] != 0 {
             image.put_pixel(x + cx, y + cy, *redrawn.get_pixel(cx, cy));
         }
+    }
+}
+
+/// Keeps black-and-white manga crops strictly zero-chroma on inpainted pixels
+/// while leaving color artwork untouched.
+fn suppress_chroma_bleed(original: &RgbImage, inpainted: &mut RgbImage, mask: &GrayImage) {
+    let (w, h) = original.dimensions();
+    let mut chromas = Vec::new();
+    for y in 0..h {
+        for x in 0..w {
+            if mask.get_pixel(x, y).0[0] == 0 {
+                let [r, g, b] = original.get_pixel(x, y).0;
+                chromas.push(r.max(g).max(b) - r.min(g).min(b));
+            }
+        }
+    }
+    if chromas.len() < 32 {
+        return;
+    }
+    let nth = (chromas.len() * 92 / 100).min(chromas.len() - 1);
+    chromas.select_nth_unstable(nth);
+    if chromas[nth] > 10 {
+        return;
+    }
+
+    for y in 0..h {
+        for x in 0..w {
+            if mask.get_pixel(x, y).0[0] != 0 {
+                let [r, g, b] = inpainted.get_pixel(x, y).0;
+                let gray = (0.299 * r as f32 + 0.587 * g as f32 + 0.114 * b as f32)
+                    .round()
+                    .clamp(0.0, 255.0) as u8;
+                inpainted.put_pixel(x, y, Rgb([gray, gray, gray]));
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn snaps_grayscale_pages_to_zero_chroma_and_keeps_color_pages() {
+        let bw = RgbImage::from_pixel(32, 32, Rgb([200, 200, 200]));
+        let mut mask = GrayImage::new(32, 32);
+        mask.put_pixel(10, 10, Luma([255]));
+        let mut redrawn = RgbImage::from_pixel(32, 32, Rgb([210, 190, 205]));
+        suppress_chroma_bleed(&bw, &mut redrawn, &mask);
+        let [r, g, b] = redrawn.get_pixel(10, 10).0;
+        assert_eq!(r, g);
+        assert_eq!(g, b);
+
+        let color = RgbImage::from_pixel(32, 32, Rgb([220, 120, 80]));
+        let mut color_redrawn = RgbImage::from_pixel(32, 32, Rgb([210, 150, 90]));
+        suppress_chroma_bleed(&color, &mut color_redrawn, &mask);
+        assert_eq!(color_redrawn.get_pixel(10, 10).0, [210, 150, 90]);
     }
 }

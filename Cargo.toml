@@ -211,6 +211,7 @@ toml_edit = "0.25.19"
 # Every span and event is also a `log` record, which tauri-plugin-log writes
 # to the app's log file.
 tracing = { version = "0.1.44", features = ["log-always"] }
+tract-onnx = "0.23.11"
 tracing-core = "0.1.36"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter", "fmt", "registry"] }
 ui-events = { version = "0.3.0", features = ["kurbo"] }

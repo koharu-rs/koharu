@@ -7,6 +7,7 @@ use image::{DynamicImage, GrayImage, RgbImage};
 use koharu_ml::{
     Canceller,
     flux3_klein::{self, Flux3Klein},
+    hayai_inpaint_nano::HayaiInpaintNano,
     lama::{self, Lama},
     qwen_image::{self, QwenImage},
 };
@@ -24,6 +25,8 @@ pub enum Inpainter {
     #[default]
     #[strum(to_string = "LaMa")]
     Lama,
+    #[strum(to_string = "Hayai Inpaint Nano")]
+    HayaiNano,
     #[strum(to_string = "FLUX.3 Klein")]
     Flux3Klein,
     #[strum(to_string = "Qwen-Image 2.1 Turbo")]
@@ -75,6 +78,18 @@ impl Inpaint for Lama {
     /// Past it LaMa crops around each masked region and runs once for each.
     fn pass(&self) -> u32 {
         lama::WHOLE
+    }
+}
+
+impl Inpaint for HayaiInpaintNano {
+    fn inference(
+        &self,
+        image: &RgbImage,
+        mask: &GrayImage,
+        // It takes no prompt.
+        _: &str,
+    ) -> anyhow::Result<RgbImage> {
+        HayaiInpaintNano::inference(self, image, mask)
     }
 }
 
@@ -149,6 +164,7 @@ impl Inpaint for QwenImage {
 pub(super) async fn load(model: Inpainter, device: &'static Device) -> anyhow::Result<Model> {
     Ok(match model {
         Inpainter::Lama => Box::new(Lama::load(device).await?),
+        Inpainter::HayaiNano => Box::new(HayaiInpaintNano::load().await?),
         Inpainter::Flux3Klein => Box::new(Flux3Klein::load(device).await?),
         Inpainter::QwenImage => Box::new(QwenImage::load(device).await?),
     })

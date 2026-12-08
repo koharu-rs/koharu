@@ -1,7 +1,10 @@
 //! A project's translation from one page to the next: the history its
 //! earlier pages make, and how much of it the model has room for.
 
-use std::{collections::HashMap, sync::Arc};
+use std::{
+    collections::{BTreeMap, HashMap},
+    sync::Arc,
+};
 
 use icu_locale_core::LanguageIdentifier;
 use koharu_llm::rig::{
@@ -94,6 +97,9 @@ pub(crate) struct Conversation {
     counted: Option<(u64, u64)>,
     /// A hosted model, connected for its first page, and its reference.
     hosted: Option<(String, DynModel<Completion>)>,
+    /// Terms accumulated across compacted earlier pages so proper nouns and
+    /// recurring phrasing stay consistent when exchanges leave the window.
+    glossary: BTreeMap<String, String>,
 }
 
 impl Conversation {
@@ -112,12 +118,16 @@ impl Conversation {
         Ok(model)
     }
 
+    pub(super) fn glossary(&self) -> &BTreeMap<String, String> {
+        &self.glossary
+    }
+
     /// The newest of `history` to send beside what rig estimates at `asked`
     /// tokens: from where it started last time, while that leaves `model`'s
     /// reserve free; otherwise, or before anything was counted, as many exchanges
     /// as a compaction keeps of a conversation.
     pub(super) fn window<'h>(
-        &self,
+        &mut self,
         history: &'h [Exchange],
         asked: u64,
         model: &DynModel<Completion>,
@@ -128,20 +138,66 @@ impl Conversation {
             .unwrap_or(0);
         let window = &history[start..];
         let Some(spec) = model.spec() else {
+            self.absorb_compacted(&history[..start]);
             return window;
         };
         let Some(limit) = spec.input_limit() else {
+            self.absorb_compacted(&history[..start]);
             return window;
         };
         let settings = koharu_llm::compaction(spec);
         let full = settings.should_compact(self.scaled(tokens(window) + asked), limit.into());
         if self.counted.is_some() && !full {
+            self.absorb_compacted(&history[..start]);
             return window;
         }
-        (0..=window.len())
-            .map(|start| &window[start..])
-            .find(|newest| self.scaled(tokens(newest)) <= settings.keep_recent_tokens)
-            .unwrap_or_default()
+        let cut = (0..=window.len())
+            .find(|&offset| self.scaled(tokens(&window[offset..])) <= settings.keep_recent_tokens)
+            .unwrap_or(window.len());
+        self.absorb_compacted(&history[..start + cut]);
+        &window[cut..]
+    }
+
+    fn absorb_compacted(&mut self, dropped: &[Exchange]) {
+        const MAX_GLOSSARY: usize = 40;
+        let mut counts: HashMap<&str, usize> = HashMap::new();
+        for exchange in dropped {
+            for src in &exchange.texts {
+                *counts.entry(src.trim()).or_default() += 1;
+            }
+        }
+        for exchange in dropped {
+            for (raw_src, raw_tgt) in exchange.texts.iter().zip(&exchange.translations) {
+                let src = raw_src.trim();
+                let tgt = raw_tgt.trim();
+                if src.is_empty()
+                    || tgt.is_empty()
+                    || src == tgt
+                    || tgt.eq_ignore_ascii_case(super::NOISE_TOKEN)
+                {
+                    continue;
+                }
+                let src_chars = src.chars().count();
+                let repeated = counts.get(src).copied().unwrap_or(0) >= 2;
+                let term_like = src_chars <= 12
+                    && (src.ends_with("さん")
+                        || src.ends_with("くん")
+                        || src.ends_with("ちゃん")
+                        || src.ends_with("さま")
+                        || src.ends_with("様")
+                        || src.ends_with("先生")
+                        || src.ends_with("先輩")
+                        || src.chars().all(|c| matches!(c as u32, 0x30A0..=0x30FF)));
+                if (repeated || term_like) && src_chars <= 24 && tgt.chars().count() <= 40 {
+                    if self.glossary.len() >= MAX_GLOSSARY && !self.glossary.contains_key(src) {
+                        if let Some(first) = self.glossary.keys().next().cloned() {
+                            self.glossary.remove(&first);
+                        }
+                    }
+                    self.glossary.insert(src.to_owned(), tgt.to_owned());
+                }
+            }
+        }
     }
 
     /// Records a request that sent `sent` of `window` beside what rig

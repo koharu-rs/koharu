@@ -10,9 +10,13 @@
 mod conversation;
 mod model;
 mod placement;
+mod sfx;
+mod skip;
 mod turn;
 
-use std::collections::HashMap;
+pub(super) const NOISE_TOKEN: &str = "<NOISE>";
+
+use std::collections::{HashMap, HashSet};
 
 use anyhow::{Context as _, Result, ensure};
 use base64::Engine as _;
@@ -132,37 +136,63 @@ pub(crate) async fn translate(
         return Ok(());
     };
     let conversation = &mut *conversation;
-    let model = match key(Stage::Translate, config) {
-        // A local model loads on the GPU thread, which only hands it over:
-        // its engine runs on a thread of its own, so the turn waits off the
-        // GPU thread, and the other stages go on.
-        Some(key) => {
-            let (reference, images) = (translator.model.clone(), translator.vision);
-            task.inference(&[member], move |models| {
-                let model = models.get(&key, |_| model::load(&reference, images))?;
-                Ok(DynModel::clone(model))
-            })
-            .await?
+    let target_str = translator.target.to_string();
+    let mut active_indices = Vec::new();
+    let mut active_texts = Vec::new();
+    let mut prefilled: Vec<String> = page.texts.clone();
+    for (idx, ((_, source_lang), text)) in page.blocks.iter().zip(&page.texts).enumerate() {
+        let src_tag = source_lang.to_string();
+        if skip::bypass_text(text, Some(src_tag.as_str()), &target_str).is_some() {
+            prefilled[idx] = text.trim().to_owned();
+        } else {
+            active_indices.push(idx);
+            active_texts.push(text.clone());
         }
-        None => {
-            task.started(&[member]);
-            conversation.hosted(&translator).await?
+    }
+
+    let translations = if active_texts.is_empty() {
+        task.started(&[member]);
+        prefilled
+    } else {
+        let model = match key(Stage::Translate, config) {
+            // A local model loads on the GPU thread, which only hands it over:
+            // its engine runs on a thread of its own, so the turn waits off the
+            // GPU thread, and the other stages go on.
+            Some(key) => {
+                let (reference, images) = (translator.model.clone(), translator.vision);
+                task.inference(&[member], move |models| {
+                    let model = models.get(&key, |_| model::load(&reference, images))?;
+                    Ok(DynModel::clone(model))
+                })
+                .await?
+            }
+            None => {
+                task.started(&[member]);
+                conversation.hosted(&translator).await?
+            }
+        };
+        let active_refs: Vec<&str> = active_texts.iter().map(String::as_str).collect();
+        let sfx_hints = sfx::find_matching_sfx(&active_refs, &target_str, 40);
+        let system = system(&translator)?;
+        let turn = Turn::new(
+            system,
+            target_lang(&translator.target),
+            &active_texts,
+            page.image.as_deref(),
+            translator.reasoning,
+        )
+        .with_sfx(&sfx_hints);
+        let answer = turn
+            .take(conversation, &page.history, &model)
+            .instrument(info_span!("llm", texts = active_texts.len()));
+        let answers = tokio::select! {
+            answer = answer => answer?,
+            () = member.cancel.cancelled() => return Err(Stopped.into()),
+        };
+        for (idx, ans) in active_indices.into_iter().zip(answers) {
+            prefilled[idx] = ans;
         }
-    };
-    let system = system(&translator)?;
-    let turn = Turn::new(
-        system,
-        target_lang(&translator.target),
-        &page.texts,
-        page.image.as_deref(),
-        translator.reasoning,
-    );
-    let answer = turn
-        .take(conversation, &page.history, &model)
-        .instrument(info_span!("llm", texts = page.texts.len()));
-    let translations = tokio::select! {
-        answer = answer => answer?,
-        () = member.cancel.cancelled() => return Err(Stopped.into()),
+        prefilled
     };
     let translated = page
         .blocks
@@ -253,6 +283,10 @@ fn unchanged(block: &Block, text: &str) -> bool {
     text.trim() == block.source.content.text().trim()
 }
 
+fn discarded(block: &Block, text: &str) -> bool {
+    unchanged(block, text) || text.trim().eq_ignore_ascii_case(NOISE_TOKEN)
+}
+
 /// `translated` placed on `page`, as it is now.
 fn placed(
     project: &Project,
@@ -260,19 +294,29 @@ fn placed(
     mut translated: Vec<Translated>,
     target: &LanguageIdentifier,
 ) -> Result<Vec<Translated>> {
-    let texts: Vec<(LayerId, String)> = translated
-        .iter()
-        .filter(|each| {
-            writable(project, each.block).is_some_and(|block| !unchanged(block, &each.text))
-        })
-        .map(|each| (each.block, each.text.clone()))
-        .collect();
+    let mut excluded = HashSet::new();
+    let mut texts: Vec<(LayerId, String)> = Vec::new();
+    for each in &mut translated {
+        let Some(block) = writable(project, each.block) else {
+            continue;
+        };
+        if discarded(block, &each.text) {
+            if each.text.trim().eq_ignore_ascii_case(NOISE_TOKEN) {
+                excluded.insert(each.block);
+            }
+            continue;
+        }
+        let cleaned = placement::clean_text(project, each.block, &each.text, target);
+        each.text = cleaned.clone();
+        texts.push((each.block, cleaned));
+    }
     if texts.is_empty() {
         return Ok(translated);
     }
-    let mut patches: HashMap<LayerId, Value> = placement::place(project, page, &texts, target)?
-        .into_iter()
-        .collect();
+    let mut patches: HashMap<LayerId, Value> =
+        placement::place_excluding(project, page, &texts, target, &excluded)?
+            .into_iter()
+            .collect();
     for each in &mut translated {
         each.placed = patches.remove(&each.block);
     }
@@ -290,7 +334,7 @@ fn written(project: &Project, translated: Vec<Translated>, config: &TranslatorCo
             continue;
         };
         let Some(placed) = each.placed else {
-            if unchanged(found, &each.text) {
+            if discarded(found, &each.text) {
                 ops.push(Op::UpdateLayer {
                     layer: block.into(),
                     patch: json!({"translation": null, "cleanup": {"visible": false}}),

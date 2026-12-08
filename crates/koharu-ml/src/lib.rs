@@ -4,6 +4,7 @@ mod torch;
 
 pub mod baberu_ocr;
 pub mod flux3_klein;
+pub mod hayai_inpaint_nano;
 pub mod hayai_ocr;
 pub mod koharu_layout_highres;
 pub mod lama;

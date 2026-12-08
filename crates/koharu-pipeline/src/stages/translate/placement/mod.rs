@@ -8,13 +8,14 @@ mod room;
 mod simplify;
 mod size;
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use anyhow::{Result, anyhow};
 use icu_locale_core::{LanguageIdentifier, subtags::language};
+use koharu_renderer::Renderer;
 use koharu_scene::{
     Align, Anchor, Block, Bounds, Color, Content, Direction, Fit, Frame, Kernel, Layer, LayerId,
-    PageId, Path, PathFit, Project, Projection, Rgba, Role, Text,
+    PageId, Path, PathFit, Project, Projection, Rgba, Role, Text, TextShadow,
 };
 use kurbo::{Affine, BezPath, Rect, Shape as _, Vec2};
 use rayon::prelude::*;
@@ -46,11 +47,22 @@ struct Lettering<'p> {
 /// near that size keeps it, running past the room. Then whatever may move, a
 /// free text, a sound effect, or a text running past its balloon, shrinks as
 /// far as keeps it off the others' letters.
+#[cfg(test)]
 pub(super) fn place(
     project: &Project,
     page: PageId,
     translated: &[(LayerId, String)],
     target: &LanguageIdentifier,
+) -> Result<Vec<(LayerId, Value)>> {
+    place_excluding(project, page, translated, target, &HashSet::new())
+}
+
+pub(super) fn place_excluding(
+    project: &Project,
+    page: PageId,
+    translated: &[(LayerId, String)],
+    target: &LanguageIdentifier,
+    excluded: &HashSet<LayerId>,
 ) -> Result<Vec<(LayerId, Value)>> {
     let blocks = project.blocks(page)?;
     let words: HashMap<LayerId, &str> = translated
@@ -71,10 +83,12 @@ pub(super) fn place(
         .into_par_iter()
         .filter_map(|(id, block)| {
             let text = match words.get(&id) {
-                Some(words) => translation(block, words, target, kernels.of(id)),
+                Some(words) => {
+                    translation(block, words, target, kernels.of(id), kernels.detected(id))
+                }
                 None => block.translation.clone()?,
             };
-            Some(lettering(project, id, block, text, source, 0.0))
+            Some(lettering(project, id, block, text, source, 0.0, excluded))
         })
         .collect::<Result<Vec<_>>>()?;
     let size = size::page(&letterings, source)?;
@@ -90,6 +104,7 @@ pub(super) fn place(
                     lettering.text,
                     source,
                     SPLIT * size,
+                    excluded,
                 ),
                 None => Ok(lettering),
             })
@@ -172,6 +187,144 @@ fn balloons(layers: &[Layer], found: &mut Vec<(LayerId, BezPath)>) {
     }
 }
 
+/// Cleans translated dialogue/SFX for typography: attaches orphan dashes and
+/// spacing before punctuation, strips stray asterisks / `<SFX>` tags, and replaces
+/// typographic punctuation absent from the primary comic font with clean ASCII.
+pub(super) fn clean_text(
+    project: &Project,
+    block_id: LayerId,
+    raw: &str,
+    target: &LanguageIdentifier,
+) -> String {
+    let cjk = [language!("ja"), language!("zh")].contains(&target.language);
+    let Ok(layer) = project.layer(block_id) else {
+        return raw.trim().to_owned();
+    };
+    let Content::Block(block) = &layer.content else {
+        return raw.trim().to_owned();
+    };
+
+    let mut text = raw
+        .replace("<SFX>", "")
+        .replace("</SFX>", "")
+        .replace("<sfx>", "")
+        .replace("</sfx>", "")
+        .replace('*', "");
+    text = text.trim().to_owned();
+    if !cjk {
+        text = clean_dialogue_text(&text);
+        if block.role == Role::Sfx && text.split_whitespace().count() <= 3 {
+            text = text.to_uppercase();
+        }
+    }
+
+    let kernel = block
+        .translation
+        .as_ref()
+        .and_then(|t| t.style.kernel)
+        .unwrap_or(Kernel::Antique);
+    let mut probe = block.source.blank();
+    probe.language = target.clone();
+    probe.style.kernel = Some(kernel);
+
+    const FALLBACKS: &[(char, &str)] = &[
+        ('…', "..."),
+        ('—', "--"),
+        ('―', "--"),
+        ('–', "-"),
+        ('−', "-"),
+        ('‘', "'"),
+        ('’', "'"),
+        ('“', "\""),
+        ('”', "\""),
+    ];
+    let renderer = Renderer::get();
+    for &(ch, ascii) in FALLBACKS {
+        if text.contains(ch) {
+            let mut single = [0_u8; 4];
+            let s = ch.encode_utf8(&mut single);
+            if matches!(renderer.primary_supports(project, &probe, s), Ok(false)) {
+                text = text.replace(ch, ascii);
+            }
+        }
+    }
+    text
+}
+
+fn clean_dialogue_text(text: &str) -> String {
+    if text.is_empty() {
+        return String::new();
+    }
+    let is_dash = |c: char| matches!(c, '-' | '\u{2010}'..='\u{2015}' | '\u{2212}' | 'ー' | '－');
+    let is_punct = |c: char| matches!(c, '!' | '?' | '…' | '♡' | '♥');
+
+    let chars: Vec<char> = text.chars().collect();
+    let mut out = String::with_capacity(text.len());
+    let mut i = 0;
+    while i < chars.len() {
+        if chars[i].is_whitespace() {
+            let mut j = i;
+            while j < chars.len() && chars[j].is_whitespace() {
+                j += 1;
+            }
+            if j == chars.len() {
+                break;
+            }
+            if out.is_empty() || is_punct(chars[j]) {
+                i = j;
+                continue;
+            }
+            if is_dash(chars[j]) {
+                let mut k = j;
+                while k < chars.len() && is_dash(chars[k]) {
+                    k += 1;
+                }
+                let mut after = k;
+                while after < chars.len() && chars[after].is_whitespace() {
+                    after += 1;
+                }
+                let only_tail_punct = chars[after..]
+                    .iter()
+                    .all(|&c| matches!(c, '♡' | '♥' | '!' | '?') || c.is_whitespace());
+                if k - j <= 2 || only_tail_punct {
+                    for &d in &chars[j..k] {
+                        out.push(d);
+                    }
+                    if only_tail_punct {
+                        for &c in &chars[after..] {
+                            if !c.is_whitespace() {
+                                out.push(c);
+                            }
+                        }
+                        break;
+                    }
+                    out.push(' ');
+                    i = after;
+                    continue;
+                }
+            }
+            out.push(' ');
+            i = j;
+            continue;
+        }
+        if out.is_empty() && is_dash(chars[i]) {
+            let mut j = i;
+            while j < chars.len() && is_dash(chars[j]) {
+                out.push(chars[j]);
+                j += 1;
+            }
+            while j < chars.len() && chars[j].is_whitespace() {
+                j += 1;
+            }
+            i = j;
+            continue;
+        }
+        out.push(chars[i]);
+        i += 1;
+    }
+    out.trim().to_owned()
+}
+
 /// `block`'s translation worded `words` in `target`, lettered in `kernel`'s
 /// style, and at `weight` when its source is heavy.
 fn translation(
@@ -179,12 +332,22 @@ fn translation(
     words: &str,
     target: &LanguageIdentifier,
     (kernel, weight): (Kernel, Option<u16>),
+    detected_kernel: bool,
 ) -> Text {
     let mut text = (block.translation.clone()).unwrap_or_else(|| block.source.blank());
     text.content = text.content.replaced(words);
     text.language = target.clone();
-    text.style.kernel = Some(kernel);
-    text.style.chars.weight = weight.or(text.style.chars.weight);
+    let cjk = [language!("ja"), language!("zh")].contains(&target.language);
+    if block.role == Role::Sfx && !detected_kernel {
+        text.style.kernel = Some(
+            SfxMood::classify(words, &block.source.content.text()).map_or(kernel, SfxMood::kernel),
+        );
+    } else {
+        text.style.kernel = Some(kernel);
+    }
+    text.style.chars.weight = weight
+        .or(text.style.chars.weight)
+        .or_else(|| (block.role == Role::Sfx && !cjk).then_some(700));
     text
 }
 
@@ -206,6 +369,7 @@ fn lettering<'p>(
     text: Text,
     line: Option<f64>,
     reach: f64,
+    excluded: &HashSet<LayerId>,
 ) -> Result<Lettering<'p>> {
     let (page, holder) = project.parent(id)?;
     let source = &block.source;
@@ -217,7 +381,14 @@ fn lettering<'p>(
             ..
         }) => match block.role {
             // A remark across its edge is lettered as a free text.
-            Role::Text => match room::room(&balloon.outline, children, &page.layers, id, reach)? {
+            Role::Text => match room::room(
+                &balloon.outline,
+                children,
+                &page.layers,
+                id,
+                reach,
+                excluded,
+            )? {
                 Some(room) => (Some(*holder), Some(room)),
                 None => (None, None),
             },
@@ -225,12 +396,30 @@ fn lettering<'p>(
         },
         _ => (None, None),
     };
-    let (frame, transform) = match room {
-        Some(room) => turned(room, source.transform)?,
-        None => (filled(&source.frame), source.transform),
-    };
     let cjk = [language!("ja"), language!("zh")].contains(&text.language.language);
     let vertical = source.direction == Direction::Vertical && cjk;
+    let mut tilted_sfx = false;
+    let (frame, transform) = match room {
+        Some(room) => turned(room, source.transform)?,
+        None => {
+            if let Some(tilted) = tilt_vertical_sfx(
+                block,
+                &text.content.text(),
+                cjk,
+                Rect::new(
+                    0.0,
+                    0.0,
+                    f64::from(page.size.width),
+                    f64::from(page.size.height),
+                ),
+            ) {
+                tilted_sfx = true;
+                tilted
+            } else {
+                (filled(&source.frame), source.transform)
+            }
+        }
+    };
     let mut text = Text {
         frame,
         transform,
@@ -244,7 +433,7 @@ fn lettering<'p>(
         true => Align::Start,
         false => Align::Center,
     });
-    let widest = match balloon.is_some() || vertical {
+    let widest = match balloon.is_some() || vertical || tilted_sfx {
         true => None,
         false => free::widest(page, holder, id, source, line),
     };
@@ -256,6 +445,56 @@ fn lettering<'p>(
         text,
         widest,
     })
+}
+
+/// Rotates tall vertical non-CJK SFX frames onto a readable -58° diagonal so
+/// horizontal English/Latin SFX runs cleanly along the tall slot.
+fn tilt_vertical_sfx(
+    block: &Block,
+    words: &str,
+    cjk: bool,
+    sheet: Rect,
+) -> Option<(Frame, Projection)> {
+    if block.role != Role::Sfx || cjk || block.source.direction != Direction::Vertical {
+        return None;
+    }
+    if block.source.transform != Projection::default() {
+        return None;
+    }
+    let Frame::Box { bounds, .. } = block.source.frame else {
+        return None;
+    };
+    let rect = Rect::from(bounds);
+    if rect.height() < 1.8 * rect.width() {
+        return None;
+    }
+    let trimmed = words.trim();
+    if trimmed.chars().count() < 4 || trimmed.split_whitespace().count() > 2 {
+        return None;
+    }
+
+    let center = rect.center();
+    let new_w = (rect.height() * 0.92).max(rect.width());
+    let new_h = (rect.width() * 1.15).max(26.0);
+    let horiz = Rect::from_center_size(center, (new_w, new_h));
+    let mut turn = Affine::rotate_about(-58.0_f64.to_radians(), center);
+    let rbox = (turn * horiz.to_path(0.1)).bounding_box();
+    let mut dx = 0.0;
+    let mut dy = 0.0;
+    if rbox.x0 < sheet.x0 {
+        dx += sheet.x0 - rbox.x0;
+    } else if rbox.x1 > sheet.x1 {
+        dx -= rbox.x1 - sheet.x1;
+    }
+    if rbox.y0 < sheet.y0 {
+        dy += sheet.y0 - rbox.y0;
+    } else if rbox.y1 > sheet.y1 {
+        dy -= rbox.y1 - sheet.y1;
+    }
+    if dx != 0.0 || dy != 0.0 {
+        turn = Affine::translate((dx, dy)) * turn;
+    }
+    Some((boxed(horiz), turn.into()))
 }
 
 impl Lettering<'_> {
@@ -302,6 +541,256 @@ impl Lettering<'_> {
             chars.stroke_width = Some(width.min(most));
         }
         chars.size = size.or(chars.size);
+
+        if self.block.role == Role::Sfx
+            && let Some(mood) =
+                SfxMood::classify(&self.text.content.text(), &self.block.source.content.text())
+        {
+            let sz = chars.size.unwrap_or(24.0);
+            mood.apply(chars, source, sz);
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum SfxMood {
+    Fire,
+    Ice,
+    Electric,
+    Gore,
+    Menace,
+    Explosion,
+    Motion,
+    Wet,
+    Mechanical,
+    Cute,
+    Soft,
+    Impact,
+}
+
+impl SfxMood {
+    fn classify(translated: &str, source: &str) -> Option<Self> {
+        let up = translated.to_uppercase();
+        let has_en = |words: &[&str]| words.iter().any(|w| up.contains(w));
+        let has_jp = |words: &[&str]| words.iter().any(|w| source.contains(w));
+
+        if has_en(&[
+            "BLAZE", "FLARE", "IGNITE", "BURN", "SIZZLE", "FWOOSH", "INFERNO",
+        ]) || has_jp(&["メラ", "ボワ", "ゴオオ", "ジュー", "じゅー"])
+        {
+            return Some(Self::Fire);
+        }
+        if has_en(&["FREEZE", "FROZEN", "FROST", "ICE", "ICICLE"])
+            || has_jp(&["ピキピキ", "カキーン", "カチコチ", "ヒエエ"])
+        {
+            return Some(Self::Ice);
+        }
+        if has_en(&[
+            "ZAP", "BZZ", "SPARK", "SHOCK", "ZZZT", "CRACKLE", "STATIC", "GLITCH",
+        ]) || has_jp(&["ビリ", "バチバチ", "バリバリ", "ジジジ", "ピカッ"])
+        {
+            return Some(Self::Electric);
+        }
+        if has_en(&[
+            "SPLAT", "GUSH", "SPURT", "STAB", "PIERCE", "RIP", "TEAR", "RRRIP", "BLOOD", "SHUCK",
+            "PLUNGE", "HACK", "ERUPT", "SPLINTER",
+        ]) || has_jp(&["ブシャ", "グサ", "ブチ", "ドバ", "ベリ", "ズブリ", "グシャ"])
+        {
+            return Some(Self::Gore);
+        }
+        if has_en(&[
+            "MENACE", "RUMBLE", "GRIND", "DRAG", "DOOM", "CHILL", "SHIVER", "DREAD", "CREAK",
+            "MURMUR", "WARP", "DISTORT", "STARE", "GLARE", "SEETHE", "TREMBLE", "OOZE", "SLIME",
+            "SCREAM", "AARGH", "SCREECH", "SHRIEK", "HOWL", "GROWL", "ROAR", "THROB",
+        ]) || has_jp(&[
+            "ゴゴ",
+            "ドド",
+            "ズズ",
+            "ざわ",
+            "ゾワ",
+            "ゾク",
+            "ギロ",
+            "グニャ",
+            "ドロ",
+        ]) {
+            return Some(Self::Menace);
+        }
+        if has_en(&[
+            "KABOOM",
+            "BOOOOM",
+            "BOOM",
+            "THOOM",
+            "BLAM",
+            "SHATTER",
+            "SMASH",
+            "EXPLODE",
+            "KRA-BOOM",
+            "KRA-THOOM",
+            "BA-BASH",
+        ]) || has_jp(&["ドカ", "ボカ", "ズド", "ドッカン", "ズガ", "パリン"])
+        {
+            return Some(Self::Explosion);
+        }
+        if has_en(&[
+            "WHOOSH", "SWOOSH", "SWISH", "SLASH", "SLICE", "CLEAVE", "SHING", "SHIIING", "ZOOM",
+            "DASH", "SPRINT", "FWIP", "WHIP", "WHIZ", "VROOOM", "FLASH", "GUST", "SKID", "FLING",
+            "SWOOP", "ZIP", "WHOA",
+        ]) || has_jp(&["シュッ", "シャキ", "ザシュ", "ズバ", "ヒュ", "ビュ", "ズサ"])
+        {
+            return Some(Self::Motion);
+        }
+        if has_en(&[
+            "DRIP", "DROP", "SQUISH", "SQUELCH", "SCHLICK", "SCHLUCK", "SCHLUMP", "SLURP", "LICK",
+            "SPLASH", "SLOSH", "DROOL", "MELT", "SOAK", "SEEP", "GLUMP", "GLOP", "SPLOOSH", "POUR",
+            "DRIZZLE", "TRICKLE", "SQUIRT", "SPRAY", "CHUP", "SMOOCH", "MWAH", "KISS", "WET",
+            "STICKY", "SLICK", "SLIP", "SLIDE", "PUMP", "STROKE", "RUB", "CLAP", "SLAP", "KNEAD",
+        ]) || has_jp(&[
+            "ぬちゃ",
+            "ヌチャ",
+            "ぐちゅ",
+            "グチュ",
+            "じゅぽ",
+            "ジュポ",
+            "じゅる",
+            "ジュル",
+            "ちゅぱ",
+            "チュパ",
+            "びゅる",
+            "ビュル",
+            "どぴゅ",
+            "ドピュ",
+            "とろ",
+            "トロ",
+            "ねちょ",
+            "ネチョ",
+            "ぴちゃ",
+            "ピチャ",
+            "れろ",
+            "ぺろ",
+            "びちゃ",
+            "ポタ",
+            "ボタ",
+        ]) {
+            return Some(Self::Wet);
+        }
+        if has_en(&[
+            "CLICK", "CLACK", "CLATTER", "RATTLE", "RING", "BEEP", "DING", "RAT-TAT", "TAT-TAT",
+            "BANG", "COCK", "LOCK", "UNLOCK", "SHUT", "CLANG", "CLASH", "CLINK", "PING", "WHIRR",
+            "TICK",
+        ]) || has_jp(&[
+            "カチ",
+            "ガチャ",
+            "チーン",
+            "ピッ",
+            "ダダダ",
+            "バババ",
+            "バキュ",
+            "ガキン",
+        ]) {
+            return Some(Self::Mechanical);
+        }
+        if has_en(&[
+            "BOING", "BOUNCE", "JIGGLE", "POKE", "SPARKLE", "TWINKLE", "GLEAM", "SHINE", "BLUSH",
+            "SMILE", "BEAM", "GRIN", "GIGGLE", "CHUCKLE", "MUNCH", "CHOMP", "CHEW", "GOBBLE",
+            "BONK", "BOP", "POOF", "PLOP", "POP", "PAT", "HUG", "SQUEEZE", "WHOOPS", "TRIP",
+            "TUMBLE", "ROLL",
+        ]) || has_jp(&[
+            "ぽよ", "ポヨ", "ぷに", "プニ", "ぷる", "プル", "たゆ", "キラ", "ニコ", "もみ", "ふに",
+            "もぐ", "ぱく", "ポッ", "ぽっ",
+        ]) {
+            return Some(Self::Cute);
+        }
+        if has_en(&[
+            "WHISPER", "SIGH", "PHEW", "HAH", "PANT", "HEAVE", "HUFF", "EXHALE", "INHALE",
+            "SILENCE", "QUIET", "RUSTLE", "SHUFFLE", "FLUTTER", "TWITCH", "PULSE", "THUMP",
+            "BA-DUMP", "BADUMP", "BA-THUMP", "GULP", "SWALLOW", "SNIFF", "SNIFFLE", "SOB", "TEAR",
+            "GLANCE", "PEEK", "BLINK", "BLANK", "DAZE", "ZZZ", "SNORE", "SNOOZE", "MUMBLE",
+            "TIP-TOE", "PAD", "STROLL", "SLUMP", "LIMP", "WHEW", "GASP", "YELP", "EEP", "MOAN",
+        ]) || ((translated.ends_with("...") || translated.ends_with('…'))
+            && !translated.contains('!'))
+        {
+            return Some(Self::Soft);
+        }
+        if translated.contains('!')
+            || has_en(&[
+                "BAM", "WHAM", "POW", "SLAM", "THUD", "CRACK", "CRUNCH", "SNAP", "THWACK", "SMACK",
+                "WHAP", "PUMMEL", "SOCK", "STOMP", "CRASH", "JOLT", "YANK", "JERK", "LUNGE",
+                "GRAB", "SEIZE", "CLUTCH",
+            ])
+        {
+            return Some(Self::Impact);
+        }
+        (translated.chars().count() > 10).then_some(Self::Soft)
+    }
+
+    fn kernel(self) -> Kernel {
+        match self {
+            Self::Fire | Self::Gore | Self::Menace | Self::Explosion => Kernel::Brush,
+            Self::Electric | Self::Motion => Kernel::Design,
+            Self::Wet | Self::Cute | Self::Soft => Kernel::Rounded,
+            Self::Ice | Self::Mechanical | Self::Impact => Kernel::Gothic,
+        }
+    }
+
+    fn palette(self) -> Option<([f32; 4], [f32; 4], [f32; 4])> {
+        let c = |r: u8, g: u8, b: u8| [r as f32 / 255.0, g as f32 / 255.0, b as f32 / 255.0, 1.0];
+        Some(match self {
+            Self::Fire => (c(255, 243, 176), c(255, 77, 26), c(28, 10, 6)),
+            Self::Ice => (c(255, 255, 255), c(92, 214, 255), c(13, 44, 77)),
+            Self::Electric => (c(255, 255, 200), c(0, 200, 255), c(10, 24, 56)),
+            Self::Gore => (c(255, 59, 78), c(140, 0, 26), c(255, 255, 255)),
+            Self::Menace => (c(199, 125, 255), c(60, 9, 108), c(255, 255, 255)),
+            Self::Explosion => (c(255, 232, 77), c(255, 60, 31), c(24, 8, 4)),
+            Self::Motion => (c(255, 255, 255), c(184, 230, 255), c(20, 36, 59)),
+            Self::Wet => (c(255, 235, 244), c(255, 126, 185), c(74, 13, 46)),
+            Self::Mechanical => (c(240, 244, 248), c(138, 155, 176), c(20, 24, 31)),
+            Self::Cute => (c(255, 245, 250), c(255, 102, 178), c(77, 17, 56)),
+            Self::Impact => (c(255, 255, 255), c(216, 228, 255), c(16, 16, 24)),
+            Self::Soft => return None,
+        })
+    }
+
+    fn apply(
+        self,
+        chars: &mut koharu_scene::CharStyle,
+        source: &koharu_scene::CharStyle,
+        size: f64,
+    ) {
+        let explicit_color = source.fill.is_some_and(|fill| !grey(fill));
+        if !explicit_color
+            && chars.gradient_fill.is_none()
+            && let Some((top, bottom, inner_stroke)) = self.palette()
+        {
+            chars.fill = Some(Rgba(top));
+            chars.gradient_fill = Some(Rgba(bottom));
+            chars.stroke = Some(Rgba(inner_stroke));
+        }
+
+        // Preserve any pre-existing explicit stroke width; add outer keyline only within OUTLINE headroom.
+        if chars.stroke_width.is_none() {
+            chars.stroke_width = Some((size / 16.0).min(size * 0.075));
+        }
+        let inner_w = chars.stroke_width.unwrap_or(0.0);
+        let headroom = OUTLINE * size - inner_w;
+        if source.outer_stroke.is_none()
+            && chars.outer_stroke.is_none()
+            && self != Self::Soft
+            && headroom >= 0.5
+        {
+            let outer_col = unlike(chars.stroke);
+            chars.outer_stroke = Some(outer_col);
+            chars.outer_stroke_width = Some((size * 0.04).clamp(0.5, headroom));
+        }
+        if source.shadow.is_none() && chars.shadow.is_none() {
+            let off = (size * 0.055).clamp(1.5, 5.0);
+            let blur = (size * 0.035).clamp(1.0, 3.0);
+            chars.shadow = Some(TextShadow {
+                color: Rgba([0.0, 0.0, 0.0, if self == Self::Soft { 0.35 } else { 0.65 }]),
+                offset_x: off,
+                offset_y: off,
+                blur,
+            });
+        }
     }
 }
 
@@ -353,8 +842,12 @@ fn patch(text: &Text) -> Value {
                 "size": chars.size,
                 "weight": chars.weight,
                 "fill": chars.fill,
+                "gradient_fill": chars.gradient_fill,
                 "stroke": chars.stroke,
                 "stroke_width": chars.stroke_width,
+                "outer_stroke": chars.outer_stroke,
+                "outer_stroke_width": chars.outer_stroke_width,
+                "shadow": chars.shadow,
             },
             "align": text.style.align,
             "kernel": text.style.kernel,
@@ -1093,6 +1586,51 @@ mod tests {
         assert!(long.hyphens.is_empty() && long.scale >= 0.999, "{long:?}");
         assert_eq!(texts[2].style.chars.size, Some(16.0));
         assert!(size::drawn(&session.project(), ids[2], &texts[2])? >= 15.9);
+        Ok(())
+    }
+
+    #[test]
+    fn hidden_noise_sibling_gives_balloon_room_to_active_block() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let (mut session, ids) = page(
+            &dir,
+            &[
+                ("b", None, json!({"kind": "balloon", "outline": BALLOON})),
+                ("right", Some("b"), block(140.0, "text")),
+                ("noise", Some("b"), block(20.0, "text")),
+            ],
+        )?;
+        session.apply(Edit {
+            label: "hide noise".to_owned(),
+            ops: vec![Op::UpdateLayer {
+                layer: ids[2].into(),
+                patch: json!({"cleanup": {"visible": false}}),
+            }],
+        })?;
+        let text = placed(&mut session, ids[1], &langid!("en"))?;
+        let Frame::Path { path, .. } = text.frame else {
+            bail!("{:?}", text.frame);
+        };
+        let room = BezPath::from_svg(path.as_str())?.bounding_box();
+        assert!(room.x0 < 20.0, "expected full balloon width, got {room:?}");
+        Ok(())
+    }
+
+    #[test]
+    fn cleans_orphan_dashes_and_tilts_tall_sfx_with_mood_styles() -> Result<()> {
+        assert_eq!(clean_dialogue_text("Wait - what !"), "Wait- what!");
+        assert_eq!(clean_dialogue_text("- no !"), "-no!");
+        assert_eq!(clean_dialogue_text("Huh — ?"), "Huh—?");
+
+        let dir = tempfile::tempdir()?;
+        let (mut session, ids) = page(&dir, &[("sfx", None, block(200.0, "sfx"))])?;
+        let mut texts = lettered(&mut session, &[(ids[0], "KABOOM!")], &langid!("en"))?;
+        let sfx = texts.pop().context("an sfx")?;
+        assert_eq!(sfx.direction, Direction::Horizontal);
+        assert_ne!(sfx.transform, Projection::default());
+        assert!(sfx.style.chars.gradient_fill.is_some());
+        assert!(sfx.style.chars.outer_stroke.is_some());
+        assert!(sfx.style.chars.shadow.is_some());
         Ok(())
     }
 }

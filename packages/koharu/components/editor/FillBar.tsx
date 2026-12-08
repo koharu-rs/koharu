@@ -37,7 +37,7 @@ export function FillBar() {
 
   const pipeline = preferences.pipeline
   const model = pipeline.inpainter?.fill ?? 'flux3-klein'
-  const prompted = model !== 'lama'
+  const prompted = model !== 'lama' && model !== 'hayai-nano'
   const generate = () => send(commands.fill, (prompted && prompt.trim()) || null, model)
   return (
     <ContextBar bounds={area} aria-label={t('fill.title')}>

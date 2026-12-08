@@ -181,7 +181,7 @@ impl Model {
                 (0..m_vision).map(move |token| i64::from(token < height * width))
             })
             .collect::<Vec<_>>();
-        let vision_key_mask = if vision_keys.contains(&0) {
+        let mut vision_key_mask = if vision_keys.contains(&0) {
             Some(additive_mask(
                 &Tensor::from_slice(&vision_keys)?
                     .view([rows as i64, m_vision])?
@@ -191,21 +191,24 @@ impl Model {
         } else {
             None
         };
-        let key_mask = |text_keys: i64| -> koharu_torch::Result<Option<Tensor>> {
-            vision_key_mask
+        let key_mask = |vision_mask: &Option<Tensor>,
+                        cur_rows: usize,
+                        text_keys: i64|
+         -> koharu_torch::Result<Option<Tensor>> {
+            vision_mask
                 .as_ref()
                 .map(|vision| {
                     Tensor::cat(
                         &[
                             vision.alias()?,
-                            Tensor::zeros([rows as i64, 1, 1, text_keys], (kind, device))?,
+                            Tensor::zeros([cur_rows as i64, 1, 1, text_keys], (kind, device))?,
                         ],
                         3,
                     )
                 })
                 .transpose()
         };
-        let prefill_mask = match key_mask(1)? {
+        let prefill_mask = match key_mask(&vision_key_mask, rows, 1)? {
             Some(keys) => prefill_mask.add_tensor(&keys, 1)?,
             None => prefill_mask,
         };
@@ -265,33 +268,54 @@ impl Model {
 
         let stops = |token: i64| token == self.eos_token_id || token == tokenizer.pad_token_id();
         let first_tokens = Vec::<i64>::try_from(logits.argmax(-1, false)?)?;
-        let mut finished = first_tokens
+        let mut active_finished = first_tokens
             .iter()
             .map(|&token| stops(token))
             .collect::<Vec<_>>();
         let mut tokens = first_tokens
             .iter()
-            .zip(&finished)
+            .zip(&active_finished)
             .map(|(&token, &finished)| if finished { Vec::new() } else { vec![token] })
             .collect::<Vec<_>>();
+        let mut active: Vec<usize> = (0..rows).collect();
 
         for step in 1..MAX_NEW_TOKENS {
-            if finished.iter().all(|finished| *finished) {
+            let unfinished: Vec<usize> = active_finished
+                .iter()
+                .enumerate()
+                .filter_map(|(pos, &done)| (!done).then_some(pos))
+                .collect();
+            if unfinished.is_empty() {
                 break;
             }
-            // A finished crop is fed its stop token, and its answer is kept.
-            let current = tokens
+            if active.len() > 1 && unfinished.len() * 10 <= active.len() * 6 {
+                let keep_i64: Vec<i64> = unfinished.iter().map(|&pos| pos as i64).collect();
+                let keep_index = Tensor::from_slice(&keep_i64)?.to(device)?;
+                for cache in &mut caches {
+                    cache.key = cache.key.index_select(0, &keep_index)?;
+                    cache.value = cache.value.index_select(0, &keep_index)?;
+                }
+                if let Some(vision) = &mut vision_key_mask {
+                    *vision = vision.index_select(0, &keep_index)?;
+                }
+                active = unfinished.iter().map(|&pos| active[pos]).collect();
+                active_finished = vec![false; active.len()];
+            }
+
+            let cur_rows = active.len();
+            // A finished crop still in the active slab is fed its stop token, and its answer is kept.
+            let current = active
                 .iter()
-                .map(|tokens| tokens.last().copied().unwrap_or(self.eos_token_id))
+                .map(|&orig| tokens[orig].last().copied().unwrap_or(self.eos_token_id))
                 .collect::<Vec<_>>();
             let current_input = Tensor::from_slice(&current)?
-                .view([rows as i64, 1])?
+                .view([cur_rows as i64, 1])?
                 .to(device)?;
             let embedding = self.decoder.token_embeddings.forward(&current_input)?;
             let cos_step = self.text_rope_cos.narrow(0, step, 1)?.unsqueeze(0)?;
             let sin_step = self.text_rope_sin.narrow(0, step, 1)?.unsqueeze(0)?;
             hidden = embedding;
-            let step_mask = key_mask(step + 1)?;
+            let step_mask = key_mask(&vision_key_mask, cur_rows, step + 1)?;
             for (index, layer) in self.decoder.layers.iter().enumerate() {
                 let (next_hidden_states, present) = layer.forward(
                     &hidden,
@@ -304,14 +328,14 @@ impl Model {
             }
             let step_logits = self.decoder.logits(&hidden)?;
             let next_tokens = Vec::<i64>::try_from(step_logits.argmax(-1, false)?)?;
-            for (row, &next_token) in next_tokens.iter().enumerate() {
-                if finished[row] {
+            for (pos, &next_token) in next_tokens.iter().enumerate() {
+                if active_finished[pos] {
                     continue;
                 }
                 if stops(next_token) {
-                    finished[row] = true;
+                    active_finished[pos] = true;
                 } else {
-                    tokens[row].push(next_token);
+                    tokens[active[pos]].push(next_token);
                 }
             }
         }

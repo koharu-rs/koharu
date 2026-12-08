@@ -10,6 +10,7 @@ use std::path::Path;
 
 use anyhow::{Context, Result};
 use fast_image_resize::{FilterType, ResizeAlg};
+use icu_normalizer::ComposingNormalizerBorrowed;
 use image::DynamicImage;
 use koharu_torch::{Device, Kind, Tensor};
 use tokenizers::Tokenizer as HuggingFaceTokenizer;
@@ -231,10 +232,50 @@ impl Tokenizer {
             .filter(|&id| id != self.eos_token_id && id != self.pad_token_id)
             .map(u32::try_from)
             .collect::<std::result::Result<Vec<_>, _>>()?;
-        self.inner
+        let decoded = self
+            .inner
             .decode(&token_ids, true)
-            .map_err(|error| anyhow::anyhow!(error.to_string()))
+            .map_err(|error| anyhow::anyhow!(error.to_string()))?;
+        Ok(normalize_ocr_text(&decoded))
     }
+}
+
+fn is_cjk(ch: char) -> bool {
+    matches!(
+        ch as u32,
+        0x3040..=0x30FF | 0x3400..=0x4DBF | 0x4E00..=0x9FFF | 0xAC00..=0xD7AF
+    )
+}
+
+/// Applies NFKC normalization, collapses whitespace, and drops spaces between CJK characters.
+pub(crate) fn normalize_ocr_text(text: &str) -> String {
+    if text.is_empty() {
+        return String::new();
+    }
+    let norm = ComposingNormalizerBorrowed::new_nfkc().normalize(text);
+    let mut out = String::with_capacity(norm.len());
+    let mut prev_char: Option<char> = None;
+    let mut pending_space = false;
+
+    for ch in norm.chars() {
+        if ch.is_whitespace() {
+            if prev_char.is_some() {
+                pending_space = true;
+            }
+            continue;
+        }
+        if pending_space {
+            if let Some(prev) = prev_char
+                && !(is_cjk(prev) && is_cjk(ch))
+            {
+                out.push(' ');
+            }
+            pending_space = false;
+        }
+        out.push(ch);
+        prev_char = Some(ch);
+    }
+    out
 }
 
 #[cfg(test)]
@@ -294,5 +335,12 @@ mod tests {
                 "{height}x{width}"
             );
         }
+    }
+
+    #[test]
+    fn normalizes_nfkc_and_cjk_spacing() {
+        assert_eq!(normalize_ocr_text("こ\n ん に\tち は！？"), "こんにちは!?");
+        assert_eq!(normalize_ocr_text("  Hello   world  "), "Hello world");
+        assert_eq!(normalize_ocr_text("第 1 話"), "第 1 話");
     }
 }

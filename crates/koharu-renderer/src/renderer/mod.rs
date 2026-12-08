@@ -132,6 +132,13 @@ impl Renderer {
             ..self.clone()
         }
     }
+
+    /// Whether `text`'s primary font renders `probe` without falling back.
+    pub fn primary_supports(&self, project: &Project, text: &Text, probe: &str) -> Result<bool> {
+        let (text, fallbacks) = lettered(project, text);
+        let chain = fonts::chain(&text.style.chars, &fallbacks, probe, &text.language)?;
+        Ok(chain.first().is_some_and(|font| font.renders(probe)))
+    }
 }
 
 impl Default for Renderer {
