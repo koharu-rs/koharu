@@ -1592,6 +1592,33 @@ fn the_selection_bounds_hold_the_handles_drawn_on_it() {
     assert!(bounds.y0 <= 200.0 - 16.0 - 7.0 + 0.01, "{bounds:?}");
 }
 
+/// Select All Layers selects the page's top layers, here a panel holding a
+/// balloon holding a text, so the host's type bar finds its place by the
+/// text, as it styles the text.
+#[test]
+fn a_selected_panel_is_bounded_by_the_texts_inside_it() {
+    let Some(mut fixture) = unscaled(vec![
+        json!({"op": "add_layer", "id": "$panel", "page": "$page", "index": 0, "layer": {
+            "kind": "panel", "outline": "M0 0 H400 V400 H0 Z",
+        }}),
+        json!({"op": "add_layer", "id": "$balloon", "page": "$page", "parent": "$panel", "index": 0, "layer": {
+            "kind": "balloon", "outline": "M50 150 H350 V300 H50 Z",
+        }}),
+        json!({"op": "add_layer", "page": "$page", "parent": "$balloon", "index": 0, "layer": {
+            "kind": "text", "content": "Hello",
+            "frame": {"box": {"bounds": {"x": 0, "y": 0, "width": 100, "height": 30}}},
+            "transform": [[1.0, 0.0, 100.0], [0.0, 1.0, 200.0]],
+        }}),
+    ]) else {
+        return;
+    };
+    let panel = layers(&fixture)[0];
+    fixture.canvas.select(vec![panel]);
+    let bounds = fixture.canvas.selection_bounds().expect("bounds");
+    assert!(bounds.contains(Point::new(150.0, 215.0)), "{bounds:?}");
+    assert!(fixture.canvas.fit_scale().is_some());
+}
+
 /// The wheel at `at`, held with `modifiers`.
 fn scroll(at: (f64, f64), delta: ScrollDelta, modifiers: Modifiers) -> PointerEvent {
     PointerEvent::Scroll(PointerScrollEvent {

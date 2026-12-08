@@ -371,7 +371,8 @@ impl Canvas {
     /// Where the selection lies on the page, in page pixels, which the host
     /// places its own controls beside: its layers as they're laid out, a
     /// point text's lines included, and the handles drawn on them as far as
-    /// a pointer reaches them, so the host's controls keep off those; `None`
+    /// a pointer reaches them, so the host's controls keep off those; a
+    /// selected panel, balloon, or group by the layers inside it. `None`
     /// while nothing selected shows. While typing, the text as typed, with a
     /// box's frame and the handles on it.
     pub fn selection_bounds(&self) -> Option<Rect> {
@@ -394,25 +395,29 @@ impl Canvas {
                 .chain(text)
                 .reduce(|all, bounds| all.union(bounds));
         }
-        self.snapshot
-            .as_ref()?
+        let snapshot = self.snapshot.as_ref()?;
+        let selected = snapshot.holding(self.selection.ids());
+        snapshot
             .controls()
             .iter()
-            .filter(|control| self.selection.contains(control.layer))
+            .filter(|control| selected.contains(&control.layer))
             .map(reached)
             .reduce(|all, bounds| all.union(bounds))
     }
 
     /// The scale fitting draws the selection's text at, 1 at its set size,
     /// for the host to show the size a text fitted to its frame is drawn at:
-    /// the text being typed's, or the selected texts' when they share one.
+    /// the text being typed's, or the selected texts' when they share one,
+    /// those inside a selected panel, balloon, or group among them.
     pub fn fit_scale(&self) -> Option<f64> {
         if let Some(typing) = &self.typing {
             return Some(f64::from(typing.lettering().scale()));
         }
-        let frame = self.snapshot.as_ref()?.frame();
+        let snapshot = self.snapshot.as_ref()?;
+        let frame = snapshot.frame();
+        let selected = snapshot.holding(self.selection.ids());
         // A block's text is its translation's.
-        let mut scales = self.selection.ids().iter().filter_map(|&layer| {
+        let mut scales = selected.iter().filter_map(|&layer| {
             let text = frame.layer(layer).and_then(|drawn| drawn.text());
             text.or_else(|| frame.translation(layer)?.text())
                 .map(|text| text.scale)
