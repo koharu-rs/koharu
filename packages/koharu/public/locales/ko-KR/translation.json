@@ -77,8 +77,8 @@
     "imageFormat": "이미지 형식",
     "quality": "품질",
     "replace": "바꾸기",
-    "replaceDescription": "{{folder}}에 이 내보내기가 쓰는 이름의 파일이 이미 있습니다. 바꾸면 되돌릴 수 없습니다.",
-    "replaceTitle": "기존 파일을 바꿀까요?",
+    "replaceDescription": "{{folder}}에 이 형식의 파일이 이미 있습니다. 내보낸 파일이 이름이 같은 파일을 바꾸며, 되돌릴 수 없습니다.",
+    "replaceTitle": "이름이 같은 파일을 바꿀까요?",
     "title": "{{format}} 내보내기"
   },
   "feedback": {

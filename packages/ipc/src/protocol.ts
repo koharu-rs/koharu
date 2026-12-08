@@ -1549,7 +1549,7 @@ export const commands = {
   /** Adds pages after the project's last: from picked or dropped files and folders, in name order, numbers by value, and an archive's or a PDF's own pages in theirs; or from the clipboard's image. Gives back the first page added, if any. */
   import: (source: ImportSource) =>
     runner('import', (options) => invoke<PageId | null>('import', { source }, options)),
-  /** Picks where the open project's pages go, and writes them there: `pages` alone, or every page when it's `None`, in the project's order. A folder already holding files the export writes is answered, with nothing written, as Lightroom's export asks what to do; given back as `destination`, the export replaces them. */
+  /** Picks where the open project's pages go, and writes them there: `pages` alone, or every page when it's `None`, in the project's order. A picked folder already holding files of the kind the export writes is answered, with nothing written, as Lightroom's export asks before replacing one; given back as `destination`, the export writes into it. */
   export: (pages: PageId[] | null, format: ExportFormat, destination: string | null) =>
     runner('export', (options) =>
       invoke<string | null>('export', { pages, format, destination }, options),

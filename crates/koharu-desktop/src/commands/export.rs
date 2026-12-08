@@ -161,10 +161,10 @@ fn opaque(image: RgbaImage) -> DynamicImage {
 }
 
 /// Picks where the open project's pages go, and writes them there: `pages`
-/// alone, or every page when it's `None`, in the project's order. A folder
-/// already holding files the export writes is answered, with nothing written,
-/// as Lightroom's export asks what to do; given back as `destination`, the
-/// export replaces them.
+/// alone, or every page when it's `None`, in the project's order. A picked
+/// folder already holding files of the kind the export writes is answered,
+/// with nothing written, as Lightroom's export asks before replacing one;
+/// given back as `destination`, the export writes into it.
 #[tauri::command]
 #[specta::specta]
 pub async fn export(
@@ -181,48 +181,60 @@ pub async fn export(
         .map(|project| project.name.clone())
         .context("no project is open")?;
     let dialog = rfd::AsyncFileDialog::new().set_parent(&window);
-    let replace = destination.is_some();
-    let destination = match destination {
-        Some(destination) => Some(destination),
-        None => match format.extension() {
-            None => dialog.pick_folder().await,
-            Some(e) => {
-                // Both cases on Linux, as import's Pages filter.
-                let pattern = match cfg!(target_os = "linux") {
-                    true => {
-                        String::from_iter(e.chars().map(|c| format!("[{c}{}]", c.to_uppercase())))
-                    }
-                    false => e.to_owned(),
-                };
-                dialog
-                    .set_file_name(format!("{name}.{e}"))
-                    .add_filter(e.to_uppercase(), &[pattern])
-                    .save_file()
-                    .await
-            }
+    // Given back once the user agreed to export into it.
+    let agreed = destination.is_some();
+    let picked = match format.extension() {
+        _ if agreed => None,
+        None => dialog.pick_folder().await,
+        Some(e) => {
+            // Both cases on Linux, as import's Pages filter.
+            let pattern = match cfg!(target_os = "linux") {
+                true => String::from_iter(e.chars().map(|c| format!("[{c}{}]", c.to_uppercase()))),
+                false => e.to_owned(),
+            };
+            dialog
+                .set_file_name(format!("{name}.{e}"))
+                .add_filter(e.to_uppercase(), &[pattern])
+                .save_file()
+                .await
         }
-        .map(|picked| picked.path().to_owned()),
     };
-    let Some(destination) = destination else {
+    let Some(destination) = destination.or(picked.map(|picked| picked.path().to_owned())) else {
         return Ok(None);
     };
+    // A folder already holding files of the kind the export writes is asked
+    // about first.
+    let kind = match &format {
+        ExportFormat::Images(format) => Some(format.extension()),
+        ExportFormat::Psd(_) => Some("psd"),
+        ExportFormat::Cbz(_) | ExportFormat::Pdf => None,
+    };
+    if let Some(kind) = kind
+        && !agreed
+        && fs_err::read_dir(&destination)?.flatten().any(|entry| {
+            entry
+                .path()
+                .extension()
+                .is_some_and(|its| its.eq_ignore_ascii_case(kind))
+        })
+    {
+        return Ok(Some(destination));
+    }
     // What's being typed is exported too.
     app.screen.finish_typing(Arc::clone(&app)).await;
     let app = Arc::clone(&app);
-    let replacing = tokio::task::spawn_blocking(move || {
+    tokio::task::spawn_blocking(move || {
         let session = app.session()?;
-        let written = write(
+        write(
             &session,
             &app.renderer,
             pages.as_deref(),
             format,
             &destination,
-            replace,
-        )?;
-        anyhow::Ok((!replace && written.is_empty()).then_some(destination))
+        )
     })
     .await??;
-    Ok(replacing)
+    Ok(None)
 }
 
 #[derive(Deserialize, JsonSchema)]
@@ -295,7 +307,6 @@ impl Tool for Export {
                 pages.as_deref(),
                 format,
                 &destination,
-                true,
             )
             .map_err(|error| failed(format!("{error:#}")))
         })
@@ -312,15 +323,13 @@ static EXPORTING: Mutex<()> = Mutex::new(());
 /// made if it isn't there, or the file itself for a CBZ or a PDF: `pages`
 /// alone, or every page when it's `None`, in the project's order. A page the
 /// project doesn't have fails it before anything is written, and so does
-/// another export still writing. Answers the names of the files written,
-/// none when a folder holds one of them and it's not to `replace` them.
+/// another export still writing. Answers the names of the files written.
 fn write(
     session: &Mutex<Session>,
     renderer: &Renderer,
     pages: Option<&[PageId]>,
     format: ExportFormat,
     destination: &Path,
-    replace: bool,
 ) -> anyhow::Result<Vec<String>> {
     let project = session.lock().project();
     for page in pages.into_iter().flatten() {
@@ -359,10 +368,6 @@ fn write(
     if format.extension().is_none() {
         fs_err::create_dir_all(destination)?;
     }
-    // A folder's files are named before any is written, so one the export may
-    // not replace stops it with nothing written.
-    let refused =
-        |files: &[String]| !replace && files.iter().any(|file| destination.join(file).exists());
     let mut written = Vec::new();
     // The files before a page that fails stay in the folder, so the failure
     // names them.
@@ -379,32 +384,30 @@ fn write(
         // its pages.
         ExportFormat::Images(format) => {
             let runs = runs(&project, pages, format)?;
-            let named = runs.iter().map(|run| (run.number.as_str(), run.pages[0]));
-            let files = files(&project, named, format.extension())?;
-            if refused(&files) {
-                return Ok(Vec::new());
-            }
-            let threads = rayon::current_num_threads();
-            for (batch, files) in runs.chunks(threads).zip(files.chunks(threads)) {
+            let mut taken = HashSet::new();
+            for batch in runs.chunks(rayon::current_num_threads()) {
                 let drawn: Vec<_> = batch.iter().map(&join).collect();
                 let encoded: Vec<_> = (drawn.into_par_iter())
                     .map(|image| image.and_then(|image| format.encode(image)))
                     .collect();
-                for (name, image) in files.iter().zip(encoded) {
-                    file(name.clone(), image)?;
+                for (run, image) in batch.iter().zip(encoded) {
+                    let name = project.page(run.pages[0])?.name.as_deref();
+                    file(
+                        page_file(&run.number, name, format.extension(), &mut taken),
+                        image,
+                    )?;
                 }
             }
         }
         ExportFormat::Psd(labels) => {
-            let pages: Vec<_> = pages.collect();
-            let named = pages.iter().map(|(number, page)| (number.as_str(), *page));
-            let files = files(&project, named, "psd")?;
-            if refused(&files) {
-                return Ok(Vec::new());
-            }
-            for ((_, page), name) in pages.into_iter().zip(files) {
+            let mut taken = HashSet::new();
+            for (number, page) in pages {
+                let name = project.page(page)?.name.as_deref();
                 let psd = koharu_psd::export(&session.lock(), renderer, page, &labels);
-                file(name, psd.map_err(Into::into))?;
+                file(
+                    page_file(&number, name, "psd", &mut taken),
+                    psd.map_err(Into::into),
+                )?;
             }
         }
         ExportFormat::Cbz(format) => {
@@ -509,38 +512,30 @@ fn file_name(path: &Path) -> Option<String> {
     Some(path.file_name()?.to_string_lossy().into_owned())
 }
 
-/// The files a folder export writes for `pages`, as Lightroom and Photoshop's
-/// Image Processor keep a photo's file name: each page's name, cleared of
-/// what a file name can't hold, or its number when it has none, with `-1`,
-/// `-2`… on one an earlier file took.
-fn files<'a>(
-    project: &Project,
-    pages: impl IntoIterator<Item = (&'a str, PageId)>,
+/// A page's file in a folder, as Lightroom and Photoshop's Image Processor
+/// keep a photo's file name: the page's `name`, cleared of what a file name
+/// can't hold, or its `number` when it has none, with `-1`, `-2`… on one an
+/// earlier file of the export, in `taken`, took.
+fn page_file(
+    number: &str,
+    name: Option<&str>,
     extension: &str,
-) -> anyhow::Result<Vec<String>> {
+    taken: &mut HashSet<String>,
+) -> String {
+    let name = name.map(sanitize_filename::sanitize);
+    let mut stem = name
+        .filter(|name| !name.is_empty())
+        .unwrap_or_else(|| number.to_owned());
+    // A name holds 255 bytes on Linux and macOS, and 255 UTF-16 units on
+    // Windows, which never outnumber its bytes; this leaves room for the
+    // suffix and the extension.
+    stem.truncate(stem.floor_char_boundary(255 - 8 - extension.len()));
+    let mut file = format!("{stem}.{extension}");
+    let mut copy = 0;
     // Lowercased, as Windows and macOS compare names.
-    let mut taken = HashSet::new();
-    let mut files = Vec::new();
-    for (number, page) in pages {
-        let name = project
-            .page(page)?
-            .name
-            .as_deref()
-            .map(sanitize_filename::sanitize);
-        let mut stem = name
-            .filter(|name| !name.is_empty())
-            .unwrap_or_else(|| number.to_owned());
-        // A name holds 255 bytes on Linux and macOS, and 255 UTF-16 units on
-        // Windows, which never outnumber its bytes; this leaves room for the
-        // suffix and the extension.
-        stem.truncate(stem.floor_char_boundary(255 - 8 - extension.len()));
-        let mut file = format!("{stem}.{extension}");
-        let mut copy = 0;
-        while !taken.insert(file.to_lowercase()) {
-            copy += 1;
-            file = format!("{stem}-{copy}.{extension}");
-        }
-        files.push(file);
+    while !taken.insert(file.to_lowercase()) {
+        copy += 1;
+        file = format!("{stem}-{copy}.{extension}");
     }
-    Ok(files)
+    file
 }

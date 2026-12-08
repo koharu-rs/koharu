@@ -77,8 +77,8 @@
     "imageFormat": "Formato de imagen",
     "quality": "Calidad",
     "replace": "Reemplazar",
-    "replaceDescription": "{{folder}} ya contiene archivos con los nombres que escribe esta exportación. Reemplazarlos no se puede deshacer.",
-    "replaceTitle": "¿Reemplazar los archivos existentes?",
+    "replaceDescription": "{{folder}} ya contiene archivos de este tipo. Los archivos exportados reemplazan a los que tengan el mismo nombre, y no se puede deshacer.",
+    "replaceTitle": "¿Reemplazar los archivos con el mismo nombre?",
     "title": "Exportar {{format}}"
   },
   "feedback": {

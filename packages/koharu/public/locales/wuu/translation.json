@@ -77,8 +77,8 @@
     "imageFormat": "图片格式",
     "quality": "质量",
     "replace": "替换",
-    "replaceDescription": "{{folder}} 里向已经有箇趟导出要写个文件名。替换以后呒办法撤销。",
-    "replaceTitle": "要替换现有文件？",
+    "replaceDescription": "{{folder}} 里向已经有箇种格式个文件。导出个文件会替换同名个文件，替换以后呒办法撤销。",
+    "replaceTitle": "要替换同名文件？",
     "title": "导出为 {{format}}"
   },
   "feedback": {

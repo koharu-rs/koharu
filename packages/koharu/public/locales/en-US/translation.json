@@ -77,8 +77,8 @@
     "imageFormat": "Image format",
     "quality": "Quality",
     "replace": "Replace",
-    "replaceDescription": "{{folder}} already holds files with the names this export writes. Replacing them can’t be undone.",
-    "replaceTitle": "Replace existing files?",
+    "replaceDescription": "{{folder}} already holds files of this type. Exported files replace any with the same names, and that can’t be undone.",
+    "replaceTitle": "Replace files with the same names?",
     "title": "Export {{format}}"
   },
   "feedback": {

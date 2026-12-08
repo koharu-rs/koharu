@@ -77,8 +77,8 @@
     "imageFormat": "Định dạng ảnh",
     "quality": "Chất lượng",
     "replace": "Thay thế",
-    "replaceDescription": "{{folder}} đã có các tệp trùng tên với tệp mà lần xuất này ghi. Bạn không thể hoàn tác việc thay thế.",
-    "replaceTitle": "Thay thế các tệp hiện có?",
+    "replaceDescription": "{{folder}} đã có tệp thuộc loại này. Các tệp được xuất sẽ thay thế mọi tệp trùng tên và không thể hoàn tác.",
+    "replaceTitle": "Thay thế các tệp trùng tên?",
     "title": "Xuất {{format}}"
   },
   "feedback": {
