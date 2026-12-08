@@ -46,13 +46,18 @@ impl Run<'_, '_> {
         let mut map = self.project.tiles.get(&id).cloned().unwrap_or_default();
         // A tile the write replaces whole keeps none of its old bytes, so they
         // aren't read and inflated only to be written over.
+        let (left, top) = (i64::from(rect.x), i64::from(rect.y));
+        let (right, bottom) = (left + i64::from(rect.width), top + i64::from(rect.height));
+        let replaced = |x: i64, y: i64| {
+            left <= x * tiles::SIZE
+                && (x + 1) * tiles::SIZE <= right
+                && top <= y * tiles::SIZE
+                && (y + 1) * tiles::SIZE <= bottom
+        };
         let mut current = Vec::new();
         for ((x, y), hash) in map.iter() {
             let (column, row) = (i64::from(*x), i64::from(*y));
-            if (x0..=x1).contains(&column)
-                && (y0..=y1).contains(&row)
-                && !tiles::replaced(rect, column, row)
-            {
+            if (x0..=x1).contains(&column) && (y0..=y1).contains(&row) && !replaced(column, row) {
                 current.push((*x, *y, self.tx.blob(hash)?));
             }
         }
