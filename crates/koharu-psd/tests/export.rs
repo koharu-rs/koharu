@@ -1,16 +1,16 @@
-//! Exporting a page and reading the PSD back with photocraft-psd: the layer
+//! Exporting a page and reading the PSD back with craft-psd: the layer
 //! tree, each layer's properties and masks, and the blocks that keep shapes
 //! and text editable.
 
 use std::io::Cursor;
 
-use koharu_psd::{Labels, export};
-use koharu_renderer::{Gpu, Renderer};
-use koharu_scene::{Edit, Hash, Op, Session};
-use photocraft_psd::{
+use craft_psd::{
     BlendMode, LayerRecord, MaskData, PsdFile, SectionType, Version, VersionedDescriptor,
     descriptor::Value,
 };
+use koharu_psd::{Labels, export};
+use koharu_renderer::{Gpu, Renderer};
+use koharu_scene::{Edit, Hash, Op, Session};
 use serde_json::{Value as Json, json};
 
 fn labels() -> Labels {

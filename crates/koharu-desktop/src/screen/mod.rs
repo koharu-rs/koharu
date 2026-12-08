@@ -28,6 +28,7 @@ use std::{
 
 use anyhow::{Context as _, Result};
 use image::{DynamicImage, RgbaImage, codecs::jpeg::JpegEncoder, imageops::FilterType};
+use indoc::indoc;
 use koharu_canvas::{
     Brush, Camera, Canvas, Colors, Effect, Facing, Grid, Rect, RubyEdit, Snapshot, Stamp, Story,
     Tool, Typed, Vec2, Wand,
@@ -1027,9 +1028,21 @@ fn add_webview(window: &tauri::Window<CefRuntime>, url: WebviewUrl, shared: bool
         // The app's window opens no DevTools window, debug builds' Ctrl+Shift+I included;
         // their DevTools protocol on port 4000 is the runtime's, and stays.
         .devtools(false)
-        .on_page_load(|_, payload| {
-            if payload.event() == PageLoadEvent::Started {
-                focus_page();
+        // The interface is the app's window, not a browser tab, so it applies no
+        // browser zoom. Chromium zooms on any Ctrl+wheel the page doesn't cancel,
+        // and CEF offers no way to turn that off, so the page cancels each one
+        // from before its own scripts run. Its Ctrl+wheel handlers still get them.
+        .initialization_script(indoc! {"
+            addEventListener('wheel', (event) => {
+              if (event.ctrlKey) event.preventDefault()
+            }, { capture: true, passive: false })
+        "})
+        .on_page_load(|webview, payload| match payload.event() {
+            PageLoadEvent::Started => focus_page(),
+            // The canvas places itself by the page's CSS pixels at the window's
+            // scale, so a zoom Chromium kept in the profile would shrink it.
+            PageLoadEvent::Finished => {
+                let _ = webview.set_zoom(1.0);
             }
         })
         // The runtime makes the render handler, which gives the window its

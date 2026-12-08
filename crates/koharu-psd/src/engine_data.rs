@@ -1,8 +1,10 @@
 //! A type layer's EngineData: the PDF-like dictionary Photoshop's text engine
 //! reads. The keys, their order, and the resource sets follow ag-psd's
 //! encoder (`src/text.rs`, `encodeEngineData`); Photoshop fills in what isn't
-//! written from its own defaults.
+//! written from its own defaults. craft-psd writes the dictionary in
+//! Photoshop's layout.
 
+use craft_psd::engine_data::{Value, write};
 use koharu_scene::Align;
 
 /// How the text sits: from its anchor, or wrapped in a box of this size.
@@ -40,27 +42,27 @@ pub(crate) struct Type<'a> {
     pub shape: Shape,
 }
 
-enum Value {
-    Int(i32),
-    Float(f64),
-    Bool(bool),
-    String(String),
-    Array(Vec<Value>),
-    Dict(Vec<(&'static str, Value)>),
-}
+use Value::{Array, Bool, Int, Real};
 
-use Value::{Array, Bool, Dict, Float, Int};
+fn dict(entries: Vec<(&str, Value)>) -> Value {
+    Value::Dict(
+        entries
+            .into_iter()
+            .map(|(key, value)| (key.to_owned(), value))
+            .collect(),
+    )
+}
 
 fn string(text: &str) -> Value {
     Value::String(text.to_owned())
 }
 
 fn floats(values: &[f64]) -> Value {
-    Array(values.iter().copied().map(Float).collect())
+    Array(values.iter().copied().map(Real).collect())
 }
 
 fn color([r, g, b, a]: [f32; 4]) -> Value {
-    Dict(vec![
+    dict(vec![
         ("Type", Int(1)),
         ("Values", floats(&[a, r, g, b].map(f64::from))),
     ])
@@ -69,36 +71,36 @@ fn color([r, g, b, a]: [f32; 4]) -> Value {
 pub(crate) fn encode(spec: &Type) -> Vec<u8> {
     let (direction, procession) = if spec.vertical { (2, 1) } else { (0, 0) };
     let paragraph_run = || {
-        Dict(vec![
+        dict(vec![
             (
                 "ParagraphSheet",
-                Dict(vec![
+                dict(vec![
                     ("DefaultStyleSheet", Int(0)),
                     ("Properties", paragraph(spec)),
                 ]),
             ),
             (
                 "Adjustments",
-                Dict(vec![
+                dict(vec![
                     ("Axis", floats(&[1.0, 0.0, 1.0])),
                     ("XY", floats(&[0.0, 0.0])),
                 ]),
             ),
         ])
     };
-    let paragraphs: Vec<i32> = spec.text.split_inclusive('\r').map(utf16).collect();
+    let paragraphs: Vec<i64> = spec.text.split_inclusive('\r').map(utf16).collect();
     let (shape, cookie) = match spec.shape {
         Shape::Point => (0, ("PointBase", floats(&[0.0, 0.0]))),
         Shape::Box(width, height) => (1, ("BoxBounds", floats(&[0.0, 0.0, width, height]))),
     };
-    let root = Dict(vec![
+    let root = dict(vec![
         (
             "EngineDict",
-            Dict(vec![
-                ("Editor", Dict(vec![("Text", string(spec.text))])),
+            dict(vec![
+                ("Editor", dict(vec![("Text", string(spec.text))])),
                 (
                     "ParagraphRun",
-                    Dict(vec![
+                    dict(vec![
                         ("DefaultRunData", paragraph_run()),
                         (
                             "RunArray",
@@ -113,12 +115,12 @@ pub(crate) fn encode(spec: &Type) -> Vec<u8> {
                 ),
                 (
                     "StyleRun",
-                    Dict(vec![
+                    dict(vec![
                         (
                             "DefaultRunData",
-                            Dict(vec![(
+                            dict(vec![(
                                 "StyleSheet",
-                                Dict(vec![("StyleSheetData", Dict(Vec::new()))]),
+                                dict(vec![("StyleSheetData", dict(Vec::new()))]),
                             )]),
                         ),
                         (
@@ -127,9 +129,9 @@ pub(crate) fn encode(spec: &Type) -> Vec<u8> {
                                 spec.runs
                                     .iter()
                                     .map(|run| {
-                                        Dict(vec![(
+                                        dict(vec![(
                                             "StyleSheet",
-                                            Dict(vec![("StyleSheetData", style(run))]),
+                                            dict(vec![("StyleSheetData", style(run))]),
                                         )])
                                     })
                                     .collect(),
@@ -137,18 +139,18 @@ pub(crate) fn encode(spec: &Type) -> Vec<u8> {
                         ),
                         (
                             "RunLengthArray",
-                            Array(spec.runs.iter().map(|run| Int(run.length as i32)).collect()),
+                            Array(spec.runs.iter().map(|run| Int(run.length as i64)).collect()),
                         ),
                         ("IsJoinable", Int(2)),
                     ]),
                 ),
                 (
                     "GridInfo",
-                    Dict(vec![
+                    dict(vec![
                         ("GridIsOn", Bool(false)),
                         ("ShowGrid", Bool(false)),
-                        ("GridSize", Float(18.0)),
-                        ("GridLeading", Float(22.0)),
+                        ("GridSize", Real(18.0)),
+                        ("GridLeading", Real(22.0)),
                         ("GridColor", color([0.0, 0.0, 1.0, 1.0])),
                         ("GridLeadingFillColor", color([0.0, 0.0, 1.0, 1.0])),
                         ("AlignLineHeightToGridFlags", Bool(false)),
@@ -158,34 +160,34 @@ pub(crate) fn encode(spec: &Type) -> Vec<u8> {
                 ("UseFractionalGlyphWidths", Bool(true)),
                 (
                     "Rendered",
-                    Dict(vec![
+                    dict(vec![
                         ("Version", Int(1)),
                         (
                             "Shapes",
-                            Dict(vec![
+                            dict(vec![
                                 ("WritingDirection", Int(direction)),
                                 (
                                     "Children",
-                                    Array(vec![Dict(vec![
+                                    Array(vec![dict(vec![
                                         ("ShapeType", Int(shape)),
                                         ("Procession", Int(procession)),
                                         (
                                             "Lines",
-                                            Dict(vec![
+                                            dict(vec![
                                                 ("WritingDirection", Int(direction)),
                                                 ("Children", Array(Vec::new())),
                                             ]),
                                         ),
                                         (
                                             "Cookie",
-                                            Dict(vec![(
+                                            dict(vec![(
                                                 "Photoshop",
-                                                Dict(vec![
+                                                dict(vec![
                                                     ("ShapeType", Int(shape)),
                                                     cookie,
                                                     (
                                                         "Base",
-                                                        Dict(vec![
+                                                        dict(vec![
                                                             ("ShapeType", Int(shape)),
                                                             (
                                                                 "TransformPoint0",
@@ -215,14 +217,11 @@ pub(crate) fn encode(spec: &Type) -> Vec<u8> {
         ("ResourceDict", resources(spec.fonts)),
         ("DocumentResources", resources(spec.fonts)),
     ]);
-    let mut out = Vec::new();
-    write(&mut out, &root, 0, false);
-    out.push(b'\n');
-    out
+    write(&root)
 }
 
-fn utf16(text: &str) -> i32 {
-    text.encode_utf16().count() as i32
+fn utf16(text: &str) -> i64 {
+    text.encode_utf16().count() as i64
 }
 
 fn paragraph(spec: &Type) -> Value {
@@ -235,23 +234,23 @@ fn paragraph(spec: &Type) -> Value {
         (Align::Justify, false) => 3,
         (Align::Justify, true) => 4,
     };
-    Dict(vec![
+    dict(vec![
         ("Justification", Int(justification)),
-        ("FirstLineIndent", Float(0.0)),
-        ("StartIndent", Float(0.0)),
-        ("EndIndent", Float(0.0)),
-        ("SpaceBefore", Float(0.0)),
-        ("SpaceAfter", Float(0.0)),
+        ("FirstLineIndent", Real(0.0)),
+        ("StartIndent", Real(0.0)),
+        ("EndIndent", Real(0.0)),
+        ("SpaceBefore", Real(0.0)),
+        ("SpaceAfter", Real(0.0)),
         ("AutoHyphenate", Bool(true)),
         ("HyphenatedWordSize", Int(6)),
         ("PreHyphen", Int(2)),
         ("PostHyphen", Int(2)),
         ("ConsecutiveHyphens", Int(2)),
-        ("Zone", Float(36.0)),
+        ("Zone", Real(36.0)),
         ("WordSpacing", floats(&[0.8, 1.0, 1.33])),
         ("LetterSpacing", floats(&[0.0, 0.0, 0.0])),
         ("GlyphSpacing", floats(&[1.0, 1.0, 1.0])),
-        ("AutoLeading", Float(spec.leading)),
+        ("AutoLeading", Real(spec.leading)),
         ("LeadingType", Int(0)),
         ("Hanging", Bool(false)),
         ("Burasagari", Bool(false)),
@@ -261,29 +260,29 @@ fn paragraph(spec: &Type) -> Value {
 }
 
 fn style(run: &Run) -> Value {
-    Dict(vec![
-        ("Font", Int(run.font as i32)),
-        ("FontSize", Float(run.size)),
+    dict(vec![
+        ("Font", Int(run.font as i64)),
+        ("FontSize", Real(run.size)),
         ("FauxBold", Bool(run.faux_bold)),
         ("FauxItalic", Bool(run.faux_italic)),
         ("AutoLeading", Bool(true)),
         ("AutoKerning", Bool(true)),
         ("Kerning", Int(0)),
-        ("Tracking", Int(run.tracking.round() as i32)),
+        ("Tracking", Int(run.tracking.round() as i64)),
         ("FillColor", color(run.fill)),
     ])
 }
 
 fn resources(fonts: &[String]) -> Value {
     let font = |name: &str| {
-        Dict(vec![
+        dict(vec![
             ("Name", string(name)),
             ("Script", Int(0)),
             ("FontType", Int(0)),
             ("Synthetic", Int(0)),
         ])
     };
-    Dict(vec![
+    dict(vec![
         (
             "KinsokuSet",
             Array(vec![
@@ -296,7 +295,7 @@ fn resources(fonts: &[String]) -> Value {
             Array(
                 (1..=4)
                     .map(|set| {
-                        Dict(vec![(
+                        dict(vec![(
                             "InternalName",
                             string(&format!("Photoshop6MojiKumiSet{set}")),
                         )])
@@ -308,24 +307,24 @@ fn resources(fonts: &[String]) -> Value {
         ("TheNormalParagraphSheet", Int(0)),
         (
             "ParagraphSheetSet",
-            Array(vec![Dict(vec![
+            Array(vec![dict(vec![
                 ("Name", string("Normal RGB")),
                 ("DefaultStyleSheet", Int(0)),
                 (
                     "Properties",
-                    Dict(vec![("Justification", Int(0)), ("AutoLeading", Float(1.2))]),
+                    dict(vec![("Justification", Int(0)), ("AutoLeading", Real(1.2))]),
                 ),
             ])]),
         ),
         (
             "StyleSheetSet",
-            Array(vec![Dict(vec![
+            Array(vec![dict(vec![
                 ("Name", string("Normal RGB")),
                 (
                     "StyleSheetData",
-                    Dict(vec![
-                        ("Font", Int(i32::from(fonts.len() > 1))),
-                        ("FontSize", Float(12.0)),
+                    dict(vec![
+                        ("Font", Int(i64::from(fonts.len() > 1))),
+                        ("FontSize", Real(12.0)),
                         ("AutoLeading", Bool(true)),
                         ("FillColor", color([0.0, 0.0, 0.0, 1.0])),
                     ]),
@@ -336,11 +335,11 @@ fn resources(fonts: &[String]) -> Value {
             "FontSet",
             Array(fonts.iter().map(|name| font(name)).collect()),
         ),
-        ("SuperscriptSize", Float(0.583)),
-        ("SuperscriptPosition", Float(0.333)),
-        ("SubscriptSize", Float(0.583)),
-        ("SubscriptPosition", Float(0.333)),
-        ("SmallCapSize", Float(0.7)),
+        ("SuperscriptSize", Real(0.583)),
+        ("SuperscriptPosition", Real(0.333)),
+        ("SubscriptSize", Real(0.583)),
+        ("SubscriptPosition", Real(0.333)),
+        ("SmallCapSize", Real(0.7)),
     ])
 }
 
@@ -352,91 +351,11 @@ const SOFT_NO_END: &str =
     "\u{2018}\u{201c}\u{ff08}\u{3014}\u{ff3b}\u{ff5b}\u{3008}\u{300a}\u{300c}\u{300e}\u{3010}";
 
 fn kinsoku(name: &str, no_start: &str, no_end: &str) -> Value {
-    Dict(vec![
+    dict(vec![
         ("Name", string(name)),
         ("NoStart", string(no_start)),
         ("NoEnd", string(no_end)),
         ("Keep", string("\u{2015}\u{2025}")),
         ("Hanging", string("\u{3001}\u{3002}.,")),
     ])
-}
-
-/// Writes `value` as Photoshop does: tab-indented dictionaries, inline arrays
-/// of scalars, real numbers always with a decimal point, and strings as
-/// UTF-16 big-endian with a byte-order mark.
-fn write(out: &mut Vec<u8>, value: &Value, indent: usize, in_property: bool) {
-    let prefix = |out: &mut Vec<u8>| {
-        if in_property {
-            out.push(b' ');
-        } else {
-            out.extend(std::iter::repeat_n(b'\t', indent));
-        }
-    };
-    match value {
-        Int(number) => {
-            prefix(out);
-            out.extend_from_slice(number.to_string().as_bytes());
-        }
-        Float(number) => {
-            prefix(out);
-            let mut text = format!("{number:.5}");
-            while text.ends_with('0') && !text.ends_with(".0") {
-                text.pop();
-            }
-            out.extend_from_slice(text.as_bytes());
-        }
-        Bool(flag) => {
-            prefix(out);
-            out.extend_from_slice(if *flag { b"true" } else { b"false" });
-        }
-        Value::String(text) => {
-            prefix(out);
-            out.extend_from_slice(b"(\xFE\xFF");
-            for byte in text.encode_utf16().flat_map(u16::to_be_bytes) {
-                if matches!(byte, b'(' | b')' | b'\\') {
-                    out.push(b'\\');
-                }
-                out.push(byte);
-            }
-            out.push(b')');
-        }
-        Array(items)
-            if items
-                .iter()
-                .all(|item| matches!(item, Int(_) | Float(_) | Bool(_))) =>
-        {
-            prefix(out);
-            out.push(b'[');
-            for item in items {
-                write(out, item, 0, true);
-            }
-            out.extend_from_slice(b" ]");
-        }
-        Array(items) => {
-            prefix(out);
-            out.extend_from_slice(b"[\n");
-            for item in items {
-                write(out, item, indent + 1, false);
-                out.push(b'\n');
-            }
-            out.extend(std::iter::repeat_n(b'\t', indent));
-            out.push(b']');
-        }
-        Dict(entries) => {
-            if in_property {
-                out.push(b'\n');
-            }
-            out.extend(std::iter::repeat_n(b'\t', indent));
-            out.extend_from_slice(b"<<\n");
-            for (entry, value) in entries {
-                out.extend(std::iter::repeat_n(b'\t', indent + 1));
-                out.push(b'/');
-                out.extend_from_slice(entry.as_bytes());
-                write(out, value, indent + 1, true);
-                out.push(b'\n');
-            }
-            out.extend(std::iter::repeat_n(b'\t', indent));
-            out.extend_from_slice(b">>");
-        }
-    }
 }

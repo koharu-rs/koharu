@@ -148,9 +148,10 @@ struct Look {
     typing: Option<(u64, bool)>,
 }
 
-/// A gesture, and the pointer that owns it.
+/// A gesture, and the pointer and button that own it.
 struct Active {
     pointer: u64,
+    button: Option<PointerButton>,
     gesture: Gesture,
 }
 
@@ -685,8 +686,18 @@ impl Canvas {
                 // none.
                 let contact = matches!(pointer.pointer_type, PointerType::Touch | PointerType::Pen)
                     .then_some(PointerButton::Primary);
+                let button = button.or(contact);
+                // Another button pressed while the press's own is held joins
+                // it, as W3C Pointer Events gives a chorded button no
+                // pointerdown.
+                if let Some(held) = self.held(id(&pointer))
+                    && Some(held) != button
+                    && state.buttons.contains(held)
+                {
+                    return Ok(Vec::new());
+                }
                 let sample = self.view.sample(&pointer, &state);
-                self.down(id(&pointer), button.or(contact), sample)?
+                self.down(id(&pointer), button, sample)?
             }
             PointerEvent::Move(PointerUpdate {
                 pointer,
@@ -703,6 +714,13 @@ impl Canvas {
                 self.moved(id(&pointer), &samples)?
             }
             PointerEvent::Up(PointerButtonEvent { pointer, state, .. }) => {
+                // The press goes on until its own button is let go.
+                if self
+                    .held(id(&pointer))
+                    .is_some_and(|held| state.buttons.contains(held))
+                {
+                    return Ok(Vec::new());
+                }
                 let sample = self.view.sample(&pointer, &state);
                 self.up(id(&pointer), sample)?
             }
@@ -880,7 +898,11 @@ impl Canvas {
             if let (Gesture::Stroke(stroke), Some(source)) = (&gesture, &mut self.source) {
                 source.started(stroke, self.stamp);
             }
-            self.gesture = Some(Active { pointer, gesture });
+            self.gesture = Some(Active {
+                pointer,
+                button,
+                gesture,
+            });
         }
         if let Some(anchors) = press.anchors {
             self.selection.set_anchors(anchors);
@@ -909,6 +931,16 @@ impl Canvas {
         match &mut self.typing {
             Some(typing) => typing.follow(to),
             None => Ok(()),
+        }
+    }
+
+    /// The button holding `pointer`'s press: its gesture's, or the primary
+    /// one holding the text typed into.
+    fn held(&self, pointer: u64) -> Option<PointerButton> {
+        match (&self.typing, &self.gesture) {
+            (Some(typing), _) if typing.dragging(pointer).is_some() => Some(PointerButton::Primary),
+            (_, Some(active)) if active.pointer == pointer => active.button,
+            _ => None,
         }
     }
 

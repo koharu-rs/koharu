@@ -3,8 +3,6 @@
 //! lettering mask after it, and `Lettering::typography` measures one when a
 //! caller asks.
 
-use std::collections::HashMap;
-
 use image::{GrayImage, ImageBuffer, Luma, RgbImage, imageops};
 use imageproc::{
     distance_transform::{Norm, euclidean_squared_distance_transform},
@@ -81,12 +79,14 @@ impl Lettering {
         let shape = GrayImage::from_raw(width, height, block.pixels.clone())
             .expect("a mask holds a byte a pixel");
         let parts = connected_components(&shape, Connectivity::Eight, Luma([0]));
-        let mut sizes = HashMap::<u32, u32>::new();
+        // Parts are labelled from 1 up, so a part's size is at its label.
+        let most = parts.pixels().map(|part| part.0[0]).max().unwrap_or(0);
+        let mut sizes = vec![0u32; most as usize + 1];
         for part in parts.pixels().filter(|part| part.0[0] != 0) {
-            *sizes.entry(part.0[0]).or_default() += 1;
+            sizes[part.0[0] as usize] += 1;
         }
-        let largest = sizes.values().copied().max().unwrap_or(0);
-        let body = |part: u32| part != 0 && 10 * sizes[&part] >= largest;
+        let largest = sizes.iter().copied().max().unwrap_or(0);
+        let body = |part: u32| part != 0 && 10 * sizes[part as usize] >= largest;
         // A border, so the edges at the crop's sides have gradients too.
         let border = 4;
         let body_image = GrayImage::from_fn(width + 2 * border, height + 2 * border, |x, y| {
