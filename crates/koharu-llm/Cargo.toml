@@ -37,6 +37,7 @@ schemars = { workspace = true }
 secrecy = { workspace = true }
 serde = { workspace = true }
 specta = { workspace = true }
+sysinfo = { workspace = true }
 serde_json = { workspace = true }
 tokio = { workspace = true }
 tracing = { workspace = true }
