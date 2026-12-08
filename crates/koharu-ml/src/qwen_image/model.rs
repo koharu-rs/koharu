@@ -44,7 +44,8 @@ impl Model {
         // makes 8,233 tokens, took 185.8 s with it rather than 233.4 s and
         // peaked at 5.8 GB rather than 10.3 GB, near the image without it
         // (PSNR 47 to 56 dB from 512x512 to 1024x1024). Windows of 512x512
-        // and 768x768 took 5% and 12% less with it.
+        // and 768x768 took 5% and 12% less with it. It goes with FLUX.3's,
+        // once Koharu's pinned sd.cpp has leejet/stable-diffusion.cpp#2550.
         if device.backend == Backend::Metal {
             params = params.flash_attention(true);
         }

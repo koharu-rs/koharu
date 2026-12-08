@@ -42,7 +42,9 @@ impl Model {
         // window and its reference make 8,272 tokens, where a step sampled
         // 1.4 times as fast with flash attention (31.0 s to 22.7 s), within
         // two levels of the image without it. Windows of 256 to 768 took 3%
-        // to 13% less a step with it.
+        // to 13% less a step with it. leejet/stable-diffusion.cpp#2550 turns
+        // it on in sd.cpp's own pick on Metal; once Koharu's pinned sd.cpp
+        // has it, this goes.
         if device.backend == Backend::Metal {
             params = params.flash_attention(true);
         }
