@@ -75,8 +75,10 @@
   "export": {
     "export": "書き出す",
     "imageFormat": "画像形式",
-    "keepSourceNames": "元のファイル名を保持",
     "quality": "画質",
+    "replace": "置き換える",
+    "replaceDescription": "{{folder}} には、この書き出しで書き込む名前のファイルがすでにあります。置き換えると元に戻せません。",
+    "replaceTitle": "既存のファイルを置き換えますか？",
     "title": "{{format}}で書き出す"
   },
   "feedback": {

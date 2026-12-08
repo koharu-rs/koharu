@@ -75,8 +75,10 @@
   "export": {
     "export": "导出",
     "imageFormat": "图片格式",
-    "keepSourceNames": "保留源文件名",
     "quality": "质量",
+    "replace": "替换",
+    "replaceDescription": "{{folder}} 中已有本次导出要写入的同名文件。替换后无法撤销。",
+    "replaceTitle": "替换现有文件？",
     "title": "导出为 {{format}}"
   },
   "feedback": {

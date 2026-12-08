@@ -75,8 +75,10 @@
   "export": {
     "export": "Exportar",
     "imageFormat": "Formato de imagen",
-    "keepSourceNames": "Conservar nombres de archivo originales",
     "quality": "Calidad",
+    "replace": "Reemplazar",
+    "replaceDescription": "{{folder}} ya contiene archivos con los nombres que escribe esta exportación. Reemplazarlos no se puede deshacer.",
+    "replaceTitle": "¿Reemplazar los archivos existentes?",
     "title": "Exportar {{format}}"
   },
   "feedback": {

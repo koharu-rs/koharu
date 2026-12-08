@@ -75,8 +75,10 @@
   "export": {
     "export": "تصدير",
     "imageFormat": "تنسيق الصورة",
-    "keepSourceNames": "الاحتفاظ بأسماء الملفات الأصلية",
     "quality": "الجودة",
+    "replace": "استبدال",
+    "replaceDescription": "يحتوي {{folder}} بالفعل على ملفات بالأسماء التي يكتبها هذا التصدير. لا يمكن التراجع عن استبدالها.",
+    "replaceTitle": "استبدال الملفات الموجودة؟",
     "title": "تصدير {{format}}"
   },
   "feedback": {

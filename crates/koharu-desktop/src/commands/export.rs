@@ -39,26 +39,14 @@ use super::{Result, import::PDF_SCALE};
 use crate::app::App;
 
 /// What the pages go out as: a folder of images or of PSDs, a CBZ of
-/// images, or a PDF. A folder's files take their pages' numbers, or with
-/// `names` their pages' names where they have them. Agents export by number,
-/// as their tool says, so `names` stays out of their schema.
+/// images, or a PDF.
 #[derive(Clone, Debug, Deserialize, Type, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum ExportFormat {
-    Images {
-        format: ImageFormat,
-        #[serde(default)]
-        #[schemars(skip)]
-        names: bool,
-    },
-    Psd {
-        /// The names of the layers the scene names nothing, in the
-        /// interface's language.
-        labels: Labels,
-        #[serde(default)]
-        #[schemars(skip)]
-        names: bool,
-    },
+    Images(ImageFormat),
+    /// With the names of the layers the scene names nothing, in the
+    /// interface's language.
+    Psd(Labels),
     Cbz(ImageFormat),
     Pdf,
 }
@@ -68,7 +56,7 @@ impl ExportFormat {
     /// is a file of its own in a folder.
     fn extension(&self) -> Option<&'static str> {
         match self {
-            Self::Images { .. } | Self::Psd { .. } => None,
+            Self::Images(_) | Self::Psd(_) => None,
             Self::Cbz(_) => Some("cbz"),
             Self::Pdf => Some("pdf"),
         }
@@ -173,7 +161,10 @@ fn opaque(image: RgbaImage) -> DynamicImage {
 }
 
 /// Picks where the open project's pages go, and writes them there: `pages`
-/// alone, or every page when it's `None`, in the project's order.
+/// alone, or every page when it's `None`, in the project's order. A folder
+/// already holding files the export writes is answered, with nothing written,
+/// as Lightroom's export asks what to do; given back as `destination`, the
+/// export replaces them.
 #[tauri::command]
 #[specta::specta]
 pub async fn export(
@@ -181,47 +172,63 @@ pub async fn export(
     window: Window<CefRuntime>,
     pages: Option<Vec<PageId>>,
     format: ExportFormat,
-) -> Result<()> {
-    let name = app
-        .project
-        .lock()
-        .as_ref()
-        .map(|project| project.name.clone())
-        .context("no project is open")?;
-    let dialog = rfd::AsyncFileDialog::new().set_parent(&window);
-    let destination = match format.extension() {
-        None => dialog.pick_folder().await,
-        Some(e) => {
-            // Both cases on Linux, as import's Pages filter.
-            let pattern = match cfg!(target_os = "linux") {
-                true => String::from_iter(e.chars().map(|c| format!("[{c}{}]", c.to_uppercase()))),
-                false => e.to_owned(),
+    destination: Option<PathBuf>,
+) -> Result<Option<PathBuf>> {
+    let replace = destination.is_some();
+    let destination = match destination {
+        Some(destination) => destination,
+        None => {
+            let name = app
+                .project
+                .lock()
+                .as_ref()
+                .map(|project| project.name.clone())
+                .context("no project is open")?;
+            let dialog = rfd::AsyncFileDialog::new().set_parent(&window);
+            let picked = match format.extension() {
+                None => dialog.pick_folder().await,
+                Some(e) => {
+                    // Both cases on Linux, as import's Pages filter.
+                    let pattern = match cfg!(target_os = "linux") {
+                        true => String::from_iter(
+                            e.chars().map(|c| format!("[{c}{}]", c.to_uppercase())),
+                        ),
+                        false => e.to_owned(),
+                    };
+                    dialog
+                        .set_file_name(format!("{name}.{e}"))
+                        .add_filter(e.to_uppercase(), &[pattern])
+                        .save_file()
+                        .await
+                }
             };
-            dialog
-                .set_file_name(format!("{name}.{e}"))
-                .add_filter(e.to_uppercase(), &[pattern])
-                .save_file()
-                .await
+            let Some(picked) = picked else {
+                return Ok(None);
+            };
+            picked.path().to_owned()
         }
-    };
-    let Some(destination) = destination.map(|picked| picked.path().to_owned()) else {
-        return Ok(());
     };
     // What's being typed is exported too.
     app.screen.finish_typing(Arc::clone(&app)).await;
     let app = Arc::clone(&app);
-    tokio::task::spawn_blocking(move || {
+    let replacing = tokio::task::spawn_blocking(move || {
         let session = app.session()?;
+        let mut held = false;
         write(
             &session,
             &app.renderer,
             pages.as_deref(),
             format,
             &destination,
-        )
+            || {
+                held = true;
+                replace
+            },
+        )?;
+        anyhow::Ok((held && !replace).then_some(destination))
     })
     .await??;
-    Ok(())
+    Ok(replacing)
 }
 
 #[derive(Deserialize, JsonSchema)]
@@ -249,9 +256,9 @@ impl Tool for Export {
 
     fn description(&self) -> String {
         "Write the project's pages, or some of them, to files on this machine as the editor's \
-         export does: PNG, JPEG, WebP, or layered PSD files in a folder, each named by its page's \
-         number in the project, or one CBZ or PDF. Replaces the files already there. Answers the \
-         names of the files written."
+         export does: PNG, JPEG, WebP, or layered PSD files in a folder, each named after the \
+         file its page came from, or by its number in the project when none did, or one CBZ or \
+         PDF. Replaces the files already there. Answers the names of the files written."
             .to_owned()
     }
 
@@ -294,6 +301,7 @@ impl Tool for Export {
                 pages.as_deref(),
                 format,
                 &destination,
+                || true,
             )
             .map_err(|error| failed(format!("{error:#}")))
         })
@@ -310,13 +318,16 @@ static EXPORTING: Mutex<()> = Mutex::new(());
 /// made if it isn't there, or the file itself for a CBZ or a PDF: `pages`
 /// alone, or every page when it's `None`, in the project's order. A page the
 /// project doesn't have fails it before anything is written, and so does
-/// another export still writing. Answers the names of the files written.
+/// another export still writing. Files a folder holds already are replaced
+/// only when `replace` agrees; otherwise none is written.
+/// Answers the names of the files written.
 fn write(
     session: &Mutex<Session>,
     renderer: &Renderer,
     pages: Option<&[PageId]>,
     format: ExportFormat,
     destination: &Path,
+    mut replace: impl FnMut() -> bool,
 ) -> anyhow::Result<Vec<String>> {
     let project = session.lock().project();
     for page in pages.into_iter().flatten() {
@@ -355,6 +366,10 @@ fn write(
     if format.extension().is_none() {
         fs_err::create_dir_all(destination)?;
     }
+    // A folder's files are named before any is written, so one an export
+    // may not replace stops it with nothing written.
+    let mut refused =
+        |files: &[String]| files.iter().any(|file| destination.join(file).exists()) && !replace();
     let mut written = Vec::new();
     // The files before a page that fails stay in the folder, so the failure
     // names them.
@@ -369,32 +384,42 @@ fn write(
         // Drawing takes the session, so runs are drawn in order, a batch at a
         // time, and each batch is encoded across rayon, as PDF import renders
         // its pages.
-        ExportFormat::Images { format, names } => {
-            let mut taken = names.then(HashSet::new);
+        ExportFormat::Images(format) => {
             let runs = runs(&project, pages, format)?;
-            for batch in runs.chunks(rayon::current_num_threads()) {
+            let mut taken = HashSet::new();
+            let mut files = Vec::new();
+            for run in &runs {
+                let name = project.page(run.pages[0])?.name.as_deref();
+                files.push(page_file(&run.number, name, format.extension(), &mut taken));
+            }
+            if refused(&files) {
+                return Ok(Vec::new());
+            }
+            let threads = rayon::current_num_threads();
+            for (batch, files) in runs.chunks(threads).zip(files.chunks(threads)) {
                 let drawn: Vec<_> = batch.iter().map(&join).collect();
                 let encoded: Vec<_> = (drawn.into_par_iter())
                     .map(|image| image.and_then(|image| format.encode(image)))
                     .collect();
-                for (run, image) in batch.iter().zip(encoded) {
-                    let name = project.page(run.pages[0])?.name.as_deref();
-                    file(
-                        page_file(&run.number, name, format.extension(), taken.as_mut()),
-                        image,
-                    )?;
+                for (name, image) in files.iter().zip(encoded) {
+                    file(name.clone(), image)?;
                 }
             }
         }
-        ExportFormat::Psd { labels, names } => {
-            let mut taken = names.then(HashSet::new);
-            for (number, page) in pages {
-                let name = project.page(page)?.name.as_deref();
+        ExportFormat::Psd(labels) => {
+            let pages: Vec<_> = pages.collect();
+            let mut taken = HashSet::new();
+            let mut files = Vec::new();
+            for (number, page) in &pages {
+                let name = project.page(*page)?.name.as_deref();
+                files.push(page_file(number, name, "psd", &mut taken));
+            }
+            if refused(&files) {
+                return Ok(Vec::new());
+            }
+            for ((_, page), name) in pages.into_iter().zip(files) {
                 let psd = koharu_psd::export(&session.lock(), renderer, page, &labels);
-                file(
-                    page_file(&number, name, "psd", taken.as_mut()),
-                    psd.map_err(Into::into),
-                )?;
+                file(name, psd.map_err(Into::into))?;
             }
         }
         ExportFormat::Cbz(format) => {
@@ -499,20 +524,16 @@ fn file_name(path: &Path) -> Option<String> {
     Some(path.file_name()?.to_string_lossy().into_owned())
 }
 
-/// A page's file in a folder: its `number`, or, while `taken` holds the
-/// names an export keeping them took, the page's `name` where it has one,
-/// cleared of what a file name can't hold on any platform, with `-1`, `-2`…
-/// on one taken. A name replaces the file already there, as a number does,
-/// so exporting again replaces what the last export wrote.
+/// A page's file in a folder, as Lightroom and Photoshop's Image Processor
+/// keep a photo's file name: the page's `name`, cleared of what a file name
+/// can't hold on any platform, or its `number` when it has none, with `-1`,
+/// `-2`… on one an earlier file of the export, in `taken`, took.
 fn page_file(
     number: &str,
     name: Option<&str>,
     extension: &str,
-    taken: Option<&mut HashSet<String>>,
+    taken: &mut HashSet<String>,
 ) -> String {
-    let Some(taken) = taken else {
-        return format!("{number}.{extension}");
-    };
     let options = sanitize_filename::Options {
         windows: true,
         truncate: true,

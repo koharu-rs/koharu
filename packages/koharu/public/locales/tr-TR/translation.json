@@ -75,8 +75,10 @@
   "export": {
     "export": "Dışa Aktar",
     "imageFormat": "Görüntü biçimi",
-    "keepSourceNames": "Özgün dosya adlarını koru",
     "quality": "Kalite",
+    "replace": "Değiştir",
+    "replaceDescription": "{{folder}} içinde bu dışa aktarmanın yazdığı adlarla dosyalar zaten var. Değiştirme geri alınamaz.",
+    "replaceTitle": "Mevcut dosyalar değiştirilsin mi?",
     "title": "{{format}} Olarak Dışa Aktar"
   },
   "feedback": {

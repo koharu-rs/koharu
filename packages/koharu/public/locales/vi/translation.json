@@ -75,8 +75,10 @@
   "export": {
     "export": "Xuất",
     "imageFormat": "Định dạng ảnh",
-    "keepSourceNames": "Giữ tên tệp gốc",
     "quality": "Chất lượng",
+    "replace": "Thay thế",
+    "replaceDescription": "{{folder}} đã có các tệp trùng tên với tệp mà lần xuất này ghi. Bạn không thể hoàn tác việc thay thế.",
+    "replaceTitle": "Thay thế các tệp hiện có?",
     "title": "Xuất {{format}}"
   },
   "feedback": {
