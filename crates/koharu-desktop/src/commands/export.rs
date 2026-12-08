@@ -4,6 +4,7 @@
 //! dialog, and the agent's `export` tool is told.
 
 use std::{
+    collections::HashSet,
     io::Write as _,
     path::{Path, PathBuf},
     sync::Arc,
@@ -160,7 +161,10 @@ fn opaque(image: RgbaImage) -> DynamicImage {
 }
 
 /// Picks where the open project's pages go, and writes them there: `pages`
-/// alone, or every page when it's `None`, in the project's order.
+/// alone, or every page when it's `None`, in the project's order. A picked
+/// folder already holding files of the kind the export writes is answered,
+/// with nothing written, as Lightroom's export asks before replacing one;
+/// given back as `destination`, the export writes into it.
 #[tauri::command]
 #[specta::specta]
 pub async fn export(
@@ -168,7 +172,8 @@ pub async fn export(
     window: Window<CefRuntime>,
     pages: Option<Vec<PageId>>,
     format: ExportFormat,
-) -> Result<()> {
+    destination: Option<PathBuf>,
+) -> Result<Option<PathBuf>> {
     let name = app
         .project
         .lock()
@@ -176,7 +181,10 @@ pub async fn export(
         .map(|project| project.name.clone())
         .context("no project is open")?;
     let dialog = rfd::AsyncFileDialog::new().set_parent(&window);
-    let destination = match format.extension() {
+    // Given back once the user agreed to export into it.
+    let agreed = destination.is_some();
+    let picked = match format.extension() {
+        _ if agreed => None,
         None => dialog.pick_folder().await,
         Some(e) => {
             // Both cases on Linux, as import's Pages filter.
@@ -191,9 +199,27 @@ pub async fn export(
                 .await
         }
     };
-    let Some(destination) = destination.map(|picked| picked.path().to_owned()) else {
-        return Ok(());
+    let Some(destination) = destination.or(picked.map(|picked| picked.path().to_owned())) else {
+        return Ok(None);
     };
+    // A folder already holding files of the kind the export writes is asked
+    // about first.
+    let kind = match &format {
+        ExportFormat::Images(format) => Some(format.extension()),
+        ExportFormat::Psd(_) => Some("psd"),
+        ExportFormat::Cbz(_) | ExportFormat::Pdf => None,
+    };
+    if let Some(kind) = kind
+        && !agreed
+        && fs_err::read_dir(&destination)?.flatten().any(|entry| {
+            entry
+                .path()
+                .extension()
+                .is_some_and(|its| its.eq_ignore_ascii_case(kind))
+        })
+    {
+        return Ok(Some(destination));
+    }
     // What's being typed is exported too.
     app.screen.finish_typing(Arc::clone(&app)).await;
     let app = Arc::clone(&app);
@@ -208,7 +234,7 @@ pub async fn export(
         )
     })
     .await??;
-    Ok(())
+    Ok(None)
 }
 
 #[derive(Deserialize, JsonSchema)]
@@ -236,9 +262,9 @@ impl Tool for Export {
 
     fn description(&self) -> String {
         "Write the project's pages, or some of them, to files on this machine as the editor's \
-         export does: PNG, JPEG, WebP, or layered PSD files in a folder, each named by its page's \
-         number in the project, or one CBZ or PDF. Replaces the files already there. Answers the \
-         names of the files written."
+         export does: PNG, JPEG, WebP, or layered PSD files in a folder, each named after the \
+         file its page came from, or by its number in the project when none did, or one CBZ or \
+         PDF. Replaces the files already there. Answers the names of the files written."
             .to_owned()
     }
 
@@ -358,20 +384,30 @@ fn write(
         // its pages.
         ExportFormat::Images(format) => {
             let runs = runs(&project, pages, format)?;
+            let mut taken = HashSet::new();
             for batch in runs.chunks(rayon::current_num_threads()) {
                 let drawn: Vec<_> = batch.iter().map(&join).collect();
                 let encoded: Vec<_> = (drawn.into_par_iter())
                     .map(|image| image.and_then(|image| format.encode(image)))
                     .collect();
                 for (run, image) in batch.iter().zip(encoded) {
-                    file(format!("{}.{}", run.number, format.extension()), image)?;
+                    let name = project.page(run.pages[0])?.name.as_deref();
+                    file(
+                        page_file(&run.number, name, format.extension(), &mut taken),
+                        image,
+                    )?;
                 }
             }
         }
         ExportFormat::Psd(labels) => {
+            let mut taken = HashSet::new();
             for (number, page) in pages {
+                let name = project.page(page)?.name.as_deref();
                 let psd = koharu_psd::export(&session.lock(), renderer, page, &labels);
-                file(format!("{number}.psd"), psd.map_err(Into::into))?;
+                file(
+                    page_file(&number, name, "psd", &mut taken),
+                    psd.map_err(Into::into),
+                )?;
             }
         }
         ExportFormat::Cbz(format) => {
@@ -474,4 +510,32 @@ fn continues(previous: Option<Background>, next: Option<Background>) -> bool {
 /// The name of the file at `path`.
 fn file_name(path: &Path) -> Option<String> {
     Some(path.file_name()?.to_string_lossy().into_owned())
+}
+
+/// A page's file in a folder, as Lightroom and Photoshop's Image Processor
+/// keep a photo's file name: the page's `name`, cleared of what a file name
+/// can't hold, or its `number` when it has none, with `-1`, `-2`… on one an
+/// earlier file of the export, in `taken`, took.
+fn page_file(
+    number: &str,
+    name: Option<&str>,
+    extension: &str,
+    taken: &mut HashSet<String>,
+) -> String {
+    let name = name.map(sanitize_filename::sanitize);
+    let mut stem = name
+        .filter(|name| !name.is_empty())
+        .unwrap_or_else(|| number.to_owned());
+    // A name holds 255 bytes on Linux and macOS, and 255 UTF-16 units on
+    // Windows, which never outnumber its bytes; this leaves room for the
+    // suffix and the extension.
+    stem.truncate(stem.floor_char_boundary(255 - 8 - extension.len()));
+    let mut file = format!("{stem}.{extension}");
+    let mut copy = 0;
+    // Lowercased, as Windows and macOS compare names.
+    while !taken.insert(file.to_lowercase()) {
+        copy += 1;
+        file = format!("{stem}-{copy}.{extension}");
+    }
+    file
 }

@@ -52,6 +52,11 @@ pub struct Page {
     pub id: PageId,
     pub size: Size,
     pub background: Option<Background>,
+    /// The name of the file the page was made from, without its extension,
+    /// or for a PDF's page that name and the page's number, which a folder
+    /// export can name the page's file after. None when no file named it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
     /// Drawn first to last.
     pub layers: Vec<Layer>,
 }

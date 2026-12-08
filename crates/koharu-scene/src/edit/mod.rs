@@ -63,6 +63,9 @@ pub enum Op {
         background: Option<Hash>,
         #[serde(default)]
         region: Option<Rect>,
+        /// The name of the file it's made from: see `Page::name`.
+        #[serde(default)]
+        name: Option<String>,
     },
     /// Set or clear a page's background. A new file, or the region of it the
     /// background shows, must be the page's size.
@@ -350,7 +353,16 @@ impl Run<'_, '_> {
                 size,
                 background,
                 region,
-            } => self.add_page(index, id.as_ref(), *at, *size, background.as_ref(), *region),
+                name,
+            } => self.add_page(
+                index,
+                id.as_ref(),
+                *at,
+                *size,
+                background.as_ref(),
+                *region,
+                name.as_deref(),
+            ),
             Op::SetBackground { page, background } => {
                 self.set_background(index, page, background.as_ref())
             }

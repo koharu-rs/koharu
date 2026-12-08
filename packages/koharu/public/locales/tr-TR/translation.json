@@ -76,6 +76,9 @@
     "export": "Dışa Aktar",
     "imageFormat": "Görüntü biçimi",
     "quality": "Kalite",
+    "replace": "Değiştir",
+    "replaceDescription": "{{folder}} içinde bu türde dosyalar zaten var. Dışa aktarılan dosyalar aynı adlı dosyaların yerini alır ve bu geri alınamaz.",
+    "replaceTitle": "Aynı adlı dosyalar değiştirilsin mi?",
     "title": "{{format}} Olarak Dışa Aktar"
   },
   "feedback": {

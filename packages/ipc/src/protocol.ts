@@ -752,6 +752,8 @@ export type Op =
       size?: Size | null
       background?: Hash | null
       region?: Rect | null
+      /**  The name of the file it's made from: see `Page::name`. */
+      name?: string | null
     }
   /**
    *  Set or clear a page's background. A new file, or the region of it the
@@ -878,6 +880,12 @@ export type Page = {
   id: PageId
   size: Size
   background: Background | null
+  /**
+   *  The name of the file the page was made from, without its extension,
+   *  or for a PDF's page that name and the page's number, which a folder
+   *  export can name the page's file after. None when no file named it.
+   */
+  name?: string | null
   /**  Drawn first to last. */
   layers: Layer[]
 }
@@ -1454,7 +1462,7 @@ export const commands = {
   redo: () => runner('redo', (options) => invoke<null>('redo', {}, options)),
   /** Goes to the project as it was after `step` steps, as a click in Photoshop's History panel does; 0 is the project as it opened. */
   goTo: (step: number) => runner('go_to', (options) => invoke<null>('go_to', { step }, options)),
-  /** The page as it renders, `HEIGHT` pixels tall, as WebP: drawn twice as large and shrunk, as masks' edges are jagged drawn at that size. */
+  /** The page as it renders, `HEIGHT` pixels tall, or `WEBP_WIDEST` wide for a page too wide for that, as WebP: drawn twice as large and shrunk, as masks' edges are jagged drawn at that size. */
   getPageThumbnail: (page: PageId) =>
     runner('get_page_thumbnail', (options) =>
       invoke<ArrayBuffer>('get_page_thumbnail', { page }, options),
@@ -1541,9 +1549,11 @@ export const commands = {
   /** Adds pages after the project's last: from picked or dropped files and folders, in name order, numbers by value, and an archive's or a PDF's own pages in theirs; or from the clipboard's image. Gives back the first page added, if any. */
   import: (source: ImportSource) =>
     runner('import', (options) => invoke<PageId | null>('import', { source }, options)),
-  /** Picks where the open project's pages go, and writes them there: `pages` alone, or every page when it's `None`, in the project's order. */
-  export: (pages: PageId[] | null, format: ExportFormat) =>
-    runner('export', (options) => invoke<null>('export', { pages, format }, options)),
+  /** Picks where the open project's pages go, and writes them there: `pages` alone, or every page when it's `None`, in the project's order. A picked folder already holding files of the kind the export writes is answered, with nothing written, as Lightroom's export asks before replacing one; given back as `destination`, the export writes into it. */
+  export: (pages: PageId[] | null, format: ExportFormat, destination: string | null) =>
+    runner('export', (options) =>
+      invoke<string | null>('export', { pages, format, destination }, options),
+    ),
   /** Where the user's layout puts each US punctuation key, by `KeyboardEvent.code`: the key a shortcut on the US key takes instead, and what it types. Read on the main thread, whose layout its window's keys arrive in. */
   getKeyboard: () =>
     runner('get_keyboard', (options) =>

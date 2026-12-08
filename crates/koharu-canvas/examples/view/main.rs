@@ -92,6 +92,7 @@ fn create(path: &Path, images: &[PathBuf]) -> Result<Session> {
             size: None,
             background,
             region: None,
+            name: None,
         });
     }
     session.apply(Edit {

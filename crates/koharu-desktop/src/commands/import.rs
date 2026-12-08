@@ -47,9 +47,9 @@ use tauri_runtime_cef::CefRuntime;
 use super::Result;
 use crate::{app::App, profile, strip};
 
-/// An image as a file of the project, and the regions of it its pages show
-/// when it's a long strip.
-type Pages = (Vec<u8>, Option<Vec<koharu_scene::Rect>>);
+/// An image's name, the image as a file of the project, and the regions of
+/// it its pages show when it's a long strip.
+type Pages = (Option<String>, Vec<u8>, Option<Vec<koharu_scene::Rect>>);
 
 #[derive(Clone, Debug, Deserialize, Type)]
 #[serde(rename_all = "snake_case")]
@@ -105,11 +105,20 @@ fn raster(name: &Path) -> bool {
     )
 }
 
+/// An image's name, its file's without the extension, when it has one, and
+/// its encoded bytes.
+type NamedImage = (Option<String>, Vec<u8>);
+
 /// Reads a page file's pages: their images, encoded, in order.
-type Reader = fn(&Path) -> anyhow::Result<Vec<Vec<u8>>>;
+type Reader = fn(&Path) -> anyhow::Result<Vec<NamedImage>>;
 
 /// An archive's images by member name.
 type Members = Vec<(String, Vec<u8>)>;
+
+/// The name a page made from the file at `path` takes.
+fn stem(path: &Path) -> Option<String> {
+    Some(path.file_stem()?.to_string_lossy().into_owned())
+}
 
 /// How a page file's pages are read, or `None` when it holds none.
 fn reader(path: &Path) -> Option<Reader> {
@@ -117,7 +126,7 @@ fn reader(path: &Path) -> Option<Reader> {
         "zip" | "cbz" => Some(extract_zip),
         "rar" | "cbr" => Some(extract_rar),
         "pdf" => Some(render_pdf),
-        _ if raster(path) => Some(|path| Ok(vec![fs_err::read(path)?])),
+        _ if raster(path) => Some(|path| Ok(vec![(stem(path), fs_err::read(path)?)])),
         _ => None,
     }
 }
@@ -236,10 +245,10 @@ fn read_paths(picked: Vec<PathBuf>) -> anyhow::Result<Vec<Pages>> {
                 format!("{} isn't an image, an archive, or a PDF", path.display())
             })?;
             let mut pages = Vec::new();
-            for image in read(&path)? {
+            for (name, image) in read(&path)? {
                 let image = profile::to_srgb(image)?;
                 let regions = strip::regions(&image)?;
-                pages.push((image, regions));
+                pages.push((name, image, regions));
             }
             anyhow::Ok(pages)
         })
@@ -278,7 +287,7 @@ fn add(app: &App, pages: Vec<Pages>) -> anyhow::Result<Option<PageId>> {
 /// region of it, from `index` on, as one undo step.
 fn adding(mut index: usize, pages: Vec<Pages>) -> Edit {
     let mut ops = Vec::new();
-    for (bytes, regions) in pages {
+    for (name, bytes, regions) in pages {
         let background = Some(Hash::of(&bytes));
         ops.push(Op::AddFile { bytes });
         let regions = match regions {
@@ -292,6 +301,7 @@ fn adding(mut index: usize, pages: Vec<Pages>) -> Edit {
                 size: None,
                 background,
                 region,
+                name: name.clone(),
             });
             index += 1;
         }
@@ -320,20 +330,27 @@ fn pasted() -> anyhow::Result<Vec<Pages>> {
         )
         .context("failed to encode the clipboard's image")?;
     let regions = strip::regions(&png)?;
-    Ok(vec![(png, regions)])
+    Ok(vec![(None, png, regions)])
 }
 
 /// An archive's images in name order, numbers by value.
-fn in_name_order(path: &Path, mut images: Members) -> anyhow::Result<Vec<Vec<u8>>> {
+fn in_name_order(path: &Path, mut images: Members) -> anyhow::Result<Vec<NamedImage>> {
     if images.is_empty() {
         bail!("{} holds no images", path.display());
     }
     alphanumeric_sort::sort_slice_by_str_key(&mut images, |(name, _)| name);
-    Ok(images.into_iter().map(|(_, bytes)| bytes).collect())
+    Ok(images
+        .into_iter()
+        // A member's name holds the folders it's in, by either slash.
+        .map(|(member, bytes)| {
+            let file = member.rsplit(['/', '\\']).next().unwrap_or_default();
+            (stem(Path::new(file)), bytes)
+        })
+        .collect())
 }
 
 /// A ZIP or CBZ archive's images.
-fn extract_zip(path: &Path) -> anyhow::Result<Vec<Vec<u8>>> {
+fn extract_zip(path: &Path) -> anyhow::Result<Vec<NamedImage>> {
     let mut archive = zip::ZipArchive::new(File::open(path)?)
         .with_context(|| format!("failed to read the archive {}", path.display()))?;
     let mut images = Vec::new();
@@ -381,7 +398,7 @@ impl Write for LastMember {
 }
 
 /// A RAR or CBR archive's images.
-fn extract_rar(path: &Path) -> anyhow::Result<Vec<Vec<u8>>> {
+fn extract_rar(path: &Path) -> anyhow::Result<Vec<NamedImage>> {
     let archive = ArchiveReader::read_path(path)
         .with_context(|| format!("failed to open the archive {}", path.display()))?;
     let images = Rc::new(RefCell::new(Vec::new()));
@@ -462,14 +479,16 @@ impl<'a> Device<'a> for Scan {
 /// nothing but images that cover it, as a scan's does, comes in at its finest
 /// image's own pixels, as Acrobat's Export All Images gives it; any other at
 /// `PDF_SCALE`. hayro's caches aren't thread-safe, so each thread keeps its
-/// own.
-fn render_pdf(path: &Path) -> anyhow::Result<Vec<Vec<u8>>> {
+/// own. A page's name is the file's and its number.
+fn render_pdf(path: &Path) -> anyhow::Result<Vec<NamedImage>> {
     let pdf = Pdf::new(fs_err::read(path)?)
         .map_err(|error| anyhow::anyhow!("failed to parse {}: {error:?}", path.display()))?;
     let pages = pdf.pages();
     if pages.is_empty() {
         bail!("{} has no pages", path.display());
     }
+    let file = stem(path);
+    let digits = pages.len().to_string().len().max(3);
     pages
         .par_iter()
         .enumerate()
@@ -534,7 +553,10 @@ fn render_pdf(path: &Path) -> anyhow::Result<Vec<Vec<u8>>> {
                     .with_context(|| {
                         format!("failed to encode page {} of {}", index + 1, path.display())
                     })?;
-                Ok(png)
+                let name = file
+                    .as_ref()
+                    .map(|file| format!("{file}-{:0digits$}", index + 1));
+                Ok((name, png))
             },
         )
         .collect()

@@ -76,6 +76,9 @@
     "export": "Xuất",
     "imageFormat": "Định dạng ảnh",
     "quality": "Chất lượng",
+    "replace": "Thay thế",
+    "replaceDescription": "{{folder}} đã có tệp thuộc loại này. Các tệp được xuất sẽ thay thế mọi tệp trùng tên và không thể hoàn tác.",
+    "replaceTitle": "Thay thế các tệp trùng tên?",
     "title": "Xuất {{format}}"
   },
   "feedback": {

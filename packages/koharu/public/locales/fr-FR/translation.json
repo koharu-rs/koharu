@@ -76,6 +76,9 @@
     "export": "Exporter",
     "imageFormat": "Format d’image",
     "quality": "Qualité",
+    "replace": "Remplacer",
+    "replaceDescription": "{{folder}} contient déjà des fichiers de ce type. Les fichiers exportés remplacent ceux qui portent le même nom, de façon irréversible.",
+    "replaceTitle": "Remplacer les fichiers portant le même nom ?",
     "title": "Exporter en {{format}}"
   },
   "feedback": {

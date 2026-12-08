@@ -28,7 +28,17 @@ import {
 import { applyDefaultStyles, deleteSelection } from '@/lib/scene'
 import { useKeyboard, type Shortcut } from '@/lib/shortcuts'
 import { useKoharuStore } from '@/lib/store'
-import { commands, type ImageFormat, type PageId } from '@koharu/ipc/protocol'
+import { commands, type ExportFormat, type ImageFormat, type PageId } from '@koharu/ipc/protocol'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@koharu/ui/components/alert-dialog'
 import { Button } from '@koharu/ui/components/button'
 import {
   Dialog,
@@ -63,6 +73,12 @@ export function TitleBar() {
   const askExportOptions = (options: ExportOptions) => {
     setExportOptions(options)
     setExportOpen(true)
+  }
+  const [replacing, setReplacing] = useState<Replacing>()
+  const [replaceOpen, setReplaceOpen] = useState(false)
+  const askReplace = (replacing: Replacing) => {
+    setReplacing(replacing)
+    setReplaceOpen(true)
   }
   const macOS = useMacOS()
   const project = useProject().data
@@ -201,12 +217,14 @@ export function TitleBar() {
                 pages={null}
                 disabled={pages.length === 0}
                 onOptions={askExportOptions}
+                onReplacing={askReplace}
               />
               <ExportMenu
                 label='menu.exportSelected'
                 pages={exportable}
                 disabled={exportable.length === 0}
                 onOptions={askExportOptions}
+                onReplacing={askReplace}
               />
               <MenubarSeparator />
               {/* Google Docs' Use my default styles and Save as my default styles: a project keeps
@@ -439,7 +457,15 @@ export function TitleBar() {
       </header>
       <AboutDialog open={aboutOpen} onOpenChange={setAboutOpen} />
       {exportOptions && (
-        <ExportDialog options={exportOptions} open={exportOpen} onOpenChange={setExportOpen} />
+        <ExportDialog
+          options={exportOptions}
+          open={exportOpen}
+          onOpenChange={setExportOpen}
+          onReplacing={askReplace}
+        />
+      )}
+      {replacing && (
+        <ReplaceDialog replacing={replacing} open={replaceOpen} onOpenChange={setReplaceOpen} />
       )}
     </>
   )
@@ -452,6 +478,26 @@ type ExportOptions = { label: ExportLabel; pages: PageId[] | null; format: 'jpeg
 
 const imageNames = { png: 'PNG', jpeg: 'JPEG', webp: 'WebP' } as const
 
+/** An export a folder holding its files stopped, to run again into `destination`, replacing them. */
+type Replacing = {
+  label: ExportLabel
+  pages: PageId[] | null
+  format: ExportFormat
+  destination: string
+}
+
+/** Runs an export under `label`, handing `onReplacing` one a folder holding its files stopped. */
+function useExport(label: ExportLabel, onReplacing: (replacing: Replacing) => void) {
+  return useCommand(
+    ['export', label],
+    async (pages: PageId[] | null, format: ExportFormat) => {
+      const destination = await commands.export(pages, format, null)
+      if (destination !== null) onReplacing({ label, pages, format, destination })
+    },
+    label,
+  )
+}
+
 /** The formats the pages go out in, all of them when `pages` is null. JPEG, WebP, and CBZ ask for
  * their options first. One export runs at a time. */
 function ExportMenu({
@@ -459,14 +505,16 @@ function ExportMenu({
   pages,
   disabled,
   onOptions,
+  onReplacing,
 }: {
   label: ExportLabel
   pages: PageId[] | null
   disabled: boolean
   onOptions: (options: ExportOptions) => void
+  onReplacing: (replacing: Replacing) => void
 }) {
   const { t } = useTranslation()
-  const { run, busy } = useCommand(['export', label], commands.export, label)
+  const { run, busy } = useExport(label, onReplacing)
   const exporting = useIsMutating({ mutationKey: ['export'] }) > 0
   const formats = [
     ['PNG', () => run(pages, { images: 'png' })],
@@ -510,13 +558,15 @@ function ExportDialog({
   options,
   open,
   onOpenChange,
+  onReplacing,
 }: {
   options: ExportOptions
   open: boolean
   onOpenChange: (open: boolean) => void
+  onReplacing: (replacing: Replacing) => void
 }) {
   const { t } = useTranslation()
-  const { run } = useCommand(['export', options.label], commands.export, options.label)
+  const { run } = useExport(options.label, onReplacing)
   const [cbz, setCbz] = useState<keyof typeof imageNames>('png')
   const [quality, setQuality] = useState(90)
   const image = options.format === 'cbz' ? cbz : options.format
@@ -577,6 +627,45 @@ function ExportDialog({
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  )
+}
+
+/** Asks before an export replaces the files a folder holds, as Lightroom's export asks what to do
+ * with existing files. */
+function ReplaceDialog({
+  replacing,
+  open,
+  onOpenChange,
+}: {
+  replacing: Replacing
+  open: boolean
+  onOpenChange: (open: boolean) => void
+}) {
+  const { t } = useTranslation()
+  const { run } = useCommand(['export', replacing.label], commands.export, replacing.label)
+
+  return (
+    <AlertDialog open={open} onOpenChange={onOpenChange}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{t('export.replaceTitle')}</AlertDialogTitle>
+          <AlertDialogDescription className='wrap-anywhere'>
+            {t('export.replaceDescription', { folder: replacing.destination })}
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
+          <AlertDialogAction
+            onClick={() => {
+              onOpenChange(false)
+              run(replacing.pages, replacing.format, replacing.destination)
+            }}
+          >
+            {t('export.replace')}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   )
 }
 

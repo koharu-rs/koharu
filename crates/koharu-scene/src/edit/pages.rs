@@ -4,6 +4,7 @@ use super::Run;
 use crate::{Background, Created, Error, Hash, Page, PageId, Rect, Ref, Result, Size};
 
 impl Run<'_, '_> {
+    #[allow(clippy::too_many_arguments)]
     pub(super) fn add_page(
         &mut self,
         op: usize,
@@ -12,6 +13,7 @@ impl Run<'_, '_> {
         size: Option<Size>,
         background: Option<&Hash>,
         region: Option<Rect>,
+        name: Option<&str>,
     ) -> Result<()> {
         // A page made from a file takes the size of what it shows of it.
         let (size, background) = match (size, background) {
@@ -49,6 +51,7 @@ impl Run<'_, '_> {
                 id,
                 size,
                 background,
+                name: name.map(str::to_owned),
                 layers: Vec::new(),
             },
         );

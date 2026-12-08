@@ -76,6 +76,9 @@
     "export": "書き出す",
     "imageFormat": "画像形式",
     "quality": "画質",
+    "replace": "置き換える",
+    "replaceDescription": "{{folder}} には、この形式のファイルがすでにあります。書き出したファイルは同じ名前のファイルを置き換え、元に戻せません。",
+    "replaceTitle": "同じ名前のファイルを置き換えますか？",
     "title": "{{format}}で書き出す"
   },
   "feedback": {
