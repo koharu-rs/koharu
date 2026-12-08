@@ -25,6 +25,7 @@ use koharu_renderer::Renderer;
 use koharu_scene::{Background, PageId, Project, Session};
 use krilla::{Document, geom::Size, image::Image, page::PageSettings};
 use parking_lot::Mutex;
+use rayon::prelude::*;
 use rig_core::tool::{Tool, ToolContext, ToolExecutionError};
 use schemars::JsonSchema;
 use serde::Deserialize;
@@ -347,10 +348,19 @@ fn write(
         anyhow::Ok(())
     };
     match format {
+        // Drawing takes the session, so runs are drawn in order, a batch at a
+        // time, and each batch is encoded across rayon, as PDF import renders
+        // its pages.
         ExportFormat::Images(format) => {
-            for run in runs(&project, pages, format)? {
-                let image = join(&run).and_then(|image| format.encode(image));
-                file(format!("{}.{}", run.number, format.extension()), image)?;
+            let runs = runs(&project, pages, format)?;
+            for batch in runs.chunks(rayon::current_num_threads()) {
+                let drawn: Vec<_> = batch.iter().map(&join).collect();
+                let encoded: Vec<_> = (drawn.into_par_iter())
+                    .map(|image| image.and_then(|image| format.encode(image)))
+                    .collect();
+                for (run, image) in batch.iter().zip(encoded) {
+                    file(format!("{}.{}", run.number, format.extension()), image)?;
+                }
             }
         }
         ExportFormat::Psd(labels) => {
@@ -365,9 +375,16 @@ fn write(
             // Already-compressed images gain nothing from deflate.
             let options = ::zip::write::SimpleFileOptions::default()
                 .compression_method(::zip::CompressionMethod::Stored);
-            for run in runs {
-                archive.start_file(format!("{}.{}", run.number, format.extension()), options)?;
-                archive.write_all(&format.encode(join(&run)?)?)?;
+            for batch in runs.chunks(rayon::current_num_threads()) {
+                let drawn: Vec<_> = batch.iter().map(&join).collect();
+                let encoded: Vec<_> = (drawn.into_par_iter())
+                    .map(|image| image.and_then(|image| format.encode(image)))
+                    .collect();
+                for (run, image) in batch.iter().zip(encoded) {
+                    archive
+                        .start_file(format!("{}.{}", run.number, format.extension()), options)?;
+                    archive.write_all(&image?)?;
+                }
             }
             archive.finish()?;
             written.extend(file_name(destination));
