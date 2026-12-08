@@ -103,7 +103,6 @@ impl ImageFormat {
 
     fn encode(self, image: RgbaImage) -> anyhow::Result<Vec<u8>> {
         let mut bytes = Vec::new();
-        let transparent = |image: &RgbaImage| image.pixels().any(|pixel| pixel[3] < u8::MAX);
         match self {
             // The png crate's own default compression: image's, the fastest,
             // leaves a page in near-grays twice the size.
@@ -113,25 +112,25 @@ impl ImageFormat {
                     CompressionType::Default,
                     FilterType::Adaptive,
                 );
-                if transparent(&image) {
-                    image.write_with_encoder(encoder)?
-                } else {
+                if image.pixels().all(|pixel| pixel[3] == u8::MAX) {
                     opaque(image).write_with_encoder(encoder)?
+                } else {
+                    image.write_with_encoder(encoder)?
                 }
             }
-            // JPEG has no transparency, so a page with any is drawn over
-            // white, as Photoshop's JPEG export does. Overlay's rounding can
-            // leave that white's alpha at 254.
-            Self::Jpeg { quality } => {
-                let image = if transparent(&image) {
-                    let mut white =
-                        RgbaImage::from_pixel(image.width(), image.height(), Rgba([255; 4]));
-                    imageops::overlay(&mut white, &image, 0, 0);
-                    white
-                } else {
-                    image
-                };
+            // A page with no transparency needs no white under it.
+            Self::Jpeg { quality } if image.pixels().all(|pixel| pixel[3] == u8::MAX) => {
                 opaque(image)
+                    .write_with_encoder(JpegEncoder::new_with_quality(&mut bytes, quality))?
+            }
+            // JPEG has no transparency, so the page is drawn over white, as
+            // Photoshop's JPEG export does. Overlay's rounding can leave that
+            // white's alpha at 254.
+            Self::Jpeg { quality } => {
+                let mut white =
+                    RgbaImage::from_pixel(image.width(), image.height(), Rgba([255; 4]));
+                imageops::overlay(&mut white, &image, 0, 0);
+                opaque(white)
                     .write_with_encoder(JpegEncoder::new_with_quality(&mut bytes, quality))?
             }
             // libwebp leaves out the alpha of a page with no transparency.
