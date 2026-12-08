@@ -20,7 +20,10 @@ use parking_lot::Mutex;
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager as _};
 use tauri_runtime_cef::CefRuntime;
-use tokio::sync::broadcast::{Receiver, error::RecvError};
+use tokio::sync::broadcast::{
+    Receiver,
+    error::{RecvError, TryRecvError},
+};
 use tokio_util::task::AbortOnDropHandle;
 
 use crate::{
@@ -321,7 +324,7 @@ impl App {
         AbortOnDropHandle::new(tokio::spawn(async move {
             loop {
                 let mut told = Vec::new();
-                let lagged = match changes.recv().await {
+                let mut lagged = match changes.recv().await {
                     Ok(change) => {
                         told.push(change);
                         false
@@ -329,8 +332,14 @@ impl App {
                     Err(RecvError::Lagged(_)) => true,
                     Err(RecvError::Closed) => return,
                 };
-                while let Ok(change) = changes.try_recv() {
-                    told.push(change);
+                // Changes lost while draining count as lagged too: the
+                // receiver skips past them, and no later recv tells of them.
+                loop {
+                    match changes.try_recv() {
+                        Ok(change) => told.push(change),
+                        Err(TryRecvError::Lagged(_)) => lagged = true,
+                        Err(TryRecvError::Empty | TryRecvError::Closed) => break,
+                    }
                 }
                 let showing = Arc::clone(&app);
                 let shown = tokio::task::spawn_blocking(move || {
