@@ -40,22 +40,17 @@ export function Providers({ children }: { children: ReactNode }) {
   }, [])
 
   useEffect(() => {
-    // The webview is the app's window, not a browser tab: it applies no browser zoom, keeping
-    // Ctrl+wheel for the app's handlers, and opens no browser menu on a right-click, where the
-    // app shows its own menu or none. A text field keeps its edit menu, as Clip Studio Paint's do.
-    const preventViewportScaling = (event: WheelEvent) => {
-      if (event.ctrlKey) event.preventDefault()
-    }
+    // The webview is the app's window, not a browser tab: it opens no browser menu on a
+    // right-click, where the app shows its own menu or none. A text field keeps its edit menu, as
+    // Clip Studio Paint's do. The desktop cancels the browser's Ctrl+wheel zoom.
     const preventBrowserMenu = (event: MouseEvent) => {
       if (!(event.target instanceof Element && event.target.matches(':read-write'))) {
         event.preventDefault()
       }
     }
 
-    window.addEventListener('wheel', preventViewportScaling, { capture: true, passive: false })
     window.addEventListener('contextmenu', preventBrowserMenu)
     return () => {
-      window.removeEventListener('wheel', preventViewportScaling, { capture: true })
       window.removeEventListener('contextmenu', preventBrowserMenu)
     }
   }, [])
