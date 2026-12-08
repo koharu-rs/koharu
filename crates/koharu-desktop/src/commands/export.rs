@@ -347,64 +347,20 @@ fn write(
         written.push(name);
         anyhow::Ok(())
     };
-    let cbz = matches!(format, ExportFormat::Cbz(_));
     match format {
-        // A folder's files, or a CBZ's entries: one image for each run.
-        ExportFormat::Images(format) | ExportFormat::Cbz(format) => {
+        // Drawing takes the session, so runs are drawn in order, a batch at a
+        // time, and each batch is encoded across rayon, as PDF import renders
+        // its pages.
+        ExportFormat::Images(format) => {
             let runs = runs(&project, pages, format)?;
-            let mut archive = match cbz {
-                true => Some(::zip::ZipWriter::new(File::create(destination)?)),
-                false => None,
-            };
-            // Already-compressed images gain nothing from deflate.
-            let options = ::zip::write::SimpleFileOptions::default()
-                .compression_method(::zip::CompressionMethod::Stored);
-            // Drawing takes the session, so runs are drawn one after another,
-            // a batch at a time, and each batch is encoded across rayon before
-            // the next is drawn: as many runs as rayon has threads less one,
-            // which stays free for the canvas, within `DRAWN_BYTES`, and at
-            // least one. A run that fails to draw is the last drawn.
-            let threads = rayon::current_num_threads().saturating_sub(1).max(1);
-            let mut rest = &runs[..];
-            while !rest.is_empty() {
-                let mut held = 0;
-                let size = rest
-                    .iter()
-                    .take(threads)
-                    .take_while(|run| {
-                        held += u64::from(run.width) * u64::from(run.height) * 4;
-                        held <= DRAWN_BYTES
-                    })
-                    .count()
-                    .max(1);
-                let (batch, after) = rest.split_at(size);
-                rest = after;
-                let mut drawn = Vec::new();
-                for run in batch {
-                    drawn.push(join(run));
-                    if drawn.last().is_some_and(|image| image.is_err()) {
-                        rest = &[];
-                        break;
-                    }
-                }
-                let encoded: Vec<_> = drawn
-                    .into_par_iter()
+            for batch in runs.chunks(rayon::current_num_threads()) {
+                let drawn: Vec<_> = batch.iter().map(&join).collect();
+                let encoded: Vec<_> = (drawn.into_par_iter())
                     .map(|image| image.and_then(|image| format.encode(image)))
                     .collect();
-                for (run, bytes) in batch.iter().zip(encoded) {
-                    let name = format!("{}.{}", run.number, format.extension());
-                    match &mut archive {
-                        Some(archive) => {
-                            archive.start_file(name, options)?;
-                            archive.write_all(&bytes?)?;
-                        }
-                        None => file(name, bytes)?,
-                    }
+                for (run, image) in batch.iter().zip(encoded) {
+                    file(format!("{}.{}", run.number, format.extension()), image)?;
                 }
-            }
-            if let Some(archive) = archive {
-                archive.finish()?;
-                written.extend(file_name(destination));
             }
         }
         ExportFormat::Psd(labels) => {
@@ -412,6 +368,26 @@ fn write(
                 let psd = koharu_psd::export(&session.lock(), renderer, page, &labels);
                 file(format!("{number}.psd"), psd.map_err(Into::into))?;
             }
+        }
+        ExportFormat::Cbz(format) => {
+            let runs = runs(&project, pages, format)?;
+            let mut archive = ::zip::ZipWriter::new(File::create(destination)?);
+            // Already-compressed images gain nothing from deflate.
+            let options = ::zip::write::SimpleFileOptions::default()
+                .compression_method(::zip::CompressionMethod::Stored);
+            for batch in runs.chunks(rayon::current_num_threads()) {
+                let drawn: Vec<_> = batch.iter().map(&join).collect();
+                let encoded: Vec<_> = (drawn.into_par_iter())
+                    .map(|image| image.and_then(|image| format.encode(image)))
+                    .collect();
+                for (run, image) in batch.iter().zip(encoded) {
+                    archive
+                        .start_file(format!("{}.{}", run.number, format.extension()), options)?;
+                    archive.write_all(&image?)?;
+                }
+            }
+            archive.finish()?;
+            written.extend(file_name(destination));
         }
         ExportFormat::Pdf => {
             let mut document = Document::new();
@@ -432,10 +408,6 @@ fn write(
     }
     Ok(written)
 }
-
-/// The most an export holds of pages drawn and not yet written: 512 MiB of
-/// pixels, sixteen 3840×2160 pages or thirty-two 1711×2400 ones.
-const DRAWN_BYTES: u64 = 512 << 20;
 
 /// Pages that go out as one image: a page, or a run of the pages a long strip
 /// was cut into, each showing the part of it right under the last's, joined
