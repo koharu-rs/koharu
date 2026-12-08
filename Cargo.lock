@@ -911,7 +911,7 @@ dependencies = [
  "bytes",
  "form_urlencoded",
  "futures-util",
- "http 1.5.0",
+ "http 1.6.0",
  "http-body",
  "http-body-util",
  "hyper",
@@ -942,7 +942,7 @@ checksum = "08c78f31d7b1291f7ee735c1c6780ccde7785daae9a9206026862dab7d8792d1"
 dependencies = [
  "bytes",
  "futures-core",
- "http 1.5.0",
+ "http 1.6.0",
  "http-body",
  "http-body-util",
  "mime",
@@ -1038,7 +1038,7 @@ dependencies = [
  "regex",
  "rustc-hash 2.1.3",
  "shlex",
- "syn 3.0.10",
+ "syn 2.0.119",
 ]
 
 [[package]]
@@ -2294,7 +2294,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d045de693cb712d0b22c6a64be5b953f67b3ce00ab5ad3dd5d8b441886ab8e1a"
 dependencies = [
  "quote",
- "syn 3.0.10",
+ "syn 2.0.119",
 ]
 
 [[package]]
@@ -4060,7 +4060,7 @@ dependencies = [
  "fnv",
  "futures-core",
  "futures-sink",
- "http 1.5.0",
+ "http 1.6.0",
  "indexmap 2.14.2",
  "slab",
  "tokio",
@@ -4293,7 +4293,7 @@ dependencies = [
  "anyhow",
  "async-trait",
  "bytes",
- "http 1.5.0",
+ "http 1.6.0",
  "more-asserts",
  "serde",
  "serde_json",
@@ -4400,9 +4400,9 @@ dependencies = [
 
 [[package]]
 name = "http"
-version = "1.5.0"
+version = "1.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "918d3568bebf352712bc2ef3d46a8bcf1a75b373be6539de198e9105cbbf9ce0"
+checksum = "a07dc2d082802d1782faa5b3c8ac252f3a4fc89f51e76c3f37dc2d1a5b857c05"
 dependencies = [
  "bytes",
  "itoa",
@@ -4415,7 +4415,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ca2a8f2913ee65f60facd6a5905613afaa448497a0230cc41ce022d93290bc2c"
 dependencies = [
  "bytes",
- "http 1.5.0",
+ "http 1.6.0",
 ]
 
 [[package]]
@@ -4426,7 +4426,7 @@ checksum = "23169fe34a5fbcdd3f3862e78fb9b6fccd5f02a6dc6f732547005d45631ce71c"
 dependencies = [
  "bytes",
  "futures-core",
- "http 1.5.0",
+ "http 1.6.0",
  "http-body",
  "pin-project-lite",
 ]
@@ -4478,7 +4478,7 @@ dependencies = [
  "futures-channel",
  "futures-core",
  "h2",
- "http 1.5.0",
+ "http 1.6.0",
  "http-body",
  "httparse",
  "httpdate",
@@ -4495,7 +4495,7 @@ version = "0.27.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "dfa8e654703247911e29c23fbeaa261834bd9bb74efba2f9acddc37bfb127f53"
 dependencies = [
- "http 1.5.0",
+ "http 1.6.0",
  "hyper",
  "hyper-util",
  "rustls",
@@ -4514,7 +4514,7 @@ dependencies = [
  "bytes",
  "futures-channel",
  "futures-util",
- "http 1.5.0",
+ "http 1.6.0",
  "http-body",
  "httparse",
  "hyper",
@@ -5845,7 +5845,7 @@ dependencies = [
  "clap",
  "fs-err",
  "futures",
- "http 1.5.0",
+ "http 1.6.0",
  "indoc",
  "koharu-config",
  "koharu-llama",
@@ -7256,7 +7256,7 @@ dependencies = [
  "base64 0.22.1",
  "chrono",
  "getrandom 0.2.17",
- "http 1.5.0",
+ "http 1.6.0",
  "rand 0.8.8",
  "serde",
  "serde_json",
@@ -9151,7 +9151,7 @@ dependencies = [
  "futures-core",
  "futures-util",
  "h2",
- "http 1.5.0",
+ "http 1.6.0",
  "http-body",
  "http-body-util",
  "hyper",
@@ -9192,7 +9192,7 @@ checksum = "07bc3f1384cffa4f274dad2d4ddd73aed32fed8f786d96c6be8aa4e5fd3c3b58"
 dependencies = [
  "anyhow",
  "async-trait",
- "http 1.5.0",
+ "http 1.6.0",
  "reqwest",
  "thiserror 2.0.21",
  "tower-service",
@@ -9240,7 +9240,7 @@ checksum = "e6ee4a0b71d70a127ee16d53330f3990579de37fb32aaf6c27a5c349f45e3a40"
 dependencies = [
  "async-stream",
  "futures",
- "http 1.5.0",
+ "http 1.6.0",
  "indexmap 2.14.2",
  "rig-core",
  "rig-memory",
@@ -9264,7 +9264,7 @@ dependencies = [
  "fastrand",
  "futures",
  "glob",
- "http 1.5.0",
+ "http 1.6.0",
  "httpdate",
  "indexmap 2.14.2",
  "mime",
@@ -9293,7 +9293,7 @@ dependencies = [
  "bytes",
  "futures",
  "futures-timer",
- "http 1.5.0",
+ "http 1.6.0",
  "mime",
  "thiserror 2.0.21",
  "tokio",
@@ -9322,7 +9322,7 @@ checksum = "696257bfd164df114a08bb023be5702a40afbd84d7bf22acfd9901e53855f503"
 dependencies = [
  "bytes",
  "futures",
- "http 1.5.0",
+ "http 1.6.0",
  "reqwest",
  "rig-http",
  "thiserror 2.0.21",
@@ -9359,7 +9359,7 @@ dependencies = [
  "base64 0.23.1",
  "bytes",
  "futures",
- "http 1.5.0",
+ "http 1.6.0",
  "http-body",
  "http-body-util",
  "indexmap 2.14.2",
@@ -10931,7 +10931,7 @@ dependencies = [
  "glob",
  "gtk4",
  "heck",
- "http 1.5.0",
+ "http 1.6.0",
  "jni 0.21.1",
  "libc",
  "log",
@@ -11107,7 +11107,7 @@ dependencies = [
  "dirs 7.0.0",
  "flate2",
  "futures-util",
- "http 1.5.0",
+ "http 1.6.0",
  "infer",
  "libc",
  "log",
@@ -11152,7 +11152,7 @@ source = "git+https://github.com/mayocream/tauri?rev=bb70d3a5c6a60e0a6de3a248e5f
 dependencies = [
  "cookie",
  "dpi",
- "http 1.5.0",
+ "http 1.6.0",
  "jni 0.21.1",
  "objc2 0.6.5",
  "objc2-ui-kit 0.3.2",
@@ -11177,7 +11177,7 @@ dependencies = [
  "dirs 6.0.0",
  "dlopen2",
  "gtk4",
- "http 1.5.0",
+ "http 1.6.0",
  "libc",
  "log",
  "objc2 0.6.5",
@@ -11213,7 +11213,7 @@ dependencies = [
  "dom_query",
  "dunce",
  "glob",
- "http 1.5.0",
+ "http 1.6.0",
  "infer",
  "json-patch",
  "log",
@@ -11751,7 +11751,7 @@ dependencies = [
  "bytes",
  "futures-core",
  "futures-util",
- "http 1.5.0",
+ "http 1.6.0",
  "http-body",
  "http-body-util",
  "pin-project-lite",
@@ -12131,7 +12131,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "622dce33c252115466d83f63e9744a18f12b4406aae51a01c15ad8fcf1185eb3"
 dependencies = [
  "base64 0.23.1",
- "http 1.5.0",
+ "http 1.6.0",
  "httparse",
  "log",
 ]
@@ -13710,7 +13710,7 @@ dependencies = [
  "crc-fast",
  "crc32fast",
  "futures",
- "http 1.5.0",
+ "http 1.6.0",
  "hyper",
  "more-asserts",
  "rand 0.10.3",
@@ -13780,7 +13780,7 @@ dependencies = [
  "bytes",
  "chrono",
  "gearhash",
- "http 1.5.0",
+ "http 1.6.0",
  "itertools 0.14.0",
  "more-asserts",
  "rand 0.10.3",
