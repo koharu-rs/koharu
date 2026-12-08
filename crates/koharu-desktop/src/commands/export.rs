@@ -219,7 +219,7 @@ pub async fn export(
             &destination,
             replace,
         )?;
-        anyhow::Ok(written.is_none().then_some(destination))
+        anyhow::Ok((!replace && written.is_empty()).then_some(destination))
     })
     .await??;
     Ok(replacing)
@@ -297,7 +297,6 @@ impl Tool for Export {
                 &destination,
                 true,
             )
-            .map(Option::unwrap_or_default)
             .map_err(|error| failed(format!("{error:#}")))
         })
         .await
@@ -313,8 +312,8 @@ static EXPORTING: Mutex<()> = Mutex::new(());
 /// made if it isn't there, or the file itself for a CBZ or a PDF: `pages`
 /// alone, or every page when it's `None`, in the project's order. A page the
 /// project doesn't have fails it before anything is written, and so does
-/// another export still writing. Answers the names of the files written, or
-/// none, having written nothing, when a folder holds one and not to `replace`.
+/// another export still writing. Answers the names of the files written,
+/// none when a folder holds one of them and it's not to `replace` them.
 fn write(
     session: &Mutex<Session>,
     renderer: &Renderer,
@@ -322,7 +321,7 @@ fn write(
     format: ExportFormat,
     destination: &Path,
     replace: bool,
-) -> anyhow::Result<Option<Vec<String>>> {
+) -> anyhow::Result<Vec<String>> {
     let project = session.lock().project();
     for page in pages.into_iter().flatten() {
         project.page(*page)?;
@@ -383,7 +382,7 @@ fn write(
             let named = runs.iter().map(|run| (run.number.as_str(), run.pages[0]));
             let files = files(&project, named, format.extension())?;
             if refused(&files) {
-                return Ok(None);
+                return Ok(Vec::new());
             }
             let threads = rayon::current_num_threads();
             for (batch, files) in runs.chunks(threads).zip(files.chunks(threads)) {
@@ -401,7 +400,7 @@ fn write(
             let named = pages.iter().map(|(number, page)| (number.as_str(), *page));
             let files = files(&project, named, "psd")?;
             if refused(&files) {
-                return Ok(None);
+                return Ok(Vec::new());
             }
             for ((_, page), name) in pages.into_iter().zip(files) {
                 let psd = koharu_psd::export(&session.lock(), renderer, page, &labels);
@@ -445,7 +444,7 @@ fn write(
             written.extend(file_name(destination));
         }
     }
-    Ok(Some(written))
+    Ok(written)
 }
 
 /// Pages that go out as one image: a page, or a run of the pages a long strip
