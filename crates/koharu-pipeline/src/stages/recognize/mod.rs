@@ -133,25 +133,39 @@ fn crops(member: &Member) -> anyhow::Result<Option<Vec<(LayerId, DynamicImage)>>
 /// Blanks in `crop`, the scan over `rect`, the pixels of the other blocks'
 /// `masks` that block `own`'s mask doesn't hold, in the crop's median colour.
 fn blank(crop: &mut RgbImage, rect: Rect, own: LayerId, masks: &[(LayerId, Rect, GrayImage)]) {
-    let held = |masks: &[&(LayerId, Rect, GrayImage)], x: i32, y: i32| {
-        masks.iter().any(|(_, at, mask)| {
-            let (mx, my) = (x - at.x, y - at.y);
-            mx >= 0
-                && my >= 0
-                && (mx as u32) < mask.width()
-                && (my as u32) < mask.height()
-                && mask.get_pixel(mx as u32, my as u32).0[0] != 0
-        })
-    };
+    let mut counts = [[0u32; 256]; 3];
+    for pixel in crop.pixels() {
+        for (count, &value) in counts.iter_mut().zip(&pixel.0) {
+            count[usize::from(value)] += 1;
+        }
+    }
+    let half = crop.width() * crop.height() / 2;
     let median: [u8; 3] = std::array::from_fn(|channel| {
-        let mut values: Vec<u8> = crop.pixels().map(|pixel| pixel.0[channel]).collect();
-        values.sort_unstable();
-        values.get(values.len() / 2).copied().unwrap_or(u8::MAX)
+        let mut seen = 0;
+        (0..=u8::MAX)
+            .find(|&value| {
+                seen += counts[channel][usize::from(value)];
+                seen > half
+            })
+            .unwrap_or(u8::MAX)
     });
-    let (others, mine): (Vec<_>, Vec<_>) = masks.iter().partition(|(id, ..)| *id != own);
-    for (x, y, pixel) in crop.enumerate_pixels_mut() {
-        let (px, py) = (rect.x + x as i32, rect.y + y as i32);
-        if held(&others, px, py) && !held(&mine, px, py) {
+    // Each mask is painted once over its overlap with the crop: bit 1 where
+    // another block's mask holds a pixel, bit 2 where `own`'s does.
+    let (width, height) = (crop.width() as i32, crop.height() as i32);
+    let mut held = vec![0u8; crop.pixels().len()];
+    for (id, at, mask) in masks {
+        let bit = if *id == own { 2 } else { 1 };
+        let (left, top) = (at.x - rect.x, at.y - rect.y);
+        for y in top.max(0)..(top + mask.height() as i32).min(height) {
+            for x in left.max(0)..(left + mask.width() as i32).min(width) {
+                if mask.get_pixel((x - left) as u32, (y - top) as u32).0[0] != 0 {
+                    held[(y * width + x) as usize] |= bit;
+                }
+            }
+        }
+    }
+    for (pixel, held) in crop.pixels_mut().zip(held) {
+        if held == 1 {
             *pixel = Rgb(median);
         }
     }
