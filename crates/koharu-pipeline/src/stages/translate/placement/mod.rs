@@ -65,31 +65,59 @@ pub(super) fn place(
             .collect(),
     );
     let kernels = kernel::Kernels::new(project)?;
-    // A balloon's room split is a flood over its pixels, run for each of its
-    // texts, so the texts are placed in parallel.
-    let mut letterings = blocks
+    let on = project.page(page)?;
+    let requested: Vec<_> = blocks
         .into_par_iter()
         .filter_map(|(id, block)| {
             let text = match words.get(&id) {
                 Some(words) => translation(block, words, target, kernels.of(id)),
                 None => block.translation.clone()?,
             };
-            Some(lettering(project, id, block, text, source, 0.0))
+            Some((id, block, text))
         })
+        .collect();
+    // Each balloon floods once: the second pass cuts its rooms from the first's.
+    let mut floods = room::Floods::default();
+    let rooms = room::for_blocks(
+        project,
+        on,
+        requested
+            .iter()
+            .map(|(id, block, _)| Some((*id, block.role))),
+        0.0,
+        &mut floods,
+    )?;
+    let mut letterings = requested
+        .into_par_iter()
+        .zip(rooms)
+        .map(|((id, block, text), room)| lettering(project, id, block, text, source, room))
         .collect::<Result<Vec<_>>>()?;
     let size = size::page(&letterings, source)?;
     // The split's reach is a share of the page's size, which the balloons'
     // texts measure in their shares.
     if let Some(size) = size {
-        letterings = (letterings.into_par_iter())
-            .map(|lettering| match lettering.balloon {
+        let rooms = room::for_blocks(
+            project,
+            on,
+            letterings.iter().map(|lettering| {
+                lettering
+                    .balloon
+                    .map(|_| (lettering.id, lettering.block.role))
+            }),
+            SPLIT * size,
+            &mut floods,
+        )?;
+        letterings = letterings
+            .into_par_iter()
+            .zip(rooms)
+            .map(|(lettering, room)| match lettering.balloon {
                 Some(_) => self::lettering(
                     project,
                     lettering.id,
                     lettering.block,
                     lettering.text,
                     source,
-                    SPLIT * size,
+                    room,
                 ),
                 None => Ok(lettering),
             })
@@ -98,7 +126,6 @@ pub(super) fn place(
     // The page, its balloons, the lines of its texts kept as they are, and
     // where every text's source lies, which its clean-up covers, drawn over
     // an earlier layer's lettering: what those that move keep within and off.
-    let on = project.page(page)?;
     let sheet = Rect::new(
         0.0,
         0.0,
@@ -205,26 +232,12 @@ fn lettering<'p>(
     block: &'p Block,
     text: Text,
     line: Option<f64>,
-    reach: f64,
+    placement: room::Placement<'p>,
 ) -> Result<Lettering<'p>> {
-    let (page, holder) = project.parent(id)?;
     let source = &block.source;
-    let (balloon, room) = match holder {
-        Some(Layer {
-            id: holder,
-            content: Content::Balloon(balloon),
-            children,
-            ..
-        }) => match block.role {
-            // A remark across its edge is lettered as a free text.
-            Role::Text => match room::room(&balloon.outline, children, &page.layers, id, reach)? {
-                Some(room) => (Some(*holder), Some(room)),
-                None => (None, None),
-            },
-            Role::Sfx => (Some(*holder), None),
-        },
-        _ => (None, None),
-    };
+    let (balloon, room) = placement
+        .room
+        .map_or((None, None), |(holder, room)| (Some(holder), room));
     let (frame, transform) = match room {
         Some(room) => turned(room, source.transform)?,
         None => (filled(&source.frame), source.transform),
@@ -246,7 +259,7 @@ fn lettering<'p>(
     });
     let widest = match balloon.is_some() || vertical {
         true => None,
-        false => free::widest(page, holder, id, source, line),
+        false => free::widest(placement.page, placement.holder, id, source, line),
     };
     Ok(Lettering {
         project,

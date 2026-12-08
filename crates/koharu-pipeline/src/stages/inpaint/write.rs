@@ -251,13 +251,14 @@ fn opaque(image: &RgbImage) -> Vec<u8> {
 /// `image`'s pixels in `rect` as RGBA, each with the alpha `alpha` gives.
 fn rgba(image: &RgbImage, rect: Rect, alpha: impl Fn(u32, u32) -> u8) -> Vec<u8> {
     let (x0, y0) = (rect.x as u32, rect.y as u32);
-    (y0..y0 + rect.height)
-        .flat_map(|y| (x0..x0 + rect.width).map(move |x| (x, y)))
-        .flat_map(|(x, y)| {
+    let mut pixels = Vec::with_capacity(rect.width as usize * rect.height as usize * 4);
+    for y in y0..y0 + rect.height {
+        for x in x0..x0 + rect.width {
             let [r, g, b] = image.get_pixel(x, y).0;
-            [r, g, b, alpha(x, y)]
-        })
-        .collect()
+            pixels.extend_from_slice(&[r, g, b, alpha(x, y)]);
+        }
+    }
+    pixels
 }
 
 #[cfg(test)]

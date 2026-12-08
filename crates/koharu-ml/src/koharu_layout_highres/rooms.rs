@@ -39,14 +39,23 @@ const NOTCH: f64 = 0.04;
 /// text three times, and down to 0.9 once.
 const SIDE: f64 = 0.9;
 
+/// The most cells a balloon's flood takes on a side: a larger balloon floods
+/// on cells this many pixels apart, so its rooms cost the same at any
+/// resolution. Its rooms are traced and simplified to polygons, which a cell
+/// of a few pixels moves by about as much. A balloon of a 770×1080 page fits,
+/// and floods a cell to a pixel.
+const CELLS: f64 = 384.0;
+
 /// `mask`'s outline in page pixels: its largest outer contour, simplified.
 pub(super) fn outline(mask: &Mask) -> Option<BezPath> {
     let image = GrayImage::from_raw(mask.width, mask.height, mask.pixels.clone())?;
-    outline_of(&image, mask.x, mask.y)
+    let (x, y) = (f64::from(mask.x), f64::from(mask.y));
+    outline_of(&image, |lx, ly| Point::new(lx + x, ly + y))
 }
 
-/// The outline of `image`'s set pixels, whose corner is `(x, y)` on the page.
-fn outline_of(image: &GrayImage, x: u32, y: u32) -> Option<BezPath> {
+/// The outline of `image`'s set pixels, which `page` takes from pixel
+/// coordinates to the page's.
+fn outline_of(image: &GrayImage, page: impl Fn(f64, f64) -> Point) -> Option<BezPath> {
     let mut padded = GrayImage::new(image.width() + 2, image.height() + 2);
     image::imageops::replace(&mut padded, image, 1, 1);
     let contours = find_contours_with_threshold::<i32>(&padded, 0);
@@ -64,12 +73,7 @@ fn outline_of(image: &GrayImage, x: u32, y: u32) -> Option<BezPath> {
     }
     let points: Vec<Point> = points
         .iter()
-        .map(|point| {
-            Point::new(
-                f64::from(point.x - 1) + f64::from(x),
-                f64::from(point.y - 1) + f64::from(y),
-            )
-        })
+        .map(|point| page(f64::from(point.x - 1), f64::from(point.y - 1)))
         .collect();
     Some(closed(&points))
 }
@@ -126,9 +130,98 @@ pub fn straddles(outline: &BezPath, boxes: &[Rect]) -> bool {
 /// chord too, which aren't drawn, so a text may keep less of a margin from
 /// them than from the outline.
 pub fn rooms(outline: &BezPath, groups: &[Vec<Rect>], reach: f64) -> Vec<BezPath> {
-    let whole = || vec![outline.clone(); groups.len()];
+    split(outline, groups).rooms(reach)
+}
+
+/// A balloon flooded among its groups of boxes, which [`Split::rooms`] cuts
+/// into rooms reaching any distance, so passes that reach differently flood
+/// the balloon once.
+pub struct Split {
+    outline: BezPath,
+    groups: Vec<Vec<Rect>>,
+    /// None for fewer than two groups, which each get the whole outline.
+    flood: Option<Flood>,
+}
+
+/// The flood's window: the page point its first cell is centred on, how
+/// many page pixels a cell spans, its size in cells, what of it lies outside
+/// the outline, the group each cell inside went to, and the groups across
+/// the edge.
+struct Flood {
+    origin: Point,
+    cell: f64,
+    width: u32,
+    height: u32,
+    outside: GrayImage,
+    labels: ImageBuffer<Luma<u32>, Vec<u32>>,
+    straddles: Vec<bool>,
+}
+
+impl Split {
+    /// Whether this is `outline` flooded among `groups`.
+    pub fn is_of(&self, outline: &BezPath, groups: &[Vec<Rect>]) -> bool {
+        self.outline == *outline && self.groups == groups
+    }
+
+    /// One room for each group, as [`rooms`] gives them for `reach`.
+    pub fn rooms(&self, reach: f64) -> Vec<BezPath> {
+        let Some(Flood {
+            origin,
+            cell,
+            width,
+            height,
+            outside,
+            labels,
+            straddles,
+        }) = &self.flood
+        else {
+            return vec![self.outline.clone(); self.groups.len()];
+        };
+        let (outline, groups) = (&self.outline, &self.groups);
+        let (origin, cell, width, height) = (*origin, *cell, *width, *height);
+        let reach = reach / cell;
+        (1..=groups.len() as u32)
+            .map(|label| {
+                let group = label as usize - 1;
+                if straddles[group]
+                    && let Some(bounds) = groups[group].iter().copied().reduce(|a, b| a.union(b))
+                {
+                    return bounds.to_path(0.1);
+                }
+                let mut room = GrayImage::from_fn(width, height, |lx, ly| {
+                    Luma([u8::from(labels.get_pixel(lx, ly)[0] == label) * u8::MAX])
+                });
+                if reach > 0.0 {
+                    let near = euclidean_squared_distance_transform(&room);
+                    for (lx, ly, pixel) in room.enumerate_pixels_mut() {
+                        let other = labels.get_pixel(lx, ly)[0];
+                        if outside.get_pixel(lx, ly)[0] == 0
+                            && (other == 0 || !straddles[other as usize - 1])
+                            && near.get_pixel(lx, ly)[0] <= reach * reach
+                        {
+                            *pixel = Luma([u8::MAX]);
+                        }
+                    }
+                }
+                // A cell's contour point at its index, as a mask's is.
+                outline_of(&room, |lx, ly| {
+                    Point::new(origin.x + lx * cell - 0.5, origin.y + ly * cell - 0.5)
+                })
+                .unwrap_or_else(|| outline.clone())
+            })
+            .collect()
+    }
+}
+
+/// The balloon `outline` flooded among `groups` as [`rooms`] floods it,
+/// short of growing any room past its borders.
+pub fn split(outline: &BezPath, groups: &[Vec<Rect>]) -> Split {
     if groups.len() < 2 {
-        return whole();
+        return Split {
+            outline: outline.clone(),
+            groups: groups.to_vec(),
+            flood: None,
+        };
     }
     let straddles: Vec<bool> = groups
         .iter()
@@ -140,42 +233,65 @@ pub fn rooms(outline: &BezPath, groups: &[Vec<Rect>], reach: f64) -> Vec<BezPath
         .filter(|(_, straddles)| **straddles)
         .flat_map(|(boxes, _)| boxes)
         .fold(outline.bounding_box(), |bounds, rect| bounds.union(*rect));
-    let (x, y) = (
-        bounds.x0.floor().max(0.0) as u32,
-        bounds.y0.floor().max(0.0) as u32,
+    let (x, y) = (bounds.x0.floor().max(0.0), bounds.y0.floor().max(0.0));
+    let (across, down) = (
+        (bounds.x1.ceil().max(0.0) - x).max(0.0),
+        (bounds.y1.ceil().max(0.0) - y).max(0.0),
     );
+    let cell = (across.max(down) / CELLS).max(1.0);
     let (width, height) = (
-        (bounds.x1.ceil().max(0.0) as u32).saturating_sub(x) + 2,
-        (bounds.y1.ceil().max(0.0) as u32).saturating_sub(y) + 2,
+        (across / cell).ceil() as u32 + 2,
+        (down / cell).ceil() as u32 + 2,
     );
-    // Local pixel (lx, ly) is page pixel (x + lx - 1, y + ly - 1), so a
-    // one-pixel margin outside the balloon rings it.
-    let page = |lx: u32, ly: u32| Point::new(f64::from(x + lx) - 0.5, f64::from(y + ly) - 0.5);
+    // Local cell (lx, ly) is centred on page point `page(lx, ly)`, so a
+    // one-cell margin outside the balloon rings it; at a cell a pixel, it's
+    // page pixel (x + lx - 1, y + ly - 1).
+    let page = |lx: u32, ly: u32| {
+        Point::new(
+            x + (f64::from(lx) - 0.5) * cell,
+            y + (f64::from(ly) - 0.5) * cell,
+        )
+    };
     let outside = outside(outline, width, height, page);
     let distance = euclidean_squared_distance_transform(&outside);
     let seeds: Vec<Vec<(u32, u32)>> = groups
         .iter()
         .zip(&straddles)
         .map(|(boxes, &straddles)| {
-            (0..height)
+            let seeds = |lx: u32, ly: u32| straddles || outside.get_pixel(lx, ly)[0] == 0;
+            let mut pixels: Vec<(u32, u32)> = (0..height)
                 .flat_map(|ly| (0..width).map(move |lx| (lx, ly)))
                 .filter(|&(lx, ly)| {
-                    (straddles || outside.get_pixel(lx, ly)[0] == 0)
-                        && boxes.iter().any(|seed| seed.contains(page(lx, ly)))
+                    seeds(lx, ly) && boxes.iter().any(|seed| seed.contains(page(lx, ly)))
                 })
-                .collect()
+                .collect();
+            // A box narrower than a cell, which no cell's centre lies in,
+            // seeds the cell under its own centre.
+            if pixels.is_empty() {
+                pixels.extend(boxes.iter().filter_map(|seed| {
+                    let centre = seed.center();
+                    let (lx, ly) = (
+                        ((centre.x - x) / cell + 1.0).floor(),
+                        ((centre.y - y) / cell + 1.0).floor(),
+                    );
+                    (lx >= 0.0 && ly >= 0.0 && lx < f64::from(width) && ly < f64::from(height))
+                        .then_some((lx as u32, ly as u32))
+                        .filter(|&(lx, ly)| seeds(lx, ly))
+                }));
+            }
+            pixels
         })
         .collect();
     // Conjoined balloons part at their waists: `parts` numbers each part's
     // pixels, and `home` is the part holding each group. The outline goes to
-    // local pixels, where pixel (lx, ly) sits at (lx, ly).
+    // local cells, where cell (lx, ly) sits at (lx, ly).
     let mut parts = ImageBuffer::<Luma<u32>, Vec<u32>>::new(width, height);
     let mut home = vec![0; groups.len()];
-    let origin = page(0, 0).to_vec2();
+    let origin = page(0, 0);
     let mut polygon = Vec::new();
     kurbo::flatten(outline, 0.25, |element| {
         if let PathEl::MoveTo(point) | PathEl::LineTo(point) = element {
-            polygon.push(point - origin);
+            polygon.push(((point - origin) / cell).to_point());
         }
     });
     let mut pending = vec![(0, polygon, (0..groups.len()).collect::<Vec<_>>())];
@@ -269,40 +385,27 @@ pub fn rooms(outline: &BezPath, groups: &[Vec<Rect>], reach: f64) -> Vec<BezPath
             labels.put_pixel(lx, ly, Luma([group as u32 + 1]));
         }
     }
-    (1..=groups.len() as u32)
-        .map(|label| {
-            let group = label as usize - 1;
-            if straddles[group]
-                && let Some(bounds) = groups[group].iter().copied().reduce(|a, b| a.union(b))
-            {
-                return bounds.to_path(0.1);
-            }
-            let mut room = GrayImage::from_fn(width, height, |lx, ly| {
-                Luma([u8::from(labels.get_pixel(lx, ly)[0] == label) * u8::MAX])
-            });
-            if reach > 0.0 {
-                let near = euclidean_squared_distance_transform(&room);
-                for (lx, ly, pixel) in room.enumerate_pixels_mut() {
-                    let other = labels.get_pixel(lx, ly)[0];
-                    if outside.get_pixel(lx, ly)[0] == 0
-                        && (other == 0 || !straddles[other as usize - 1])
-                        && near.get_pixel(lx, ly)[0] <= reach * reach
-                    {
-                        *pixel = Luma([u8::MAX]);
-                    }
-                }
-            }
-            outline_of(&room, x.saturating_sub(1), y.saturating_sub(1))
-                .unwrap_or_else(|| outline.clone())
-        })
-        .collect()
+    Split {
+        outline: outline.clone(),
+        groups: groups.to_vec(),
+        flood: Some(Flood {
+            origin,
+            cell,
+            width,
+            height,
+            outside,
+            labels,
+            straddles,
+        }),
+    }
 }
 
 /// Each local pixel set where `page` puts it outside `outline`, as
 /// `outline.contains` answers. On a closed outline of straight segments, a
 /// row's crossings give each pixel's winding at once; a row through a
-/// vertex, a pixel on a crossing, and any curved or open outline ask
-/// `contains` itself.
+/// vertex, a pixel on a crossing, and an open outline ask `contains` itself.
+/// A closed curved outline is flattened to straight segments first, within a
+/// twentieth of a pixel.
 fn outside(
     outline: &BezPath,
     width: u32,
@@ -318,6 +421,19 @@ fn outside(
         PathEl::QuadTo(..) | PathEl::CurveTo(..) => false,
     }) && !open;
     if !polygon {
+        if !open && !outline.elements().is_empty() {
+            let mut lines = BezPath::new();
+            kurbo::flatten(outline, 0.05, |element| lines.push(element));
+            if lines.elements().iter().all(|element| {
+                matches!(
+                    element,
+                    PathEl::MoveTo(_) | PathEl::LineTo(_) | PathEl::ClosePath
+                )
+            }) && lines.elements().last() == Some(&PathEl::ClosePath)
+            {
+                return outside(&lines, width, height, page);
+            }
+        }
         return GrayImage::from_fn(width, height, |lx, ly| set(outline.contains(page(lx, ly))));
     }
     let lines: Vec<Line> = outline

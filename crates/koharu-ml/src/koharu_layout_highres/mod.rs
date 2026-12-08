@@ -26,7 +26,7 @@ pub use self::{
     layout::{Bubble, Kind, Layout, Lettering, Panel},
     measure::{Outline, Typography},
     processor::Mask,
-    rooms::{rooms, straddles},
+    rooms::{Split, split, straddles},
 };
 
 use self::{
