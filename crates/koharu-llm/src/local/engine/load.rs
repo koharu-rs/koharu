@@ -28,12 +28,6 @@ use crate::local::Size;
 const MARGIN: usize = 1 << 30;
 const MIN_CONTEXT: u32 = 4096;
 
-/// The most threads the CPU's share of a model runs on, for prompts as for
-/// replies. Each token of a reply reads every weight, so decoding waits on
-/// memory more than on cores: past about this many threads, more of them only
-/// compete for the same memory and decode slower.
-const THREADS: usize = 8;
-
 fn backend() -> Result<&'static LlamaBackend> {
     static BACKEND: OnceLock<LlamaBackend> = OnceLock::new();
     if let Some(backend) = BACKEND.get() {
@@ -194,11 +188,12 @@ pub(super) fn batch_size(size: Size) -> usize {
 /// to a sliding window keeps that window, as llama.cpp's own tools have it
 /// (common/common.h), where its library keeps the whole context by default.
 /// The CPU's share of a model runs on a thread per physical core, as those
-/// tools pick (`cpu_get_num_math`, common/common.cpp), up to [`THREADS`],
-/// where the library leaves a placeholder 4 (`GGML_DEFAULT_N_THREADS`). Macs
-/// keep the 4: their physical count includes efficiency cores, which the tools
-/// leave out (`hw.perflevel0.physicalcpu`), and a base M chip has 4
-/// performance cores.
+/// tools pick (`cpu_get_num_math`, common/common.cpp), where the library leaves
+/// a placeholder 4 (`GGML_DEFAULT_N_THREADS`). Prompts and replies alike stop
+/// at 8: each token of a reply reads every weight, so past about 8 threads more
+/// of them only compete for the same memory and decode slower. Macs keep the 4:
+/// their physical count includes efficiency cores, which the tools leave out
+/// (`hw.perflevel0.physicalcpu`), and a base M chip has 4 performance cores.
 fn context_params(size: Size, context: Option<u32>, n_ubatch: Option<usize>) -> LlamaContextParams {
     let n_batch = batch_size(size);
     let params = LlamaContextParams::default()
@@ -211,7 +206,7 @@ fn context_params(size: Size, context: Option<u32>, n_ubatch: Option<usize>) -> 
     if cfg!(target_os = "macos") {
         params
     } else {
-        let threads = num_cpus::get_physical().min(THREADS) as i32;
+        let threads = num_cpus::get_physical().min(8) as i32;
         params.with_n_threads(threads).with_n_threads_batch(threads)
     }
 }
