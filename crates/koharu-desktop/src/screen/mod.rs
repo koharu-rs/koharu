@@ -1042,9 +1042,7 @@ fn add_webview(window: &tauri::Window<CefRuntime>, url: WebviewUrl, shared: bool
             // The canvas places itself by the page's CSS pixels at the window's
             // scale, so a zoom Chromium kept in the profile would shrink it.
             PageLoadEvent::Finished => {
-                if let Err(error) = webview.set_zoom(1.0) {
-                    tracing::warn!("failed to reset the interface's zoom: {error}");
-                }
+                let _ = webview.set_zoom(1.0);
             }
         })
         // The runtime makes the render handler, which gives the window its
