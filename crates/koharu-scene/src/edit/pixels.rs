@@ -56,8 +56,10 @@ impl Run<'_, '_> {
         };
         let mut current = Vec::new();
         for ((x, y), hash) in map.iter() {
-            let (column, row) = (i64::from(*x), i64::from(*y));
-            if (x0..=x1).contains(&column) && (y0..=y1).contains(&row) && !replaced(column, row) {
+            if (x0..=x1).contains(&i64::from(*x)) && (y0..=y1).contains(&i64::from(*y)) {
+                if replaced(i64::from(*x), i64::from(*y)) {
+                    continue;
+                }
                 current.push((*x, *y, self.tx.blob(hash)?));
             }
         }
