@@ -1,3 +1,35 @@
+## [0.117.1](https://github.com/koharu-rs/koharu/compare/0.117.0..0.117.1) - 2026-12-08
+
+### 🐛 Bug Fixes
+
+- *(canvas)* A gesture ends only when its own mouse button is let go, other buttons pressed during it change nothing ([#1923](https://github.com/koharu-rs/koharu/issues/1923)) - ([9b15570](https://github.com/koharu-rs/koharu/commit/9b1557045099f9e9868c24a682f8d612ab513004))
+- *(desktop)* Reset the interface's page zoom as it loads, so a zoom Chromium kept no longer shrinks the canvas inside its area ([#1939](https://github.com/koharu-rs/koharu/issues/1939)) - ([8459c6d](https://github.com/koharu-rs/koharu/commit/8459c6dd6b23d42ecc7d6ead68d09e0e364d27e9))
+- *(desktop)* Build the tauri fork's right-click menu filter on Linux and macOS - ([d872b9a](https://github.com/koharu-rs/koharu/commit/d872b9aa4b1e546126032633f371bb297328c6fc))
+- *(desktop)* Drop Back, Forward, Print and View page source from the interface's right-click menu - ([7ca6938](https://github.com/koharu-rs/koharu/commit/7ca69382b6e55282cf3a9ec26c60da357f60d0ba))
+- *(export)* Name exported images and PSDs after their pages' files, asking first when the folder holds files of that kind ([#1593](https://github.com/koharu-rs/koharu/issues/1593)) - ([a6eb973](https://github.com/koharu-rs/koharu/commit/a6eb97348ee57255c7d6446e1d4858ed5af38faa))
+- *(inpaint)* Redo a clean-up moved on its own under its mask, and clear its old tiles where they are - ([5f05cd2](https://github.com/koharu-rs/koharu/commit/5f05cd27101c7fbe68a7df3fe45728186b11144e))
+- *(psd)* Take craft-psd's main, which flags folders' pixels irrelevant as Photoshop does, and write TySh with its writer - ([99c6868](https://github.com/koharu-rs/koharu/commit/99c68684345e893bfd5623f73e944b07d9f24c9f))
+- *(ui)* Select All Layers selects the layers inside panels, balloons, and groups too, as Photoshop's does ([#1949](https://github.com/koharu-rs/koharu/issues/1949)) - ([689dd78](https://github.com/koharu-rs/koharu/commit/689dd784126813d9cc8beda63348ce01508fb3fb))
+- *(ui)* Drop the right-click guard, now that the runtime strips the browser's menu entries - ([4932db9](https://github.com/koharu-rs/koharu/commit/4932db913865e02d7a3649132b4212bfedf83a44))
+
+### 🚜 Refactor
+
+- *(psd)* Write type layers' EngineData with craft-psd's writer - ([f484a9e](https://github.com/koharu-rs/koharu/commit/f484a9e3991dde62ec6f44944d449cd8b6561d32))
+
+### ⚡ Performance
+
+- *(llm)* Decode a local model's CPU layers on a thread per physical core, up to 8, not llama.cpp's 4 ([#1948](https://github.com/koharu-rs/koharu/issues/1948)) - ([8a85cac](https://github.com/koharu-rs/koharu/commit/8a85cac5ee6a911409c63fb000cdf6a469219564))
+- *(pipeline)* Blank neighbours' glyphs in an OCR crop in one pass over the masks, with histogram medians ([#1945](https://github.com/koharu-rs/koharu/issues/1945)) - ([c720fe0](https://github.com/koharu-rs/koharu/commit/c720fe06cc1e40598a4a8d394c48b06fb15793a6))
+- *(psd)* Write PSDs with craft-psd, which packs channels on rayon ([#1942](https://github.com/koharu-rs/koharu/issues/1942)) - ([a7a99ab](https://github.com/koharu-rs/koharu/commit/a7a99abef9563e50b0d7e1dcb319c2fc77190b53))
+- *(scene)* Skip reading and inflating the old bytes of tiles a pixel write replaces whole ([#1946](https://github.com/koharu-rs/koharu/issues/1946)) - ([1e51857](https://github.com/koharu-rs/koharu/commit/1e5185734c401f0c3ac2dcb34236bc5705211438))
+- Flood each balloon once a page, decode each page once, and bound large balloons' raster ([#1929](https://github.com/koharu-rs/koharu/issues/1929)) - ([dcfc2de](https://github.com/koharu-rs/koharu/commit/dcfc2de8dc0699b3a6cd2f57ce4577aff3dc92ad))
+- Save a JPEG page with no transparency without drawing it over white first ([#1941](https://github.com/koharu-rs/koharu/issues/1941)) - ([b4733e5](https://github.com/koharu-rs/koharu/commit/b4733e54550a311f3f1c7f67e5d1ec5cd25e12f3))
+- Encode exported pages in parallel while the next is drawn, as PDF import renders its pages ([#1940](https://github.com/koharu-rs/koharu/issues/1940)) - ([909b5eb](https://github.com/koharu-rs/koharu/commit/909b5ebcc00dedbf92266e25c71bff6f206ec217))
+
+## New Contributors ❤️
+
+* @Kagura-Nanaa made their first contribution in [#1593](https://github.com/koharu-rs/koharu/pull/1593)
+
 ## [0.117.0](https://github.com/koharu-rs/koharu/compare/0.116.3..0.117.0) - 2026-12-05
 
 ### ⛰️  Features
