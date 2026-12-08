@@ -58,6 +58,7 @@ bytesize = "2.7.0"
 cef = { version = "=156.6.0", default-features = false, features = ["accelerated_osr"] }
 clap = { version = "4.6.7", features = ["derive"] }
 color = "0.3.3"
+craft-psd = { git = "https://github.com/storytold/craft-libs", rev = "f116cce875594b8012b772b1a9d0f1854973da2e" }
 criterion = { version = "0.8.2", features = ["html_reports"] }
 cursor-icon = "1.2.0"
 derive_more = { version = "2.1.1", features = ["display", "from", "from_str"] }
@@ -117,7 +118,6 @@ objc2-app-kit = { version = "0.3.2", default-features = false, features = [
 ] }
 parking_lot = "0.13.0"
 petgraph = "0.8.3"
-photocraft-psd = { git = "https://github.com/storytold/photocraft", rev = "d6b97e5b4b1d9a03c3ef9b904dd5de864f5e8aa8" }
 pollster = "1.0.1"
 prettyplease = "0.3.0"
 proc-macro2 = "1.0.107"
@@ -130,7 +130,7 @@ reqwest = { version = "0.13.5", features = ["stream", "json", "form", "blocking"
 rfd = "0.18.0"
 # rig breaks its API in every release.
 rig-agent = { version = "=0.47.1", default-features = false }
-rig-core = { version = "=0.47.1", default-features = false }
+rig-core = { version = "=0.47.2", default-features = false }
 rig-memory = { version = "=0.47.1", default-features = false }
 rig-reqwest = { version = "=0.47.1", default-features = false }
 rmcp = { version = "3.10.0", default-features = false, features = ["server", "transport-streamable-http-server"] }
@@ -176,24 +176,25 @@ tar = "0.4.46"
 # Tauri's v3 branch with a second launch exiting quietly and handing the
 # running instance its files (RUST-F0, #1775), an Alternate file association
 # only joining Windows' Open With list (#1775), a windowless browser's
-# unhandled keys kept from the macOS main menu, and the GLib work source that
+# unhandled keys kept from the macOS main menu, the GLib work source that
 # kept an idle main thread spinning on Linux destroyed (#1535), until CEF
-# ships crrev.com/c/8829952.
-tauri = { git = "https://github.com/mayocream/tauri", rev = "79ee91bce469ef59eb177778353dbed36a53a340", default-features = false, features = [
+# ships crrev.com/c/8829952, and a windowless browser's right-click menu
+# without Back, Forward, Print and View page source.
+tauri = { git = "https://github.com/mayocream/tauri", rev = "bb70d3a5c6a60e0a6de3a248e5fc047d4c46ac08", default-features = false, features = [
     "compression",
     "dynamic-acl",
     "specta",
     "tracing",
 ] }
-tauri-build = { git = "https://github.com/mayocream/tauri", rev = "79ee91bce469ef59eb177778353dbed36a53a340" }
-tauri-plugin = { git = "https://github.com/mayocream/tauri", rev = "79ee91bce469ef59eb177778353dbed36a53a340", features = ["build"] }
+tauri-build = { git = "https://github.com/mayocream/tauri", rev = "bb70d3a5c6a60e0a6de3a248e5fc047d4c46ac08" }
+tauri-plugin = { git = "https://github.com/mayocream/tauri", rev = "bb70d3a5c6a60e0a6de3a248e5fc047d4c46ac08", features = ["build"] }
 tauri-plugin-log = { git = "https://github.com/tauri-apps/plugins-workspace", rev = "1069850effdbab17e13202c9762e93a6110ba52b" }
 tauri-plugin-opener = { git = "https://github.com/tauri-apps/plugins-workspace", rev = "1069850effdbab17e13202c9762e93a6110ba52b" }
 tauri-plugin-process = { git = "https://github.com/tauri-apps/plugins-workspace", rev = "1069850effdbab17e13202c9762e93a6110ba52b" }
 tauri-plugin-single-instance = { git = "https://github.com/tauri-apps/plugins-workspace", rev = "1069850effdbab17e13202c9762e93a6110ba52b" }
 tauri-plugin-updater = { git = "https://github.com/tauri-apps/plugins-workspace", rev = "1069850effdbab17e13202c9762e93a6110ba52b" }
 tauri-plugin-window-state = { git = "https://github.com/tauri-apps/plugins-workspace", rev = "1069850effdbab17e13202c9762e93a6110ba52b" }
-tauri-runtime-cef = { git = "https://github.com/mayocream/tauri", rev = "79ee91bce469ef59eb177778353dbed36a53a340", features = ["unstable"] }
+tauri-runtime-cef = { git = "https://github.com/mayocream/tauri", rev = "bb70d3a5c6a60e0a6de3a248e5fc047d4c46ac08", features = ["unstable"] }
 # The native window and event types of `Cef::on_window_event`: the runtime's
 # own winit fork, which it does not re-export.
 tauri-winit = { version = "=0.31.0-beta.3", default-features = false }
@@ -246,9 +247,9 @@ x11rb = { version = "0.14.0", features = ["shape"] }
 zip = { version = "9.5.0", features = ["deflate"] }
 
 [patch.crates-io]
-tauri = { git = "https://github.com/mayocream/tauri", rev = "79ee91bce469ef59eb177778353dbed36a53a340" }
-tauri-plugin = { git = "https://github.com/mayocream/tauri", rev = "79ee91bce469ef59eb177778353dbed36a53a340" }
-tauri-utils = { git = "https://github.com/mayocream/tauri", rev = "79ee91bce469ef59eb177778353dbed36a53a340" }
+tauri = { git = "https://github.com/mayocream/tauri", rev = "bb70d3a5c6a60e0a6de3a248e5fc047d4c46ac08" }
+tauri-plugin = { git = "https://github.com/mayocream/tauri", rev = "bb70d3a5c6a60e0a6de3a248e5fc047d4c46ac08" }
+tauri-utils = { git = "https://github.com/mayocream/tauri", rev = "bb70d3a5c6a60e0a6de3a248e5fc047d4c46ac08" }
 # The published 0.31.0-beta.3 with tauri-apps/winit-gtk4#5, which scales X11
 # windows by the font DPI as KDE's fractional scales set it (#1425), and the
 # fork's gtk4-ime branch, which gives the GTK 4 backend an input method, so

@@ -1,18 +1,18 @@
-//! Writes a Koharu page as a layered PSD with photocraft-psd.
+//! Writes a Koharu page as a layered PSD with craft-psd.
 
 mod blocks;
 mod engine_data;
 
+use craft_psd::{
+    BlendMode, ChannelData, Compression, GroupSpec, LayerMask, LayerRecord, LayerSpec, MaskData,
+    MaskSpec, PixelData, PsdBuilder, PsdError, SectionType, TaggedBlock, Version,
+};
 use koharu_renderer::{Drawn, Frame, Raster, Renderer};
 use koharu_scene::{
     Background, Balloon, Blend, Block, Content, FillRule, Layer, LayerId, Offset, PageId, Path,
     Project, Rgba, Session, Shape,
 };
 use kurbo::BezPath;
-use photocraft_psd::{
-    BlendMode, ChannelData, Compression, GroupSpec, LayerMask, LayerRecord, LayerSpec, MaskData,
-    MaskSpec, PixelData, PsdBuilder, PsdError, SectionType, TaggedBlock, Version,
-};
 
 /// The most pixels a PSD holds on a side; larger documents need PSB.
 const MAX_SIDE: u32 = 30_000;
@@ -203,7 +203,7 @@ impl Export<'_> {
             Content::Text(text) => {
                 if let Some(resolved) = drawn.text()
                     && !resolved.runs.is_empty()
-                    && let Some(typed) = blocks::type_layer(text, resolved, self.texts)
+                    && let Some(typed) = blocks::type_layer(text, resolved, self.texts)?
                 {
                     blocks.extend(typed);
                     self.texts += 1;
@@ -296,7 +296,7 @@ impl Export<'_> {
         let mut blocks = Vec::new();
         if let Some(resolved) = self.renderer.layout(self.project, id, source)?
             && !resolved.runs.is_empty()
-            && let Some(typed) = blocks::type_layer(source, &resolved, self.texts)
+            && let Some(typed) = blocks::type_layer(source, &resolved, self.texts)?
         {
             blocks.extend(typed);
             self.texts += 1;
@@ -323,7 +323,7 @@ impl Export<'_> {
         let mut blocks = Vec::new();
         if let Some(resolved) = translation.text()
             && !resolved.runs.is_empty()
-            && let Some(typed) = blocks::type_layer(text, resolved, self.texts)
+            && let Some(typed) = blocks::type_layer(text, resolved, self.texts)?
         {
             blocks.extend(typed);
             self.texts += 1;
@@ -419,7 +419,7 @@ impl Export<'_> {
             .flat_map(|y| (x0..x1).map(move |x| image.get_pixel(x, y)[3]))
             .collect();
         Ok(Some(MaskSpec {
-            rect: photocraft_psd::Rect::from_xywh(
+            rect: craft_psd::Rect::from_xywh(
                 coverage.offset.x + x0 as i32,
                 coverage.offset.y + y0 as i32,
                 x1 - x0,

@@ -6,7 +6,7 @@
 
 mod model;
 
-use image::{DynamicImage, GrayImage, Rgb, RgbImage};
+use image::{DynamicImage, GrayImage, Luma, Rgb, RgbImage};
 use koharu_scene::{LayerId, Rect};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -133,25 +133,44 @@ fn crops(member: &Member) -> anyhow::Result<Option<Vec<(LayerId, DynamicImage)>>
 /// Blanks in `crop`, the scan over `rect`, the pixels of the other blocks'
 /// `masks` that block `own`'s mask doesn't hold, in the crop's median colour.
 fn blank(crop: &mut RgbImage, rect: Rect, own: LayerId, masks: &[(LayerId, Rect, GrayImage)]) {
-    let held = |masks: &[&(LayerId, Rect, GrayImage)], x: i32, y: i32| {
-        masks.iter().any(|(_, at, mask)| {
-            let (mx, my) = (x - at.x, y - at.y);
-            mx >= 0
-                && my >= 0
-                && (mx as u32) < mask.width()
-                && (my as u32) < mask.height()
-                && mask.get_pixel(mx as u32, my as u32).0[0] != 0
-        })
-    };
+    // Each channel's middle value, the one a sort would put at `len / 2`:
+    // count the pixels of each value, then add the counts up from 0 until they
+    // pass the middle. An empty crop has none, and gets white.
+    let middle = crop.pixels().len() / 2;
     let median: [u8; 3] = std::array::from_fn(|channel| {
-        let mut values: Vec<u8> = crop.pixels().map(|pixel| pixel.0[channel]).collect();
-        values.sort_unstable();
-        values.get(values.len() / 2).copied().unwrap_or(u8::MAX)
+        let mut counts = [0; 256];
+        for pixel in crop.pixels() {
+            counts[usize::from(pixel[channel])] += 1;
+        }
+        let mut seen = 0;
+        for (value, count) in counts.into_iter().enumerate() {
+            seen += count;
+            if seen > middle {
+                return value as u8;
+            }
+        }
+        u8::MAX
     });
-    let (others, mine): (Vec<_>, Vec<_>) = masks.iter().partition(|(id, ..)| *id != own);
+    // The crop's pixels the other blocks' masks hold, and those `own`'s do.
+    // Each mask is read only where it lies over the crop.
+    let (width, height) = crop.dimensions();
+    let mut others = GrayImage::new(width, height);
+    let mut mine = GrayImage::new(width, height);
+    for (id, at, mask) in masks {
+        let held = if *id == own { &mut mine } else { &mut others };
+        let (left, top) = (at.x - rect.x, at.y - rect.y);
+        let columns = left.max(0)..(left + mask.width() as i32).min(width as i32);
+        let rows = top.max(0)..(top + mask.height() as i32).min(height as i32);
+        for y in rows {
+            for x in columns.clone() {
+                if mask.get_pixel((x - left) as u32, (y - top) as u32)[0] != 0 {
+                    held.put_pixel(x as u32, y as u32, Luma([u8::MAX]));
+                }
+            }
+        }
+    }
     for (x, y, pixel) in crop.enumerate_pixels_mut() {
-        let (px, py) = (rect.x + x as i32, rect.y + y as i32);
-        if held(&others, px, py) && !held(&mine, px, py) {
+        if others.get_pixel(x, y)[0] != 0 && mine.get_pixel(x, y)[0] == 0 {
             *pixel = Rgb(median);
         }
     }

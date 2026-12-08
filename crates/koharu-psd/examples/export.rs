@@ -6,10 +6,10 @@
 
 use std::io::Cursor;
 
+use craft_psd::PsdFile;
 use koharu_psd::{Labels, export};
 use koharu_renderer::Renderer;
 use koharu_scene::{Edit, Hash, Session};
-use photocraft_psd::PsdFile;
 use serde_json::{Value, json};
 
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
