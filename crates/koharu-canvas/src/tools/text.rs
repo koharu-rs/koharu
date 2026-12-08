@@ -2,7 +2,7 @@
 //! which typing then fills. The text block tool drags a box with it too.
 
 use koharu_scene::{Bounds, Frame, LanguageIdentifier, RichText, Text, TextStyle};
-use kurbo::{Affine, Point, Rect};
+use kurbo::{Affine, Point, Rect, Shape as _};
 
 use super::transform::snapped;
 use crate::{draw::overlay::Overlay, gesture::Context, view::Sample};
@@ -74,6 +74,6 @@ impl Draft {
     }
 
     pub fn preview(&self, overlay: &mut Overlay) {
-        overlay.dashed(self.rect());
+        overlay.dashed(&self.rect().to_path(0.1));
     }
 }

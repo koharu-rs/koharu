@@ -19,7 +19,7 @@ use ui_events::{
 };
 
 use crate::{
-    Brush, Canvas, CharKey, Colors, Effect, Grid, Notice, RubyEdit, Stamp, Tool, Wand,
+    Brush, Canvas, CharKey, Colors, Effect, Grid, Notice, RubyEdit, Stamp, Story, Tool, Wand,
     control::Resize,
 };
 
@@ -2730,4 +2730,74 @@ fn an_input_methods_composition_shows_until_it_commits() {
         panic!("one layer");
     };
     assert_eq!(layer(&fixture, added)["content"], json!([{"insert": "你"}]));
+}
+
+/// While type is edited, point text shows what it covers dashed and a text
+/// box its frame dashed, as Photoshop outlines a paragraph type's box, so a
+/// caret on the edge shows between the dashes.
+#[test]
+fn a_typed_text_is_outlined_in_dashes() {
+    let Some(mut fixture) = unscaled(Vec::new()) else {
+        return;
+    };
+    let canvas = &mut fixture.canvas;
+    canvas.set_tool(Tool::Text);
+    // Some of the selection colour, over white or black.
+    let selection = |[r, _, b, _]: [u8; 4]| b > r.saturating_add(60);
+    gesture(canvas, (100.0, 200.0), (100.0, 200.0));
+    type_text(canvas, "Hello");
+    canvas.draw().expect("a draw");
+    let snapshot = canvas.snapshot().expect("pixels");
+    // A row along the letters' edge marked in dashes, with gaps between its
+    // first mark and its last, where a solid outline would have none.
+    let dashed = (185..240).any(|y| {
+        let marks: Vec<u32> = (90..250)
+            .filter(|&x| selection(snapshot.get_pixel(x, y).0))
+            .collect();
+        match (marks.first(), marks.last()) {
+            (Some(first), Some(last)) => marks.len() > 10 && last - first + 1 > marks.len() as u32,
+            _ => false,
+        }
+    });
+    assert!(dashed);
+    let effects = press_key(canvas, NamedKey::Escape, Code::Escape, Modifiers::default());
+    apply(&mut fixture, effects);
+
+    let canvas = &mut fixture.canvas;
+    gesture(canvas, (100.0, 60.0), (300.0, 120.0));
+    type_text(canvas, "Box");
+    canvas.draw().expect("a draw");
+    let snapshot = canvas.snapshot().expect("pixels");
+    assert!(canvas.is_typing());
+    // The bottom side between its handles, in dashes.
+    let along: Vec<bool> = (115..185)
+        .chain(215..285)
+        .map(|x| (119..=121).any(|y| selection(snapshot.get_pixel(x, y).0)))
+        .collect();
+    assert!(along.contains(&true) && along.contains(&false), "{along:?}");
+
+    // With Story shown, a text's frame, solid, but while it's typed into its
+    // dashed outline in place of that frame.
+    let Some(mut fixture) = unscaled(typed_text(json!("Hi"))) else {
+        return;
+    };
+    let canvas = &mut fixture.canvas;
+    canvas.set_tool(Tool::Text);
+    canvas.set_story(Story {
+        shown: true,
+        hovered: None,
+    });
+    let top = |canvas: &mut Canvas| -> Vec<bool> {
+        canvas.draw().expect("a draw");
+        let snapshot = canvas.snapshot().expect("pixels");
+        (110..130)
+            .map(|x| (198..=202).any(|y| selection(snapshot.get_pixel(x, y).0)))
+            .collect()
+    };
+    let shown = top(canvas);
+    assert!(!shown.contains(&false), "{shown:?}");
+    gesture(canvas, (110.0, 220.0), (110.0, 220.0));
+    assert!(canvas.is_typing());
+    let typed = top(canvas);
+    assert!(typed.contains(&true) && typed.contains(&false), "{typed:?}");
 }
