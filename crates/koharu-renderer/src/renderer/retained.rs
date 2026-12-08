@@ -42,9 +42,10 @@ impl quick_cache::Weighter<Hash, Option<Content>> for Weight {
     }
 }
 
-/// Imported files decoded, by hash, for the regions pages show of them: the
-/// pages a long strip was cut into each show part of one file, which decodes
-/// once for all of them rather than once a page.
+/// Imported files decoded, by hash, for the regions pages show of them and
+/// the pipeline's stages: the pages a long strip was cut into each show part
+/// of one file, which decodes once for all of them rather than once a page,
+/// and each stage of a run reads a page's scan.
 pub(super) type Files = quick_cache::sync::Cache<Hash, Arc<DynamicImage>, FileWeight>;
 
 /// What decoded files may take, in bytes: two strips as long as any seen,
