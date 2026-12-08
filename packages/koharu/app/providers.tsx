@@ -39,22 +39,6 @@ export function Providers({ children }: { children: ReactNode }) {
     return () => i18n.off('languageChanged', setLanguage)
   }, [])
 
-  useEffect(() => {
-    // The webview is the app's window, not a browser tab: it opens no browser menu on a
-    // right-click, where the app shows its own menu or none. A text field keeps its edit menu, as
-    // Clip Studio Paint's do. The desktop cancels the browser's Ctrl+wheel zoom.
-    const preventBrowserMenu = (event: MouseEvent) => {
-      if (!(event.target instanceof Element && event.target.matches(':read-write'))) {
-        event.preventDefault()
-      }
-    }
-
-    window.addEventListener('contextmenu', preventBrowserMenu)
-    return () => {
-      window.removeEventListener('contextmenu', preventBrowserMenu)
-    }
-  }, [])
-
   return (
     <QueryClientProvider client={queryClient}>
       <I18nextProvider i18n={i18n}>
