@@ -12,6 +12,7 @@ import { StatusBar } from '@/components/editor/StatusBar'
 import { ToolBar } from '@/components/editor/ToolBar'
 import { TypeBar } from '@/components/editor/TypeBar'
 import { toRgba } from '@/lib/color'
+import { allLayers } from '@/lib/document'
 import { send, usePage, usePaste, useProject } from '@/lib/queries'
 import { deleteSelection } from '@/lib/scene'
 import { pressesSpace, toolKeys, useShortcut } from '@/lib/shortcuts'
@@ -196,11 +197,7 @@ export function CanvasWorkspace() {
   useShortcut('undo', () => send(commands.undo), command)
   useShortcut('redo', () => send(commands.redo), command)
   useShortcut('paste', () => paste.run(), command)
-  useShortcut(
-    'selectAll',
-    () => page && selectLayers(page.layers.map((layer) => layer.id)),
-    command,
-  )
+  useShortcut('selectAll', () => page && selectLayers(allLayers(page.layers)), command)
   useShortcut('deselect', () => send(commands.deselect), command)
   useShortcut('fit', () => send(commands.fit), command)
   useShortcut('actualSize', () => send(commands.setZoom, 1), command)
