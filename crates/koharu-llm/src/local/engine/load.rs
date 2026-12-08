@@ -187,8 +187,16 @@ pub(super) fn batch_size(size: Size) -> usize {
 /// tokens; a whole context of `None` is for fit to choose. A layer that attends
 /// to a sliding window keeps that window, as llama.cpp's own tools have it
 /// (common/common.h), where its library keeps the whole context by default.
+/// The CPU's share of a model runs on a thread per physical core, as those
+/// tools pick (`cpu_get_num_math`, common/common.cpp), where the library leaves
+/// a placeholder 4 (`GGML_DEFAULT_N_THREADS`). Prompts and replies alike stop
+/// at 8: each token of a reply reads every weight, so past about 8 threads more
+/// of them only compete for the same memory and decode slower. A Mac's count
+/// includes its efficiency cores, which the tools leave out
+/// (`hw.perflevel0.physicalcpu`).
 fn context_params(size: Size, context: Option<u32>, n_ubatch: Option<usize>) -> LlamaContextParams {
     let n_batch = batch_size(size);
+    let threads = num_cpus::get_physical().min(8) as i32;
     LlamaContextParams::default()
         .with_n_ctx(context.and_then(NonZeroU32::new))
         .with_n_seq_max(size.sequences)
@@ -196,4 +204,6 @@ fn context_params(size: Size, context: Option<u32>, n_ubatch: Option<usize>) -> 
         .with_swa_full(false)
         .with_n_batch(n_batch as u32)
         .with_n_ubatch(n_ubatch.unwrap_or_else(|| n_batch.min(512)) as u32)
+        .with_n_threads(threads)
+        .with_n_threads_batch(threads)
 }

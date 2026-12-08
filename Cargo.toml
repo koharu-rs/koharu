@@ -105,6 +105,7 @@ minijinja = { version = "3.1.0", features = ["json", "loop_controls", "preserve_
 minijinja-contrib = { version = "3.1.0", features = ["pycompat"] }
 moxcms = "0.9.2"
 nalgebra = { version = "0.35.0", default-features = false, features = ["std"] }
+num_cpus = "1.17.0"
 # oauth2 sends its requests on an older reqwest; Koharu sends them on rig's.
 oauth2 = { version = "5.0.0", default-features = false }
 objc2 = "0.6.5"
