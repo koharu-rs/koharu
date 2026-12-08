@@ -44,9 +44,15 @@ impl Run<'_, '_> {
             return Ok(());
         };
         let mut map = self.project.tiles.get(&id).cloned().unwrap_or_default();
+        // A tile the write replaces whole keeps none of its old bytes, so they
+        // aren't read and inflated only to be written over.
         let mut current = Vec::new();
         for ((x, y), hash) in map.iter() {
-            if (x0..=x1).contains(&i64::from(*x)) && (y0..=y1).contains(&i64::from(*y)) {
+            let (column, row) = (i64::from(*x), i64::from(*y));
+            if (x0..=x1).contains(&column)
+                && (y0..=y1).contains(&row)
+                && !tiles::replaced(rect, column, row)
+            {
                 current.push((*x, *y, self.tx.blob(hash)?));
             }
         }

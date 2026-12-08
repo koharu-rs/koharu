@@ -103,6 +103,14 @@ pub(crate) fn covered(rect: Rect) -> Option<((i64, i64), (i64, i64))> {
     ))
 }
 
+/// Whether `rect` covers the tile at column `x` and row `y` whole, so a write
+/// over it replaces every byte the tile held.
+pub(crate) fn replaced(rect: Rect, x: i64, y: i64) -> bool {
+    let (left, top) = (i64::from(rect.x), i64::from(rect.y));
+    let (right, bottom) = (left + i64::from(rect.width), top + i64::from(rect.height));
+    left <= x * SIZE && (x + 1) * SIZE <= right && top <= y * SIZE && (y + 1) * SIZE <= bottom
+}
+
 /// Inflates a tile, reading no more than a tile can hold, so a crafted one
 /// can't exhaust memory before it is found wrong.
 fn decompress(bytes: &[u8], format: PixelFormat) -> Result<Vec<u8>> {
@@ -119,6 +127,8 @@ fn decompress(bytes: &[u8], format: PixelFormat) -> Result<Vec<u8>> {
 
 /// Writes `pixels` over `rect` on the `current` compressed tiles, and returns
 /// each tile `rect` touches with its new bytes, or `None` for one now empty.
+/// A tile missing from `current` starts empty, so a tile `rect` replaces whole
+/// needn't be in it.
 /// Each tile is decoded, written, and encoded on its own, so tiles run in
 /// parallel.
 pub(crate) fn write(
