@@ -58,6 +58,7 @@ bytesize = "2.7.0"
 cef = { version = "=156.6.0", default-features = false, features = ["accelerated_osr"] }
 clap = { version = "4.6.7", features = ["derive"] }
 color = "0.3.3"
+craft-psd = { git = "https://github.com/storytold/craft-libs", rev = "392b8720cd25ba00bb1cc9d3a8b3c895cfa04259" }
 criterion = { version = "0.8.2", features = ["html_reports"] }
 cursor-icon = "1.2.0"
 derive_more = { version = "2.1.1", features = ["display", "from", "from_str"] }
@@ -117,7 +118,6 @@ objc2-app-kit = { version = "0.3.2", default-features = false, features = [
 ] }
 parking_lot = "0.13.0"
 petgraph = "0.8.3"
-photocraft-psd = { git = "https://github.com/storytold/photocraft", rev = "d6b97e5b4b1d9a03c3ef9b904dd5de864f5e8aa8" }
 pollster = "1.0.1"
 prettyplease = "0.3.0"
 proc-macro2 = "1.0.107"

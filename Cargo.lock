@@ -2098,6 +2098,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "craft-psd"
+version = "0.1.0"
+source = "git+https://github.com/storytold/craft-libs?rev=392b8720cd25ba00bb1cc9d3a8b3c895cfa04259#392b8720cd25ba00bb1cc9d3a8b3c895cfa04259"
+dependencies = [
+ "encoding_rs",
+ "flate2",
+ "rayon",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "crash-context"
 version = "0.6.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5937,12 +5948,12 @@ name = "koharu-psd"
 version = "0.117.0"
 dependencies = [
  "anyhow",
+ "craft-psd",
  "fs-err",
  "image",
  "koharu-renderer",
  "koharu-scene",
  "kurbo",
- "photocraft-psd",
  "schemars 1.2.3",
  "serde",
  "serde_json",
@@ -8183,16 +8194,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c6fd9027e2d9319be6349febd1db4e8d02aa544921200c9b777720ac34a3aa89"
 dependencies = [
  "siphasher",
-]
-
-[[package]]
-name = "photocraft-psd"
-version = "0.20.1"
-source = "git+https://github.com/storytold/photocraft?rev=d6b97e5b4b1d9a03c3ef9b904dd5de864f5e8aa8#d6b97e5b4b1d9a03c3ef9b904dd5de864f5e8aa8"
-dependencies = [
- "encoding_rs",
- "flate2",
- "thiserror 2.0.21",
 ]
 
 [[package]]

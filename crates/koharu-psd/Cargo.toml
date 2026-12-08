@@ -13,10 +13,10 @@ publish.workspace = true
 
 [dependencies]
 anyhow = { workspace = true }
+craft-psd = { workspace = true }
 koharu-renderer = { workspace = true }
 koharu-scene = { workspace = true }
 kurbo = { workspace = true }
-photocraft-psd = { workspace = true }
 schemars = { workspace = true }
 serde = { workspace = true }
 specta = { workspace = true }
