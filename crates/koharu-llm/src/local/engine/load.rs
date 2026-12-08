@@ -191,22 +191,19 @@ pub(super) fn batch_size(size: Size) -> usize {
 /// tools pick (`cpu_get_num_math`, common/common.cpp), where the library leaves
 /// a placeholder 4 (`GGML_DEFAULT_N_THREADS`). Prompts and replies alike stop
 /// at 8: each token of a reply reads every weight, so past about 8 threads more
-/// of them only compete for the same memory and decode slower. Macs keep the 4:
-/// their physical count includes efficiency cores, which the tools leave out
-/// (`hw.perflevel0.physicalcpu`), and a base M chip has 4 performance cores.
+/// of them only compete for the same memory and decode slower. A Mac's count
+/// includes its efficiency cores, which the tools leave out
+/// (`hw.perflevel0.physicalcpu`).
 fn context_params(size: Size, context: Option<u32>, n_ubatch: Option<usize>) -> LlamaContextParams {
     let n_batch = batch_size(size);
-    let params = LlamaContextParams::default()
+    let threads = num_cpus::get_physical().min(8) as i32;
+    LlamaContextParams::default()
         .with_n_ctx(context.and_then(NonZeroU32::new))
         .with_n_seq_max(size.sequences)
         .with_kv_unified(false)
         .with_swa_full(false)
         .with_n_batch(n_batch as u32)
-        .with_n_ubatch(n_ubatch.unwrap_or_else(|| n_batch.min(512)) as u32);
-    if cfg!(target_os = "macos") {
-        params
-    } else {
-        let threads = num_cpus::get_physical().min(8) as i32;
-        params.with_n_threads(threads).with_n_threads_batch(threads)
-    }
+        .with_n_ubatch(n_ubatch.unwrap_or_else(|| n_batch.min(512)) as u32)
+        .with_n_threads(threads)
+        .with_n_threads_batch(threads)
 }
