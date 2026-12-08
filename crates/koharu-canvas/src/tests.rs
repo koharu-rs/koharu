@@ -2731,3 +2731,57 @@ fn an_input_methods_composition_shows_until_it_commits() {
     };
     assert_eq!(layer(&fixture, added)["content"], json!([{"insert": "你"}]));
 }
+
+/// The mouse's `button` pressed, or let go, at `at`, with `held` the buttons
+/// down after it.
+fn button(
+    pressed: bool,
+    button: PointerButton,
+    held: &[PointerButton],
+    at: (f64, f64),
+) -> PointerEvent {
+    let mut state = state(at, Modifiers::default());
+    for &held in held {
+        state.buttons.insert(held);
+    }
+    let event = PointerButtonEvent {
+        button: Some(button),
+        pointer: mouse(1),
+        state,
+    };
+    match pressed {
+        true => PointerEvent::Down(event),
+        false => PointerEvent::Up(event),
+    }
+}
+
+/// Another button pressed or let go during a stroke changes nothing, and the
+/// stroke ends when its own button is let go.
+#[test]
+fn a_stroke_ends_only_when_its_own_button_is_let_go() {
+    use PointerButton::{Primary as Left, Secondary as Right};
+    let Some(mut fixture) = unscaled_of((100, 100), Vec::new()) else {
+        return;
+    };
+    fixture.canvas.set_tool(Tool::Draw);
+    fixture.canvas.set_brush(brush(10.0, [1.0, 0.0, 0.0, 1.0]));
+    // Right tapped during a stroke, and right held from before a stroke and
+    // let go during it: each stroke paints on to where left is let go.
+    for (row, first, second) in [(20, Left, Right), (50, Right, Left)] {
+        let y = f64::from(row);
+        let events = [
+            button(true, first, &[first], (10.0, y)),
+            button(true, second, &[first, second], (10.0, y)),
+            button(false, Right, &[Left], (10.0, y)),
+            drag(1, (90.0, y)),
+            button(false, Left, &[], (90.0, y)),
+        ];
+        let effects = events
+            .into_iter()
+            .flat_map(|event| fixture.canvas.input(event).expect("input"))
+            .collect();
+        assert_eq!(apply(&mut fixture, effects), ["paint"]);
+        let raster = layers(&fixture)[0];
+        assert_eq!(pixel(&fixture, raster, (80, row)), [255, 0, 0, 255]);
+    }
+}
