@@ -14,6 +14,14 @@ use tauri_runtime_cef::CefRuntime;
 
 use crate::gallery::Loading;
 
+/// Where the area lies on the page, and its key, which the fill that holds its
+/// variations keeps as `fill.area`.
+#[derive(Clone, Debug, PartialEq, Serialize, Type)]
+pub struct MarkedArea {
+    pub bounds: Bounds,
+    pub key: String,
+}
+
 /// An event's name, typed by what it carries, so a send and the bindings
 /// agree.
 pub struct Event<T> {
@@ -57,9 +65,9 @@ pub const SELECTION_BOUNDS: Event<Option<Bounds>> = Event::new("selection_bounds
 /// The scale fitting draws the selection's text at, 1 at its set size, once
 /// that changes; none while the selection shares none.
 pub const FIT_SCALE: Event<Option<f64>> = Event::new("fit_scale");
-/// Where the area the marquee, the lasso, and the magic wand marked lies
-/// on the page, once that changes; none while there's none.
-pub const AREA: Event<Option<Bounds>> = Event::new("area");
+/// The area the marquee, the lasso, and the magic wand marked, once it
+/// changes; none while there's none.
+pub const AREA: Event<Option<MarkedArea>> = Event::new("area");
 pub const CAMERA: Event<Camera> = Event::new("camera");
 /// The text being typed into on the canvas and its selection's character
 /// style, once either changes; none when typing stops.

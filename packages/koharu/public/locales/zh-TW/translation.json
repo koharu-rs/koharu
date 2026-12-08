@@ -97,11 +97,15 @@
     "title": "傳送意見回饋"
   },
   "fill": {
+    "deleteVariation": "刪除變體",
     "deselect": "取消選取",
     "generate": "生成",
     "model": "填色模型",
+    "next": "下一個變體",
+    "previous": "上一個變體",
     "prompt": "描述要加入的內容（選填）",
-    "title": "生成填色"
+    "title": "生成填色",
+    "variation": "第 {{index}} 個變體，共 {{count}} 個"
   },
   "fontPicker": {
     "addFavorite": "將 {{name}} 加入我的最愛",
@@ -147,6 +151,7 @@
     "steps": {
       "add_layer": "新增圖層",
       "add_text": "新增文字",
+      "choose_variation": "選擇變體",
       "clone_stamp": "仿製印章",
       "delete_layers": "刪除圖層",
       "delete_pages": "刪除頁面",

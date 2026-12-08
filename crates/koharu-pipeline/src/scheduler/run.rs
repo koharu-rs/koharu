@@ -16,7 +16,10 @@ use petgraph::stable_graph::{NodeIndex, StableDiGraph};
 use tokio_util::sync::CancellationToken;
 
 use super::Mode;
-use crate::{Error, PipelineConfig, Result, RunId, Stage, Target, stages::inpaint::AreaWork};
+use crate::{
+    Error, PipelineConfig, Result, RunId, Stage, Target,
+    stages::inpaint::{AreaWork, Destination},
+};
 
 pub(crate) struct Run {
     pub(super) id: RunId,
@@ -130,7 +133,7 @@ impl Plan {
                     area: Some(Arc::new(AreaWork {
                         area: area.clone(),
                         prompt: prompt.map(str::to_owned),
-                        layer: *layer,
+                        to: layer.map_or_else(|| Destination::Fill(area.key()), Destination::Onto),
                     })),
                 }
             }

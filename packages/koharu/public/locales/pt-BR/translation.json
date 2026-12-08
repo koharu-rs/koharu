@@ -97,11 +97,15 @@
     "title": "Enviar feedback"
   },
   "fill": {
+    "deleteVariation": "Excluir variação",
     "deselect": "Desmarcar",
     "generate": "Gerar",
     "model": "Modelo de preenchimento",
+    "next": "Próxima variação",
+    "previous": "Variação anterior",
     "prompt": "Descreva o que adicionar (opcional)",
-    "title": "Preenchimento generativo"
+    "title": "Preenchimento generativo",
+    "variation": "Variação {{index}} de {{count}}"
   },
   "fontPicker": {
     "addFavorite": "Adicionar {{name}} aos favoritos",
@@ -147,6 +151,7 @@
     "steps": {
       "add_layer": "Nova camada",
       "add_text": "Adicionar texto",
+      "choose_variation": "Escolher variação",
       "clone_stamp": "Carimbo",
       "delete_layers": "Excluir camadas",
       "delete_pages": "Excluir páginas",

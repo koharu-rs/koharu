@@ -97,11 +97,15 @@
     "title": "フィードバックを送信"
   },
   "fill": {
+    "deleteVariation": "バリエーションを削除",
     "deselect": "選択を解除",
     "generate": "生成",
     "model": "塗りつぶしのモデル",
+    "next": "次のバリエーション",
+    "previous": "前のバリエーション",
     "prompt": "追加する内容を入力（任意）",
-    "title": "生成塗りつぶし"
+    "title": "生成塗りつぶし",
+    "variation": "バリエーション {{index}} / {{count}}"
   },
   "fontPicker": {
     "addFavorite": "{{name}} をお気に入りに追加",
@@ -147,6 +151,7 @@
     "steps": {
       "add_layer": "新規レイヤー",
       "add_text": "テキストを追加",
+      "choose_variation": "バリエーションを選択",
       "clone_stamp": "コピースタンプ",
       "delete_layers": "レイヤーを削除",
       "delete_pages": "ページを削除",

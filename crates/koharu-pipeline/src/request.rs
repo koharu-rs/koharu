@@ -31,8 +31,10 @@ pub enum Target {
     /// Recognition, inpainting, or translation on blocks.
     Blocks(Vec<LayerId>),
     /// Inpainting only, onto `layer`, a raster or a block's clean-up, whose
-    /// mask opens there, or a new raster layer limited by a layer mask to the
-    /// area, as Photoshop's Generative Fill and Content-Aware Fill write one.
+    /// mask opens there, or else as a variation of the area's fill: a group
+    /// limited by a layer mask to the area, holding a raster for each result
+    /// and showing the newest, which a fill of the same area adds to, as
+    /// Photoshop's Generative Fill adds variations to its Generative Layer.
     /// Its prompt goes ahead of the inpainter section's; LaMa, which takes
     /// none, ignores it.
     Area {
@@ -75,4 +77,28 @@ pub enum Stage {
 pub struct Area {
     pub rect: Rect,
     pub pixels: Vec<u8>,
+}
+
+impl Area {
+    /// The BLAKE3 hash of its rectangle and pixels, in hex, which its fill
+    /// keeps as `fill.area` and a fill of the same area finds it by.
+    pub fn key(&self) -> String {
+        let Rect {
+            x,
+            y,
+            width,
+            height,
+        } = self.rect;
+        let mut hasher = blake3::Hasher::new();
+        for bytes in [
+            x.to_le_bytes(),
+            y.to_le_bytes(),
+            width.to_le_bytes(),
+            height.to_le_bytes(),
+        ] {
+            hasher.update(&bytes);
+        }
+        hasher.update(&self.pixels);
+        hasher.finalize().to_hex().to_string()
+    }
 }

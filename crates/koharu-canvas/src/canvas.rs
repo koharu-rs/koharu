@@ -429,6 +429,12 @@ impl Canvas {
         self.area.as_ref().map(Area::bounds)
     }
 
+    /// A count every change of the area bumps, from 0 for a new canvas, so the
+    /// host reads the area again only once it changes.
+    pub fn marked(&self) -> u64 {
+        self.marked
+    }
+
     /// The area for the host to fill, as Photoshop's Generative Fill fills a
     /// selection: its page, its bounds, and its coverage over them, a byte a
     /// pixel. The area stays, to fill again.

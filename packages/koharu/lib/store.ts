@@ -9,6 +9,7 @@ import type {
   Grid,
   LayerId,
   Loading,
+  MarkedArea,
   PageId,
   PipelineEvent,
   RunId,
@@ -81,8 +82,8 @@ interface KoharuStore {
   /** The scale the canvas fits the selection's text at, 1 at its set size; none while the
    * selection shares none. */
   fitScale: number | null
-  /** Where the area the canvas's marquee, lasso, and magic wand marked lies on the page. */
-  area: Bounds | null
+  /** The area the canvas's marquee, lasso, and magic wand marked. */
+  area: MarkedArea | null
   /** The text the canvas is typing into, and its selected characters' style. */
   typing: Typed | null
   /** The colour the canvas's picker picked last, numbered so a repeat counts. */

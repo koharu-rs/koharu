@@ -3,6 +3,7 @@
 use std::{collections::BTreeSet, sync::Arc};
 
 use koharu_pipeline::{Area, Event, Inpainter, PipelineConfig, RunId, Stage, Target};
+use koharu_scene::{Change, LayerId};
 use tauri::State;
 
 use super::Result;
@@ -43,6 +44,35 @@ pub async fn fill(
         BTreeSet::from([Stage::Inpaint]),
         Some(config),
     )?))
+}
+
+/// Shows `variation` of its fill and hides the others, as choosing one in
+/// Photoshop's Properties panel draws it, decided under the project's lock, so
+/// a variation a fill added meanwhile is hidden too.
+#[tauri::command]
+#[specta::specta]
+pub async fn choose_variation(app: State<'_, Arc<App>>, variation: LayerId) -> Result<Change> {
+    let app = Arc::clone(&app);
+    Ok(tokio::task::spawn_blocking(move || {
+        app.edit_with("choose_variation", |project| {
+            koharu_pipeline::choose_variation(project, variation)
+        })
+    })
+    .await??)
+}
+
+/// Deletes `variation` of its fill, showing a neighbour when no other shows,
+/// and the fill with its last one, decided under the project's lock.
+#[tauri::command]
+#[specta::specta]
+pub async fn delete_variation(app: State<'_, Arc<App>>, variation: LayerId) -> Result<Change> {
+    let app = Arc::clone(&app);
+    Ok(tokio::task::spawn_blocking(move || {
+        app.edit_with("delete_layers", |project| {
+            koharu_pipeline::delete_variation(project, variation)
+        })
+    })
+    .await??)
 }
 
 /// Stops every run, running and queued; what they finished stays.

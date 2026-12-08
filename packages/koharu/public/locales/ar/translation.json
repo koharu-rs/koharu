@@ -97,11 +97,15 @@
     "title": "إرسال ملاحظات"
   },
   "fill": {
+    "deleteVariation": "حذف التنويع",
     "deselect": "إلغاء التحديد",
     "generate": "إنشاء",
     "model": "نموذج التعبئة",
+    "next": "التنويع التالي",
+    "previous": "التنويع السابق",
     "prompt": "صِف ما تريد إضافته (اختياري)",
-    "title": "التعبئة التوليدية"
+    "title": "التعبئة التوليدية",
+    "variation": "التنويع {{index}} من {{count}}"
   },
   "fontPicker": {
     "addFavorite": "إضافة {{name}} إلى المفضلة",
@@ -147,6 +151,7 @@
     "steps": {
       "add_layer": "طبقة جديدة",
       "add_text": "إضافة نص",
+      "choose_variation": "اختيار تنويع",
       "clone_stamp": "ختم النسخ",
       "delete_layers": "حذف الطبقات",
       "delete_pages": "حذف الصفحات",

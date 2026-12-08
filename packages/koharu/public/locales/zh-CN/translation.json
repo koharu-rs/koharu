@@ -97,11 +97,15 @@
     "title": "发送反馈"
   },
   "fill": {
+    "deleteVariation": "删除变体",
     "deselect": "取消选择",
     "generate": "生成",
     "model": "填充模型",
+    "next": "下一个变体",
+    "previous": "上一个变体",
     "prompt": "描述要添加的内容（可选）",
-    "title": "创成式填充"
+    "title": "创成式填充",
+    "variation": "第 {{index}} 个变体，共 {{count}} 个"
   },
   "fontPicker": {
     "addFavorite": "将 {{name}} 添加到收藏",
@@ -147,6 +151,7 @@
     "steps": {
       "add_layer": "新建图层",
       "add_text": "添加文字",
+      "choose_variation": "选择变体",
       "clone_stamp": "仿制图章",
       "delete_layers": "删除图层",
       "delete_pages": "删除页面",

@@ -97,11 +97,15 @@
     "title": "Gửi phản hồi"
   },
   "fill": {
+    "deleteVariation": "Xóa biến thể",
     "deselect": "Bỏ chọn",
     "generate": "Tạo",
     "model": "Mô hình tạo ảnh",
+    "next": "Biến thể tiếp theo",
+    "previous": "Biến thể trước",
     "prompt": "Mô tả nội dung muốn thêm (tùy chọn)",
-    "title": "Tạo nội dung vùng chọn"
+    "title": "Tạo nội dung vùng chọn",
+    "variation": "Biến thể {{index}} trên {{count}}"
   },
   "fontPicker": {
     "addFavorite": "Thêm {{name}} vào mục yêu thích",
@@ -147,6 +151,7 @@
     "steps": {
       "add_layer": "Tạo lớp",
       "add_text": "Thêm chữ",
+      "choose_variation": "Chọn biến thể",
       "clone_stamp": "Dấu nhân bản",
       "delete_layers": "Xóa lớp",
       "delete_pages": "Xóa trang",
