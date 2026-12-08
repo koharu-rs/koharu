@@ -28,10 +28,10 @@ use crate::local::Size;
 const MARGIN: usize = 1 << 30;
 const MIN_CONTEXT: u32 = 4096;
 
-/// The most threads the CPU's share of a model decodes on. Each token of a
-/// reply reads every weight, so decoding waits on memory more than on cores:
-/// past about this many threads, more of them only compete for the same
-/// memory and decode slower.
+/// The most threads the CPU's share of a model runs on, for prompts as for
+/// replies. Each token of a reply reads every weight, so decoding waits on
+/// memory more than on cores: past about this many threads, more of them only
+/// compete for the same memory and decode slower.
 const THREADS: usize = 8;
 
 fn backend() -> Result<&'static LlamaBackend> {
@@ -193,24 +193,25 @@ pub(super) fn batch_size(size: Size) -> usize {
 /// tokens; a whole context of `None` is for fit to choose. A layer that attends
 /// to a sliding window keeps that window, as llama.cpp's own tools have it
 /// (common/common.h), where its library keeps the whole context by default.
-/// The CPU's share of a model decodes on a thread per physical core, as those
+/// The CPU's share of a model runs on a thread per physical core, as those
 /// tools pick (`cpu_get_num_math`, common/common.cpp), up to [`THREADS`],
-/// where the library uses 4 (`GGML_DEFAULT_N_THREADS`).
+/// where the library leaves a placeholder 4 (`GGML_DEFAULT_N_THREADS`). Macs
+/// keep the 4: their physical count includes efficiency cores, which the tools
+/// leave out (`hw.perflevel0.physicalcpu`), and a base M chip has 4
+/// performance cores.
 fn context_params(size: Size, context: Option<u32>, n_ubatch: Option<usize>) -> LlamaContextParams {
     let n_batch = batch_size(size);
-    // sysinfo, which Koharu already builds through hf-hub, counts physical
-    // cores, where the standard library counts logical ones: a thread per
-    // logical core puts two threads on each core of a CPU with simultaneous
-    // multithreading, and decodes far slower than one per core.
-    let threads =
-        sysinfo::System::physical_core_count().map_or(4, |cores| cores.min(THREADS)) as i32;
-    LlamaContextParams::default()
+    let params = LlamaContextParams::default()
         .with_n_ctx(context.and_then(NonZeroU32::new))
         .with_n_seq_max(size.sequences)
         .with_kv_unified(false)
         .with_swa_full(false)
         .with_n_batch(n_batch as u32)
-        .with_n_ubatch(n_ubatch.unwrap_or_else(|| n_batch.min(512)) as u32)
-        .with_n_threads(threads)
-        .with_n_threads_batch(threads)
+        .with_n_ubatch(n_ubatch.unwrap_or_else(|| n_batch.min(512)) as u32);
+    if cfg!(target_os = "macos") {
+        params
+    } else {
+        let threads = num_cpus::get_physical().min(THREADS) as i32;
+        params.with_n_threads(threads).with_n_threads_batch(threads)
+    }
 }

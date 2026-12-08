@@ -105,6 +105,7 @@ minijinja = { version = "3.1.0", features = ["json", "loop_controls", "preserve_
 minijinja-contrib = { version = "3.1.0", features = ["pycompat"] }
 moxcms = "0.9.2"
 nalgebra = { version = "0.35.0", default-features = false, features = ["std"] }
+num_cpus = "1.17.0"
 # oauth2 sends its requests on an older reqwest; Koharu sends them on rig's.
 oauth2 = { version = "5.0.0", default-features = false }
 objc2 = "0.6.5"
@@ -198,9 +199,6 @@ tauri-runtime-cef = { git = "https://github.com/mayocream/tauri", rev = "bb70d3a
 # The native window and event types of `Cef::on_window_event`: the runtime's
 # own winit fork, which it does not re-export.
 tauri-winit = { version = "=0.31.0-beta.3", default-features = false }
-# Only `System::physical_core_count`, for llama.cpp's thread count: the
-# standard library counts logical cores. hf-hub already builds it.
-sysinfo = { version = "0.39.6", default-features = false, features = ["system"] }
 tempfile = "3.27.0"
 thiserror = "2.0.21"
 # disables `esaxx_fast` feature which is conflicting with `ort`

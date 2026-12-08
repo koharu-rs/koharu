@@ -27,6 +27,7 @@ koharu-runtime = { workspace = true }
 llguidance = { workspace = true }
 minijinja = { workspace = true }
 minijinja-contrib = { workspace = true }
+num_cpus = { workspace = true }
 oauth2 = { workspace = true }
 reqwest = { workspace = true }
 rig-agent = { workspace = true }
@@ -37,7 +38,6 @@ schemars = { workspace = true }
 secrecy = { workspace = true }
 serde = { workspace = true }
 specta = { workspace = true }
-sysinfo = { workspace = true }
 serde_json = { workspace = true }
 tokio = { workspace = true }
 tracing = { workspace = true }
