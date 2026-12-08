@@ -119,6 +119,11 @@ impl ImageFormat {
                     image.write_with_encoder(encoder)?
                 }
             }
+            // A page with no transparency needs no white under it.
+            Self::Jpeg { quality } if image.pixels().all(|pixel| pixel[3] == u8::MAX) => {
+                opaque(image)
+                    .write_with_encoder(JpegEncoder::new_with_quality(&mut bytes, quality))?
+            }
             // JPEG has no transparency, so the page is drawn over white, as
             // Photoshop's JPEG export does. Overlay's rounding can leave that
             // white's alpha at 254.
