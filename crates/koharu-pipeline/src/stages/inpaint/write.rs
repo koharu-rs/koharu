@@ -83,7 +83,8 @@ fn cleaned(
     ops
 }
 
-/// The ops clearing every tile the clean-up holds now.
+/// The ops clearing every tile the clean-up holds now, in its own
+/// coordinates.
 fn cleared(cleanup: &Cleanup) -> Vec<Op> {
     let size = Tile::SIZE;
     cleanup
@@ -93,8 +94,8 @@ fn cleared(cleanup: &Cleanup) -> Vec<Op> {
         .map(|tile| Op::WritePixels {
             layer: cleanup.cleanup.into(),
             rect: Rect {
-                x: tile.x * size as i32 + cleanup.old.offset.x,
-                y: tile.y * size as i32 + cleanup.old.offset.y,
+                x: tile.x * size as i32,
+                y: tile.y * size as i32,
                 width: size,
                 height: size,
             },
@@ -135,9 +136,15 @@ fn pixels(cleanup: &Cleanup, image: &RgbImage, windows: &[(Window, RgbImage)]) -
             }),
         ),
     };
+    // A clean-up moved on its own sits at its offset on the page.
+    let offset = cleanup.old.offset;
     Op::WritePixels {
         layer: cleanup.cleanup.into(),
-        rect,
+        rect: Rect {
+            x: rect.x - offset.x,
+            y: rect.y - offset.y,
+            ..rect
+        },
         pixels,
     }
 }
@@ -328,6 +335,88 @@ mod tests {
         assert_eq!(first(block.cleanup.id, 20)?, [0, 0, 0, 0, 0, 0, 255, 255]);
         assert_eq!(first(block.mask.id, 20)?, [0, 255]);
         assert_eq!(session.project().layers_of(page)?.len(), 2);
+        Ok(())
+    }
+
+    /// A clean-up moved apart from its mask is redone where the mask is, in
+    /// its own coordinates, and none of the old one is left.
+    #[test]
+    fn a_moved_cleanup_is_redone_under_its_mask() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let mut session =
+            Session::create(dir.path().join("test.khr"), koharu_scene::Meta::default())?;
+        let change = session.apply(Edit {
+            label: "test".to_owned(),
+            ops: serde_json::from_value(json!([
+                {"op": "add_page", "id": "$p", "index": 0, "size": {"width": 128, "height": 128}},
+                {"op": "add_layer", "page": "$p", "index": 0,
+                    "layer": {"kind": "block", "source": {}}},
+            ]))?,
+        })?;
+        let page = change.pages.added[0];
+        let project = session.project();
+        let (id, block) = project.blocks(page)?[0];
+        let (mask, cleanup) = (block.mask.id, block.cleanup.id);
+        let square = |x, y, side| Rect {
+            x,
+            y,
+            width: side,
+            height: side,
+        };
+        session.apply(Edit {
+            label: "setup".to_owned(),
+            ops: vec![
+                Op::WritePixels {
+                    layer: mask.into(),
+                    rect: square(8, 8, 16),
+                    pixels: vec![255; 16 * 16],
+                },
+                Op::WritePixels {
+                    layer: cleanup.into(),
+                    rect: square(0, 0, 64),
+                    pixels: [255, 0, 0, 255].repeat(64 * 64),
+                },
+                Op::TransformLayer {
+                    layer: cleanup.into(),
+                    transform: serde_json::from_value(json!([[1, 0, 10], [0, 1, 10]]))?,
+                },
+            ],
+        })?;
+        let (rect, grown) = session
+            .tiles(mask, None)?
+            .coverage(128, 128)
+            .expect("the mask");
+        let work = Work {
+            image: RgbImage::from_pixel(128, 128, Rgb([0, 0, 255])),
+            mask: GrayImage::new(128, 128),
+            regions: Vec::new(),
+            target: Target::Blocks(vec![Cleanup {
+                block: id,
+                cleanup,
+                old: session.tiles(cleanup, None)?,
+                rect,
+                mask: grown,
+                fill: None,
+                region: None,
+            }]),
+            windows: Vec::new(),
+        };
+        let ops = ops(&session, page, work, None, &json!({}), "")?;
+        session.apply(Edit {
+            label: "inpaint".to_owned(),
+            ops,
+        })?;
+        // The mask's (8, 8) on the page is the clean-up's own (-2, -2).
+        let blue = [0, 0, 255, 255].repeat(16 * 16);
+        assert_eq!(session.pixels(cleanup, square(-2, -2, 16))?, blue);
+        let held = session.pixels(cleanup, square(-64, -64, 192))?;
+        let shown = held
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .filter(|pixel| pixel[3] != 0)
+            .count();
+        assert_eq!(shown, 16 * 16);
         Ok(())
     }
 }
