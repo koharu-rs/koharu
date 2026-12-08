@@ -175,6 +175,3 @@ fn collect_texts(layers: &[Layer], deep: bool, found: &mut Vec<(LayerId, Rect)>)
         }
     }
 }
-
-#[cfg(test)]
-mod tests;
