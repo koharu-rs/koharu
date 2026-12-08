@@ -666,6 +666,8 @@ export type Listing = {
 
 /**  How far a chapter's loading went, which the `chapter` event carries. */
 export type Loading = {
+  /**  The project it loads into, whose tab may be behind another. */
+  project: ProjectId
   /**
    *  Its pages loaded so far, and in the chapter: for a webtoon, the
    *  site's slices, not the pages they're cut into.
@@ -1227,6 +1229,17 @@ export type Stroke = {
   width: number
 }
 
+export type Tab = {
+  id: ProjectId
+  name: string
+}
+
+/**  The open projects' tabs, in order, and the one in front. */
+export type Tabs = {
+  open: Tab[]
+  front: ProjectId | null
+}
+
 /**
  *  What a run works on. It runs every stage it's given on everything it
  *  names, replacing what's there, and never a stage it isn't given.
@@ -1430,17 +1443,21 @@ export type Wand = {
 export const commands = {
   listProjects: () =>
     runner('list_projects', (options) => invoke<string[]>('list_projects', {}, options)),
-  /** Creates a project and opens it. */
+  /** Creates a project and opens it in a new tab. */
   create: (name: string) =>
     runner('create', (options) => invoke<null>('create', { name }, options)),
+  /** Opens a project in a new tab, or brings its tab forward when it's open. */
   open: (name: string) => runner('open', (options) => invoke<null>('open', { name }, options)),
-  /** Deletes a project, closing it first if it's the open one. */
+  /** Deletes a project, closing it first if it's open. */
   deleteProject: (name: string) =>
     runner('delete_project', (options) => invoke<null>('delete_project', { name }, options)),
-  close: () => runner('close', (options) => invoke<null>('close', {}, options)),
-  /** The open project's name, for an interface that loaded after it opened. */
-  getOpenProject: () =>
-    runner('get_open_project', (options) => invoke<string | null>('get_open_project', {}, options)),
+  bringForward: (project: ProjectId) =>
+    runner('bring_forward', (options) => invoke<null>('bring_forward', { project }, options)),
+  close: (project: ProjectId) =>
+    runner('close', (options) => invoke<null>('close', { project }, options)),
+  /** The open projects' tabs, for an interface that loaded after they opened. */
+  getOpenProjects: () =>
+    runner('get_open_projects', (options) => invoke<Tabs>('get_open_projects', {}, options)),
   /** The page the canvas shows. */
   getShownPage: () =>
     runner('get_shown_page', (options) => invoke<PageId | null>('get_shown_page', {}, options)),
@@ -1454,7 +1471,7 @@ export const commands = {
   redo: () => runner('redo', (options) => invoke<null>('redo', {}, options)),
   /** Goes to the project as it was after `step` steps, as a click in Photoshop's History panel does; 0 is the project as it opened. */
   goTo: (step: number) => runner('go_to', (options) => invoke<null>('go_to', { step }, options)),
-  /** The page as it renders, `HEIGHT` pixels tall, as WebP: drawn twice as large and shrunk, as masks' edges are jagged drawn at that size. */
+  /** The page as it renders, `HEIGHT` pixels tall, or `WEBP_WIDEST` wide for a page too wide for that, as WebP: drawn twice as large and shrunk, as masks' edges are jagged drawn at that size. */
   getPageThumbnail: (page: PageId) =>
     runner('get_page_thumbnail', (options) =>
       invoke<ArrayBuffer>('get_page_thumbnail', { page }, options),
@@ -1472,12 +1489,12 @@ export const commands = {
     runner('get_pipeline_events', (options) =>
       invoke<PipelineEvent[]>('get_pipeline_events', {}, options),
     ),
-  /** Runs `prompt` on the open project, in its conversation, in place of the run going, and answers the run's id at once; `on_event` hears the run's events and how it ended. The model connects inside the run, so closing the project stops a connection as it stops a run. */
+  /** Runs `prompt` on the project in front, in its conversation, in place of the run going, and answers the run's id at once; `on_event` hears the run's events and how it ended. The model connects inside the run, so closing the project stops a connection as it stops a run. */
   runAgent: (prompt: string, onEvent: Channel<AgentEvent>) =>
     runner('run_agent', (options) => invoke<number>('run_agent', { prompt, onEvent }, options)),
   stopAgent: (run: number) =>
     runner('stop_agent', (options) => invoke<null>('stop_agent', { run }, options)),
-  /** Starts the open project's conversation over, as a chat app's new chat does: the run going stops, and the next run begins a new conversation. */
+  /** Starts the conversation of the project in front over, as a chat app's new chat does: the run going stops, and the next run begins a new conversation. */
   resetAgent: () => runner('reset_agent', (options) => invoke<null>('reset_agent', {}, options)),
   getPreferences: () =>
     runner('get_preferences', (options) => invoke<Preferences>('get_preferences', {}, options)),
@@ -1603,8 +1620,8 @@ export const commands = {
 export const events = {
   change: (handler: (payload: Change) => void): Promise<UnlistenFn> =>
     listen<Change>('change', (event) => handler(event.payload)),
-  project: (handler: (payload: string | null) => void): Promise<UnlistenFn> =>
-    listen<string | null>('project', (event) => handler(event.payload)),
+  projects: (handler: (payload: Tabs) => void): Promise<UnlistenFn> =>
+    listen<Tabs>('projects', (event) => handler(event.payload)),
   page: (handler: (payload: PageId | null) => void): Promise<UnlistenFn> =>
     listen<PageId | null>('page', (event) => handler(event.payload)),
   selection: (handler: (payload: LayerId[]) => void): Promise<UnlistenFn> =>

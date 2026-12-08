@@ -132,9 +132,38 @@ impl Screen {
         }
     }
 
-    /// The open project's canvas, set up as the interface asked, or none.
+    /// The canvas of the project in front, set up as the interface asked,
+    /// or none.
     pub fn set_canvas(&self, canvas: Option<Canvas>) {
         self.change(move |main| main.set_canvas(canvas));
+    }
+
+    /// Takes the canvas off the window, for a project leaving the front,
+    /// once its typing commits and `app` carries that out; none when the
+    /// window has none. Answered from the main thread, so never waited for
+    /// on it.
+    pub fn take_canvas(&self, app: Arc<App>) -> oneshot::Receiver<Option<Canvas>> {
+        let (sender, receiver) = oneshot::channel();
+        let Some(handle) = self.0.get() else {
+            return receiver;
+        };
+        let run = move || {
+            let mut effects = Vec::new();
+            change(|main| {
+                effects = main
+                    .canvas
+                    .as_mut()
+                    .map_or_else(Vec::new, Canvas::finish_typing);
+            });
+            input::carry(&app, effects);
+            let mut canvas = None;
+            change(|main| canvas = main.canvas.take());
+            let _ = sender.send(canvas);
+        };
+        if let Err(error) = handle.run_on_main_thread(run) {
+            tracing::warn!("failed to change the window: {error}");
+        }
+        receiver
     }
 
     /// What the canvas shows, after a change, with the page facing it in a
@@ -446,7 +475,7 @@ struct Main {
     painted: Painted,
     /// Captures waiting for the next composited frame.
     captures: Vec<oneshot::Sender<RgbaImage>>,
-    /// The open project's canvas.
+    /// The canvas of the project in front.
     canvas: Option<Canvas>,
     /// The canvas element's rectangle, in CSS pixels.
     viewport: Rect,

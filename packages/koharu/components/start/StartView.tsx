@@ -35,6 +35,7 @@ export function StartView() {
   const galleryOpen = useKoharuStore((state) => state.galleryOpen)
   const setGalleryOpen = useKoharuStore((state) => state.setGalleryOpen)
   const setReading = useKoharuStore((state) => state.setReading)
+  const setStartOpen = useKoharuStore((state) => state.setStartOpen)
   const list = useProjects()
   const projects = list.data ?? []
   const [query, setQuery] = useState('')
@@ -53,7 +54,11 @@ export function StartView() {
   const opening = useMutation({
     mutationFn: (projectName: string) => commands.open(projectName),
     onMutate: () => setReading(false),
-    onSuccess: () => refresh(projectKey, pageKey),
+    onSuccess: () => {
+      // Its tab comes forward, which tells nothing when it was in front already.
+      setStartOpen(false)
+      return refresh(projectKey, pageKey)
+    },
   })
   const deletion = useMutation({
     mutationFn: (projectName: string) => commands.deleteProject(projectName),

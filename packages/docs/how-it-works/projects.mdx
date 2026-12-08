@@ -72,7 +72,7 @@ The last writer of a value wins, whether a model or you, and undo is the way bac
 - **One file.** A project is a SQLite database with the `.khr` extension, the imported images inside it, as a Clip Studio Paint work is one file. Moving or deleting the originals doesn't affect it.
 - **No save.** Each edit is written as it applies, so a project never has unsaved changes.
 - **Tiles.** Raster pixels are stored in 64 × 64 tiles, each compressed on its own, and only tiles that hold pixels are stored. A clean-up stores only the area it covers.
-- **One window.** An open project is locked, so a second window or a second Koharu finds it in use.
+- **One window.** An open project is locked, so a second window or a second Koharu finds it in use. The window holds each open project in a tab, and opening one that's open brings its tab forward.
 - **Opening fails closed.** A damaged file, or one written by a newer Koharu whose project format changed, doesn't open, and the file is left as it was.
 
 <Card title='Back up a project' icon='save' href='/guides/projects#back-up-and-restore'>

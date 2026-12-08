@@ -125,6 +125,8 @@ impl Typing {
                 self.insert(text)?;
                 taken
             }
+            // The host's, which moves between its projects' tabs with it.
+            Key::Named(NamedKey::Tab) if modifiers.ctrl() => Keyed::Pass,
             // Tab types a tab, which goes to the next tab stop, as
             // Photoshop's does.
             Key::Named(NamedKey::Tab) if !chord => {

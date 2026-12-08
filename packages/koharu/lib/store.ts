@@ -115,11 +115,14 @@ interface KoharuStore {
   shortcuts: Keys
   /** Whether the History window shows over the canvas. */
   historyOpen: boolean
+  /** Whether the start view shows in the editor's place, to open another project beside the
+   * open ones. */
+  startOpen: boolean
   /** Whether the start view shows the gallery, not the projects. */
   galleryOpen: boolean
   /** Whether the main window reads the open project, not edits it. */
   reading: boolean
-  /** How far an extension's chapter loading into the open project went. */
+  /** How far an extension's chapter loading into the project in front went. */
   loading: Loading | null
   selectPages: (pages: PageId[]) => void
   showPanel: (panel: Panel) => void
@@ -134,6 +137,7 @@ interface KoharuStore {
   setCustomCanvasColor: (color: string) => void
   setShortcuts: (shortcuts: Keys) => void
   setHistoryOpen: (open: boolean) => void
+  setStartOpen: (open: boolean) => void
   setGalleryOpen: (open: boolean) => void
   setReading: (reading: boolean) => void
   selectLayers: (layers: LayerId[]) => void
@@ -177,6 +181,7 @@ export const useKoharuStore = create<KoharuStore>()(
       customCanvasColor: '#808080',
       shortcuts: {},
       historyOpen: false,
+      startOpen: false,
       galleryOpen: false,
       reading: false,
       loading: null,
@@ -193,6 +198,7 @@ export const useKoharuStore = create<KoharuStore>()(
       setCustomCanvasColor: (customCanvasColor) => set({ customCanvasColor }),
       setShortcuts: (shortcuts) => set({ shortcuts }),
       setHistoryOpen: (historyOpen) => set({ historyOpen }),
+      setStartOpen: (startOpen) => set({ startOpen }),
       setGalleryOpen: (galleryOpen) => set({ galleryOpen }),
       setReading: (reading) => set({ reading }),
       selectLayers: (selectedLayers) => set({ selectedLayers: [...new Set(selectedLayers)] }),

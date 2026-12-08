@@ -654,6 +654,11 @@
     "updateToMatch": "Cập nhật {{name}} theo định dạng hiện tại",
     "weight": "Độ đậm của {{name}}"
   },
+  "tabs": {
+    "close": "Đóng {{name}}",
+    "label": "Dự án đang mở",
+    "open": "Mở dự án khác"
+  },
   "tools": {
     "aligned": "Căn theo",
     "antialias": "Khử răng cưa",

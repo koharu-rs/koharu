@@ -11,9 +11,16 @@ function ProjectFlow() {
   return project ? <p>Opened {project.name}</p> : <StartView />
 }
 
+/** The desktop's tabs with the project `name` alone and in front, or none. */
+function tabs(name: string | null) {
+  return name === null
+    ? { open: [], front: null }
+    : { open: [{ id: 'project', name }], front: 'project' }
+}
+
 /** The desktop with `open` as its open project, empty. */
 function desktop(open: () => string | null) {
-  vi.spyOn(commands, 'getOpenProject').mockImplementation(async () => open())
+  vi.spyOn(commands, 'getOpenProjects').mockImplementation(async () => tabs(open()))
   vi.spyOn(commands, 'getShownPage').mockResolvedValue(null)
   vi.spyOn(commands, 'query').mockImplementation(async (query) =>
     query.query === 'get_project'

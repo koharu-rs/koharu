@@ -33,7 +33,8 @@ use hayro::{
 };
 use image::{ExtendedColorType, ImageEncoder as _, ImageFormat, codecs::png::PngEncoder};
 use koharu_agent::{failed, schema};
-use koharu_scene::{Change, Edit, Hash, Op, PageId};
+use koharu_scene::{Change, Edit, Hash, Op, PageId, Session};
+use parking_lot::Mutex;
 use rars::ArchiveReader;
 use rayon::prelude::*;
 use rig_core::tool::{Tool, ToolContext, ToolExecutionError};
@@ -133,6 +134,9 @@ pub async fn import(
     window: Window<CefRuntime>,
     source: ImportSource,
 ) -> Result<Option<PageId>> {
+    // The project in front when it's asked, whichever is once the files
+    // are picked and read.
+    let session = app.session()?;
     let dialog = rfd::AsyncFileDialog::new().set_parent(&window);
     let picked: Vec<PathBuf> = match source {
         ImportSource::Files => {
@@ -152,12 +156,10 @@ pub async fn import(
         },
         ImportSource::Paths(paths) => paths,
         ImportSource::Clipboard => {
-            let app = Arc::clone(&app);
-            return Ok(tokio::task::spawn_blocking(move || add(&app, pasted()?)).await??);
+            return Ok(tokio::task::spawn_blocking(move || add(&session, pasted()?)).await??);
         }
     };
-    let app = Arc::clone(&app);
-    Ok(tokio::task::spawn_blocking(move || from_paths(&app, picked)).await??)
+    Ok(tokio::task::spawn_blocking(move || from_paths(&session, picked)).await??)
 }
 
 #[derive(Deserialize, JsonSchema)]
@@ -213,9 +215,13 @@ impl Tool for Import {
     }
 }
 
-/// Adds the pages of files and folders, as `import` does.
-pub(crate) fn from_paths(app: &App, picked: Vec<PathBuf>) -> anyhow::Result<Option<PageId>> {
-    add(app, read_paths(picked)?)
+/// Adds the pages of files and folders to `session`'s project, as `import`
+/// does.
+pub(crate) fn from_paths(
+    session: &Mutex<Session>,
+    picked: Vec<PathBuf>,
+) -> anyhow::Result<Option<PageId>> {
+    add(session, read_paths(picked)?)
 }
 
 /// The pages of files and folders, in name order.
@@ -263,15 +269,14 @@ fn page_files(path: PathBuf) -> io::Result<Vec<PathBuf>> {
 
 /// Adds `pages` after the project's last, and gives back the first; nothing
 /// when there are none.
-fn add(app: &App, pages: Vec<Pages>) -> anyhow::Result<Option<PageId>> {
+fn add(session: &Mutex<Session>, pages: Vec<Pages>) -> anyhow::Result<Option<PageId>> {
     if pages.is_empty() {
         return Ok(None);
     }
-    let session = app.session()?;
-    let start = session.lock().project().pages().count();
-    app.edit(adding(start, pages))?;
-    let project = session.lock().project();
-    Ok(project.pages().nth(start).map(|page| page.id))
+    let mut session = session.lock();
+    let start = session.project().pages().count();
+    session.apply(adding(start, pages))?;
+    Ok(session.project().pages().nth(start).map(|page| page.id))
 }
 
 /// The edit adding each image as a file, and a page of it or of each

@@ -654,6 +654,11 @@
     "updateToMatch": "{{name}} stilini bu metne göre güncelle",
     "weight": "{{name}} kalınlığı"
   },
+  "tabs": {
+    "close": "{{name}} projesini kapat",
+    "label": "Açık projeler",
+    "open": "Başka bir proje aç"
+  },
   "tools": {
     "aligned": "Hizalanmış",
     "antialias": "Kenar Yumuşatma",

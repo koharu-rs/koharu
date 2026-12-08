@@ -9,11 +9,17 @@ import { useTranslation } from 'react-i18next'
 import { Choice } from '@/components/controls/Choice'
 import { Markdown } from '@/components/controls/Markdown'
 import { ModelPicker } from '@/components/controls/ModelPicker'
-import { useConversation, type Part, type Turn } from '@/lib/agent'
+import { setConversation, useConversation, type Part, type Turn } from '@/lib/agent'
 import { modelName, REASONING } from '@/lib/models'
-import { send, useModels, usePreferences, useSavePreferences } from '@/lib/queries'
+import { send, useModels, usePreferences, useProject, useSavePreferences } from '@/lib/queries'
 import { useKoharuStore } from '@/lib/store'
-import { commands, type AgentConfig, type AgentEvent, type Event } from '@koharu/ipc/protocol'
+import {
+  commands,
+  type AgentConfig,
+  type AgentEvent,
+  type Event,
+  type ProjectId,
+} from '@koharu/ipc/protocol'
 import { Button } from '@koharu/ui/components/button'
 import {
   Collapsible,
@@ -32,7 +38,9 @@ import { cn } from '@koharu/ui/lib/utils'
  * tool calls folded beside them, and a composer holding the model, its reasoning, and New chat. */
 export function AgentPanel() {
   const { t } = useTranslation()
-  const { turns, prompt, running } = useConversation()
+  // The panel shows only beside a project.
+  const project = useProject().data?.id ?? ''
+  const { turns, prompt, running } = useConversation(project)
   const shown = useKoharuStore((state) => state.panel === 'agent')
   const [choosing, setChoosing] = useState(false)
   const busy = turns.some((turn) => turn.role === 'assistant' && turn.state === 'running')
@@ -42,10 +50,10 @@ export function AgentPanel() {
   const list = useRef<HTMLDivElement>(null)
   // Whether the transcript follows what arrives: until the user scrolls up from its end.
   const following = useRef(true)
-  const reset = useMutation({
+  const reset = useMutation<null, Error, ProjectId>({
     mutationFn: () => commands.resetAgent(),
-    onSettled: () => {
-      useConversation.setState({ turns: [] })
+    onSettled: (_done, _error, project) => {
+      setConversation(project, () => ({ turns: [] }))
       following.current = true
     },
   })
@@ -119,7 +127,7 @@ export function AgentPanel() {
             aria-label={t('agent.message')}
             placeholder={t('agent.placeholder')}
             className='max-h-40 min-h-10 resize-none border-0 bg-transparent px-1 py-0.5 text-xs leading-5 shadow-none focus-visible:ring-0 dark:bg-transparent'
-            onChange={(event) => useConversation.setState({ prompt: event.target.value })}
+            onChange={(event) => setConversation(project, () => ({ prompt: event.target.value }))}
             onKeyDown={(event) => {
               if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
                 event.preventDefault()
@@ -183,7 +191,7 @@ export function AgentPanel() {
                       aria-label={t('agent.newChat')}
                       disabled={busy || turns.length === 0 || reset.isPending}
                       className='size-7 rounded-full text-muted-foreground hover:text-foreground'
-                      onClick={() => reset.mutate()}
+                      onClick={() => reset.mutate(project)}
                     />
                   }
                 >
@@ -226,7 +234,7 @@ export function AgentPanel() {
 
   function cancel() {
     if (running !== null) send(commands.stopAgent, running)
-    useConversation.setState(({ turns }) => ({
+    setConversation(project, ({ turns }) => ({
       // A cancelled run tells nothing more.
       running: null,
       turns: turns.map((turn) =>
@@ -242,7 +250,9 @@ export function AgentPanel() {
     if (!message || busy || !model) return
     const assistant = crypto.randomUUID()
     following.current = true
-    useConversation.setState(({ turns }) => ({
+    // The run's project, whichever is in front as its events come.
+    const on = project
+    setConversation(on, ({ turns }) => ({
       prompt: '',
       turns: [
         ...turns,
@@ -260,7 +270,7 @@ export function AgentPanel() {
         return
       }
       settled = true
-      useConversation.setState({ running: null })
+      setConversation(on, () => ({ running: null }))
       updateAssistant((turn) =>
         update.type === 'completed'
           ? {
@@ -276,7 +286,7 @@ export function AgentPanel() {
     }
     try {
       const run = await commands.runAgent(message, channel)
-      if (!settled) useConversation.setState({ running: run })
+      if (!settled) setConversation(on, () => ({ running: run }))
     } catch (error) {
       updateAssistant((turn) => ({
         ...turn,
@@ -284,13 +294,13 @@ export function AgentPanel() {
         state: 'failed',
         error: error instanceof Error ? error.message : t('agent.failed'),
       }))
-      useConversation.setState({ running: null })
+      setConversation(on, () => ({ running: null }))
     }
 
     function updateAssistant(
       update: (turn: Extract<Turn, { role: 'assistant' }>) => Extract<Turn, { role: 'assistant' }>,
     ) {
-      useConversation.setState(({ turns }) => ({
+      setConversation(on, ({ turns }) => ({
         turns: turns.map((turn) =>
           turn.id === assistant && turn.role === 'assistant' && turn.state === 'running'
             ? update(turn)

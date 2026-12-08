@@ -654,6 +654,11 @@
     "updateToMatch": "Mettre à jour {{name}} d’après ce texte",
     "weight": "Graisse de {{name}}"
   },
+  "tabs": {
+    "close": "Fermer {{name}}",
+    "label": "Projets ouverts",
+    "open": "Ouvrir un autre projet"
+  },
   "tools": {
     "aligned": "Aligné",
     "antialias": "Lissage",

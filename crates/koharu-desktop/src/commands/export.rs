@@ -163,11 +163,13 @@ pub async fn export(
     pages: Option<Vec<PageId>>,
     format: ExportFormat,
 ) -> Result<()> {
-    let name = app
-        .project
+    // The project in front when it's asked, whichever is once the folder
+    // is picked.
+    let (name, session) = app
+        .projects
         .lock()
-        .as_ref()
-        .map(|project| project.name.clone())
+        .front()
+        .map(|project| (project.name.clone(), Arc::clone(&project.session)))
         .context("no project is open")?;
     let dialog = rfd::AsyncFileDialog::new().set_parent(&window);
     let destination = match format.extension() {
@@ -192,7 +194,6 @@ pub async fn export(
     app.screen.finish_typing(Arc::clone(&app)).await;
     let app = Arc::clone(&app);
     tokio::task::spawn_blocking(move || {
-        let session = app.session()?;
         write(
             &session,
             &app.renderer,

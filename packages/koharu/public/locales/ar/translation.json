@@ -654,6 +654,11 @@
     "updateToMatch": "تحديث {{name}} ليطابق هذا النص",
     "weight": "سماكة {{name}}"
   },
+  "tabs": {
+    "close": "إغلاق {{name}}",
+    "label": "المشاريع المفتوحة",
+    "open": "فتح مشروع آخر"
+  },
   "tools": {
     "aligned": "محاذاة",
     "antialias": "تنعيم الحواف",

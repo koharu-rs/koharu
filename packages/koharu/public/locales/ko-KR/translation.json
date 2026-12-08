@@ -654,6 +654,11 @@
     "updateToMatch": "이 텍스트에 맞게 {{name}} 업데이트",
     "weight": "{{name}} 굵기"
   },
+  "tabs": {
+    "close": "{{name}} 닫기",
+    "label": "열린 프로젝트",
+    "open": "다른 프로젝트 열기"
+  },
   "tools": {
     "aligned": "정렬",
     "antialias": "앤티 앨리어스",
