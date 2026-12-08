@@ -338,17 +338,17 @@ impl App {
                     // The canvas draws again only for a change that names a
                     // page it shows, or takes a page away: during a run, the
                     // other pages' changes leave it as it was.
-                    let named = |page: &PageId| {
+                    let named = |page: PageId| {
                         told.iter().any(|change| {
-                            change.pages.added.contains(page) || change.pages.changed.contains(page)
+                            change.pages.added.contains(&page)
+                                || change.pages.changed.contains(&page)
                         })
                     };
                     let redraw = lagged
                         || told.iter().any(|change| !change.pages.removed.is_empty())
                         || shown.as_ref().is_some_and(|(_, page, facing)| {
-                            page.iter()
-                                .chain(facing.as_ref().map(|facing| &facing.page))
-                                .any(named)
+                            page.is_some_and(named)
+                                || facing.is_some_and(|facing| named(facing.page))
                         });
                     // The interface missed changes: it reads the project again.
                     if lagged {
@@ -362,9 +362,10 @@ impl App {
                     for change in told {
                         showing.emit(events::CHANGE, change);
                     }
-                    shown
-                        .filter(|_| redraw)
-                        .map_or(Ok(()), |shown| showing.show(shown))
+                    if !redraw {
+                        return Ok(());
+                    }
+                    shown.map_or(Ok(()), |shown| showing.show(shown))
                 })
                 .await;
                 if let Err(error) = shown.map_err(anyhow::Error::from).and_then(|result| result) {

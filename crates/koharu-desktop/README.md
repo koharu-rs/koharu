@@ -43,6 +43,7 @@ do: with the scene's own queries and edits, its undo and redo, and its history.
   the History panel reads in the app's language.
 - **Changes are told, not polled.** The open project tells every change,
   whichever writer made it, and the window redraws and tells the interface.
+  It redraws only for a change that names a page it shows.
 - **Outside agents** reach the open project over MCP at `127.0.0.1:7878`, always
   on, with the same tools as the agent panel. The port is fixed so a client's
   settings stay valid from one launch to the next.
