@@ -105,7 +105,8 @@ fn raster(name: &Path) -> bool {
     )
 }
 
-/// An image's source stem, when it has one, and its encoded bytes.
+/// An image's name, its file's without the extension, when it has one, and
+/// its encoded bytes.
 type NamedImage = (Option<String>, Vec<u8>);
 
 /// Reads a page file's pages: their images, encoded, in order.
@@ -114,25 +115,9 @@ type Reader = fn(&Path) -> anyhow::Result<Vec<NamedImage>>;
 /// An archive's images by member name.
 type Members = Vec<(String, Vec<u8>)>;
 
-/// A path's file stem, which an export keeping source names writes in place
-/// of the page's number.
-fn source_stem(path: &Path) -> Option<String> {
-    path.file_stem()
-        .map(|stem| stem.to_string_lossy().into_owned())
-}
-
-/// An archive member's stem, without the directories holding it.
-fn member_stem(name: &str) -> Option<String> {
-    let file = name
-        .rsplit(['/', '\\'])
-        .next()
-        .filter(|name| !name.is_empty())?;
-    source_stem(Path::new(file))
-}
-
-/// An image file's one page.
-fn read_image(path: &Path) -> anyhow::Result<Vec<NamedImage>> {
-    Ok(vec![(source_stem(path), fs_err::read(path)?)])
+/// The name a page made from the file at `path` takes.
+fn stem(path: &Path) -> Option<String> {
+    Some(path.file_stem()?.to_string_lossy().into_owned())
 }
 
 /// How a page file's pages are read, or `None` when it holds none.
@@ -141,7 +126,7 @@ fn reader(path: &Path) -> Option<Reader> {
         "zip" | "cbz" => Some(extract_zip),
         "rar" | "cbr" => Some(extract_rar),
         "pdf" => Some(render_pdf),
-        _ if raster(path) => Some(read_image),
+        _ if raster(path) => Some(|path| Ok(vec![(stem(path), fs_err::read(path)?)])),
         _ => None,
     }
 }
@@ -260,10 +245,10 @@ fn read_paths(picked: Vec<PathBuf>) -> anyhow::Result<Vec<Pages>> {
                 format!("{} isn't an image, an archive, or a PDF", path.display())
             })?;
             let mut pages = Vec::new();
-            for (source, image) in read(&path)? {
+            for (name, image) in read(&path)? {
                 let image = profile::to_srgb(image)?;
                 let regions = strip::regions(&image)?;
-                pages.push(((source, image), regions));
+                pages.push(((name, image), regions));
             }
             anyhow::Ok(pages)
         })
@@ -302,7 +287,7 @@ fn add(app: &App, pages: Vec<Pages>) -> anyhow::Result<Option<PageId>> {
 /// region of it, from `index` on, as one undo step.
 fn adding(mut index: usize, pages: Vec<Pages>) -> Edit {
     let mut ops = Vec::new();
-    for ((source, bytes), regions) in pages {
+    for ((name, bytes), regions) in pages {
         let background = Some(Hash::of(&bytes));
         ops.push(Op::AddFile { bytes });
         let regions = match regions {
@@ -316,7 +301,7 @@ fn adding(mut index: usize, pages: Vec<Pages>) -> Edit {
                 size: None,
                 background,
                 region,
-                source: source.clone(),
+                name: name.clone(),
             });
             index += 1;
         }
@@ -356,7 +341,11 @@ fn in_name_order(path: &Path, mut images: Members) -> anyhow::Result<Vec<NamedIm
     alphanumeric_sort::sort_slice_by_str_key(&mut images, |(name, _)| name);
     Ok(images
         .into_iter()
-        .map(|(name, bytes)| (member_stem(&name), bytes))
+        // A member's name holds the folders it's in, by either slash.
+        .map(|(member, bytes)| {
+            let file = member.rsplit(['/', '\\']).next().unwrap_or_default();
+            (stem(Path::new(file)), bytes)
+        })
         .collect())
 }
 
@@ -490,7 +479,7 @@ impl<'a> Device<'a> for Scan {
 /// nothing but images that cover it, as a scan's does, comes in at its finest
 /// image's own pixels, as Acrobat's Export All Images gives it; any other at
 /// `PDF_SCALE`. hayro's caches aren't thread-safe, so each thread keeps its
-/// own. A page takes the file's stem and its number as its source name.
+/// own. A page's name is the file's and its number.
 fn render_pdf(path: &Path) -> anyhow::Result<Vec<NamedImage>> {
     let pdf = Pdf::new(fs_err::read(path)?)
         .map_err(|error| anyhow::anyhow!("failed to parse {}: {error:?}", path.display()))?;
@@ -498,7 +487,7 @@ fn render_pdf(path: &Path) -> anyhow::Result<Vec<NamedImage>> {
     if pages.is_empty() {
         bail!("{} has no pages", path.display());
     }
-    let stem = source_stem(path);
+    let file = stem(path);
     let digits = pages.len().to_string().len().max(3);
     pages
         .par_iter()
@@ -564,10 +553,10 @@ fn render_pdf(path: &Path) -> anyhow::Result<Vec<NamedImage>> {
                     .with_context(|| {
                         format!("failed to encode page {} of {}", index + 1, path.display())
                     })?;
-                let source = stem
+                let name = file
                     .as_ref()
-                    .map(|stem| format!("{stem}-{:0digits$}", index + 1));
-                Ok((source, png))
+                    .map(|file| format!("{file}-{:0digits$}", index + 1));
+                Ok((name, png))
             },
         )
         .collect()

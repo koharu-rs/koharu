@@ -64,7 +64,7 @@ fn create(path: &PathBuf, pages: &[PathBuf]) -> Result<Session> {
             size: None,
             background,
             region: None,
-            source: None,
+            name: None,
         });
     }
     session.apply(Edit {

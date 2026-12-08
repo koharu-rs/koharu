@@ -308,34 +308,28 @@ fn a_project_whose_values_dont_read_fails_to_open() {
 }
 
 #[test]
-fn a_strip_page_keeps_its_region_and_source_name_after_reopening() {
+fn a_page_keeps_its_name_after_reopening() {
     let (dir, mut session, _) = session();
     let bytes = png(4, 4);
     let file = Hash::of(&bytes);
     session
         .apply(edit(vec![Op::AddFile { bytes }]))
         .expect("a file");
-    let region = Rect {
-        x: 0,
-        y: 2,
-        width: 4,
-        height: 2,
-    };
     apply(
         &mut session,
-        vec![json!({
-            "op": "add_page", "index": 1, "background": file,
-            "region": region, "source": "Vol.1-001",
-        })],
+        vec![json!({"op": "add_page", "index": 1, "background": file, "name": "Vol.1-001"})],
     )
-    .expect("a strip page");
+    .expect("a named page");
     drop(session);
 
     let session = Session::open(dir.path().join("test.khr"), Meta::default()).expect("it opens");
-    let project = session.project();
-    let page = project.pages().nth(1).expect("the strip page");
-    assert_eq!(page.background.expect("a background").region, Some(region));
-    assert_eq!(page.source.as_deref(), Some("Vol.1-001"));
+    let page = session
+        .project()
+        .pages()
+        .nth(1)
+        .expect("the named page")
+        .clone();
+    assert_eq!(page.name.as_deref(), Some("Vol.1-001"));
 }
 
 #[test]

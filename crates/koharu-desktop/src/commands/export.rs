@@ -29,7 +29,7 @@ use parking_lot::Mutex;
 use rayon::prelude::*;
 use rig_core::tool::{Tool, ToolContext, ToolExecutionError};
 use schemars::JsonSchema;
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 use serde_json::Value;
 use specta::Type;
 use tauri::{State, Window};
@@ -38,28 +38,27 @@ use tauri_runtime_cef::CefRuntime;
 use super::{Result, import::PDF_SCALE};
 use crate::app::App;
 
-/// `[export]`: how the export command names what it writes.
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, Type)]
-#[serde(default)]
-pub struct ExportConfig {
-    /// Whether images and PSDs go out named after their pages' source files
-    /// instead of numbered.
-    pub preserve_source_names: bool,
-}
-
-impl koharu_config::Section for ExportConfig {
-    const NAME: &'static str = "export";
-}
-
 /// What the pages go out as: a folder of images or of PSDs, a CBZ of
-/// images, or a PDF.
+/// images, or a PDF. A folder's files take their pages' numbers, or with
+/// `names` their pages' names where they have them. Agents export by number,
+/// as their tool says, so `names` stays out of their schema.
 #[derive(Clone, Debug, Deserialize, Type, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum ExportFormat {
-    Images(ImageFormat),
-    /// With the names of the layers the scene names nothing, in the
-    /// interface's language.
-    Psd(Labels),
+    Images {
+        format: ImageFormat,
+        #[serde(default)]
+        #[schemars(skip)]
+        names: bool,
+    },
+    Psd {
+        /// The names of the layers the scene names nothing, in the
+        /// interface's language.
+        labels: Labels,
+        #[serde(default)]
+        #[schemars(skip)]
+        names: bool,
+    },
     Cbz(ImageFormat),
     Pdf,
 }
@@ -69,7 +68,7 @@ impl ExportFormat {
     /// is a file of its own in a folder.
     fn extension(&self) -> Option<&'static str> {
         match self {
-            Self::Images(_) | Self::Psd(_) => None,
+            Self::Images { .. } | Self::Psd { .. } => None,
             Self::Cbz(_) => Some("cbz"),
             Self::Pdf => Some("pdf"),
         }
@@ -329,8 +328,7 @@ fn write(
         .context("another export is still writing")?;
     let digits = order.len().to_string().len().max(3);
     // A page keeps its number in the project whichever pages go with it, so
-    // a numbered export replaces its own file; a kept source name never
-    // replaces anything.
+    // one exported again replaces its own file.
     let pages = order
         .iter()
         .enumerate()
@@ -371,8 +369,8 @@ fn write(
         // Drawing takes the session, so runs are drawn in order, a batch at a
         // time, and each batch is encoded across rayon, as PDF import renders
         // its pages.
-        ExportFormat::Images(format) => {
-            let mut names = Names::new(destination)?;
+        ExportFormat::Images { format, names } => {
+            let mut taken = names.then(HashSet::new);
             let runs = runs(&project, pages, format)?;
             for batch in runs.chunks(rayon::current_num_threads()) {
                 let drawn: Vec<_> = batch.iter().map(&join).collect();
@@ -380,18 +378,23 @@ fn write(
                     .map(|image| image.and_then(|image| format.encode(image)))
                     .collect();
                 for (run, image) in batch.iter().zip(encoded) {
-                    let source = project.page(run.pages[0])?.source.as_deref();
-                    file(names.file(&run.number, source, format.extension()), image)?;
+                    let name = project.page(run.pages[0])?.name.as_deref();
+                    file(
+                        page_file(&run.number, name, format.extension(), taken.as_mut()),
+                        image,
+                    )?;
                 }
             }
         }
-        ExportFormat::Psd(labels) => {
-            let mut names = Names::new(destination)?;
+        ExportFormat::Psd { labels, names } => {
+            let mut taken = names.then(HashSet::new);
             for (number, page) in pages {
-                let source = project.page(page)?.source.as_deref();
-                let name = names.file(&number, source, "psd");
+                let name = project.page(page)?.name.as_deref();
                 let psd = koharu_psd::export(&session.lock(), renderer, page, &labels);
-                file(name, psd.map_err(Into::into))?;
+                file(
+                    page_file(&number, name, "psd", taken.as_mut()),
+                    psd.map_err(Into::into),
+                )?;
             }
         }
         ExportFormat::Cbz(format) => {
@@ -496,161 +499,47 @@ fn file_name(path: &Path) -> Option<String> {
     Some(path.file_name()?.to_string_lossy().into_owned())
 }
 
-/// What an export's files are called: a page's source name when kept, or its
-/// number, with `-1`, `-2`… on a name the folder or an earlier page took.
-struct Names {
-    /// Whether source names stand in for numbers; numbered files keep
-    /// replacing what a previous export of the page wrote.
-    keep: bool,
-    taken: HashSet<String>,
-}
-
-impl Names {
-    fn new(directory: &Path) -> anyhow::Result<Self> {
-        let keep = koharu_config::get::<ExportConfig>()?.preserve_source_names;
-        let mut taken = HashSet::new();
-        if keep {
-            for entry in fs_err::read_dir(directory)? {
-                taken.insert(entry?.file_name().to_string_lossy().to_lowercase());
-            }
+/// A page's file in a folder: its `number`, or, while `taken` holds the
+/// names an export keeping them took, the page's `name` where it has one,
+/// cleared of what a file name can't hold on any platform, with `-1`, `-2`…
+/// on one taken. A name replaces the file already there, as a number does,
+/// so exporting again replaces what the last export wrote.
+fn page_file(
+    number: &str,
+    name: Option<&str>,
+    extension: &str,
+    taken: Option<&mut HashSet<String>>,
+) -> String {
+    let Some(taken) = taken else {
+        return format!("{number}.{extension}");
+    };
+    let options = sanitize_filename::Options {
+        windows: true,
+        truncate: true,
+        replacement: "",
+    };
+    let stem = name
+        .map(|name| sanitize_filename::sanitize_with_options(name, options))
+        .filter(|stem| !stem.is_empty())
+        .unwrap_or_else(|| number.to_owned());
+    let mut copy = 0;
+    loop {
+        let suffix = match copy {
+            0 => String::new(),
+            copy => format!("-{copy}"),
+        };
+        // A name holds 255 bytes on Linux and macOS, and 255 UTF-16 units on
+        // Windows, which never outnumber its bytes.
+        let mut end = stem.len().min(255 - suffix.len() - 1 - extension.len());
+        while !stem.is_char_boundary(end) {
+            end -= 1;
         }
-        Ok(Self { keep, taken })
-    }
-
-    /// `number`'s file name, or the page's source name when kept, made
-    /// distinct from the folder's files and the pages before it.
-    fn file(&mut self, number: &str, source: Option<&str>, extension: &str) -> String {
-        let stem = source
-            .filter(|_| self.keep)
-            .map(sanitize)
-            .filter(|stem| !stem.is_empty());
-        let stem = stem.unwrap_or_else(|| number.to_owned());
-        if !self.keep {
-            return format!("{stem}.{extension}");
+        let stem = stem[..end].trim_end_matches(['.', ' ']);
+        let file = format!("{stem}{suffix}.{extension}");
+        // Lowercased, as Windows and macOS compare names.
+        if taken.insert(file.to_lowercase()) {
+            return file;
         }
-        let mut copy = 0;
-        loop {
-            let suffix = match copy {
-                0 => String::new(),
-                copy => format!("-{copy}"),
-            };
-            let name = fit(&stem, &suffix, extension);
-            if self.taken.insert(name.to_lowercase()) {
-                return name;
-            }
-            copy += 1;
-        }
-    }
-}
-
-/// The most bytes a file name holds on Linux and macOS. Windows holds 255
-/// UTF-16 units, which a name of at most 255 bytes never passes.
-const NAME: usize = 255;
-
-/// `stem`, `suffix`, and `extension` as one file name: the stem cut to fit a
-/// name's length, whole characters only, without a trailing dot or space.
-fn fit(stem: &str, suffix: &str, extension: &str) -> String {
-    let tail = suffix.len() + 1 + extension.len();
-    let mut end = stem.len().min(NAME.saturating_sub(tail));
-    while !stem.is_char_boundary(end) {
-        end -= 1;
-    }
-    let stem = stem[..end].trim_end_matches(['.', ' ']);
-    format!("{stem}{suffix}.{extension}")
-}
-
-/// A source name as a file name on every platform.
-fn sanitize(stem: &str) -> String {
-    sanitize_filename::sanitize_with_options(
-        stem,
-        sanitize_filename::Options {
-            windows: true,
-            truncate: true,
-            replacement: "",
-        },
-    )
-}
-
-#[cfg(test)]
-mod tests {
-    use super::Names;
-
-    fn names(keep: bool, taken: &[&str]) -> Names {
-        Names {
-            keep,
-            taken: taken.iter().map(|name| (*name).to_owned()).collect(),
-        }
-    }
-
-    #[test]
-    fn a_kept_source_name_takes_the_output_extension() {
-        assert_eq!(
-            names(true, &[]).file("0001", Some("page"), "png"),
-            "page.png"
-        );
-    }
-
-    #[test]
-    fn a_kept_name_avoids_the_folders_files_and_the_pages_before_it() {
-        let mut names = names(true, &["page.png", "other.png"]);
-        assert_eq!(names.file("0001", Some("page"), "png"), "page-1.png");
-        assert_eq!(names.file("0002", Some("page"), "png"), "page-2.png");
-        assert_eq!(names.file("0003", Some("other"), "png"), "other-1.png");
-    }
-
-    /// A PDF's or a chapter's page name holds dots before its number, which
-    /// an extension would otherwise take for its own.
-    #[test]
-    fn a_page_numbered_after_a_dotted_name_keeps_its_number() {
-        let mut names = names(true, &[]);
-        assert_eq!(
-            names.file("0001", Some("Vol.1-001"), "png"),
-            "Vol.1-001.png"
-        );
-        assert_eq!(
-            names.file("0002", Some("One Piece Ch.1 – example.com-002"), "png"),
-            "One Piece Ch.1 – example.com-002.png"
-        );
-    }
-
-    #[test]
-    fn a_page_without_a_source_name_keeps_its_number() {
-        let mut names = names(true, &["0001.png"]);
-        assert_eq!(names.file("0001", None, "png"), "0001-1.png");
-        assert_eq!(names.file("0002", None, "png"), "0002.png");
-    }
-
-    #[test]
-    fn a_source_name_with_nothing_left_falls_back_to_the_number() {
-        assert_eq!(
-            names(true, &[]).file("0001", Some("??:?"), "png"),
-            "0001.png"
-        );
-    }
-
-    #[test]
-    fn numbered_exports_replace_their_own_files() {
-        let mut names = names(false, &["0001.png"]);
-        assert_eq!(names.file("0001", Some("page"), "png"), "0001.png");
-    }
-
-    #[test]
-    fn a_long_source_name_leaves_room_for_the_extension_and_suffix() {
-        let stem = "a".repeat(251);
-        let name = names(true, &[]).file("0001", Some(&stem), "webp");
-        assert_eq!(name, format!("{}.webp", "a".repeat(250)));
-
-        // The folder holding that name leaves no room for a suffix, which
-        // the stem gives up instead.
-        let suffixed = names(true, &[name.as_str()]).file("0001", Some(&stem), "webp");
-        assert_eq!(suffixed, format!("{}-1.webp", "a".repeat(248)));
-    }
-
-    #[test]
-    fn a_cut_name_holds_whole_characters_only() {
-        let mut names = names(true, &[]);
-        let name = names.file("0001", Some(&"字".repeat(100)), "png");
-        assert!(name.len() <= 255);
-        assert!(name.ends_with(".png"));
+        copy += 1;
     }
 }

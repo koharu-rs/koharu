@@ -52,11 +52,11 @@ pub struct Page {
     pub id: PageId,
     pub size: Size,
     pub background: Option<Background>,
-    /// What an export keeping source names writes instead of the page's
-    /// number: the imported file's stem, or `‹stem›-‹number›` for a PDF's or
-    /// a chapter's page. Absent from a page no file named.
+    /// The name of the file the page was made from, without its extension,
+    /// or for a PDF's page that name and the page's number, which a folder
+    /// export can name the page's file after. None when no file named it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub source: Option<String>,
+    pub name: Option<String>,
     /// Drawn first to last.
     pub layers: Vec<Layer>,
 }

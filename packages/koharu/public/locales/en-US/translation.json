@@ -75,7 +75,7 @@
   "export": {
     "export": "Export",
     "imageFormat": "Image format",
-    "keepSourceNames": "Keep Original Filenames",
+    "keepSourceNames": "Keep original file names",
     "quality": "Quality",
     "title": "Export {{format}}"
   },

@@ -349,26 +349,29 @@ export type Event =
   | { type: 'tool_started'; tool: string; arguments: Value }
   | { type: 'tool_finished'; tool: string; error: string | null }
 
-/**  `[export]`: how the export command names what it writes. */
-export type ExportConfig = {
-  /**
-   *  Whether images and PSDs go out named after their pages' source files
-   *  instead of numbered.
-   */
-  preserve_source_names?: boolean
-}
-
 /**
  *  What the pages go out as: a folder of images or of PSDs, a CBZ of
- *  images, or a PDF.
+ *  images, or a PDF. A folder's files take their pages' numbers, or with
+ *  `names` their pages' names where they have them. Agents export by number,
+ *  as their tool says, so `names` stays out of their schema.
  */
 export type ExportFormat =
-  | ({ images: ImageFormat } & { cbz?: never; psd?: never })
-  /**
-   *  With the names of the layers the scene names nothing, in the
-   *  interface's language.
-   */
-  | ({ psd: Labels } & { cbz?: never; images?: never })
+  | ({
+      images: {
+        format: ImageFormat
+        names?: boolean
+      }
+    } & { cbz?: never; psd?: never })
+  | ({
+      psd: {
+        /**
+         *  The names of the layers the scene names nothing, in the
+         *  interface's language.
+         */
+        labels: Labels
+        names?: boolean
+      }
+    } & { cbz?: never; images?: never })
   | ({ cbz: ImageFormat } & { images?: never; psd?: never })
   | 'pdf'
 
@@ -761,11 +764,8 @@ export type Op =
       size?: Size | null
       background?: Hash | null
       region?: Rect | null
-      /**
-       *  The name an export keeping source names writes, such as the
-       *  imported file's stem.
-       */
-      source?: string | null
+      /**  The name of the file it's made from: see `Page::name`. */
+      name?: string | null
     }
   /**
    *  Set or clear a page's background. A new file, or the region of it the
@@ -893,11 +893,11 @@ export type Page = {
   size: Size
   background: Background | null
   /**
-   *  What an export keeping source names writes instead of the page's
-   *  number: the imported file's stem, or `‹stem›-‹number›` for a PDF's or
-   *  a chapter's page. Absent from a page no file named.
+   *  The name of the file the page was made from, without its extension,
+   *  or for a PDF's page that name and the page's number, which a folder
+   *  export can name the page's file after. None when no file named it.
    */
-  source?: string | null
+  name?: string | null
   /**  Drawn first to last. */
   layers: Layer[]
 }
@@ -990,7 +990,6 @@ export type Preferences = {
   renderer: RendererConfig
   agent: AgentConfig
   providers: Providers
-  export: ExportConfig
 }
 
 export type ProjectAnswer = {
@@ -1475,7 +1474,7 @@ export const commands = {
   redo: () => runner('redo', (options) => invoke<null>('redo', {}, options)),
   /** Goes to the project as it was after `step` steps, as a click in Photoshop's History panel does; 0 is the project as it opened. */
   goTo: (step: number) => runner('go_to', (options) => invoke<null>('go_to', { step }, options)),
-  /** The page as it renders, `HEIGHT` pixels tall, as WebP: drawn twice as large and shrunk, as masks' edges are jagged drawn at that size. */
+  /** The page as it renders, `HEIGHT` pixels tall, or `WEBP_WIDEST` wide for a page too wide for that, as WebP: drawn twice as large and shrunk, as masks' edges are jagged drawn at that size. */
   getPageThumbnail: (page: PageId) =>
     runner('get_page_thumbnail', (options) =>
       invoke<ArrayBuffer>('get_page_thumbnail', { page }, options),

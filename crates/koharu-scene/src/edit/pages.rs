@@ -1,24 +1,36 @@
 //! Page ops.
 
 use super::Run;
-use crate::{Background, Created, Error, Page, PageId, Ref, Result, Size};
+use crate::{Background, Created, Error, Hash, Page, PageId, Rect, Ref, Result, Size};
 
 impl Run<'_, '_> {
+    #[allow(clippy::too_many_arguments)]
     pub(super) fn add_page(
         &mut self,
         op: usize,
         id: Option<&Ref>,
         index: usize,
         size: Option<Size>,
-        background: Option<Background>,
-        source: Option<&str>,
+        background: Option<&Hash>,
+        region: Option<Rect>,
+        name: Option<&str>,
     ) -> Result<()> {
         // A page made from a file takes the size of what it shows of it.
         let (size, background) = match (size, background) {
-            (Some(size), None) => (size, None),
-            (None, Some(background)) => (self.shown(op, &background)?, Some(background)),
+            (Some(size), None) if region.is_none() => (size, None),
+            (None, Some(file)) => {
+                let background = Background {
+                    file: *file,
+                    visible: true,
+                    region,
+                };
+                (self.shown(op, &background)?, Some(background))
+            }
             _ => {
-                return Err(Error::invalid(op, "a page takes a size or a background"));
+                return Err(Error::invalid(
+                    op,
+                    "a page takes a size or a background, and a region only with a background",
+                ));
             }
         };
         if size.width == 0 || size.height == 0 {
@@ -39,7 +51,7 @@ impl Run<'_, '_> {
                 id,
                 size,
                 background,
-                source: source.map(str::to_owned),
+                name: name.map(str::to_owned),
                 layers: Vec::new(),
             },
         );
