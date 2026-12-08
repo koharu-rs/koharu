@@ -119,6 +119,8 @@ fn decompress(bytes: &[u8], format: PixelFormat) -> Result<Vec<u8>> {
 
 /// Writes `pixels` over `rect` on the `current` compressed tiles, and returns
 /// each tile `rect` touches with its new bytes, or `None` for one now empty.
+/// A tile missing from `current` starts empty, so a tile `rect` replaces whole
+/// needn't be in it.
 /// Each tile is decoded, written, and encoded on its own, so tiles run in
 /// parallel.
 pub(crate) fn write(
