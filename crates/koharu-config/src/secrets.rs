@@ -141,6 +141,11 @@ fn edit(path: &Path, keys: &impl Keys, change: impl FnOnce(&mut Secrets)) -> Res
     let key = match key {
         Some(key) => key,
         None => {
+            // age wants post-quantum keys for new files, but the stored keys
+            // are X25519 and a post-quantum key would forget their secrets.
+            // Neither the key nor its recipient leaves this machine, so a copied
+            // file gives a quantum attacker no public key to break.
+            #[expect(deprecated, reason = "the stored keys are X25519")]
             let key = Identity::generate();
             keys.set(&key)?;
             key
@@ -280,7 +285,9 @@ mod tests {
         let keys = Fake::default();
         store(&path, &keys, "openai", &value("sk-1")).unwrap();
 
-        *keys.0.borrow_mut() = Some(Identity::generate());
+        #[expect(deprecated, reason = "the stored keys are X25519")]
+        let other = Identity::generate();
+        *keys.0.borrow_mut() = Some(other);
 
         store(&path, &keys, "claude", &value("sk-2")).unwrap();
         assert_eq!(stored(&path, &keys, "openai"), None);
