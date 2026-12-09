@@ -97,10 +97,9 @@ impl Font {
         let variations = found
             .synthesis
             .variation_settings()
-            .iter()
             .map(|(tag, value)| Variation {
-                tag: Tag::new(&tag.to_be_bytes()),
-                value: *value,
+                tag: Tag::new(&tag.to_bytes()),
+                value,
             })
             .collect::<Vec<_>>();
         let face = skrifa::FontRef::from_index(found.blob.as_ref(), found.index)
