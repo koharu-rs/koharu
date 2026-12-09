@@ -15,6 +15,7 @@ import { useMacOS, WindowControls } from '@/components/app/WindowChrome'
 import { Choice } from '@/components/controls/Choice'
 import { zoomStep } from '@/components/editor/CanvasWorkspace'
 import { allLayers, removableLayers } from '@/lib/document'
+import { docsUrl } from '@/lib/i18n'
 import {
   send,
   useCommand,
@@ -65,7 +66,7 @@ import { ToggleGroup, ToggleGroupItem } from '@koharu/ui/components/toggle-group
 import { cn } from '@koharu/ui/lib/utils'
 
 export function TitleBar() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const [aboutOpen, setAboutOpen] = useState(false)
   // Kept once asked for, so the dialog closes in place.
   const [exportOptions, setExportOptions] = useState<ExportOptions>()
@@ -380,6 +381,12 @@ export function TitleBar() {
           <MenubarMenu>
             <MenubarTrigger>{t('menu.help')}</MenubarTrigger>
             <MenubarContent>
+              <MenubarItem
+                onClick={() => void openUrl(docsUrl(i18n.language)).catch(() => undefined)}
+              >
+                {t('menu.koharuHelp')}
+              </MenubarItem>
+              <MenubarSeparator />
               <MenubarItem
                 onClick={() =>
                   void openUrl('https://github.com/koharu-rs/koharu').catch(() => undefined)

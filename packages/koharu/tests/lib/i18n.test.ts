@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { docsUrl } from '@/lib/i18n'
+
 const values = new Map<string, string>()
 const storage: Storage = {
   get length() {
@@ -39,5 +41,19 @@ describe('interface language persistence', () => {
 
     expect(i18n.resolvedLanguage).toBe('ja-JP')
     expect(window.localStorage.getItem('i18nextLng')).toBe('ja-JP')
+  })
+})
+
+describe('guide links', () => {
+  it('opens the guides in the interface language where koharu.rs has them', () => {
+    expect(docsUrl('ja-JP')).toBe('https://koharu.rs/ja')
+    expect(docsUrl('zh-CN')).toBe('https://koharu.rs/zh')
+    expect(docsUrl('zh-TW')).toBe('https://koharu.rs/zh')
+    expect(docsUrl('wuu')).toBe('https://koharu.rs/zh')
+  })
+
+  it('opens the English guides for an interface language koharu.rs has none for', () => {
+    expect(docsUrl('en-US')).toBe('https://koharu.rs/')
+    expect(docsUrl('de-DE')).toBe('https://koharu.rs/')
   })
 })

@@ -84,6 +84,21 @@ export function scriptNames(display: string) {
   }
 }
 
+/** The guides at koharu.rs, in the interface languages it translates. Wu is written in simplified
+ * Chinese, and Taiwan reads those guides rather than none. */
+const docsLanguages: Partial<Record<SupportedLanguage, string>> = {
+  'ja-JP': 'ja',
+  'zh-CN': 'zh',
+  'zh-TW': 'zh',
+  wuu: 'zh',
+}
+
+/** The guides at koharu.rs in the interface language `language`, in English where the site has no
+ * translation for it. */
+export function docsUrl(language: string) {
+  return `https://koharu.rs/${docsLanguages[language as SupportedLanguage] ?? ''}`
+}
+
 /** The variant an interface language is named as, where a reader tells it from its kin; others are
  * named by their language alone, as a language menu lists them. */
 const variants: Partial<Record<SupportedLanguage, string>> = {
