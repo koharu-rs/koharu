@@ -20,7 +20,10 @@ use parking_lot::Mutex;
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager as _};
 use tauri_runtime_cef::CefRuntime;
-use tokio::sync::broadcast::{Receiver, error::RecvError};
+use tokio::sync::broadcast::{
+    Receiver,
+    error::{RecvError, TryRecvError},
+};
 use tokio_util::task::AbortOnDropHandle;
 
 use crate::{
@@ -321,7 +324,7 @@ impl App {
         AbortOnDropHandle::new(tokio::spawn(async move {
             loop {
                 let mut told = Vec::new();
-                let lagged = match changes.recv().await {
+                let mut lagged = match changes.recv().await {
                     Ok(change) => {
                         told.push(change);
                         false
@@ -329,12 +332,33 @@ impl App {
                     Err(RecvError::Lagged(_)) => true,
                     Err(RecvError::Closed) => return,
                 };
-                while let Ok(change) = changes.try_recv() {
-                    told.push(change);
+                // Changes lost while draining count as lagged too: the
+                // receiver skips past them, and no later recv tells of them.
+                loop {
+                    match changes.try_recv() {
+                        Ok(change) => told.push(change),
+                        Err(TryRecvError::Lagged(_)) => lagged = true,
+                        Err(TryRecvError::Empty | TryRecvError::Closed) => break,
+                    }
                 }
                 let showing = Arc::clone(&app);
                 let shown = tokio::task::spawn_blocking(move || {
                     let shown = showing.settle();
+                    // The canvas draws again only for changes it may show:
+                    // lost ones, one taking a page away, which may be one it
+                    // showed, and one drawing a page it shows anew. During a
+                    // run, the other pages' changes leave it as it was.
+                    let removed = told.iter().any(|change| !change.pages.removed.is_empty());
+                    let drawn: BTreeSet<PageId> = told
+                        .iter()
+                        .flat_map(|change| change.pages.added.iter().chain(&change.pages.changed))
+                        .copied()
+                        .collect();
+                    let mut pages = shown
+                        .iter()
+                        .flat_map(|(_, page, facing)| [*page, facing.map(|facing| facing.page)])
+                        .flatten();
+                    let redraw = lagged || removed || pages.any(|page| drawn.contains(&page));
                     // The interface missed changes: it reads the project again.
                     if lagged {
                         let name = showing
@@ -347,7 +371,10 @@ impl App {
                     for change in told {
                         showing.emit(events::CHANGE, change);
                     }
-                    shown.map_or(Ok(()), |shown| showing.show(shown))
+                    match shown {
+                        Some(shown) if redraw => showing.show(shown),
+                        _ => Ok(()),
+                    }
                 })
                 .await;
                 if let Err(error) = shown.map_err(anyhow::Error::from).and_then(|result| result) {
