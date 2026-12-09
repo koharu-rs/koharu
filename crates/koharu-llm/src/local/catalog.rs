@@ -635,7 +635,7 @@ pub(crate) static MODELS: &[Entry] = &[
         name: "Qwen 4 35B A3B",
         repository: Repository::model(
             "unsloth/Qwen4-35B-A3B-GGUF",
-            "742bc191ff171a5678cc369d5d82436612426e23",
+            "3260a77d6f04ad2a5b227b1915b6a1d148140fad",
         ),
         // Each quantization's second part holds only the n-gram embedding
         // table, which llama.cpp keeps in system memory.
