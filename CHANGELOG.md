@@ -1,3 +1,9 @@
+## [0.117.3](https://github.com/koharu-rs/koharu/compare/0.117.2..0.117.3) - 2026-12-09
+
+### 🐛 Bug Fixes
+
+- *(llm)* Pin Qwen 4 35B A3B to a revision that still exists on the Hub - ([6744cd9](https://github.com/koharu-rs/koharu/commit/6744cd97379969061bdf4441a290e13fcc6396f4))
+
 ## [0.117.2](https://github.com/koharu-rs/koharu/compare/0.117.1..0.117.2) - 2026-12-09
 
 ### 🐛 Bug Fixes
