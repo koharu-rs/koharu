@@ -1,3 +1,17 @@
+## [0.117.2](https://github.com/koharu-rs/koharu/compare/0.117.1..0.117.2) - 2026-12-09
+
+### 🐛 Bug Fixes
+
+- *(diffusion)* Load stable-diffusion.cpp master-1206, which tries an allocation its memory precheck doubts instead of refusing it - ([434ed30](https://github.com/koharu-rs/koharu/commit/434ed3062a619b818267f2d2f927d720db424c76))
+
+### ⚡ Performance
+
+- *(desktop)* Redraw the canvas only for a change that names a page it shows, not every change in a run ([#1957](https://github.com/koharu-rs/koharu/issues/1957)) - ([bce26d1](https://github.com/koharu-rs/koharu/commit/bce26d1d1cc61a614850caac57be8d78e9dff03c))
+
+### ⚙️ Miscellaneous Tasks
+
+- Update sponsors ([#1959](https://github.com/koharu-rs/koharu/issues/1959)) - ([8a0a88c](https://github.com/koharu-rs/koharu/commit/8a0a88c2be3161a23cc3a78d27221af085d1be71))
+
 ## [0.117.1](https://github.com/koharu-rs/koharu/compare/0.117.0..0.117.1) - 2026-12-08
 
 ### 🐛 Bug Fixes
