@@ -76,7 +76,9 @@ impl Context {
     /// The model `params` names. sd.cpp reads its files' metadata now and
     /// its weights when a generation first needs them.
     pub fn load(params: &ContextParams) -> Result<Self, LoadError> {
-        LOG.call_once(|| unsafe { sys::sd_set_log_callback(Some(log), ptr::null_mut()) });
+        // On the thread that logs, not sd.cpp's output thread: `LOGGED` keeps
+        // what the generating thread logged.
+        LOG.call_once(|| unsafe { sys::sd_set_log_callback(Some(log), ptr::null_mut(), false) });
         let options = Options::context().ok_or(LoadError::NullResult)?;
         options.set("diffusion_model_path", params.diffusion_model.as_path())?;
         options.set("vae_path", params.vae.as_deref())?;
