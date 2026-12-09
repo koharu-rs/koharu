@@ -89,7 +89,7 @@ image = "0.25.10"
 imageproc = "0.27.0"
 imbl = { version = "7.0.2", features = ["serde"] }
 indoc = "2.0.8"
-jieba-rs = "0.11.0"
+jieba-rs = "0.12.0"
 json-patch = { version = "5.0.0", default-features = false }
 jsonptr = "0.8.2"
 keepawake = "0.6.1"
