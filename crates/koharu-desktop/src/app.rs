@@ -344,21 +344,21 @@ impl App {
                 let showing = Arc::clone(&app);
                 let shown = tokio::task::spawn_blocking(move || {
                     let shown = showing.settle();
-                    // The canvas draws again only for a change that names a
-                    // page it shows, or takes a page away: during a run, the
-                    // other pages' changes leave it as it was.
-                    let named = |page: PageId| {
-                        told.iter().any(|change| {
-                            change.pages.added.contains(&page)
-                                || change.pages.changed.contains(&page)
-                        })
-                    };
-                    let redraw = lagged
-                        || told.iter().any(|change| !change.pages.removed.is_empty())
-                        || shown.as_ref().is_some_and(|(_, page, facing)| {
-                            page.is_some_and(named)
-                                || facing.is_some_and(|facing| named(facing.page))
-                        });
+                    // The canvas draws again only for changes it may show:
+                    // lost ones, one taking a page away, which may be one it
+                    // showed, and one drawing a page it shows anew. During a
+                    // run, the other pages' changes leave it as it was.
+                    let removed = told.iter().any(|change| !change.pages.removed.is_empty());
+                    let drawn: BTreeSet<PageId> = told
+                        .iter()
+                        .flat_map(|change| change.pages.added.iter().chain(&change.pages.changed))
+                        .copied()
+                        .collect();
+                    let mut pages = shown
+                        .iter()
+                        .flat_map(|(_, page, facing)| [*page, facing.map(|facing| facing.page)])
+                        .flatten();
+                    let redraw = lagged || removed || pages.any(|page| drawn.contains(&page));
                     // The interface missed changes: it reads the project again.
                     if lagged {
                         let name = showing
@@ -371,10 +371,10 @@ impl App {
                     for change in told {
                         showing.emit(events::CHANGE, change);
                     }
-                    if !redraw {
-                        return Ok(());
+                    match shown {
+                        Some(shown) if redraw => showing.show(shown),
+                        _ => Ok(()),
                     }
-                    shown.map_or(Ok(()), |shown| showing.show(shown))
                 })
                 .await;
                 if let Err(error) = shown.map_err(anyhow::Error::from).and_then(|result| result) {
