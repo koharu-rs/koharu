@@ -41,7 +41,7 @@ koharu-torch-sys = { path = "crates/koharu-torch-sys" }
 
 # external dependencies
 ab_glyph = "0.2.32"
-age = "0.12.1"
+age = "0.13.0"
 alphanumeric-sort = "1.5.8"
 anyhow = "1.0.104"
 arboard = "3.7.0"
