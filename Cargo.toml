@@ -219,7 +219,7 @@ ui-events-winit = "0.3.0"
 unicode-bidi = "0.3.18"
 url = { version = "2.5.8", features = ["serde"] }
 uuid = { version = "1.29.2", features = ["v4", "v7", "serde"] }
-vello_cpu = { version = "0.4.0", default-features = false, features = ["std", "u8_pipeline"] }
+vello_cpu = { version = "0.5.0", default-features = false, features = ["std", "u8_pipeline"] }
 vello_gpu = "0.4.0"
 webp = { version = "0.3.1" }
 wgpu = "30.0.1"
