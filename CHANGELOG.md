@@ -1,3 +1,9 @@
+## [0.117.4](https://github.com/koharu-rs/koharu/compare/0.117.3..0.117.4) - 2026-12-10
+
+### 🐛 Bug Fixes
+
+- *(macos)* Require macOS 26, the runtime libraries' minimum - ([5efdc97](https://github.com/koharu-rs/koharu/commit/5efdc97954d98390b79fa366d2fab907180181a3))
+
 ## [0.117.3](https://github.com/koharu-rs/koharu/compare/0.117.2..0.117.3) - 2026-12-09
 
 ### 🐛 Bug Fixes
