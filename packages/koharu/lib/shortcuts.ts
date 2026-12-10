@@ -214,7 +214,7 @@ export function useKeyboard() {
  * and any other key the key standing for it. */
 export function useShortcut<S extends Shortcut>(
   shortcuts: S | readonly S[],
-  callback: (shortcut: S) => void,
+  callback: (shortcut: S, event: KeyboardEvent) => void,
   { enabled = true, ...options }: Omit<Options, 'enabled' | 'useKey'> & { enabled?: boolean } = {},
 ) {
   const keyboard = useKeyboard()
@@ -229,9 +229,9 @@ export function useShortcut<S extends Shortcut>(
   // react-hotkeys-hook names the hotkey that matched in lowercase.
   const run =
     (keys: typeof bound): HotkeyCallback =>
-    (_, { hotkey }) => {
+    (event, { hotkey }) => {
       const pressed = keys.find((key) => key.hotkey.toLowerCase() === hotkey)
-      if (pressed) callback(pressed.shortcut)
+      if (pressed) callback(pressed.shortcut, event)
     }
   useHotkeys(
     letters.map(({ hotkey }) => hotkey),
