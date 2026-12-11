@@ -82,7 +82,7 @@ The detection model finds panels, speech bubbles, text, and sound effects, with 
 
 OCR reads source text from detected regions.
 
-- [manga-ocr-ar-experimental](https://huggingface.co/muscgab/manga-ocr-ar-experimental) (CC BY-NC-SA 4.0)
+- [manga-ocr-ar-experimental](https://huggingface.co/muscgab/manga-ocr-ar-experimental)
 - [Baberu OCR](https://huggingface.co/genshiai-daichi/baberu-ocr)
 - [Hayai OCR](https://huggingface.co/JustANormalTinkerer/hayai-ocr-v2.7-supernova)
 
@@ -92,8 +92,8 @@ Inpainting reconstructs the image behind source text before the translation is r
 
 - [LaMa](https://huggingface.co/mayocream/lama-manga)
 - [FLUX.3 Image Klein](https://huggingface.co/unsloth/flux-3-image-klein-GGUF)
-- [Qwen-Image 2.1](https://huggingface.co/leejet/Qwen-Image-2.1-GGUF) (Qwen Research License, research and evaluation only)
-- [Ideogram 4.6 dev](https://huggingface.co/leejet/Ideogram-4.6-dev-GGUF) (Ideogram Non-Commercial Model Agreement, which allows commercial use only below 1 million US dollars in annual revenue)
+- [Qwen-Image 2.1](https://huggingface.co/leejet/Qwen-Image-2.1-GGUF)
+- [Ideogram 4.6 dev](https://huggingface.co/leejet/Ideogram-4.6-dev-GGUF)
 
 ### Large Language Models
 
