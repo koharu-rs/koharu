@@ -20,7 +20,7 @@
     "@koharu/ipc": "workspace:*",
     "@koharu/ui": "workspace:*",
     "@sentry/core": "^11.11.0",
-    "@sentry/nextjs": "^11.23.0",
+    "@sentry/nextjs": "^11.24.0",
     "@tanstack/react-query": "^5.108.6",
     "@tanstack/react-virtual": "^3.14.32",
     "@tauri-apps/api": "3.0.0-alpha.3",
