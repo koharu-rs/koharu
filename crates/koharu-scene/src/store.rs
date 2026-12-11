@@ -20,7 +20,6 @@ use serde_with::{json::JsonString, serde_as};
 
 use crate::{
     Content, Error, Hash, LayerId, Meta, Page, PageId, Project, ProjectId, Result, Uuid,
-    migrations,
     project::{TileMap, depth_first, ids},
     tiles,
 };
@@ -30,6 +29,12 @@ use crate::{
 const APPLICATION_ID: i32 = 0x4B48_5255;
 /// The format version this build writes.
 const VERSION: Version = Version::new(1, 7, 0);
+/// What each version added to the tables, which a file from before it takes
+/// in this build's first write to it.
+const UPGRADES: [(Version, &str); 1] = [(
+    Version::new(1, 2, 0),
+    "ALTER TABLE project ADD COLUMN meta TEXT NOT NULL DEFAULT '{}'",
+)];
 /// Most compressed tiles fit on a page of this size, which keeps them out of
 /// overflow chains, each of whose pages is a read of its own.
 const PAGE_SIZE: u32 = 16384;
@@ -226,8 +231,8 @@ impl Store {
         hashes.into_iter().map(|hash| blob(&conn, hash)).collect()
     }
 
-    /// A write, which first makes the file this build's: it takes the
-    /// migrations since its own version, then this build's version,
+    /// A write, which first makes the file this build's: it takes what each
+    /// version since its own added to the tables, then this build's version,
     /// so an older build refuses it as too new rather than as corrupt, and
     /// then the project row whole, since reading filled in what it lacked. A
     /// write that fails leaves the file as it was.
@@ -239,7 +244,9 @@ impl Store {
         let stored = Version::parse(&stored).map_err(Error::corrupt)?;
         let upgraded = stored != VERSION;
         if upgraded {
-            migrations::migrate(&tx, &stored)?;
+            for (_, upgrade) in UPGRADES.iter().filter(|(version, _)| stored < *version) {
+                tx.execute_batch(upgrade)?;
+            }
             tx.execute("UPDATE project SET version = ?1", [VERSION.to_string()])?;
         }
         Ok(Tx { tx, upgraded })

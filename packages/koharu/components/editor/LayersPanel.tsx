@@ -44,10 +44,11 @@ import {
   plainText,
   type BlockLayer,
   type Drop,
+  type Part,
   type Placed,
 } from '@/lib/document'
 import { send, usePage } from '@/lib/queries'
-import { deleteLayers, moveLayers, setLocked, setVisibility, type Patched } from '@/lib/scene'
+import { deleteLayers, moveLayers, setLocked, setPartVisibility, setVisibility } from '@/lib/scene'
 import { useKoharuStore } from '@/lib/store'
 import { type Layer, type LayerId } from '@koharu/ipc/protocol'
 import { Button } from '@koharu/ui/components/button'
@@ -55,55 +56,24 @@ import { ScrollArea } from '@koharu/ui/components/scroll-area'
 import { Slider } from '@koharu/ui/components/slider'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@koharu/ui/components/tooltip'
 
-/** A row of Layers: a layer with its depth, or a block's clean-up, listed under its block as the
- * raster layer it is. */
-interface Row {
-  placed: Placed
-  depth: number
-  /** The block whose clean-up the row is. */
-  block?: BlockLayer
-}
-
-/** The page's layers topmost first, as Photoshop's Layers panel lists them: the scene keeps them
- * in reading order and draws the last on top. Masks aren't listed: each shows beside the layer it
- * limits, as Photoshop shows a layer mask. */
-function displayedLayers(layers: Layer[], ancestors: Layer[] = [], depth = 0): Row[] {
-  return layers.toReversed().flatMap((layer): Row[] => {
-    if (layer.kind === 'mask') return []
-    const inside = [...ancestors, layer]
-    const cleanup: Row[] =
-      isBlockLayer(layer) && layer.cleanup
-        ? [
-            {
-              placed: { layer: { ...layer.cleanup, kind: 'raster' }, ancestors: inside },
-              depth: depth + 1,
-              block: layer,
-            },
-          ]
-        : []
+/** The page's layers topmost first, as Photoshop's Layers panel lists them, each with its depth:
+ * the scene keeps them in reading order and draws the last on top. A block's clean-up and mask
+ * are its own, shown on its row, not listed. */
+function displayedLayers(layers: Layer[], depth = 0): { placed: Placed; depth: number }[] {
+  return layers.toReversed().flatMap((layer) => {
+    const placed = { layer, ancestors: [] as Layer[] }
     return [
-      { placed: { layer, ancestors }, depth },
-      ...cleanup,
-      ...displayedLayers(layer.children ?? [], inside, depth + 1),
+      { placed, depth },
+      ...displayedLayers(layer.children ?? [], depth + 1).map(({ placed: child, depth }) => ({
+        placed: { layer: child.layer, ancestors: [layer, ...child.ancestors] },
+        depth,
+      })),
     ]
   })
 }
 
-/** The masks limiting a row's layer, each with where its patch goes: a layer's own, or a block's
- * mask beside its clean-up. */
-function masksOf({ placed: { layer }, block }: Row): { mask: Layer; patched: Patched }[] {
-  if (block) {
-    return block.mask
-      ? [{ mask: { ...block.mask, kind: 'mask' }, patched: { block: block.id, part: 'mask' } }]
-      : []
-  }
-  return (layer.children ?? [])
-    .filter((child) => child.kind === 'mask')
-    .map((mask) => ({ mask, patched: mask.id }))
-}
-
-/** The shown page's layers topmost first, each a row to select, show, lock, fade, or delete, with
- * its masks beside it. */
+/** The shown page's layers topmost first, each a row to select, show, lock, fade, or delete, a
+ * block's with its clean-up and mask. */
 export function LayersPanel() {
   const { t } = useTranslation()
   const page = usePage().data
@@ -119,12 +89,14 @@ export function LayersPanel() {
   }, [selected])
 
   const rows = useMemo(() => (page ? displayedLayers(page.layers) : []), [page])
+  const pickedPart = (layer: Layer) =>
+    isBlockLayer(layer)
+      ? (['cleanup', 'mask'] as const).find((part) => selected.includes(layer[part]?.id ?? ''))
+      : undefined
   // The topmost selected row scrolls into view; selecting more below it, as a range does, scrolls
   // nothing.
   const topmost = rows.find(
-    (row) =>
-      selected.includes(row.placed.layer.id) ||
-      masksOf(row).some(({ mask }) => selected.includes(mask.id)),
+    ({ placed: { layer } }) => selected.includes(layer.id) || pickedPart(layer),
   )?.placed.layer.id
   const topmostRow = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -184,6 +156,19 @@ export function LayersPanel() {
     setDrag({ layers, drop })
   }
 
+  /** A click on a block's part picks it for the brush, and Shift shows or hides it, as a click
+   * and a Shift-click on a layer mask's thumbnail do. */
+  const pickPart = (block: BlockLayer, part: Part, toggle: boolean) => {
+    const layer = block[part]
+    if (!layer) return
+    if (toggle) {
+      send(setPartVisibility, block.id, part, !layer.visible)
+      return
+    }
+    anchor.current = block.id
+    selectLayers([layer.id])
+  }
+
   // Modifier semantics mirror the page rail: ctrl/meta toggles, shift selects a display range.
   const selectLayer = (layer: LayerId, additive: boolean, range: boolean) => {
     if (!additive && !range) {
@@ -196,8 +181,7 @@ export function LayersPanel() {
       setExpandedLayer(layer)
       return
     }
-    // A range spans the tree's layers, not a block's clean-up.
-    const order = rows.filter((row) => !row.block).map((row) => row.placed.layer.id)
+    const order = rows.map((row) => row.placed.layer.id)
     const anchorIndex = anchor.current ? order.indexOf(anchor.current) : -1
     if (range && anchorIndex >= 0) {
       const targetIndex = order.indexOf(layer)
@@ -232,49 +216,28 @@ export function LayersPanel() {
       >
         <ScrollArea className='min-h-0 flex-1'>
           <div className='py-0.5'>
-            {rows.map((row, index) => {
-              const { placed, depth, block } = row
+            {rows.map(({ placed, depth }, index) => {
               const { layer } = placed
-              // A block's clean-up goes where its block goes, so it's selected alone.
-              const patched: Patched = block ? { block: block.id, part: 'cleanup' } : layer.id
               return (
                 <LayerRow
                   key={layer.id}
                   ref={layer.id === topmost ? topmostRow : undefined}
                   layer={layer}
-                  name={block ? t('layers.parts.cleanup') : localizedLayerName(layer, index, t)}
-                  patched={patched}
+                  index={index}
                   depth={depth}
                   selected={selected.includes(layer.id)}
-                  masks={masksOf(row).map(({ mask, patched }) => ({
-                    mask,
-                    picked: selected.includes(mask.id),
-                    // A click picks it for the brush, and Shift turns it off or on, as on a
-                    // Photoshop layer mask's thumbnail.
-                    onPick: (toggle) => {
-                      if (toggle) {
-                        send(setVisibility, [patched], !mask.visible, null)
-                        return
-                      }
-                      anchor.current = layer.id
-                      selectLayers([mask.id])
-                    },
-                  }))}
+                  picked={pickedPart(layer)}
+                  onPick={(part, toggle) => isBlockLayer(layer) && pickPart(layer, part, toggle)}
                   expanded={expandedLayer === layer.id}
-                  movable={!block}
                   onSelect={(event) =>
-                    block
-                      ? selectLayer(layer.id, false, false)
-                      : selectLayer(layer.id, event.ctrlKey || event.metaKey, event.shiftKey)
+                    selectLayer(layer.id, event.ctrlKey || event.metaKey, event.shiftKey)
                   }
-                  onToggle={() => send(setVisibility, [patched], !layer.visible, null)}
-                  onLock={() => send(setLocked, [patched], !layer.locked)}
+                  onToggle={() => send(setVisibility, [layer.id], !layer.visible, null)}
+                  onLock={() => send(setLocked, [layer.id], !layer.locked)}
                   lockedAbove={placed.ancestors.some((ancestor) => ancestor.locked)}
                   carried={[...placed.ancestors, layer].some(({ id }) => drag?.layers.includes(id))}
                   drop={drag?.drop?.target === layer.id ? drag.drop.zone : undefined}
-                  onDelete={
-                    !block && isRemovableLayer(placed) ? () => deletion.mutate(layer.id) : undefined
-                  }
+                  onDelete={isRemovableLayer(placed) ? () => deletion.mutate(layer.id) : undefined}
                 />
               )
             })}
@@ -296,14 +259,13 @@ export function LayersPanel() {
 function LayerRow({
   ref,
   layer,
-  name,
-  patched,
+  index,
   depth,
   selected,
-  masks,
+  picked,
   expanded,
-  movable,
   onSelect,
+  onPick,
   onToggle,
   onLock,
   lockedAbove,
@@ -313,17 +275,14 @@ function LayerRow({
 }: {
   ref: Ref<HTMLDivElement> | undefined
   layer: Layer
-  name: string
-  /** Where its patches go. */
-  patched: Patched
+  index: number
   depth: number
   selected: boolean
-  /** The masks limiting it, shown beside its icon. */
-  masks: { mask: Layer; picked: boolean; onPick: (toggle: boolean) => void }[]
+  /** The block's part selected for the brush, if one is. */
+  picked: Part | undefined
   expanded: boolean
-  /** Whether it can be dragged and dropped on, as a block's clean-up can't. */
-  movable: boolean
-  onSelect: (event: MouseEvent<HTMLElement>) => void
+  onSelect: (event: MouseEvent<HTMLButtonElement>) => void
+  onPick: (part: Part, toggle: boolean) => void
   onToggle: () => void
   onLock: () => void
   /** Whether a layer above it is locked, so it can't be dragged or faded, nor its lock changed. */
@@ -336,12 +295,13 @@ function LayerRow({
   onDelete?: () => void
 }) {
   const { t } = useTranslation()
+  const name = localizedLayerName(layer, index, t)
   const detail = t(`layers.kinds.${layer.kind}`)
   const Icon = layerIcon(layer)
+  const block = isBlockLayer(layer) ? layer : null
   const locked = layer.locked || lockedAbove
-  const handle = useDraggable({ id: layer.id, disabled: locked || !movable })
-  const target = useDroppable({ id: layer.id, disabled: !movable })
-  const picked = masks.some((mask) => mask.picked)
+  const handle = useDraggable({ id: layer.id, disabled: locked })
+  const target = useDroppable({ id: layer.id })
   return (
     <div
       ref={ref}
@@ -349,7 +309,7 @@ function LayerRow({
       style={{ paddingLeft: `${depth * 10 + 4}px` }}
     >
       <div
-        data-selected={selected || picked}
+        data-selected={selected || picked !== undefined}
         data-expanded={expanded}
         data-carried={carried}
         data-drop={drop === 'inside'}
@@ -369,31 +329,32 @@ function LayerRow({
               className={`pointer-events-none absolute inset-x-1 z-10 h-0.5 rounded-full bg-primary ${drop === 'after' ? '-top-px' : '-bottom-px'}`}
             />
           )}
-          {/* A click on its icon or its name selects it; the name is the button the keyboard
-           * reaches. */}
-          <div
-            className='flex min-w-0 flex-1 items-center gap-0.5 rounded-lg pl-0.5 hover:bg-foreground/[0.05]'
+          <button
+            type='button'
+            aria-label={t('layers.edit', { name })}
+            aria-expanded={expanded}
+            className='flex min-w-0 flex-1 items-center gap-1.5 rounded-lg px-1.5 py-1 text-left hover:bg-foreground/[0.05] focus-visible:ring-2 focus-visible:ring-ring/25'
             onClick={onSelect}
           >
-            {/* Ringed while a layer with masks is painted, rather than one of them. */}
-            <span data-picked={masks.length > 0 && selected} className={thumbnail}>
-              <Icon className='size-3.5' />
-            </span>
-            {masks.map(({ mask, picked, onPick }) => (
-              <MaskButton key={mask.id} mask={mask} name={name} picked={picked} onPick={onPick} />
-            ))}
-            <button
-              type='button'
-              aria-label={t('layers.edit', { name })}
-              aria-expanded={expanded}
-              className='min-w-0 flex-1 rounded-md py-1 pr-1.5 pl-1 text-left focus-visible:ring-2 focus-visible:ring-ring/25'
-            >
+            <Icon className='size-3.5 shrink-0 text-muted-foreground' />
+            <span className='min-w-0 flex-1'>
               <span className='block truncate text-[11px] font-medium'>{name}</span>
               <span className='block truncate text-[9px] leading-3 text-muted-foreground'>
                 {detail}
               </span>
-            </button>
-          </div>
+            </span>
+          </button>
+          {block &&
+            (['cleanup', 'mask'] as const).map((part) => (
+              <PartButton
+                key={part}
+                block={block}
+                part={part}
+                name={name}
+                picked={picked === part}
+                onPick={(toggle) => onPick(part, toggle)}
+              />
+            ))}
           <Tooltip>
             <TooltipTrigger
               render={
@@ -430,13 +391,7 @@ function LayerRow({
         </div>
         {expanded && (
           <div className='animate-in duration-150 fade-in slide-in-from-top-1 motion-reduce:animate-none'>
-            <LayerEditor
-              layer={layer}
-              name={name}
-              patched={patched}
-              locked={locked}
-              onDelete={onDelete}
-            />
+            <LayerEditor layer={layer} locked={locked} onDelete={onDelete} />
           </div>
         )}
       </div>
@@ -446,18 +401,15 @@ function LayerRow({
 
 function LayerEditor({
   layer,
-  name,
-  patched,
   locked,
   onDelete,
 }: {
   layer: Layer
-  name: string
-  patched: Patched
   locked: boolean
   onDelete?: () => void
 }) {
   const { t } = useTranslation()
+  const name = localizedLayerName(layer, 0, t)
   const [opacity, setOpacity] = useState(layer.opacity * 100)
   const editor = useRef<HTMLDivElement>(null)
 
@@ -471,7 +423,7 @@ function LayerEditor({
   }, [layer.id, layer.opacity])
 
   const fade = useMutation({
-    mutationFn: (next: number) => setVisibility([patched], null, next / 100),
+    mutationFn: (next: number) => setVisibility([layer.id], null, next / 100),
     onError: () => setOpacity(layer.opacity * 100),
   })
 
@@ -521,59 +473,73 @@ function LayerEditor({
   )
 }
 
-/** Photoshop's layer mask symbol, a frame round a filled disc, drawn on lucide's grid so it sits
- * with its icons. The disc takes no stroke, which would grow it by a unit all round and outweigh the
- * row's other icons. */
+// Drawn on lucide's grid, in its two-unit strokes, so they sit with its icons.
+const turned = 'rotate(-45 12 12)'
+
+/** A bandage on the diagonal, as Photoshop's healing tools draw theirs. */
+const Healing = createLucideIcon('healing', [
+  ['rect', { x: '3', y: '7', width: '18', height: '10', rx: '2', transform: turned, key: 'strip' }],
+  ['path', { d: 'M7 7v10M17 7v10', transform: turned, key: 'pad' }],
+  [
+    'path',
+    {
+      d: 'M10.5 10.5h.01M13.5 10.5h.01M10.5 13.5h.01M13.5 13.5h.01',
+      transform: turned,
+      key: 'dots',
+    },
+  ],
+])
+
+/** Photoshop's layer mask symbol, a frame round a filled disc. The disc takes no stroke, which
+ * would grow it by a unit all round and outweigh the row's other icons. */
 const LayerMask = createLucideIcon('layer-mask', [
   ['rect', { x: '3', y: '3', width: '18', height: '18', rx: '2', key: 'frame' }],
   ['circle', { cx: '12', cy: '12', r: '4', fill: 'currentColor', stroke: 'none', key: 'disc' }],
 ])
 
-/** A row's icon, or a mask beside it, as Photoshop's layer thumbnails: ringed while the brush
- * paints it. */
-const thumbnail =
-  'relative grid size-6 shrink-0 place-items-center rounded-md text-muted-foreground data-[picked=true]:bg-primary/15 data-[picked=true]:text-primary data-[picked=true]:ring-1 data-[picked=true]:ring-primary'
-
-/** A mask beside the layer it limits, as Photoshop shows a layer mask's thumbnail: crossed out in
- * red while it's off. A click picks it for the brush, and Shift-click turns it off or on. */
-function MaskButton({
-  mask,
+/** A block's clean-up or mask on its row: the clean-up as a bandage, as Photoshop's healing tools
+ * draw theirs, since it heals the art under the source text, and the mask as a layer mask. Ringed
+ * while the brush paints it and crossed out in red while hidden, as a layer mask's thumbnail is. */
+function PartButton({
+  block,
+  part,
   name,
   picked,
   onPick,
 }: {
-  mask: Layer
-  /** Its layer's name. */
+  block: BlockLayer
+  part: Part
   name: string
   picked: boolean
   onPick: (toggle: boolean) => void
 }) {
   const { t } = useTranslation()
+  const layer = block[part]
+  if (!layer) return null
+  const label = t(`layers.parts.${part}`)
+  const Icon = part === 'cleanup' ? Healing : LayerMask
   return (
     <Tooltip>
       <TooltipTrigger
         render={
           <button
             type='button'
-            aria-label={t('layers.parts.pick', { part: t('layers.parts.mask'), name })}
+            aria-label={t('layers.parts.pick', { part: label, name })}
             aria-pressed={picked}
+            data-part={part}
             data-picked={picked}
-            className={`${thumbnail} hover:bg-foreground/[0.06] hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/25`}
-            onClick={(event) => {
-              // The row would select its layer.
-              event.stopPropagation()
-              onPick(event.shiftKey)
-            }}
+            className='relative grid size-6 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/25 data-[picked=true]:bg-primary/15 data-[picked=true]:text-primary data-[picked=true]:ring-1 data-[picked=true]:ring-primary'
+            onClick={(event) => onPick(event.shiftKey)}
           />
         }
       >
-        <LayerMask className={mask.visible ? 'size-3.5' : 'size-3.5 opacity-40'} />
-        {!mask.visible && (
+        <Icon className={layer.visible ? 'size-3.5' : 'size-3.5 opacity-40'} />
+        {!layer.visible && (
           <X className='absolute inset-0 m-auto size-4 text-destructive' strokeWidth={2.5} />
         )}
       </TooltipTrigger>
       <TooltipContent side='left'>
-        {t('layers.parts.mask')}
+        {label}
         <span className='ml-2 opacity-60'>{t('layers.parts.toggle')}</span>
       </TooltipContent>
     </Tooltip>
@@ -614,6 +580,8 @@ function layerIcon(layer: Layer): typeof Type {
       return MessageCircle
     case 'shape':
       return Shapes
+    case 'mask':
+      return LayerMask
     default:
       return ImageIcon
   }
