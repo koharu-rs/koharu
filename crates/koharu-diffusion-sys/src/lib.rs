@@ -10,9 +10,9 @@
 )]
 
 /// The koharu-rs/diffusion release built from `COMMIT`.
-pub const RELEASE: &str = "master-1206-baf0da0";
+pub const RELEASE: &str = "master-1221-9e2415c";
 
 /// The stable-diffusion.cpp commit the header comes from.
-pub const COMMIT: &str = "baf0da0";
+pub const COMMIT: &str = "9e2415c";
 
 include!(concat!(env!("OUT_DIR"), "/bindings.rs"));

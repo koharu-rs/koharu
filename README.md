@@ -93,6 +93,7 @@ Inpainting reconstructs the image behind source text before the translation is r
 - [LaMa](https://huggingface.co/mayocream/lama-manga)
 - [FLUX.3 Image Klein](https://huggingface.co/unsloth/flux-3-image-klein-GGUF)
 - [Qwen-Image 2.1](https://huggingface.co/leejet/Qwen-Image-2.1-GGUF) (Qwen Research License, research and evaluation only)
+- [Ideogram 4.6 dev](https://huggingface.co/leejet/Ideogram-4.6-dev-GGUF) (Ideogram Non-Commercial Model Agreement, which allows commercial use only below 1 million US dollars in annual revenue)
 
 ### Large Language Models
 

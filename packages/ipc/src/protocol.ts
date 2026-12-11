@@ -521,7 +521,7 @@ export type ImportSource =
   | 'clipboard'
 
 /**  The inpainters, by id in the section and by name. */
-export type Inpainter = 'lama' | 'flux3-klein' | 'qwen-image'
+export type Inpainter = 'lama' | 'flux3-klein' | 'qwen-image' | 'ideogram-4.6'
 
 export type InpainterConfig = {
   /**  What cleans pages and the Remove brush's areas. */

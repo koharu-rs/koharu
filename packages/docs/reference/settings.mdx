@@ -77,15 +77,15 @@ context_window = 32768
 ### `[pipeline.inpainter]`
 
 <ResponseField name='model' type='string' default='lama'>
-  What cleans pages and **Remove** strokes: `lama`, `flux3-klein`, or `qwen-image`.
+  What cleans pages and **Remove** strokes: `lama`, `flux3-klein`, `qwen-image`, or `ideogram-4.6`.
 </ResponseField>
 <ResponseField name='fill' type='string' default='flux3-klein'>
   The model **Generative Fill** last used, which it picks next time.
 </ResponseField>
 <ResponseField name='prompt' type='string'>
-  What `flux3-klein` and `qwen-image` are asked when a run brings no prompt of its own. By default,
-  to remove all the text, including dialogue, sound effects, and handwritten notes, leave speech
-  bubbles empty, and keep everything else the same.
+  What `flux3-klein`, `qwen-image`, and `ideogram-4.6` are asked when a run brings no prompt of its
+  own. By default, to remove all the text, including dialogue, sound effects, and handwritten notes,
+  leave speech bubbles empty, and keep everything else the same.
 </ResponseField>
 
 ### `[pipeline.translator]`
