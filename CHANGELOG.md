@@ -1,3 +1,9 @@
+## [0.119.0](https://github.com/koharu-rs/koharu/compare/0.118.0..0.119.0) - 2026-12-11
+
+### ⛰️  Features
+
+- *(hardware)* Show the GPU in use and GPUs that can't run models in Settings and the page rail - ([be7f275](https://github.com/koharu-rs/koharu/commit/be7f27557b59cc0a42ec7d51db822252806af635))
+
 ## [0.118.0](https://github.com/koharu-rs/koharu/compare/0.117.4..0.118.0) - 2026-12-11
 
 ### ⛰️  Features
