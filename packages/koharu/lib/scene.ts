@@ -32,9 +32,20 @@ function edit(label: string, ops: Op[]): Promise<Change> {
   return commands.edit({ label, ops })
 }
 
-/** Shows, hides, or fades layers. */
+/** A layer a patch goes to: one in the tree, by its id, or a block's part, which the scene
+ * patches through its block. */
+export type Patched = LayerId | { block: LayerId; part: Part }
+
+function updated(layer: Patched, patch: { [key in string]: Value }): Op {
+  return typeof layer === 'string'
+    ? { op: 'update_layer', layer, patch }
+    : { op: 'update_layer', layer: layer.block, patch: { [layer.part]: patch } }
+}
+
+/** Shows, hides, or fades layers: a hidden mask stops limiting what it masks, and a block's hidden
+ * clean-up shows the original. */
 export function setVisibility(
-  layers: LayerId[],
+  layers: Patched[],
   visible: boolean | null,
   opacity: number | null,
 ): Promise<Change> {
@@ -43,22 +54,14 @@ export function setVisibility(
   if (opacity !== null) patch.opacity = opacity
   return edit(
     'set_visibility',
-    layers.map((layer) => ({ op: 'update_layer', layer, patch })),
+    layers.map((layer) => updated(layer, patch)),
   )
 }
 
-/** Shows or hides a block's part: a hidden mask stops limiting the clean-up, and a hidden clean-up
- * shows the original. */
-export function setPartVisibility(block: LayerId, part: Part, visible: boolean): Promise<Change> {
-  return edit('set_visibility', [
-    { op: 'update_layer', layer: block, patch: { [part]: { visible } } },
-  ])
-}
-
-export function setLocked(layers: LayerId[], locked: boolean): Promise<Change> {
+export function setLocked(layers: Patched[], locked: boolean): Promise<Change> {
   return edit(
     'set_locked',
-    layers.map((layer) => ({ op: 'update_layer', layer, patch: { locked } })),
+    layers.map((layer) => updated(layer, { locked })),
   )
 }
 

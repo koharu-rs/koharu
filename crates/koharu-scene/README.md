@@ -482,8 +482,10 @@ Each model also writes its `c2pa` action on the layers it wrote.
 
 - **Layers panel:** the tree last to first, so the top row draws on top, as
   Photoshop's and Clip Studio Paint's layer palettes list the topmost layer
-  first; the Story panel shows reading order. A block's row shows its clean-up
-  and its mask, and painting goes to whichever is selected.
+  first; the Story panel shows reading order. A layer's masks show beside it,
+  as Photoshop shows a layer mask, not as rows of their own. A block lists its
+  clean-up under it as a raster layer, with the block's mask beside it, and
+  painting goes to whichever is selected.
 - **Story panel:** each page's shown blocks and texts in reading order, a
   block with its source's wording and its translation's, as Clip Studio Paint's
   Story Editor "shows all text on each page" in text fields, leaving out what
