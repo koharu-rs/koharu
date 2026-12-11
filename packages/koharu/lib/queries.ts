@@ -40,6 +40,7 @@ export const projectsKey = ['projects'] as const
 export const fontsKey = ['fonts'] as const
 export const preferencesKey = ['preferences'] as const
 export const modelsKey = ['models'] as const
+export const hardwareKey = ['hardware'] as const
 
 /** The open project as the editor lists it: its name, the page the canvas shows, its pages, and
  * its history, read through the scene's own queries. */
@@ -193,6 +194,16 @@ export function usePageStory(page: PageId, enabled = true) {
 
 export function useFonts(enabled = true) {
   return useQuery({ ...fontsQuery, enabled })
+}
+
+/** Every GPU the runtime found, best first, once it started on the best, which it does as Koharu
+ * launches, or failed to; read again wherever it shows, for the memory free then. */
+export function useHardware() {
+  return useQuery({
+    queryKey: hardwareKey,
+    queryFn: () => commands.getHardware(),
+    refetchOnMount: 'always',
+  })
 }
 
 /** The preferences as the desktop last read or saved them, which a failed save shows again: a

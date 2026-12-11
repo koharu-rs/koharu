@@ -468,6 +468,19 @@
       "signedIn": "{{name}}(으)로 로그인됨",
       "title": "갤러리"
     },
+    "hardware": {
+      "architecture": "CUDA 연산 능력이 {{version}}이지만 Koharu에는 {{required}} 이상이 필요합니다.",
+      "description": "Koharu가 찾은 GPU와 모델을 실행하는 GPU입니다.",
+      "driver": "드라이버가 CUDA {{version}}까지 지원하지만 Koharu에는 CUDA {{required}} 이상이 필요합니다. NVIDIA 드라이버를 업데이트하세요.",
+      "failed": "이 GPU에서 시작하지 못했습니다: {{error}}",
+      "getDrivers": "NVIDIA 드라이버 받기",
+      "gpus": "GPU",
+      "memoryFree": "{{total}} 중 {{free}} 사용 가능",
+      "none": "모델을 실행할 수 있는 GPU를 찾지 못했습니다.",
+      "preparing": "GPU를 준비하는 중…",
+      "running": "로컬 모델용으로 자동 선택됨",
+      "title": "하드웨어"
+    },
     "keyboard": {
       "biggerType": "글꼴 크기 키우기",
       "description": "각 명령과 도구의 키입니다. 처음에는 Photoshop과 같습니다. 키를 클릭한 다음 대신 쓸 키를 누르세요.",
@@ -564,6 +577,7 @@
       "appearance": "모양",
       "canvas": "캔버스",
       "gallery": "갤러리",
+      "hardware": "하드웨어",
       "keyboard": "키보드",
       "pipeline": "파이프라인",
       "providers": "제공자",

@@ -5,15 +5,12 @@ use std::{
 
 use libloading::Library;
 
+use super::Candidate;
 use crate::{Backend, Device};
 
 const ATTRIBUTE_INTEGRATED: c_int = 18;
 const ATTRIBUTE_COMPUTE_CAPABILITY_MAJOR: c_int = 75;
 const ATTRIBUTE_COMPUTE_CAPABILITY_MINOR: c_int = 76;
-
-// The bundled CUDA 13.3 runtimes support compute capability 7.5 and newer.
-const MIN_DRIVER_VERSION: c_int = 13030;
-const MIN_COMPUTE_CAPABILITY: u32 = 75;
 
 type Init = unsafe extern "C" fn(c_uint) -> c_int;
 type DeviceGetCount = unsafe extern "C" fn(*mut c_int) -> c_int;
@@ -27,6 +24,8 @@ type DevicePrimaryCtxRetain = unsafe extern "C" fn(*mut *mut c_void, c_int) -> c
 struct Cuda {
     // Keep the library loaded for as long as its function pointers are used.
     _library: Library,
+    /// The newest CUDA the driver supports, such as 13030 for 13.3.
+    driver_version: u32,
     device_count: c_int,
     get_device: DeviceGet,
     get_device_attribute: DeviceGetAttribute,
@@ -53,14 +52,7 @@ impl Cuda {
             if get_driver_version(&mut driver_version) != 0 {
                 return None;
             }
-            if driver_version < MIN_DRIVER_VERSION {
-                tracing::warn!(
-                    driver_version,
-                    required = MIN_DRIVER_VERSION,
-                    "CUDA driver is too old"
-                );
-                return None;
-            }
+            let driver_version = u32::try_from(driver_version).ok()?;
 
             let mut device_count = 0;
             if get_device_count(&mut device_count) != 0 || device_count <= 0 {
@@ -80,6 +72,7 @@ impl Cuda {
                     .get::<DevicePrimaryCtxRetain>(b"cuDevicePrimaryCtxRetain\0")
                     .ok()?,
                 _library: library,
+                driver_version,
                 device_count,
             })
         }
@@ -105,8 +98,8 @@ impl Cuda {
         Some(name.to_string_lossy().into_owned())
     }
 
-    /// The device and its total memory, which ranks it.
-    fn device(&self, index: c_int) -> Option<(Device, u64)> {
+    /// The device at `index`, with its total memory and the driver's CUDA.
+    fn device(&self, index: c_int) -> Option<Candidate> {
         let mut handle = 0;
         if unsafe { (self.get_device)(&mut handle, index) } != 0 {
             return None;
@@ -115,10 +108,6 @@ impl Cuda {
         let major = self.attribute(handle, ATTRIBUTE_COMPUTE_CAPABILITY_MAJOR)?;
         let minor = self.attribute(handle, ATTRIBUTE_COMPUTE_CAPABILITY_MINOR)?;
         let compute_capability = major * 10 + minor;
-        if compute_capability < MIN_COMPUTE_CAPABILITY {
-            return None;
-        }
-
         let name = format!("CUDA{index}");
         let description = self.description(handle).unwrap_or_else(|| name.clone());
         let mut memory = 0;
@@ -132,7 +121,11 @@ impl Cuda {
             backend: Backend::Cuda { compute_capability },
             integrated: self.attribute(handle, ATTRIBUTE_INTEGRATED).unwrap_or(0) != 0,
         };
-        Some((device, memory as u64))
+        Some(Candidate {
+            device,
+            memory: memory as u64,
+            cuda: Some(self.driver_version),
+        })
     }
 }
 
@@ -141,7 +134,8 @@ fn driver() -> Option<&'static Cuda> {
     DRIVER.get_or_init(Cuda::load).as_ref()
 }
 
-pub(super) fn probe() -> Vec<(Device, u64)> {
+/// Every device the driver lists, whatever its driver and architecture.
+pub(super) fn probe() -> Vec<Candidate> {
     let Some(driver) = driver() else {
         return Vec::new();
     };

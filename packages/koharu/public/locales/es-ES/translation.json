@@ -468,6 +468,19 @@
       "signedIn": "Sesión iniciada como {{name}}",
       "title": "Galería"
     },
+    "hardware": {
+      "architecture": "Su capacidad de cómputo CUDA es {{version}} y Koharu necesita {{required}} o superior.",
+      "description": "Los procesadores gráficos (GPU) que Koharu encontró y el que usa para ejecutar sus modelos.",
+      "driver": "Su controlador admite CUDA {{version}} y Koharu necesita CUDA {{required}} o posterior. Actualiza el controlador de NVIDIA.",
+      "failed": "Koharu no pudo iniciarse en él: {{error}}",
+      "getDrivers": "Descargar controladores de NVIDIA",
+      "gpus": "Procesadores gráficos",
+      "memoryFree": "{{free}} libres de {{total}}",
+      "none": "Koharu no encontró ningún procesador gráfico en el que pueda ejecutar modelos.",
+      "preparing": "Preparando el procesador gráfico…",
+      "running": "Seleccionada automáticamente para los modelos locales",
+      "title": "Hardware"
+    },
     "keyboard": {
       "biggerType": "Aumentar tamaño de fuente",
       "description": "La tecla de cada comando y herramienta, las de Photoshop para empezar. Haz clic en una tecla y pulsa la que quieras usar en su lugar.",
@@ -564,6 +577,7 @@
       "appearance": "Apariencia",
       "canvas": "Lienzo",
       "gallery": "Galería",
+      "hardware": "Hardware",
       "keyboard": "Teclado",
       "pipeline": "Canalización",
       "providers": "Proveedores",

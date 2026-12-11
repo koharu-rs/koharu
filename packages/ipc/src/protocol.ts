@@ -67,6 +67,20 @@ export type Area = {
 }
 
 /**
+ *  The API a device computes through, with what a model needs to know of it.
+ *  As a `&'static str` it's the name Koharu's native builds give its variant:
+ *  `cpu`, `cuda`, `hip`, `metal`, or `vulkan`.
+ */
+export type Backend =
+  | { kind: 'cpu' }
+  /**  The compute capability, such as 120 for 12.0. */
+  | { kind: 'cuda'; compute_capability: number }
+  /**  The AMD GPU's LLVM target, such as `gfx1100`. */
+  | { kind: 'rocm'; target: string }
+  | { kind: 'metal' }
+  | { kind: 'vulkan' }
+
+/**
  *  The imported file a page was made from, drawn under every layer, as
  *  Photoshop's one Background is.
  */
@@ -296,6 +310,25 @@ export type DetectorConfig = {
   thresholds?: Thresholds
 }
 
+/**
+ *  The device models run on, as llama.cpp lists it. libtorch, which has no
+ *  Vulkan build, runs on the CPU in a Vulkan device's place.
+ */
+export type Device = {
+  /**  llama.cpp's name for it, such as `CUDA0` or `CPU`. */
+  name: string
+  /**
+   *  Its index as CUDA and HIP count devices, which is also a GPU's place
+   *  in llama.cpp's device list; 0 for the CPU.
+   */
+  index: number
+  /**  llama.cpp's description of it, such as `NVIDIA GeForce RTX 5090`. */
+  description: string
+  backend: Backend
+  /**  Whether it shares the system's memory. */
+  integrated: boolean
+}
+
 export type Direction = 'horizontal' | 'vertical'
 
 /**
@@ -446,6 +479,16 @@ export type Frame =
         inset?: number
       }
     } & { box?: never })
+
+/**  A GPU a probe found, and what the runtime makes of it. */
+export type Gpu = {
+  /**
+   *  The device as its probe found it, or as the runtime's packages see it
+   *  once the runtime started on it.
+   */
+  device: Device
+  status: Status
+}
 
 /**
  *  Photoshop's grid, over the page and for a drag to snap to: a line every
@@ -686,6 +729,12 @@ export type Mask = {
 }
 
 export type MaskMode = 'add' | 'subtract' | 'intersect'
+
+/**  A device's memory, in bytes. */
+export type Memory = {
+  free: number
+  total: number
+}
 
 /**
  *  What a project holds beyond its pages, kept as one value, so holding more
@@ -1055,6 +1104,19 @@ export type ReadingDirection =
   /**  One strip, top to bottom, as a webtoon scrolls. */
   | 'vertical'
 
+/**  Why the bundled runtimes can't run models on a GPU. */
+export type Reason =
+  /**
+   *  Its driver supports an older CUDA than the runtimes were built with,
+   *  as `cuDriverGetVersion` counts versions: 13010 for 13.1.
+   */
+  | { kind: 'driver'; version: number; required: number }
+  /**
+   *  Its compute capability is older than the runtimes build kernels for,
+   *  such as 61 for 6.1.
+   */
+  | { kind: 'architecture'; compute_capability: number; required: number }
+
 /**  The recognizers, by id in the section and by name. */
 export type Recognizer = 'manga-ocr-ar' | 'baberu-ocr' | 'hayai-ocr'
 
@@ -1219,6 +1281,23 @@ export type Stamp = {
 }
 
 export type State = 'Running' | 'Finished' | { Failed: string }
+
+/**  What the runtime makes of a GPU. */
+export type Status =
+  /**
+   *  The runtime started on it, and every model runs on it; it has
+   *  `memory` now.
+   */
+  | { kind: 'running'; memory: Memory }
+  /**  The runtime couldn't start on it, for `error` and its causes. */
+  | { kind: 'failed'; error: string }
+  /**
+   *  The bundled runtimes can run models on it, but the runtime takes a
+   *  better GPU.
+   */
+  | { kind: 'usable' }
+  /**  The bundled runtimes can't run models on it. */
+  | { kind: 'unusable'; reason: Reason }
 
 /**
  *  The Story panel as the canvas follows it: while it shows, every text's
@@ -1559,6 +1638,9 @@ export const commands = {
     runner('get_keyboard', (options) =>
       invoke<{ [key in string]: Place }>('get_keyboard', {}, options),
     ),
+  /** Every GPU the runtime found, best first, once it started on the best, which it does as Koharu launches, or failed to. */
+  getHardware: () =>
+    runner('get_hardware', (options) => invoke<Gpu[]>('get_hardware', {}, options)),
   /** The canvas element's rectangle, or none while the interface lays out no canvas element. */
   setViewport: (viewport: Viewport | null) =>
     runner('set_viewport', (options) => invoke<null>('set_viewport', { viewport }, options)),

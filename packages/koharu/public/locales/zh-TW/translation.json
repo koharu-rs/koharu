@@ -468,6 +468,19 @@
       "signedIn": "已登入為 {{name}}",
       "title": "圖庫"
     },
+    "hardware": {
+      "architecture": "其 CUDA 運算能力為 {{version}}，而 Koharu 需要 {{required}} 或更高。",
+      "description": "Koharu 找到的圖形處理器（GPU），以及執行模型所用的那一個。",
+      "driver": "其驅動程式支援 CUDA {{version}}，而 Koharu 需要 CUDA {{required}} 或更新版本。請更新 NVIDIA 驅動程式。",
+      "failed": "Koharu 無法在此 GPU 上啟動：{{error}}",
+      "getDrivers": "取得 NVIDIA 驅動程式",
+      "gpus": "圖形處理器",
+      "memoryFree": "{{total}} 中可用 {{free}}",
+      "none": "Koharu 找不到可以執行模型的圖形處理器。",
+      "preparing": "正在準備圖形處理器…",
+      "running": "已為本機模型自動選擇",
+      "title": "硬體"
+    },
     "keyboard": {
       "biggerType": "放大字型",
       "description": "每個命令與工具的快速鍵，起初與 Photoshop 相同。按一下某個鍵，再按下要改用的鍵。",
@@ -564,6 +577,7 @@
       "appearance": "外觀",
       "canvas": "畫布",
       "gallery": "圖庫",
+      "hardware": "硬體",
       "keyboard": "鍵盤",
       "pipeline": "流程",
       "providers": "提供者",

@@ -5,7 +5,10 @@ use serde::Serialize;
 /// The API a device computes through, with what a model needs to know of it.
 /// As a `&'static str` it's the name Koharu's native builds give its variant:
 /// `cpu`, `cuda`, `hip`, `metal`, or `vulkan`.
-#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, Serialize, strum::IntoStaticStr)]
+#[derive(
+    Clone, Copy, Debug, Eq, Hash, PartialEq, Serialize, specta::Type, strum::IntoStaticStr,
+)]
+#[serde(tag = "kind", rename_all = "lowercase")]
 #[strum(serialize_all = "lowercase")]
 pub enum Backend {
     Cpu,
@@ -24,7 +27,7 @@ pub enum Backend {
 
 /// The device models run on, as llama.cpp lists it. libtorch, which has no
 /// Vulkan build, runs on the CPU in a Vulkan device's place.
-#[derive(Clone, Debug, Eq, Hash, PartialEq, Serialize)]
+#[derive(Clone, Debug, Eq, Hash, PartialEq, Serialize, specta::Type)]
 pub struct Device {
     /// llama.cpp's name for it, such as `CUDA0` or `CPU`.
     pub name: String,
@@ -39,7 +42,7 @@ pub struct Device {
 }
 
 /// A device's memory, in bytes.
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, specta::Type)]
 pub struct Memory {
     pub free: u64,
     pub total: u64,

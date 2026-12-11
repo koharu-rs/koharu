@@ -20,6 +20,7 @@ use tokio::sync::OnceCell;
 
 pub use awake::{Awake, keep_awake};
 pub use device::{Backend, Device, Memory};
+pub use hardware::{Gpu, Reason, Status};
 pub use huggingface::Repository;
 pub use transfer::{State, Transfer, transfers};
 pub use turn::{Library, Turn};
@@ -50,15 +51,35 @@ static DEVICE: OnceCell<Device> = OnceCell::const_new();
 pub async fn device() -> anyhow::Result<&'static Device> {
     DEVICE
         .get_or_try_init(|| async {
-            let gpu = hardware::candidates()
-                .into_iter()
-                .next()
-                .context("GPU is not available")?;
-            let device = packages::start(&gpu)
+            let gpu = hardware::best().context("GPU is not available")?;
+            let device = packages::start(&gpu.device)
                 .await
-                .with_context(|| format!("{} can't be used", gpu.description))?;
+                .with_context(|| format!("{} can't be used", gpu.device.description))?;
             tracing::info!("models run on {}", device.description);
             Ok(device)
         })
         .await
+}
+
+/// Every GPU the probes found, best first, once the runtime started on the
+/// best or failed to: that one running or failed, then the rest, usable or
+/// not. A failed start is tried again, as `device` tries it.
+pub async fn hardware() -> Vec<Gpu> {
+    let start = device().await;
+    let mut gpus = hardware::gpus().to_vec();
+    // The runtime starts on the first, `hardware::best`.
+    if let Some(best) = gpus.first_mut().filter(|gpu| gpu.status == Status::Usable) {
+        best.status = match start {
+            Ok(device) => {
+                best.device = device.clone();
+                Status::Running {
+                    memory: device.memory(),
+                }
+            }
+            Err(error) => Status::Failed {
+                error: format!("{error:#}"),
+            },
+        };
+    }
+    gpus
 }

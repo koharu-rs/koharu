@@ -468,6 +468,19 @@
       "signedIn": "{{name}} でログイン中",
       "title": "ギャラリー"
     },
+    "hardware": {
+      "architecture": "CUDA の Compute Capability が {{version}} ですが、Koharu には {{required}} 以上が必要です。",
+      "description": "Koharu が見つけた GPU と、モデルの実行に使っている GPU です。",
+      "driver": "ドライバーが対応する CUDA は {{version}} ですが、Koharu には CUDA {{required}} 以降が必要です。NVIDIA ドライバーを更新してください。",
+      "failed": "この GPU で起動できませんでした: {{error}}",
+      "getDrivers": "NVIDIA ドライバーを入手",
+      "gpus": "GPU",
+      "memoryFree": "{{total}} 中 {{free}} が空き",
+      "none": "モデルを実行できる GPU が見つかりませんでした。",
+      "preparing": "GPU を準備しています…",
+      "running": "ローカルモデル用に自動で選択",
+      "title": "ハードウェア"
+    },
     "keyboard": {
       "biggerType": "フォントサイズを大きく",
       "description": "各コマンドとツールのキーです。初めは Photoshop と同じです。キーをクリックし、代わりに使うキーを押してください。",
@@ -564,6 +577,7 @@
       "appearance": "外観",
       "canvas": "キャンバス",
       "gallery": "ギャラリー",
+      "hardware": "ハードウェア",
       "keyboard": "キーボード",
       "pipeline": "パイプライン",
       "providers": "プロバイダー",

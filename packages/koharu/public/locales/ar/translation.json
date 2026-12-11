@@ -468,6 +468,19 @@
       "signedIn": "مسجّل الدخول باسم {{name}}",
       "title": "المعرض"
     },
+    "hardware": {
+      "architecture": "قدرة الحوسبة CUDA لديه هي {{version}}، ويحتاج Koharu إلى {{required}} أو أحدث.",
+      "description": "معالجات الرسوميات (GPU) التي وجدها Koharu، والمعالج الذي يشغّل عليه نماذجه.",
+      "driver": "يدعم برنامج تشغيله CUDA {{version}}، ويحتاج Koharu إلى CUDA {{required}} أو أحدث. حدّث برنامج تشغيل NVIDIA.",
+      "failed": "تعذّر على Koharu البدء عليه: {{error}}",
+      "getDrivers": "تنزيل برامج تشغيل NVIDIA",
+      "gpus": "معالجات الرسوميات",
+      "memoryFree": "{{free}} متاحة من {{total}}",
+      "none": "لم يجد Koharu معالج رسوميات يمكنه تشغيل النماذج عليه.",
+      "preparing": "جارٍ تجهيز معالج الرسوميات…",
+      "running": "تم اختياره تلقائيًا للنماذج المحلية",
+      "title": "العتاد"
+    },
     "keyboard": {
       "biggerType": "تكبير حجم الخط",
       "description": "مفتاح كل أمر وأداة، وهي مفاتيح Photoshop في البداية. انقر على مفتاح، ثم اضغط المفتاح الذي تريد استخدامه بدلًا منه.",
@@ -564,6 +577,7 @@
       "appearance": "المظهر",
       "canvas": "لوحة الرسم",
       "gallery": "المعرض",
+      "hardware": "العتاد",
       "keyboard": "لوحة المفاتيح",
       "pipeline": "خط المعالجة",
       "providers": "المزوّدون",

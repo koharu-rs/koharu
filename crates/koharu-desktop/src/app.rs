@@ -117,7 +117,7 @@ impl App {
     }
 
     /// Starts telling the interface every run's events and every download,
-    /// and serving MCP.
+    /// starts the runtime, and starts serving MCP.
     pub fn start(self: &Arc<Self>, handle: AppHandle<CefRuntime>) {
         let _ = self.handle.set(handle);
         let app = Arc::clone(self);
@@ -132,10 +132,19 @@ impl App {
             }
         });
         let app = Arc::clone(self);
+        // Subscribed before the runtime starts, so its first download is told.
+        let mut transfers = koharu_runtime::transfers();
         tauri::async_runtime::spawn(async move {
-            let mut transfers = koharu_runtime::transfers();
             while let Some(transfer) = transfers.next().await {
                 app.emit(events::DOWNLOAD, transfer);
+            }
+        });
+        // The runtime starts now rather than when a model first needs it, so
+        // the interface can name the GPU from the start. A failed start is
+        // tried again when a model or the interface next asks for the device.
+        tauri::async_runtime::spawn(async {
+            if let Err(error) = koharu_runtime::device().await {
+                tracing::warn!("the runtime didn't start: {error:#}");
             }
         });
         let app = Arc::clone(self);
