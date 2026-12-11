@@ -20,7 +20,7 @@
     "packages/docs": {
       "name": "@koharu/docs",
       "devDependencies": {
-        "mint": "4.3.137",
+        "mint": "4.3.145",
       },
     },
     "packages/ipc": {
@@ -397,9 +397,9 @@
 
     "@koharu/ui": ["@koharu/ui@workspace:packages/ui"],
 
-    "@mintlify/cli": ["@mintlify/cli@4.1.137", "", { "dependencies": { "sharp": "0.33.5" }, "optionalDependencies": { "@mintlify/package-builder": "0.0.232", "@parcel/watcher": "2.5.1", "fsevents": "2.3.3", "keytar": "7.9.0" }, "bin": { "mint": "dist/index.js", "mintlify": "dist/index.js" } }, "sha512-ECosH9abBXT10tpFwOtIBx0rCJeaCm8FEggGOm0NtGPACQADDVSujn8dpOQEwm0UVxpJiudmXaGZiSnh6MPOLw=="],
+    "@mintlify/cli": ["@mintlify/cli@4.1.145", "", { "dependencies": { "sharp": "0.33.5" }, "optionalDependencies": { "@mintlify/package-builder": "0.0.238", "@parcel/watcher": "2.5.1", "fsevents": "2.3.3", "keytar": "7.9.0" }, "bin": { "mint": "dist/index.js", "mintlify": "dist/index.js" } }, "sha512-MPNka8BZSmjtoPSfGk8rbl7718Gl6JeT+WOI7KhH2SK5XkEDozCDOSeOP2IkiMILh9AZxhKxLdqIZFRrhuFo+w=="],
 
-    "@mintlify/package-builder": ["@mintlify/package-builder@0.0.232", "", { "dependencies": { "entities": "7.0.1", "esbuild": "0.25.12", "js-yaml": "4.3.1", "semver": "7.7.4" }, "bin": { "mint-package-builder": "dist/cli.js" } }, "sha512-H8RmuS4eKDrp5jvVBHSLnGTdcw4tlMwe6IKG60RUgtFWlxQjTTpNYHq9suhg3jnwZ6YbKmfexflDg9aENgsYDQ=="],
+    "@mintlify/package-builder": ["@mintlify/package-builder@0.0.238", "", { "dependencies": { "entities": "7.0.1", "esbuild": "0.25.12", "js-yaml": "4.3.1", "semver": "7.7.4" }, "bin": { "mint-package-builder": "dist/cli.js" } }, "sha512-P9qTRPtuKTtBkA2C0Lx9LiUx6meA+9UjRoW1upl0iAGaI6EQ0pO7nNb1XGKJyLNJFv/GKDS87OKR/SxY7CAINg=="],
 
     "@modelcontextprotocol/core": ["@modelcontextprotocol/core@2.4.0", "", { "dependencies": { "zod": "^4.2.0" } }, "sha512-z8QBKqdfXLPzkLQuG4xp8hrVEMm1PZ1IgxMN2sMbJiFiAKOWXnAzogXn2W4aqIBlP1ea6U5yiqVquvUNM1Cj6Q=="],
 
@@ -1805,7 +1805,7 @@
 
     "minipass": ["minipass@7.1.3", "", {}, "sha512-tEBHqDnIoM/1rXME1zgka9g6Q2lcoCkxHLuc7ODJ5BxbP5d4c2Z5cGgtXAku59200Cx7diuHTOYfSBD8n6mm8A=="],
 
-    "mint": ["mint@4.3.137", "", { "dependencies": { "@mintlify/cli": "4.1.137" }, "bin": { "mint": "index.js" } }, "sha512-hXjWIetoonZpLRzP6r5Ur8VCzRjrJsayxlRH+/4Jwwg5yOv7+2ZPBzYkEQrEZ1IAWy3r2KBvgyxtVXsYUVn6Ig=="],
+    "mint": ["mint@4.3.145", "", { "dependencies": { "@mintlify/cli": "4.1.145" }, "bin": { "mint": "index.js" } }, "sha512-vwUVBCS5CGWPogY6cHwxMk83cSILw702GXpEBl/kUvQo05LvgSLIolgqQfCxxnJGxGSLb+nRvTcfdU7uYaqqTg=="],
 
     "mkdirp": ["mkdirp@0.5.6", "", { "dependencies": { "minimist": "^1.2.6" }, "bin": { "mkdirp": "bin/cmd.js" } }, "sha512-FP+p8RB8OWpF3YZBCrP5gtADmtXApB5AMLn+vdyA+PyxCjrCs00mjyUozssO33cwDeT3wNGdLxJ5M//YqtHAJw=="],
 
