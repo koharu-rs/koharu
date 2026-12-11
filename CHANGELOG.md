@@ -1,3 +1,18 @@
+## [0.118.0](https://github.com/koharu-rs/koharu/compare/0.117.4..0.118.0) - 2026-12-11
+
+### ⛰️  Features
+
+- *(inpaint)* Add Ideogram 4.6 dev for clean-up and Generative Fill - ([511aa3c](https://github.com/koharu-rs/koharu/commit/511aa3c1300b20fc5811a52c747dd2f36879f462))
+- *(layers)* Show masks beside their layer and list a block's clean-up as a raster layer - ([386ee92](https://github.com/koharu-rs/koharu/commit/386ee929a9732937c740eaadcf7e7963e83f483c))
+
+### 🐛 Bug Fixes
+
+- *(pipeline)* Letter the run example in the app's default fonts, and add --target - ([fab6d90](https://github.com/koharu-rs/koharu/commit/fab6d902b5c3c6643aaf5ee0621ea3a4fe966962))
+
+### 🚜 Refactor
+
+- *(scene)* Move table upgrades into a migrations folder - ([6fa1349](https://github.com/koharu-rs/koharu/commit/6fa13491f1cbaaede3dbe61bb044751421c7d3ed))
+
 ## [0.117.4](https://github.com/koharu-rs/koharu/compare/0.117.3..0.117.4) - 2026-12-10
 
 ### 🐛 Bug Fixes
