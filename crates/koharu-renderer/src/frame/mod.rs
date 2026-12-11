@@ -7,6 +7,7 @@ use anyhow::Result;
 use image::RgbaImage;
 use koharu_scene::{Blend, LayerId, MaskMode, Offset, PageId, Projection, Revision};
 use kurbo::{Affine, Rect, Shape as _};
+use vello_gpu::ResetOptions;
 
 use crate::{Drawing, Gpu, pixels::check_size, text::ResolvedText};
 
@@ -425,7 +426,10 @@ impl Frame {
         for top in (0..height).step_by(side as usize) {
             for left in (0..width).step_by(side as usize) {
                 let (width, height) = (side.min(width - left), side.min(height - top));
-                drawing.scene.reset_and_resize(width as u16, height as u16);
+                drawing.scene.reset_with(ResetOptions {
+                    size: Some((width as u16, height as u16)),
+                    shrink: false,
+                });
                 self.paint(
                     Affine::translate((-f64::from(left), -f64::from(top))) * to_output,
                     Rect::new(0.0, 0.0, f64::from(width), f64::from(height)),
