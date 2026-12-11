@@ -178,7 +178,7 @@ impl Gpu {
             vello: Mutex::new(State {
                 renderer,
                 resources,
-                textures: quick_cache::unsync::Cache::with_weighter(64, TEXTURE_BYTES, Bytes),
+                textures: quick_cache::unsync::Cache::with_weighter(TEXTURE_BYTES, Bytes),
                 next_texture: 0,
             }),
         })
