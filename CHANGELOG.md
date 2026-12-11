@@ -1,3 +1,13 @@
+## [0.119.1](https://github.com/koharu-rs/koharu/compare/0.119.0..0.119.1) - 2026-12-11
+
+### 🐛 Bug Fixes
+
+- *(llm)* Ask ChatGPT for the models Codex 0.177.1 offers, so GPT-6.3 Astra is listed - ([a251313](https://github.com/koharu-rs/koharu/commit/a251313f76f548656d23d162e3295f363387b1ed))
+
+### 📚 Documentation
+
+- *(readme)* Drop the model license notices - ([d910fc3](https://github.com/koharu-rs/koharu/commit/d910fc30a8bc764d1026702974df4452482b1863))
+
 ## [0.119.0](https://github.com/koharu-rs/koharu/compare/0.118.0..0.119.0) - 2026-12-11
 
 ### ⛰️  Features
