@@ -138,9 +138,6 @@ pub(crate) async fn inpaint(
     // Fill's layer after its prompt.
     let layer = area.as_ref().and_then(|area| area.layer);
     let own = area.and_then(|area| area.prompt.clone());
-    // The clean-up's prompt asks the model to keep everything but the
-    // lettering; an area's own asks it for something new.
-    let beneath = own.is_none();
     let name = own.clone().unwrap_or_default();
     let prompt = own.unwrap_or_else(|| config.inpainter.prompt.clone());
     let asked = prompt.clone();
@@ -160,7 +157,7 @@ pub(crate) async fn inpaint(
                     canceller.cancel();
                 }))
             });
-            redraw::windows(work, inpainter.as_ref(), &asked, beneath, &cancel)
+            redraw::windows(work, inpainter.as_ref(), &asked, &cancel)
         })
         .await?;
     let page = member.page;

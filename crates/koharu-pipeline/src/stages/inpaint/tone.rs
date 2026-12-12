@@ -46,18 +46,12 @@ type Field = ImageBuffer<Luma<f32>, Vec<f32>>;
 /// Luminance levels in the drawing mapped to the original's.
 type Curve = [f32; 256];
 
-/// `edited` with its colours matched to `original` outside `mask`, and under
-/// it as well where `beneath`, a run that asked the model to keep the window
-/// but for its lettering, as the clean-up's prompt does: there what the mask
-/// covers but the lettering is the original's too, and a fill that redrew a
-/// background lighter than the original's comes back to it. A run with a
-/// prompt of its own asks for something new there, which keeps its tone.
-pub(super) fn matched(
-    original: &RgbImage,
-    edited: &RgbImage,
-    mask: &GrayImage,
-    beneath: bool,
-) -> RgbImage {
+/// `edited` with its colours matched to `original` outside `mask`, and carried
+/// under it from there. The original under the mask isn't compared: it holds
+/// what the model was asked to change, lettering with its outlines, glows and
+/// shadows, which no test of the difference tells from a drifted tone; read
+/// as one, an erased title's colour came back blurred.
+pub(super) fn matched(original: &RgbImage, edited: &RgbImage, mask: &GrayImage) -> RgbImage {
     let near = dilate(mask, Norm::LInf, CLEAR);
     let away: Vec<bool> = near.pixels().map(|pixel| pixel.0[0] == 0).collect();
     if !away.contains(&true) {
@@ -84,17 +78,13 @@ pub(super) fn matched(
     // stays within a drifted tone. A pixel compared alone took a screentone's
     // white dots for kept and its black ones for changed, and carried a
     // lighter tone into the mask than the screentone around it.
-    let compared: Vec<bool> = away.iter().map(|&away| away || beneath).collect();
     let difference: Vec<f32> = (0..away.len())
-        .map(|at| match compared[at] {
+        .map(|at| match away[at] {
             true => target[at] - f32::from(lightness[at]),
             false => 0.0,
         })
         .collect();
-    let presence: Vec<f32> = compared
-        .iter()
-        .map(|&compared| f32::from(u8::from(compared)))
-        .collect();
+    let presence: Vec<f32> = away.iter().map(|&away| f32::from(u8::from(away))).collect();
     let (fine, coarse) = (
         smoothed(width, height, &difference, &presence, FINE),
         smoothed(width, height, &difference, &presence, COARSE),
@@ -109,10 +99,10 @@ pub(super) fn matched(
         ])
     });
     let redrawn = dilate(&redrawn, Norm::LInf, AROUND);
-    let tonal: Vec<bool> = compared
+    let tonal: Vec<bool> = away
         .iter()
         .zip(redrawn.pixels())
-        .map(|(&compared, redrawn)| compared && redrawn.0[0] == 0)
+        .map(|(&away, redrawn)| away && redrawn.0[0] == 0)
         .collect();
     // The curve and the local differences explain each other's leftovers, so
     // each is fitted in turn on what the other leaves: a shift every pixel at
@@ -501,7 +491,7 @@ mod tests {
                 },
             ])
         });
-        let matched = matched(&original, &edited, &mask, false);
+        let matched = matched(&original, &edited, &mask);
         for x in [32, 224] {
             let got = matched.get_pixel(x, 32).0;
             assert!(
@@ -527,7 +517,7 @@ mod tests {
                 0
             }])
         });
-        let matched = matched(&original, &edited, &mask, false);
+        let matched = matched(&original, &edited, &mask);
         for (x, y) in [(32, 32), (5, 5)] {
             let (got, want) = (matched.get_pixel(x, y).0, original.get_pixel(x, y).0);
             for channel in 0..3 {
@@ -560,9 +550,7 @@ mod tests {
                 0
             }])
         });
-        let got = matched(&original, &edited, &mask, false)
-            .get_pixel(84, 48)
-            .0;
+        let got = matched(&original, &edited, &mask).get_pixel(84, 48).0;
         assert!(got.iter().all(|got| got.abs_diff(250) <= 2), "{got:?}");
     }
 
@@ -593,9 +581,7 @@ mod tests {
                 },
             )
         });
-        let got = matched(&original, &edited, &mask, false)
-            .get_pixel(200, 150)
-            .0;
+        let got = matched(&original, &edited, &mask).get_pixel(200, 150).0;
         let (low, high) = (got.iter().min(), got.iter().max());
         assert!(
             high.zip(low).is_some_and(|(high, low)| high - low <= 2),
