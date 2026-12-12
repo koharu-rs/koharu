@@ -542,10 +542,17 @@
       "thresholds": "Limites",
       "title": "Pipeline",
       "translator": {
+        "deletePreset": "Excluir predefinição",
         "instructions": "Instruções adicionais",
         "instructionsDescription": "Opcionais, em qualquer idioma e formato, como a grafia de um nome ou o tom. O Koharu as acrescenta como estão após o próprio prompt de sistema.",
+        "noPresets": "Nenhuma predefinição salva",
+        "presetName": "Nome da predefinição",
+        "presetNamePlaceholder": "Nome para as instruções atuais",
+        "presetsDescription": "Salve as instruções atuais com um nome e carregue-as depois.",
         "reasoning": "Raciocínio",
         "reasoningDescription": "Usa o raciocínio do modelo durante a tradução.",
+        "savePreset": "Salvar",
+        "savedPresets": "Predefinições salvas",
         "targetLanguageDescription": "Escolha o idioma para o qual o texto será traduzido.",
         "vision": "Visão",
         "visionDescription": "Fornece imagens das páginas ao LLM durante a tradução."

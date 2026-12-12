@@ -35,6 +35,15 @@ use self::{conversation::Exchange, turn::Turn};
 use super::{Member, Stopped, Task, action, key, writable};
 use crate::{PipelineConfig, Stage};
 
+/// A named set of translator instructions the user can save and load later.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, specta::Type)]
+pub struct InstructionPreset {
+    /// The name the settings list shows.
+    pub name: String,
+    /// The instructions it stands for, as written.
+    pub instructions: String,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 #[derive(specta::Type)]
@@ -49,6 +58,10 @@ pub struct TranslatorConfig {
     /// such as a name's spelling or the tone; they follow Koharu's own system
     /// prompt as written, and can't replace it.
     pub instructions: String,
+    /// The user's saved instruction sets, each a name and the instructions it
+    /// stands for; a preset writes its instructions into `instructions` when
+    /// loaded.
+    pub instruction_presets: Vec<InstructionPreset>,
     /// Whether each page's turn shows the model the page itself beside its
     /// texts, as an image goes with a chat message to OpenAI's and Gemini's
     /// models; a model that reads no images goes without it.
@@ -71,6 +84,7 @@ impl Default for TranslatorConfig {
             model: "koharu/index-translate-9b".to_owned(),
             target: langid!("en"),
             instructions: String::new(),
+            instruction_presets: Vec::new(),
             vision: false,
             reasoning: None,
         }

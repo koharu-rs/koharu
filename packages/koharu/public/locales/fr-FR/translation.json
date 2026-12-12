@@ -542,10 +542,17 @@
       "thresholds": "Seuils",
       "title": "Pipeline",
       "translator": {
+        "deletePreset": "Supprimer le préréglage",
         "instructions": "Instructions supplémentaires",
         "instructionsDescription": "Facultatives, dans n’importe quelle langue et sous n’importe quelle forme, comme l’orthographe d’un nom ou le ton. Koharu les ajoute telles quelles après sa propre instruction système.",
+        "noPresets": "Aucun préréglage enregistré",
+        "presetName": "Nom du préréglage",
+        "presetNamePlaceholder": "Nom des instructions actuelles",
+        "presetsDescription": "Enregistrez les instructions actuelles sous un nom pour les charger plus tard.",
         "reasoning": "Raisonnement",
         "reasoningDescription": "Utiliser le raisonnement du modèle pendant la traduction.",
+        "savePreset": "Enregistrer",
+        "savedPresets": "Préréglages enregistrés",
         "targetLanguageDescription": "Choisissez la langue dans laquelle traduire le texte.",
         "vision": "Vision",
         "visionDescription": "Transmettre les images des pages au LLM pendant la traduction."

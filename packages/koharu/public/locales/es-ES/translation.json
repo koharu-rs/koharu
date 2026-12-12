@@ -542,10 +542,17 @@
       "thresholds": "Umbrales",
       "title": "Canalización",
       "translator": {
+        "deletePreset": "Eliminar preajuste",
         "instructions": "Instrucciones adicionales",
         "instructionsDescription": "Opcionales, en cualquier idioma y forma, como la grafía de un nombre o el tono. Koharu las añade tal cual después de su propia instrucción de sistema.",
+        "noPresets": "No hay preajustes guardados",
+        "presetName": "Nombre del preajuste",
+        "presetNamePlaceholder": "Nombre para las instrucciones actuales",
+        "presetsDescription": "Guarde las instrucciones actuales con un nombre y cárguelas más tarde.",
         "reasoning": "Razonamiento",
         "reasoningDescription": "Utiliza el razonamiento del modelo durante la traducción.",
+        "savePreset": "Guardar",
+        "savedPresets": "Preajustes guardados",
         "targetLanguageDescription": "Elige el idioma al que se traducirá el texto.",
         "vision": "Visión",
         "visionDescription": "Proporciona imágenes de las páginas al LLM durante la traducción."

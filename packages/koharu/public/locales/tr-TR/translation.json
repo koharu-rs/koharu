@@ -542,10 +542,17 @@
       "thresholds": "Eşikler",
       "title": "İşlem hattı",
       "translator": {
+        "deletePreset": "Hazır ayarı sil",
         "instructions": "Ek talimatlar",
         "instructionsDescription": "İsteğe bağlı, herhangi bir dilde ve biçimde; örneğin bir adın yazılışı ya da üslup. Koharu bunları kendi sistem isteminin ardından olduğu gibi ekler.",
+        "noPresets": "Kayıtlı hazır ayar yok",
+        "presetName": "Hazır ayar adı",
+        "presetNamePlaceholder": "Geçerli talimatlar için ad",
+        "presetsDescription": "Geçerli talimatları bir adla kaydedin ve sonra yükleyin.",
         "reasoning": "Akıl yürütme",
         "reasoningDescription": "Çeviri sırasında model akıl yürütmesini kullanır.",
+        "savePreset": "Kaydet",
+        "savedPresets": "Kayıtlı hazır ayarlar",
         "targetLanguageDescription": "Metnin çevrileceği dili seçin.",
         "vision": "Görsel",
         "visionDescription": "Çeviri sırasında sayfa görsellerini LLM'ye iletir."

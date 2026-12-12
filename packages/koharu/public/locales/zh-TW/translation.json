@@ -542,10 +542,17 @@
       "thresholds": "閾值",
       "title": "流程",
       "translator": {
+        "deletePreset": "刪除預設",
         "instructions": "附加指示",
         "instructionsDescription": "選填，可使用任何語言和形式，例如名字的寫法或語氣。Koharu 會依原樣把它們附加在自己的系統提示詞之後。",
+        "noPresets": "沒有已儲存的預設",
+        "presetName": "預設名稱",
+        "presetNamePlaceholder": "為目前的指示命名",
+        "presetsDescription": "將目前的指示儲存為命名預設，稍後可再載入。",
         "reasoning": "推理",
         "reasoningDescription": "翻譯時使用模型推理。",
+        "savePreset": "儲存",
+        "savedPresets": "已儲存的預設",
         "targetLanguageDescription": "選擇文字要翻譯成的語言。",
         "vision": "視覺",
         "visionDescription": "翻譯時將頁面影像輸入給 LLM。"

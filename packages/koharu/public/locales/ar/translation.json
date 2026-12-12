@@ -542,10 +542,17 @@
       "thresholds": "العتبات",
       "title": "خط المعالجة",
       "translator": {
+        "deletePreset": "حذف الإعداد المسبق",
         "instructions": "تعليمات إضافية",
         "instructionsDescription": "اختيارية، بأي لغة وأي صيغة، مثل طريقة كتابة اسم أو نبرة الأسلوب. يضيفها Koharu كما هي بعد موجّه النظام الخاص به.",
+        "noPresets": "لا توجد إعدادات مسبقة محفوظة",
+        "presetName": "اسم الإعداد المسبق",
+        "presetNamePlaceholder": "اسم التعليمات الحالية",
+        "presetsDescription": "احفظ التعليمات الحالية باسم واسترجعها لاحقًا.",
         "reasoning": "التفكير",
         "reasoningDescription": "استخدام تفكير النموذج أثناء الترجمة.",
+        "savePreset": "حفظ",
+        "savedPresets": "الإعدادات المسبقة المحفوظة",
         "targetLanguageDescription": "اختر اللغة التي تُترجم إليها النصوص.",
         "vision": "الرؤية",
         "visionDescription": "تزويد النموذج اللغوي بصور الصفحات أثناء الترجمة."
