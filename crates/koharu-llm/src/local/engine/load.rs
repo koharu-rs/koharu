@@ -25,7 +25,7 @@ use crate::local::Size;
 
 /// The free device memory a load leaves, and the least context a sequence is
 /// fitted down to: llama.cpp's defaults for `--fit`.
-const MARGIN: usize = 1 << 30;
+const MARGIN: u64 = 1 << 30;
 const MIN_CONTEXT: u32 = 4096;
 
 fn backend() -> Result<&'static LlamaBackend> {
@@ -58,16 +58,16 @@ fn fit(files: &Files, size: Size) -> Result<(Pin<Box<LlamaModelParams>>, u32)> {
     // A model's multi-token-prediction layers load with it, for its drafter.
     let mut params = Box::pin(
         LlamaModelParams::default()
-            .with_devices(&[files.device])?
+            .with_devices(&[files.device.index])?
             .with_load_mtp(true),
     );
     let mut context = context_params(size, None, None);
     // Fit doesn't count the projector.
     let projector = match &files.projector {
-        Some(projector) => fs_err::metadata(projector)?.len() as usize,
+        Some(projector) => fs_err::metadata(projector)?.len(),
         None => 0,
     };
-    let mut margins = vec![MARGIN + projector; koharu_llama::max_devices()];
+    let mut margins = vec![(MARGIN + projector) as usize; koharu_llama::max_devices()];
     let path = files
         .model
         .to_str()
@@ -109,14 +109,45 @@ pub(super) fn projector(model: &LlamaModel, path: &Path) -> Result<MtmdContext> 
     Ok(mtmd)
 }
 
-/// The context every sequence of `size` decodes in, with the drafter of its
+/// The context the sequences decode in, and the `size` it holds. Fit counted
+/// the model and a plain context, not the drafter's context, the target's
+/// snapshots, or a non-causal projector's larger micro-batch. A context that
+/// leaves less than the margin free is made again with fewer tokens, the
+/// shortfall's share of what the contexts took, down to fit's least.
+pub(super) fn context<'m>(
+    model: &'m LlamaModel,
+    files: &Files,
+    mut size: Size,
+    mtmd: Option<&MtmdContext>,
+) -> Result<(Decoder<'m>, Size)> {
+    let least = MIN_CONTEXT.min(size.context);
+    let before = files.device.memory().free;
+    loop {
+        let decoder = decoder(model, files, size, mtmd)?;
+        let free = files.device.memory().free;
+        let short = MARGIN.saturating_sub(free);
+        if short == 0 || size.context == least {
+            return Ok((decoder, size));
+        }
+        let taken = before.saturating_sub(free).max(1);
+        let kept = u64::from(size.context) * taken.saturating_sub(short) / taken;
+        size.context = (kept as u32).max(least);
+        tracing::info!(
+            "{} MiB left free, making the context again at {} tokens a sequence",
+            free >> 20,
+            size.context
+        );
+    }
+}
+
+/// The context for every sequence of `size`, with the drafter of its
 /// multi-token-prediction layers over it when it has them, as llama-server
 /// makes one (`common_speculative_init_result`, common/speculative.cpp at
 /// b12914): a context of the MTP type that shares the target's memory, holds
 /// as many tokens, and outputs one token a step; the target keeps as many
 /// recurrent-state snapshots as a draft holds tokens, to roll back the ones
 /// rejected (`need_n_rs_seq`, common/common.h).
-pub(super) fn context<'m>(
+fn decoder<'m>(
     model: &'m LlamaModel,
     files: &Files,
     size: Size,
@@ -147,10 +178,10 @@ pub(super) fn context<'m>(
         .with_n_rs_seq(0)
         .with_n_outputs_max(1)
         .with_n_outputs_max_per_seq(1);
-    // The fit sizes the target alone: llama.cpp's fit of a second model
-    // (`common_fit_extra_model`) isn't one the wrapper's callers can build.
-    // Drafting only saves time, so a draft context that doesn't fit in what
-    // the fit left decodes a token at a time.
+    // Fit sized the target alone, as llama.cpp's fit of a second model
+    // (`common_fit_extra_model`) isn't one the wrapper's callers can build;
+    // `context` makes room for the draft afterward. Drafting only saves time,
+    // so a draft context that can't be made decodes a token at a time.
     let draft = match model.new_context_with_ctx_other(backend()?, draft, &target) {
         Ok(draft) => draft,
         Err(error) => {

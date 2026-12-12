@@ -51,12 +51,13 @@ pub struct Size {
 }
 
 impl Size {
-    /// What the agent asks of a local model: one conversation at a time, of
-    /// text, as long as the model was trained for and free memory holds.
+    /// What the agent asks of a local model: one conversation at a time, with
+    /// the pages it looks at, as long as the model was trained for and free
+    /// memory holds.
     pub const AGENT: Self = Self {
         sequences: 1,
         context: u32::MAX,
-        images: false,
+        images: true,
     };
 }
 
@@ -256,7 +257,7 @@ pub(crate) async fn load(loading: Loading, size: Size) -> Result<DynModel<Comple
         size.sequences > 0 && size.context > 0,
         "a local model needs at least one sequence and one token of context"
     );
-    let device = koharu_runtime::device().await?.index;
+    let device = koharu_runtime::device().await?;
     tokio::task::spawn_blocking(move || {
         let Loading {
             spec,
