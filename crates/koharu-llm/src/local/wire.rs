@@ -2,12 +2,13 @@
 //! with its sampling settings and grammar, and the reply's parts as rig's
 //! blocks.
 
-use std::{marker::PhantomData, sync::Arc};
+use std::sync::Arc;
 
 use rig_core::{
     catalog::{ModelFacts, ModelSpec},
     completion::{
-        Accepts, CompletionRequest, Effort, FinishReason, ReplayTarget, ToolDefinition, Usage,
+        Accepts, CompletionRequest, Effort, FinishReason, OutputSchema, ReplayTarget,
+        ToolDefinition, Usage,
         message::{Api, ToolChoice},
         options::{FinalBody, Mapping, OptionFields, OptionMap, RawAt, Reasoning, request_params},
     },
@@ -59,7 +60,7 @@ impl Wire for Gguf {
     type Payload = Prompt;
     type Frame = Part;
     type Event = Part;
-    type Decoder<'id> = Reply<'id>;
+    type Decoder = Reply;
     type Reassembler = Document;
 
     fn describe(&self) -> Descriptor<'_> {
@@ -120,12 +121,8 @@ impl Wire for Gguf {
         })
     }
 
-    fn decoder<'id>(&self) -> Reply<'id> {
-        Reply {
-            called: false,
-            open: None,
-            id: PhantomData,
-        }
+    fn decoder(&self) -> Reply {
+        Reply::default()
     }
 }
 
@@ -186,10 +183,11 @@ fn target(request: &mut CompletionRequest) -> Result<Option<String>, EncodeError
         .map_err(EncodeError::request)
 }
 
-/// `schema` as the grammar llguidance compiles, with the compact separators
-/// in place of its default, which allows any whitespace between tokens.
-fn grammar(schema: schemars::Schema) -> Result<String, serde_json::Error> {
-    let mut schema = schema.to_value();
+/// `output`'s schema as the grammar llguidance compiles, with the compact
+/// separators in place of its default, which allows any whitespace between
+/// tokens.
+fn grammar(output: OutputSchema) -> Result<String, serde_json::Error> {
+    let mut schema = output.schema.to_value();
     if let Some(schema) = schema.as_object_mut() {
         schema.entry("x-guidance").or_insert_with(|| {
             json!({
@@ -242,6 +240,7 @@ impl ReplayTarget for Gguf {
         let OptionFields {
             reasoning,
             cache,
+            cache_mode,
             service_tier,
             verbosity,
             parallel_tool_calls,
@@ -264,6 +263,7 @@ impl ReplayTarget for Gguf {
             cache: Mapping::of(cache, |_| {
                 Mapping::unsupported("the local engine shares prompts on its own")
             }),
+            cache_mode: Mapping::no_cache_mode(cache_mode),
             service_tier: Mapping::of(service_tier, |_| Mapping::unsupported(NONE)),
             verbosity: Mapping::of(verbosity, |_| Mapping::unsupported(NONE)),
             parallel_tool_calls: Mapping::of(parallel_tool_calls, |_| {
@@ -330,21 +330,21 @@ impl From<Item> for Part {
 }
 
 /// The decoder: a reply's parts as rig's blocks, then the end.
-pub(crate) struct Reply<'id> {
+#[derive(Default)]
+pub(crate) struct Reply {
     called: bool,
     /// The call the reply ended in the middle of.
     open: Option<usize>,
-    id: PhantomData<fn(&'id ()) -> &'id ()>,
 }
 
-impl<'id> Decoder<'id, Completion, Part> for Reply<'id> {
+impl Decoder<Completion, Part> for Reply {
     type Event = Part;
 
     fn classify(&self, frame: Part) -> WireEvent<Part> {
         WireEvent::Known(frame)
     }
 
-    fn decode(&mut self, part: Part, mut out: Out<'id, Completion>) -> Result<Flow, ProviderError> {
+    fn decode(&mut self, part: Part, mut out: Out<'_, Completion>) -> Result<Flow, ProviderError> {
         match part {
             Part::Text(text) => {
                 out.run(Block::Text, &text)?;
@@ -471,12 +471,11 @@ mod tests {
     use crate::local::{markup::FUNCTION_TAGS, scripted::scripted};
 
     fn tool() -> Arc<ToolDefinition> {
-        Arc::new(ToolDefinition {
-            name: ToolName::new("get_page").expect("`get_page` names a tool"),
-            description: "Reads a page.".to_owned(),
-            parameters: json!({"type": "object", "properties": {"page": {"type": "integer"}}}),
-            annotations: Default::default(),
-        })
+        Arc::new(ToolDefinition::new(
+            ToolName::new("get_page").expect("`get_page` names a tool"),
+            "Reads a page.",
+            json!({"type": "object", "properties": {"page": {"type": "integer"}}}),
+        ))
     }
 
     fn with_tools() -> CompletionRequest {

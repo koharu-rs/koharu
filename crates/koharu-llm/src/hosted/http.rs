@@ -1,6 +1,8 @@
 //! The HTTP client hosted models go through: rig's own, shared by the process,
 //! sending a request that failed for now again, after the wait rig reads from
-//! its reply, or a growing one when it names none; rig itself retries nothing.
+//! its reply, or a growing one when it names none. rig's own `RetryPolicy`
+//! isn't attached: it waits as long as a reply asks, reads no rate-limit
+//! reset, and doesn't cover model lists.
 //! For a vendor the user signs in to, it also puts the sign-in's current
 //! credential on each request, so a long-lived model outlives any one token.
 
@@ -11,12 +13,11 @@ use std::{
 
 use anyhow::{Context, Result};
 use backon::{ExponentialBuilder, Retryable};
-use bytes::Bytes;
-use futures::future::BoxFuture;
+use futures::{future::BoxFuture, stream};
 use http::{Method, request::Parts};
 use rig_core::{
     error::{ErrorReport, ProviderError, RateLimits},
-    http_client::{self, HttpClientExt, LazyBody, MultipartForm, StreamingResponse},
+    http_client::{self, BoxedStream, Bytes, HttpClientExt, RequestBody},
 };
 use rig_reqwest::ReqwestClient;
 
@@ -133,61 +134,47 @@ impl Http {
         }
         Ok(parts)
     }
+}
 
-    /// `send` of `parts` as the sign-in authorizes them, again while it fails
-    /// for now.
-    async fn retried<T, F>(&self, parts: Parts, send: impl Fn(Parts) -> F) -> http_client::Result<T>
-    where
-        F: Future<Output = http_client::Result<T>>,
+impl HttpClientExt for Http {
+    /// `request` as the sign-in authorizes it, sent again while it fails for
+    /// now. A reply that failed for good comes back a reply, its body read
+    /// to the text of its error, for rig to read as it reads any other.
+    fn send(
+        &self,
+        request: http::Request<RequestBody>,
+    ) -> impl Future<Output = http_client::Result<http::Response<BoxedStream>>> + Send + 'static
     {
+        let http = self.clone();
+        let (parts, body) = request.into_parts();
         let backoff = match parts.method {
             Method::GET => LIST,
             _ => REPLY,
         };
-        (|| async { send(self.authorized(parts.clone()).await?).await })
+        async move {
+            let sent = (|| async {
+                let parts = http.authorized(parts.clone()).await?;
+                let request = http::Request::from_parts(parts, body.clone());
+                http_client::reject_non_success(http.client.send(request).await?).await
+            })
             .retry(backoff)
             .when(retryable)
             .adjust(wait)
             .notify(|error, wait| tracing::warn!("{error}; asking again in {wait:?}"))
-            .await
-    }
-}
-
-impl HttpClientExt for Http {
-    fn send(
-        &self,
-        request: http::Request<Bytes>,
-    ) -> impl Future<Output = http_client::Result<http::Response<LazyBody>>> + Send + 'static {
-        let http = self.clone();
-        let (parts, body) = request.into_parts();
-        async move {
-            http.retried(parts, |parts| {
-                http.client
-                    .send(http::Request::from_parts(parts, body.clone()))
-            })
-            .await
-        }
-    }
-
-    fn send_multipart(
-        &self,
-        request: http::Request<MultipartForm>,
-    ) -> impl Future<Output = http_client::Result<http::Response<LazyBody>>> + Send + 'static {
-        self.client.send_multipart(request)
-    }
-
-    fn send_streaming(
-        &self,
-        request: http::Request<Bytes>,
-    ) -> impl Future<Output = http_client::Result<StreamingResponse>> + Send {
-        let http = self.clone();
-        let (parts, body) = request.into_parts();
-        async move {
-            http.retried(parts, |parts| {
-                http.client
-                    .send_streaming(http::Request::from_parts(parts, body.clone()))
-            })
-            .await
+            .await;
+            let Err(http_client::Error::InvalidStatusCodeWithDetails {
+                status,
+                body,
+                headers,
+            }) = sent
+            else {
+                return sent;
+            };
+            let body: BoxedStream = Box::pin(stream::iter([Ok(Bytes::from(body))]));
+            let mut response = http::Response::new(body);
+            *response.status_mut() = status;
+            *response.headers_mut() = headers;
+            Ok(response)
         }
     }
 }

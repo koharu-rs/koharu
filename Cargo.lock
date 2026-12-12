@@ -9183,9 +9183,9 @@ checksum = "47b34b781b31e5d73e9fbc8689c70551fd1ade9a19e3e28cfec8580a79290cc4"
 
 [[package]]
 name = "rig-agent"
-version = "0.47.2"
+version = "0.48.0-rc.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6b1af1684614ecfe430d26b141f9bba58d5e8bd0938e3f6781b29d61b1b694d8"
+checksum = "e8a5248f5a55272c691fee3c66b4837b32a4205b1be504be7c4a4cbf14663e96"
 dependencies = [
  "async-stream",
  "futures",
@@ -9203,9 +9203,9 @@ dependencies = [
 
 [[package]]
 name = "rig-core"
-version = "0.47.2"
+version = "0.48.0-rc.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "434e14d890ae867be160e9fcd1452f888f27c730df43594af13f825c1eda86e9"
+checksum = "a5f7e3edb351e7c9a1a9d90dad81aa79344fedc77a0002dba2457e241a85ba19"
 dependencies = [
  "async-stream",
  "base64 0.23.1",
@@ -9235,14 +9235,15 @@ dependencies = [
 
 [[package]]
 name = "rig-http"
-version = "0.47.2"
+version = "0.48.0-rc.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9d10b99f1b145617c76292507290ac44dd719c41dae0b0fe765157da5c07ec58"
+checksum = "7bcc912e3bd9a79604451dc50f20b45fe339c852d7ba09d720a7ba932efe4a1c"
 dependencies = [
  "bytes",
  "futures",
  "futures-timer",
  "http 1.6.0",
+ "memchr",
  "mime",
  "thiserror 2.0.21",
  "tokio",
@@ -9251,9 +9252,9 @@ dependencies = [
 
 [[package]]
 name = "rig-memory"
-version = "0.47.2"
+version = "0.48.0-rc.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0fc67ce4d91d7fd947fc4bb4f81ea9d0ca5161cc93451c598d256913746a9173"
+checksum = "b0834d8e76a65f4c5065e4bbb7826af89c3683263d6978c25a7fc57beb02b961"
 dependencies = [
  "base64 0.23.1",
  "memchr",
@@ -9265,9 +9266,9 @@ dependencies = [
 
 [[package]]
 name = "rig-reqwest"
-version = "0.47.2"
+version = "0.48.0-rc.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "696257bfd164df114a08bb023be5702a40afbd84d7bf22acfd9901e53855f503"
+checksum = "3197e93d5b86c9b2fa7cf5f0cbd98f6b275348e6de0637d05ea7eb570d5ba4dd"
 dependencies = [
  "bytes",
  "futures",

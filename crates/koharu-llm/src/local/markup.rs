@@ -319,10 +319,10 @@ mod tests {
     use super::*;
 
     fn tools() -> Vec<Arc<ToolDefinition>> {
-        vec![Arc::new(ToolDefinition {
-            name: ToolName::new("get_page").expect("`get_page` names a tool"),
-            description: String::new(),
-            parameters: json!({
+        vec![Arc::new(ToolDefinition::new(
+            ToolName::new("get_page").expect("`get_page` names a tool"),
+            "",
+            json!({
                 "type": "object",
                 "properties": {
                     "page": {"type": "integer"},
@@ -330,8 +330,7 @@ mod tests {
                     "number": {"type": "string"},
                 },
             }),
-            annotations: Default::default(),
-        })]
+        ))]
     }
 
     fn all(parser: &mut Parser, pieces: &[&str]) -> Vec<Item> {

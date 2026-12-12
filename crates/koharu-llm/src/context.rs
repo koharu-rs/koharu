@@ -171,7 +171,7 @@ async fn summarize(
         .cloned()
         .collect();
     let previous = plan.previous.as_ref();
-    let request = summary_request(&older, (previous, ""), spec, None)?;
+    let request = summary_request(&older, (previous, ""), spec, None, None)?;
     let response = model.stream(request)?.finish().await?;
     Ok(SummaryState {
         summary: summary_text(&response, "the summary")?,
