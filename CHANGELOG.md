@@ -1,3 +1,9 @@
+## [0.121.0](https://github.com/koharu-rs/koharu/compare/0.120.0..0.121.0) - 2026-12-12
+
+### ⛰️  Features
+
+- *(inpaint)* Bring back Qwen-Image 2.1 Turbo and add Qwen-Image 2.1 Uncensored as its own inpainter - ([5dd373c](https://github.com/koharu-rs/koharu/commit/5dd373c1a6cf2bab8720f5b8e411b6661545b28b))
+
 ## [0.120.0](https://github.com/koharu-rs/koharu/compare/0.119.1..0.120.0) - 2026-12-12
 
 ### ⛰️  Features
