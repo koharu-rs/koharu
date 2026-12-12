@@ -1,3 +1,13 @@
+## [0.121.2](https://github.com/koharu-rs/koharu/compare/0.121.1..0.121.2) - 2026-12-12
+
+### 🐛 Bug Fixes
+
+- *(canvas)* Give the select tool back when an edit a double click started ends, so leaving text no longer needs a trip to the toolbar - ([2e5a467](https://github.com/koharu-rs/koharu/commit/2e5a46708a16e8d04537c48822f7c074af8bbfc9))
+
+### ⚙️ Miscellaneous Tasks
+
+- Reuse the main build's cached dependencies for macOS releases - ([9003ecc](https://github.com/koharu-rs/koharu/commit/9003ecc7db644641a0216497f892d44bf8f2e1ba))
+
 ## [0.121.1](https://github.com/koharu-rs/koharu/compare/0.121.0..0.121.1) - 2026-12-12
 
 ### 🐛 Bug Fixes
