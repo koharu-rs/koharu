@@ -25,14 +25,16 @@ to the code that makes it.
 | LaMa, fine-tuned on manga | inpainting | libtorch | [LaMa], as [IOPaint] runs it |
 | YuzuMarker.FontDetection, a ResNet-50 | the broad style, or kernel, of a crop's font | libtorch | [YuzuMarker] |
 | FLUX.3 Image Klein | generation and editing | stable-diffusion.cpp | [FLUX.3 Klein] |
-| Qwen-Image 2.1 Uncensored, ChatR Labs' fine-tune, with its 4-step Turbo LoRA and Qwen3-VL 8B | generation and editing | stable-diffusion.cpp | [Qwen-Image] |
+| Qwen-Image 2.1 Turbo, with Qwen3-VL 8B | generation and editing | stable-diffusion.cpp | [Qwen-Image] |
+| Qwen-Image 2.1 Uncensored, ChatR Labs' fine-tune of 2.1 with its 8-step Turbo LoRA, and Qwen3-VL 8B | generation and editing | stable-diffusion.cpp | [Qwen-Image Uncensored] |
 | Ideogram 4.6 dev, with Qwen3-VL 8B and the FLUX.2 autoencoder | generation and editing | stable-diffusion.cpp | [Ideogram 4.6] |
 
 Weights come from Hugging Face at a pinned commit, downloaded the first time a
 model loads. manga-ocr-ar-experimental is CC BY-NC-SA 4.0, Qwen-Image 2.1
-Uncensored is under the Qwen Research License, for research and evaluation
-only, and Ideogram 4.6 dev is under Ideogram's Non-Commercial Model Agreement, which
-allows commercial use only below 1 million US dollars in annual revenue.
+Turbo and Uncensored are under the Qwen Research License, for research and
+evaluation only, and Ideogram 4.6 dev is under Ideogram's Non-Commercial Model
+Agreement, which allows commercial use only below 1 million US dollars in
+annual revenue.
 
 ## 2. One lifecycle
 
@@ -63,7 +65,7 @@ page's pixels can run off the device's thread.
 - **Inpainting** returns the image redrawn under its mask.
 - **Generation** returns images of a prompt, and edits the images it's given.
 
-FLUX.3, Qwen-Image 2.1 Uncensored, and Ideogram 4.6 dev edit by generating from
+FLUX.3, Qwen-Image 2.1, and Ideogram 4.6 dev edit by generating from
 reference images, the way their own pipelines do, and none ships an inpainting
 pipeline [FLUX.3 Klein] [Qwen-Image] [Ideogram 4.6]. A mask or a painted annotation is one more condition image
 a Qwen-Image prompt names.
@@ -76,7 +78,7 @@ Read in November 2026.
 - OCR: [manga-ocr-ar], [Baberu OCR], [Hayai OCR]
 - Font detection: [YuzuMarker]
 - Inpainting, generation, and editing: [LaMa], [IOPaint], [FLUX.3 Klein],
-  [Qwen-Image], [Ideogram 4.6]
+  [Qwen-Image], [Qwen-Image Uncensored], [Ideogram 4.6]
 
 [RF-DETR]: https://github.com/roboflow/rf-detr/tree/4ab7c18729de9d02ffd0495795d0831b5630f01b
 [Koharu Layout]: https://huggingface.co/mayocream/koharu-layout-highres
@@ -87,5 +89,6 @@ Read in November 2026.
 [LaMa]: https://github.com/advimman/lama/tree/786f5936b27fb3dacd2b1ad799e4de968ea697e7
 [IOPaint]: https://github.com/Sanster/IOPaint/tree/61a759fb3f332bacdce8b2813f4837495c9b86e0
 [FLUX.3 Klein]: https://github.com/black-forest-labs/flux-3-image-klein/tree/62e90b9278b73ecc52927770c6965dc6b1966498
-[Qwen-Image]: https://huggingface.co/chatrlabs/Qwen-Image-2.1-Uncensored-Omni-Quantized/tree/79d823a994650dd1d9ba3222f2950a4cc088570a
+[Qwen-Image]: https://huggingface.co/Qwen/Qwen-Image-2.1-Turbo/tree/fc13ba1986fcb905854dc8de2f52eee395f49b5b
+[Qwen-Image Uncensored]: https://huggingface.co/chatrlabs/Qwen-Image-2.1-Uncensored-Omni-Quantized/tree/79d823a994650dd1d9ba3222f2950a4cc088570a
 [Ideogram 4.6]: https://github.com/ideogram-oss/ideogram4.6/tree/8d4685de27e2ba222dee8c757842c923f4cbb67d

@@ -1,12 +1,10 @@
-//! Qwen-Image 2.1 Uncensored generation and editing: ChatR Labs' Uncensored
-//! Omni fine-tune of Qwen-Image 2.1, run with their 4-step Turbo LoRA.
+//! Qwen-Image 2.1 Turbo generation and editing.
 //!
-//! Follows diffusers' `QwenImage21Pipeline` as the model card runs the LoRA:
-//! 4 flow-matching Euler steps, no guidance, a 1024-pixel side, and 2.1's
-//! scheduler without its terminal stretch (`shift_terminal=None`).
+//! Follows diffusers' `QwenImage21Pipeline` as the Turbo checkpoint configures
+//! it: flow-matching Euler steps through the 8 sigmas it saves, which set the
+//! step count, no guidance, and a 1024-pixel side.
 //! https://github.com/huggingface/diffusers/blob/74fb49b5506a6960d55de0f7e6f4e0631213dc63/src/diffusers/pipelines/qwenimage21/pipeline_qwenimage21.py
-//! https://huggingface.co/chatrlabs/Qwen-Image-2.1-Uncensored-Omni-Quantized/blob/79d823a994650dd1d9ba3222f2950a4cc088570a/README.md
-//! https://huggingface.co/Qwen/Qwen-Image-2.1/blob/d26bb61231c349cf6b7896fa83353113880e1ba3/scheduler/scheduler_config.json
+//! https://huggingface.co/Qwen/Qwen-Image-2.1-Turbo/blob/fc13ba1986fcb905854dc8de2f52eee395f49b5b/model_index.json
 //! Editing is generation conditioned on images, which the model reads in the
 //! order given. A mask or a painted annotation is one more condition image
 //! the prompt names, as Qwen-Image 2.1's model card describes local edits.
@@ -22,11 +20,11 @@ use koharu_runtime::Repository;
 
 use self::model::{Model, ModelPaths};
 
-/// ChatR Labs' GGUFs of the Omni fine-tune, whose text encoder, vision
-/// projector, and VAE are 2.1's, and their 4-step Turbo LoRA for it.
+/// unsloth's GGUF of Qwen-Image 2.1 Turbo, whose text encoder, vision
+/// projector, and VAE are 2.1's.
 const TRANSFORMER: Repository = Repository::model(
-    "chatrlabs/Qwen-Image-2.1-Uncensored-Omni-Quantized",
-    "79d823a994650dd1d9ba3222f2950a4cc088570a",
+    "unsloth/Qwen-Image-2.1-Turbo-GGUF",
+    "bd53e520a64472adaff780da0b2f2d7eb1605e30",
 );
 /// Qwen-Image 2.1's own VAE, which stable-diffusion.cpp's guide names; the
 /// earlier Qwen-Image and Wan 2.2 VAEs don't stand in for it.
@@ -46,11 +44,16 @@ const TEXT_ENCODER: Repository = Repository::model(
 const MULTIPLE: u32 = 32;
 /// diffusers' `VaeImageProcessor.resize`, a PIL Lanczos.
 const RESIZE: ResizeAlg = ResizeAlg::Convolution(FilterType::Lanczos3);
-/// The Turbo LoRA's step count.
-const STEPS: usize = 4;
+/// Turbo's `sample_sigmas`, and the terminal zero diffusers' scheduler
+/// appends and sd.cpp takes in the list.
+const SIGMAS: [f32; 9] = [
+    1.0, 0.978453, 0.95418, 0.926626, 0.89508, 0.845148, 0.704534, 0.414568, 0.0,
+];
+/// The steps `SIGMAS` make.
+const STEPS: usize = SIGMAS.len() - 1;
 
 /// `QwenImage21Pipeline.__call__`'s parameters and defaults, but the steps,
-/// which the Turbo LoRA sets.
+/// which Turbo's sigmas set.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Options {
     /// Steers away with classifier-free guidance, when `true_cfg_scale` is
@@ -98,11 +101,8 @@ impl QwenImage {
     pub async fn load(device: &crate::Device) -> Result<Self> {
         let paths = async {
             // 4-bit, as Koharu's other diffusion models load.
-            let [transformer, turbo] = TRANSFORMER
-                .resolve([
-                    "qwen-image-2.1-step90000-Q4_K_M.gguf",
-                    "chatrlabs-omni-turbo-4step-fp32.safetensors",
-                ])
+            let [transformer] = TRANSFORMER
+                .resolve(["qwen-image-2.1-turbo-Q4_K_M.gguf"])
                 .await?;
             let [vae] = VAE
                 .resolve(["vae/qwen_image_2.1_vae_bf16.safetensors"])
@@ -115,14 +115,13 @@ impl QwenImage {
                 .await?;
             anyhow::Ok(ModelPaths {
                 transformer,
-                turbo,
                 text_encoder,
                 vision,
                 vae,
             })
         }
         .await
-        .context("failed to resolve Qwen-Image 2.1 Uncensored's files")?;
+        .context("failed to resolve Qwen-Image 2.1 Turbo's files")?;
         let model = Model::new(device, &paths)?;
         Ok(Self { model })
     }
@@ -187,33 +186,11 @@ impl QwenImage {
                 .cfg(if guided { options.true_cfg_scale } else { 1.0 })
                 .sample_method(SampleMethod::Euler)
                 .steps(STEPS as u32)
-                .sigmas(&sigmas(width, height))
+                .sigmas(&SIGMAS)
                 .seed(options.seed)
                 .count(options.num_images_per_prompt),
         )
     }
-}
-
-/// The Turbo LoRA's schedule for a `width`×`height` output and the terminal
-/// zero, which sd.cpp takes in the list: `np.linspace(1, 1 / STEPS, STEPS)`
-/// shifted by `calculate_shift` of the output's latent tokens, one per 16×16
-/// pixels, in 2.1's scheduler. sd.cpp's own 2.1 schedule also stretches it
-/// to 2.1's `shift_terminal` of 0.02, which the LoRA wasn't distilled for.
-fn sigmas(width: u32, height: u32) -> [f32; STEPS + 1] {
-    // 2.1's `base_image_seq_len`, `max_image_seq_len`, `base_shift`, and
-    // `max_shift`.
-    let (base_tokens, max_tokens, base_shift, max_shift) = (256.0, 8192.0, 0.5, 0.9);
-    let tokens = f64::from((width / 16) * (height / 16));
-    let slope = (max_shift - base_shift) / (max_tokens - base_tokens);
-    let mu = tokens * slope + base_shift - slope * base_tokens;
-    // `time_shift` with the `exponential` type.
-    std::array::from_fn(|step| match step {
-        STEPS => 0.0,
-        step => {
-            let t = 1.0 - step as f64 / STEPS as f64;
-            (mu.exp() / (mu.exp() + (1.0 / t - 1.0))) as f32
-        }
-    })
 }
 
 /// `calculate_dimensions`: `target_area` at the image's aspect ratio, each

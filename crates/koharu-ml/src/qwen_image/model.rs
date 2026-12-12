@@ -1,4 +1,4 @@
-//! Native Qwen-Image 2.1 Uncensored model assembly.
+//! Native Qwen-Image 2.1 Turbo model assembly.
 //!
 //! Component mapping follows stable-diffusion.cpp at:
 //! https://github.com/leejet/stable-diffusion.cpp/blob/532d2c15/docs/models/qwen_image_2.1.md
@@ -15,18 +15,13 @@ use koharu_diffusion::{Canceller, Context, ContextParams, ImageParams};
 #[derive(Debug)]
 pub(super) struct ModelPaths {
     pub(super) transformer: PathBuf,
-    /// The few-step LoRA every generation runs with.
-    pub(super) turbo: PathBuf,
     pub(super) text_encoder: PathBuf,
     pub(super) vision: PathBuf,
     pub(super) vae: PathBuf,
 }
 
 #[derive(Debug)]
-pub(super) struct Model {
-    context: Context,
-    turbo: PathBuf,
-}
+pub(super) struct Model(Context);
 
 impl Model {
     /// The model on `device`.
@@ -42,17 +37,14 @@ impl Model {
             // at the same seed (PSNR 47 to 52 dB). The text encoder in INT8
             // saved under 30 ms more, so it runs as stored.
             .int8(true);
-        let context = Context::load(&params)
-            .context("failed to load Qwen-Image 2.1 Uncensored components")?;
-        Ok(Self {
-            context,
-            turbo: paths.turbo.clone(),
-        })
+        let context =
+            Context::load(&params).context("failed to load Qwen-Image 2.1 Turbo components")?;
+        Ok(Self(context))
     }
 
     /// Stops a generation under way.
     pub(super) fn canceller(&self) -> Canceller {
-        self.context.canceller()
+        self.0.canceller()
     }
 
     /// Qwen-Image 2.1 decodes four channels, so its images carry alpha.
@@ -62,12 +54,10 @@ impl Model {
         //
         // 512-pixel tiles keep the VAE within 1.2 GB on a megapixel, which an
         // 8 GB GPU beside the other models can spare.
-        //
-        // The Turbo LoRA at strength 1, as the model card loads it.
         let images = self
-            .context
-            .generate(&params.vae_tile(512).lora(&self.turbo, 1.0))
-            .context("Qwen-Image 2.1 Uncensored inference failed")?;
+            .0
+            .generate(&params.vae_tile(512))
+            .context("Qwen-Image 2.1 Turbo inference failed")?;
         Ok(images.into_iter().map(DynamicImage::into_rgba8).collect())
     }
 }

@@ -78,14 +78,15 @@ context_window = 32768
 ### `[pipeline.inpainter]`
 
 <ResponseField name='model' type='string' default='lama'>
-  ページと**削除**のストロークを処理するモデル。`lama`、`flux3-klein`、`qwen-image`、`ideogram-4.6`
-  のいずれかです。
+  ページと**削除**のストロークを処理するモデル。`lama`、`flux3-klein`、`qwen-image`、
+  `qwen-image-uncensored`、`ideogram-4.6` のいずれかです。
 </ResponseField>
 <ResponseField name='fill' type='string' default='flux3-klein'>
   **生成塗りつぶし**が最後に使ったモデルで、次回もこれを選びます。
 </ResponseField>
 <ResponseField name='prompt' type='string'>
-  実行が独自のプロンプトを持たないときに `flux3-klein`、`qwen-image`、`ideogram-4.6`
+  実行が独自のプロンプトを持たないときに
+  `flux3-klein`、`qwen-image`、`qwen-image-uncensored`、`ideogram-4.6`
   へ送る指示。既定では、セリフ、擬音、手書きのメモを含むすべての文字を消し、吹き出しを空にして、それ以外はそのまま保つよう求めます。
 </ResponseField>
 

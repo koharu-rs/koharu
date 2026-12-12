@@ -56,7 +56,7 @@ async fn main() -> Result<()> {
         .generate(&cli.prompt, &images, &options)?
         .into_iter()
         .next()
-        .context("Qwen-Image 2.1 Uncensored returned no image")?
+        .context("Qwen-Image 2.1 Turbo returned no image")?
         .save(cli.output)?;
 
     Ok(())

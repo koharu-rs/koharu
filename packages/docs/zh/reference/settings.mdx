@@ -77,13 +77,15 @@ context_window = 32768
 ### `[pipeline.inpainter]`
 
 <ResponseField name='model' type='string' default='lama'>
-  清理页面和**移除**笔画所用的模型：`lama`、`flux3-klein`、`qwen-image` 或 `ideogram-4.6`。
+  清理页面和**移除**笔画所用的模型：`lama`、`flux3-klein`、`qwen-image`、`qwen-image-uncensored` 或
+  `ideogram-4.6`。
 </ResponseField>
 <ResponseField name='fill' type='string' default='flux3-klein'>
   **创成式填充**上次使用的模型，下次会默认选中它。
 </ResponseField>
 <ResponseField name='prompt' type='string'>
-  当任务没有自带提示词时，发给 `flux3-klein`、`qwen-image` 和 `ideogram-4.6`
+  当任务没有自带提示词时，发给 `flux3-klein`、`qwen-image`、`qwen-image-uncensored` 和
+  `ideogram-4.6`
   的指示。默认要求模型移除所有文字（包括对白、拟声词和手写注释），让对白框保持空白，其余一切保持不变。
 </ResponseField>
 

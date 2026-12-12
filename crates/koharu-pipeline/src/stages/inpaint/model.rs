@@ -10,6 +10,7 @@ use koharu_ml::{
     ideogram4_6::{self, Ideogram46},
     lama::{self, Lama},
     qwen_image::{self, QwenImage},
+    qwen_image_uncensored::{self, QwenImageUncensored},
 };
 use koharu_runtime::Device;
 use serde::{Deserialize, Serialize};
@@ -27,8 +28,10 @@ pub enum Inpainter {
     Lama,
     #[strum(to_string = "FLUX.3 Klein")]
     Flux3Klein,
-    #[strum(to_string = "Qwen-Image 2.1 Uncensored")]
+    #[strum(to_string = "Qwen-Image 2.1 Turbo")]
     QwenImage,
+    #[strum(to_string = "Qwen-Image 2.1 Uncensored")]
+    QwenImageUncensored,
     #[serde(rename = "ideogram-4.6")]
     #[strum(to_string = "Ideogram 4.6 dev")]
     Ideogram46,
@@ -113,9 +116,8 @@ impl Inpaint for Flux3Klein {
 }
 
 impl Inpaint for QwenImage {
-    /// An edit of the window, its one condition image, in the Turbo LoRA's 4
-    /// steps, as Qwen publishes the model's editing; it has no inpainting
-    /// pipeline.
+    /// An edit of the window, its one condition image, on Turbo's 8 sigmas,
+    /// as Qwen publishes the model's editing; it has no inpainting pipeline.
     /// It edits the window at its own size, at most a megapixel, as FLUX.3
     /// does and as ComfyUI's Qwen-Image 2.1 edit template keeps a reference.
     fn inference(
@@ -138,7 +140,7 @@ impl Inpaint for QwenImage {
         )?
         .into_iter()
         .next()
-        .context("Qwen-Image 2.1 Uncensored returned no image")?;
+        .context("Qwen-Image 2.1 Turbo returned no image")?;
         Ok(DynamicImage::ImageRgba8(edited).into_rgb8())
     }
 
@@ -148,6 +150,42 @@ impl Inpaint for QwenImage {
 
     fn canceller(&self) -> Option<Canceller> {
         Some(QwenImage::canceller(self))
+    }
+}
+
+impl Inpaint for QwenImageUncensored {
+    /// An edit of the window, its one condition image, in the Turbo LoRA's 8
+    /// steps, as Qwen-Image 2.1 Turbo edits it.
+    fn inference(
+        &self,
+        image: &RgbImage,
+        // An edit finds the lettering itself.
+        _: &GrayImage,
+        prompt: &str,
+    ) -> anyhow::Result<RgbImage> {
+        let side = (f64::from(image.width()) * f64::from(image.height())).sqrt();
+        let options = qwen_image_uncensored::Options {
+            output_resolution: side.min(1024.0).round() as u32,
+            ..qwen_image_uncensored::Options::default()
+        };
+        let edited = QwenImageUncensored::generate(
+            self,
+            prompt,
+            &[DynamicImage::ImageRgb8(image.clone())],
+            &options,
+        )?
+        .into_iter()
+        .next()
+        .context("Qwen-Image 2.1 Uncensored returned no image")?;
+        Ok(DynamicImage::ImageRgba8(edited).into_rgb8())
+    }
+
+    fn generative(&self) -> bool {
+        true
+    }
+
+    fn canceller(&self) -> Option<Canceller> {
+        Some(QwenImageUncensored::canceller(self))
     }
 }
 
@@ -184,6 +222,7 @@ pub(super) async fn load(model: Inpainter, device: &'static Device) -> anyhow::R
         Inpainter::Lama => Box::new(Lama::load(device).await?),
         Inpainter::Flux3Klein => Box::new(Flux3Klein::load(device).await?),
         Inpainter::QwenImage => Box::new(QwenImage::load(device).await?),
+        Inpainter::QwenImageUncensored => Box::new(QwenImageUncensored::load(device).await?),
         Inpainter::Ideogram46 => Box::new(Ideogram46::load(device).await?),
     })
 }
