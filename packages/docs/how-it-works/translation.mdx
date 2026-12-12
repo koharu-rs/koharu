@@ -26,12 +26,12 @@ Each page's turn is its unlocked texts in reading order, keyed by number:
 
 ```json
 {
-  "1": "おい、待てよ！",
-  "2": "あいつ、どこへ行った…？"
+  "01": "おい、待てよ！",
+  "02": "あいつ、どこへ行った…？"
 }
 ```
 
-With 10 or more texts the keys take two digits, `01` to `12`, so they sort in reading order. The answer must return every key and no other, and is held to that shape. With **Vision** on, the page's scan goes ahead of the texts, 1,280 pixels on its longer side; a model that reads no images goes without it.
+With 10 or more texts the keys take three digits, `001` to `012`, so they sort in reading order. Every key opens with a 0, because a server written in JavaScript, such as LM Studio, moves a key that reads as a whole number, such as `10`, to the front. The answer must return every key and no other, and is held to that shape. With **Vision** on, the page's scan goes ahead of the texts, 1,280 pixels on its longer side; a model that reads no images goes without it.
 
 ## What the history keeps
 
