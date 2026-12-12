@@ -180,7 +180,7 @@ pub async fn export(
         .as_ref()
         .map(|project| project.name.clone())
         .context("no project is open")?;
-    let dialog = rfd::AsyncFileDialog::new().set_parent(&window);
+    let dialog = super::file_dialog(&window);
     // Given back once the user agreed to export into it.
     let agreed = destination.is_some();
     let picked = match format.extension() {

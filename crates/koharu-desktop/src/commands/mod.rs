@@ -5,6 +5,7 @@ mod canvas;
 #[cfg(debug_assertions)]
 mod debug;
 mod export;
+mod file_dalog;
 mod fonts;
 mod gallery;
 mod hardware;
@@ -16,6 +17,7 @@ mod processing;
 mod project;
 mod scene;
 
+use file_dalog::file_dialog;
 use serde::Serialize;
 use specta::{
     Type, Types,

@@ -142,7 +142,7 @@ pub async fn import(
     window: Window<CefRuntime>,
     source: ImportSource,
 ) -> Result<Option<PageId>> {
-    let dialog = rfd::AsyncFileDialog::new().set_parent(&window);
+    let dialog = super::file_dialog(&window);
     let picked: Vec<PathBuf> = match source {
         ImportSource::Files => {
             // rfd's `*.jpg` globs are case-sensitive on Linux; GTK makes them `*.[jJ][pP][gG]` too.
