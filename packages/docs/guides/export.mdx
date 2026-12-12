@@ -26,18 +26,20 @@ Review the pages before exporting. **File → Export Project** writes every page
     </Tabs>
   </Step>
   <Step title="Choose a destination">
-    For PNG, JPEG, WebP, and PSD, select a folder in the native dialog. Files are numbered by the page's place in the project, with at least three digits:
+    For PNG, JPEG, WebP, and PSD, select a folder in the native dialog. Each file is named after the image file its page was imported from, without that file's extension. A page from a PDF takes the PDF's name and its page number, such as `chapter-001`. A page that no file named, such as one pasted from the clipboard or imported before Koharu kept page names, is numbered by its place in the project, with at least three digits:
 
     ```text
     001.png
     002.png
     ```
 
-    A selected page keeps the number it has in the project, so exporting it again replaces its own file.
+    When two pages would take the same file name, the later ones get `-1`, `-2`, and so on. A selected page keeps its name, so exporting it again replaces its own file.
 
-    As PNG, JPEG, WebP, or in a CBZ, the pages a long strip was cut into on import go out as that strip again: one image under its first page's number. JPEG holds a strip up to 65,535 pixels tall, and WebP up to 16,383.
+    If the folder already holds files of the format you export, Koharu asks **Replace files with the same names?** before writing anything. Choose **Replace** to export, replacing the files with the same names, which can't be undone, or **Cancel** to write nothing.
 
-    For CBZ and PDF, choose where to save the file; it is named after the project by default. A CBZ's pages are numbered the same way. Existing files with the same names are overwritten.
+    As PNG, JPEG, WebP, or in a CBZ, the pages a long strip was cut into on import go out as that strip again: one image named after its first page. JPEG holds a strip up to 65,535 pixels tall, and WebP up to 16,383.
+
+    For CBZ and PDF, choose where to save the file; it is named after the project by default. A CBZ's pages are numbered by their place in the project. Existing files with the same names are overwritten.
 
   </Step>
 </Steps>
