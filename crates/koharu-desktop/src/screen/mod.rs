@@ -1171,11 +1171,14 @@ pub fn on_window_event(app: &Arc<App>, label: &str, window: Arc<dyn Window>, eve
         }
         WindowEvent::KeyboardInput { event, .. } => input::key(app, event),
         // While the canvas types, the input method composes into it, as
-        // Photoshop's type composes inline; otherwise into the page.
+        // Photoshop's type composes inline; while a field of the page's has
+        // the focus, into the field; and otherwise nowhere. A press on the
+        // canvas blurs a field but leaves its caret, which a commit sent to
+        // the page would type into.
         WindowEvent::Ime(ime) => {
-            let mut typed = false;
+            let mut field = false;
             change(|main| {
-                let field = main.input.field;
+                field = main.input.field;
                 let Some(canvas) = main
                     .canvas
                     .as_mut()
@@ -1183,7 +1186,6 @@ pub fn on_window_event(app: &Arc<App>, label: &str, window: Arc<dyn Window>, eve
                 else {
                     return;
                 };
-                typed = true;
                 let composed = match ime {
                     Ime::Preedit(text, cursor) => canvas.compose(text, *cursor),
                     Ime::Commit(text) => canvas.insert(text),
@@ -1193,7 +1195,7 @@ pub fn on_window_event(app: &Arc<App>, label: &str, window: Arc<dyn Window>, eve
                     tracing::error!("the canvas failed the input method: {error:#}");
                 }
             });
-            if !typed && let Some(host) = with(|main| main.host()).flatten() {
+            if field && let Some(host) = with(|main| main.host()).flatten() {
                 keys::send_ime(&host, ime);
             }
         }
