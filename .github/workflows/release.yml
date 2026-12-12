@@ -129,6 +129,14 @@ jobs:
             ${{ matrix.args }}
             --config '{"build":{"beforeBundleCommand":"bash .github/sentry.sh"}}'
 
+  publish:
+    needs: release
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --latest
+
   winget:
     needs: release
     runs-on: ubuntu-latest
