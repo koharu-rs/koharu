@@ -5,7 +5,6 @@ set -euo pipefail
 binary=target/release/koharu
 case "$RUNNER_OS" in
   macOS)
-    binary=target/aarch64-apple-darwin/release/koharu
     dsymutil "$binary"
     sentry-cli debug-files upload --include-sources --wait "$binary.dSYM"
     strip -S -x "$binary"

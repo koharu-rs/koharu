@@ -21,17 +21,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - platform: 'macos-latest' # for Arm based macs (M1 and above).
-            args: '--target aarch64-apple-darwin'
+        platform:
+          - macos-latest
           # The oldest Ubuntu Koharu supports, since a binary needs the glibc
           # it was linked against or a newer one.
-          - platform: 'ubuntu-24.04'
-            args: ''
-          - platform: 'ubuntu-24.04-arm'
-            args: ''
-          - platform: 'windows-latest'
-            args: ''
+          - ubuntu-24.04
+          - ubuntu-24.04-arm
+          - windows-latest
 
     runs-on: ${{ matrix.platform }}
     steps:
@@ -125,8 +121,8 @@ jobs:
           releaseId: ${{ steps.release.outputs.id }}
           releaseBody: ${{ steps.release.outputs.body }}
           retryAttempts: 1
+          # An explicit --target would bypass the host dependencies cached by build.yml.
           args: >-
-            ${{ matrix.args }}
             --config '{"build":{"beforeBundleCommand":"bash .github/sentry.sh"}}'
 
   publish:
