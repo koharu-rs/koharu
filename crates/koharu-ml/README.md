@@ -25,7 +25,7 @@ to the code that makes it.
 | LaMa, fine-tuned on manga | inpainting | libtorch | [LaMa], as [IOPaint] runs it |
 | YuzuMarker.FontDetection, a ResNet-50 | the broad style, or kernel, of a crop's font | libtorch | [YuzuMarker] |
 | FLUX.3 Image Klein | generation and editing | stable-diffusion.cpp | [FLUX.3 Klein] |
-| Qwen-Image 2.1 Turbo, with Qwen3-VL 8B | generation and editing | stable-diffusion.cpp | [Qwen-Image] |
+| Qwen-Image 2.1 Turbo: ChatR Labs' Uncensored Omni fine-tune with its 4-step Turbo LoRA, and Qwen3-VL 8B | generation and editing | stable-diffusion.cpp | [Qwen-Image] |
 | Ideogram 4.6 dev, with Qwen3-VL 8B and the FLUX.2 autoencoder | generation and editing | stable-diffusion.cpp | [Ideogram 4.6] |
 
 Weights come from Hugging Face at a pinned commit, downloaded the first time a
@@ -87,5 +87,5 @@ Read in November 2026.
 [LaMa]: https://github.com/advimman/lama/tree/786f5936b27fb3dacd2b1ad799e4de968ea697e7
 [IOPaint]: https://github.com/Sanster/IOPaint/tree/61a759fb3f332bacdce8b2813f4837495c9b86e0
 [FLUX.3 Klein]: https://github.com/black-forest-labs/flux-3-image-klein/tree/62e90b9278b73ecc52927770c6965dc6b1966498
-[Qwen-Image]: https://huggingface.co/Qwen/Qwen-Image-2.1-Turbo/tree/fc13ba1986fcb905854dc8de2f52eee395f49b5b
+[Qwen-Image]: https://huggingface.co/chatrlabs/Qwen-Image-2.1-Uncensored-Omni-Quantized/tree/79d823a994650dd1d9ba3222f2950a4cc088570a
 [Ideogram 4.6]: https://github.com/ideogram-oss/ideogram4.6/tree/8d4685de27e2ba222dee8c757842c923f4cbb67d

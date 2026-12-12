@@ -1,6 +1,10 @@
 //! sd.cpp's option objects, which a model loads by and a generation runs by.
 
-use std::{ffi::CString, path::Path, ptr::NonNull};
+use std::{
+    ffi::CString,
+    path::{Path, PathBuf},
+    ptr::NonNull,
+};
 
 use image::RgbImage;
 use koharu_diffusion_sys as sys;
@@ -54,6 +58,29 @@ impl Options {
                 let path = text(path)?;
                 unsafe { sys::sd_opt_set_string(options, name.as_ptr(), path.as_ptr()) }
             }
+            Value::Loras(loras) => {
+                let paths = loras
+                    .iter()
+                    .map(|(path, _)| {
+                        let path = path
+                            .to_str()
+                            .ok_or_else(|| OptionError::PathToStr(path.clone()))?;
+                        text(path)
+                    })
+                    .collect::<Result<Vec<_>, _>>()?;
+                let loras = loras
+                    .iter()
+                    .zip(&paths)
+                    .map(|((_, multiplier), path)| sys::sd_lora_t {
+                        is_high_noise: false,
+                        multiplier: *multiplier,
+                        path: path.as_ptr(),
+                    })
+                    .collect::<Vec<_>>();
+                unsafe {
+                    sys::sd_opt_set_loras(options, name.as_ptr(), loras.as_ptr(), loras.len())
+                }
+            }
             Value::Images(images) => {
                 let images = images
                     .iter()
@@ -91,6 +118,8 @@ pub(crate) enum Value<'a> {
     Floats(&'a [f32]),
     Text(&'a str),
     Path(&'a Path),
+    /// LoRA files and their strengths.
+    Loras(&'a [(PathBuf, f32)]),
     Images(&'a [RgbImage]),
 }
 
@@ -143,6 +172,16 @@ impl<'a> From<&'a str> for Value<'a> {
 impl<'a> From<&'a Path> for Value<'a> {
     fn from(value: &'a Path) -> Self {
         Self::Path(value)
+    }
+}
+
+/// No LoRAs leaves the option unset.
+impl<'a> From<&'a [(PathBuf, f32)]> for Value<'a> {
+    fn from(loras: &'a [(PathBuf, f32)]) -> Self {
+        match loras.is_empty() {
+            true => Self::Unset,
+            false => Self::Loras(loras),
+        }
     }
 }
 

@@ -113,8 +113,9 @@ impl Inpaint for Flux3Klein {
 }
 
 impl Inpaint for QwenImage {
-    /// An edit of the window, its one condition image, on Turbo's 8 sigmas,
-    /// as Qwen publishes the model's editing; it has no inpainting pipeline.
+    /// An edit of the window, its one condition image, in the Turbo LoRA's 4
+    /// steps, as Qwen publishes the model's editing; it has no inpainting
+    /// pipeline.
     /// It edits the window at its own size, at most a megapixel, as FLUX.3
     /// does and as ComfyUI's Qwen-Image 2.1 edit template keeps a reference.
     fn inference(
