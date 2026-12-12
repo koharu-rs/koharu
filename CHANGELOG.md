@@ -1,3 +1,16 @@
+## [0.121.1](https://github.com/koharu-rs/koharu/compare/0.121.0..0.121.1) - 2026-12-12
+
+### 🐛 Bug Fixes
+
+- *(desktop)* Send input method text only to a focused field, so a Pinyin \ after a canvas click no longer types 、 into the blurred field - ([d418296](https://github.com/koharu-rs/koharu/commit/d418296a02986215ec7b37e30f89072c05e2bea2))
+- *(inpaint)* Match an edit's tone only away from the mask, so a fill no longer puts back the coloured lettering and glow it erased - ([e969de7](https://github.com/koharu-rs/koharu/commit/e969de76bab12e115e8a69fce7ddba0cdbdd5bff))
+- *(inpaint)* Edit Ideogram 4.6 windows at most a megapixel, as Qwen-Image does, and run its denoiser in INT8 - ([e66283b](https://github.com/koharu-rs/koharu/commit/e66283bcb76de0ad0e2826465a0cea82e3bf73eb))
+- *(llm)* Load the local agent's projector so it sees pages, and keep the 1 GiB margin free past the MTP drafter - ([ec1c4e0](https://github.com/koharu-rs/koharu/commit/ec1c4e02ecce889c601e0b5add29f03356d384b1))
+
+### ⚙️ Miscellaneous Tasks
+
+- Mark a release latest only after every platform has uploaded - ([ced93ca](https://github.com/koharu-rs/koharu/commit/ced93cade4d6a066fc99a362e488a92bae0767ad))
+
 ## [0.121.0](https://github.com/koharu-rs/koharu/compare/0.120.0..0.121.0) - 2026-12-12
 
 ### ⛰️  Features
