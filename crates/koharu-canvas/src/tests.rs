@@ -2484,10 +2484,10 @@ fn a_handle_of_a_box_being_typed_resizes_it() {
 }
 
 /// A double click on a text with the select tool types into it with the
-/// type tool, and a press just outside it or one with Ctrl moves it, typing
-/// going on, as Photoshop's Move and Type tools do.
+/// type tool until typing ends, and a press just outside it or one with Ctrl
+/// moves it, typing going on, as Photoshop's Move and Type tools do.
 #[test]
-fn a_double_click_picks_the_type_tool_and_a_press_beside_the_text_moves_it() {
+fn a_double_click_picks_the_type_tool_until_typing_ends_and_a_press_beside_the_text_moves_it() {
     let Some(mut fixture) = unscaled(typed_text(json!("Hello"))) else {
         return;
     };
@@ -2530,6 +2530,8 @@ fn a_double_click_picks_the_type_tool_and_a_press_beside_the_text_moves_it() {
     );
     type_text(&mut fixture.canvas, "!");
     let effects = press_key(&mut fixture.canvas, NamedKey::Enter, Code::Enter, CONTROL);
+    assert!(matches!(effects.last(), Some(Effect::Tool(Tool::Select))));
+    assert_eq!(fixture.canvas.tool(), Tool::Select);
     assert_eq!(apply(&mut fixture, effects), ["set_text"]);
     let value = layer(&fixture, text);
     assert_eq!(value["content"], json!([{"insert": "Hello!"}]));

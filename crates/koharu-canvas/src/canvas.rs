@@ -522,7 +522,22 @@ impl Canvas {
         let (Some(typing), Some(snapshot)) = (self.typing.take(), &self.snapshot) else {
             return Vec::new();
         };
-        typing.commit(snapshot.page())
+        let back = typing.back;
+        let mut effects = typing.commit(snapshot.page());
+        effects.extend(self.hand_back(back));
+        effects
+    }
+
+    /// Picks `back` again, the tool the typing that ended came from, unless
+    /// another tool was picked while it went on.
+    fn hand_back(&mut self, back: Option<Tool>) -> Vec<Effect> {
+        match back {
+            Some(tool) if self.tool == Tool::Text => {
+                self.tool = tool;
+                vec![Effect::Tool(tool)]
+            }
+            _ => Vec::new(),
+        }
     }
 
     /// A key the host passes while the canvas holds the keyboard, after a
@@ -544,8 +559,8 @@ impl Canvas {
                 Keyed::Taken(effects) => Some(effects),
                 Keyed::Commit => Some(self.finish_typing()),
                 Keyed::Cancel => {
-                    self.typing = None;
-                    Some(Vec::new())
+                    let back = self.typing.take().and_then(|typing| typing.back);
+                    Some(self.hand_back(back))
                 }
                 Keyed::Pass => None,
             });
@@ -838,14 +853,18 @@ impl Canvas {
             let mut typing = Typing::layer(&self.renderer, cx.snapshot.project(), layer, &text)?;
             typing.press(sample.page, false, 1);
             typing.drag = Some((pointer, Drag::Select));
-            self.typing = Some(typing);
             let mut effects = vec![Effect::Selection(vec![layer])];
             // A double click with the select tool picks the type tool, as one
-            // with Photoshop's Move tool does.
+            // with Photoshop's Move tool does, and the select tool comes back
+            // once that typing ends, as InDesign's Esc leaves a text frame
+            // with its Selection tool. Photoshop keeps the Type tool, which
+            // sent its users back to the toolbar after every edit.
             if self.tool != Tool::Text {
+                typing.back = Some(self.tool);
                 self.tool = Tool::Text;
                 effects.push(Effect::Tool(Tool::Text));
             }
+            self.typing = Some(typing);
             return Ok(effects);
         }
         let press = match (self.tool, button) {

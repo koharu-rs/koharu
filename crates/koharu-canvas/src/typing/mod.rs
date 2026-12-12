@@ -21,7 +21,7 @@ use kurbo::{Affine, Line, Point, Rect, Vec2};
 pub(crate) use self::keys::Keyed;
 pub use self::style::{CharKey, RubyBase, RubyEdit, Typed};
 use crate::{
-    Effect,
+    Effect, Tool,
     control::{Control, Handle},
     snapshot::{Snapshot, text_control},
     tools::{
@@ -134,6 +134,9 @@ pub(crate) struct Typing {
     lettering: Lettering,
     /// The pointer pressed on it, and what it does until it lifts.
     pub drag: Option<(u64, Drag)>,
+    /// The tool a double click picked the Text tool from to type into it,
+    /// which the canvas picks again once typing ends.
+    pub back: Option<Tool>,
 }
 
 impl Typing {
@@ -193,6 +196,7 @@ impl Typing {
             version: 0,
             lettering,
             drag: None,
+            back: None,
         })
     }
 
