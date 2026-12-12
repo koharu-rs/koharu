@@ -1,3 +1,9 @@
+## [0.121.3](https://github.com/koharu-rs/koharu/compare/0.121.2..0.121.3) - 2026-12-12
+
+### 🐛 Bug Fixes
+
+- *(translate)* Open every text's key with a 0, so LM Studio no longer moves 10 and up ahead of 01 to 09 and puts translations on the wrong texts ([#2019](https://github.com/koharu-rs/koharu/issues/2019)) - ([fab2656](https://github.com/koharu-rs/koharu/commit/fab26566b445a5551ac36c21ba6063f90c996680))
+
 ## [0.121.2](https://github.com/koharu-rs/koharu/compare/0.121.1..0.121.2) - 2026-12-12
 
 ### 🐛 Bug Fixes
