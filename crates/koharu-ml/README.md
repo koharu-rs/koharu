@@ -25,13 +25,13 @@ to the code that makes it.
 | LaMa, fine-tuned on manga | inpainting | libtorch | [LaMa], as [IOPaint] runs it |
 | YuzuMarker.FontDetection, a ResNet-50 | the broad style, or kernel, of a crop's font | libtorch | [YuzuMarker] |
 | FLUX.3 Image Klein | generation and editing | stable-diffusion.cpp | [FLUX.3 Klein] |
-| Qwen-Image 2.1 Turbo: ChatR Labs' Uncensored Omni fine-tune with its 4-step Turbo LoRA, and Qwen3-VL 8B | generation and editing | stable-diffusion.cpp | [Qwen-Image] |
+| Qwen-Image 2.1 Uncensored, ChatR Labs' fine-tune, with its 4-step Turbo LoRA and Qwen3-VL 8B | generation and editing | stable-diffusion.cpp | [Qwen-Image] |
 | Ideogram 4.6 dev, with Qwen3-VL 8B and the FLUX.2 autoencoder | generation and editing | stable-diffusion.cpp | [Ideogram 4.6] |
 
 Weights come from Hugging Face at a pinned commit, downloaded the first time a
 model loads. manga-ocr-ar-experimental is CC BY-NC-SA 4.0, Qwen-Image 2.1
-Turbo is under the Qwen Research License, for research and evaluation only,
-and Ideogram 4.6 dev is under Ideogram's Non-Commercial Model Agreement, which
+Uncensored is under the Qwen Research License, for research and evaluation
+only, and Ideogram 4.6 dev is under Ideogram's Non-Commercial Model Agreement, which
 allows commercial use only below 1 million US dollars in annual revenue.
 
 ## 2. One lifecycle
@@ -63,7 +63,7 @@ page's pixels can run off the device's thread.
 - **Inpainting** returns the image redrawn under its mask.
 - **Generation** returns images of a prompt, and edits the images it's given.
 
-FLUX.3, Qwen-Image 2.1 Turbo, and Ideogram 4.6 dev edit by generating from
+FLUX.3, Qwen-Image 2.1 Uncensored, and Ideogram 4.6 dev edit by generating from
 reference images, the way their own pipelines do, and none ships an inpainting
 pipeline [FLUX.3 Klein] [Qwen-Image] [Ideogram 4.6]. A mask or a painted annotation is one more condition image
 a Qwen-Image prompt names.

@@ -1,4 +1,4 @@
-//! Native Qwen-Image 2.1 Turbo model assembly.
+//! Native Qwen-Image 2.1 Uncensored model assembly.
 //!
 //! Component mapping follows stable-diffusion.cpp at:
 //! https://github.com/leejet/stable-diffusion.cpp/blob/532d2c15/docs/models/qwen_image_2.1.md
@@ -42,8 +42,8 @@ impl Model {
             // at the same seed (PSNR 47 to 52 dB). The text encoder in INT8
             // saved under 30 ms more, so it runs as stored.
             .int8(true);
-        let context =
-            Context::load(&params).context("failed to load Qwen-Image 2.1 Turbo components")?;
+        let context = Context::load(&params)
+            .context("failed to load Qwen-Image 2.1 Uncensored components")?;
         Ok(Self {
             context,
             turbo: paths.turbo.clone(),
@@ -67,7 +67,7 @@ impl Model {
         let images = self
             .context
             .generate(&params.vae_tile(512).lora(&self.turbo, 1.0))
-            .context("Qwen-Image 2.1 Turbo inference failed")?;
+            .context("Qwen-Image 2.1 Uncensored inference failed")?;
         Ok(images.into_iter().map(DynamicImage::into_rgba8).collect())
     }
 }

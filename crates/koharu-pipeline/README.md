@@ -228,7 +228,7 @@ merge stays within a megapixel. A window never spans two panels.
 | Inpainter | Redraws | Takes a prompt | Keeps |
 |---|---|---|---|
 | LaMa | the mask | no | the mask's pixels |
-| FLUX.3 Klein, Qwen-Image 2.1 Turbo, Ideogram 4.6 dev | the whole window, edited with the window as its reference, the way the models' makers publish editing, since none ships inpainting [FLUX.3 Klein] [Qwen-Image 2.1] [Ideogram 4.6] | yes: an area's own, or else the settings' | the window, its colours matched to the original's away from the mask: a block the part within 256 pixels of its lettering, an area all of it |
+| FLUX.3 Klein, Qwen-Image 2.1 Uncensored, Ideogram 4.6 dev | the whole window, edited with the window as its reference, the way the models' makers publish editing, since none ships inpainting [FLUX.3 Klein] [Qwen-Image 2.1] [Ideogram 4.6] | yes: an area's own, or else the settings' | the window, its colours matched to the original's away from the mask: a block the part within 256 pixels of its lettering, an area all of it |
 
 What a model keeps shows through the mask, as Photoshop keeps a Generative
 Fill result whole on its layer, under a layer mask the user can paint to show

@@ -27,7 +27,7 @@ pub enum Inpainter {
     Lama,
     #[strum(to_string = "FLUX.3 Klein")]
     Flux3Klein,
-    #[strum(to_string = "Qwen-Image 2.1 Turbo")]
+    #[strum(to_string = "Qwen-Image 2.1 Uncensored")]
     QwenImage,
     #[serde(rename = "ideogram-4.6")]
     #[strum(to_string = "Ideogram 4.6 dev")]
@@ -138,7 +138,7 @@ impl Inpaint for QwenImage {
         )?
         .into_iter()
         .next()
-        .context("Qwen-Image 2.1 Turbo returned no image")?;
+        .context("Qwen-Image 2.1 Uncensored returned no image")?;
         Ok(DynamicImage::ImageRgba8(edited).into_rgb8())
     }
 

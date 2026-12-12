@@ -1,5 +1,5 @@
-//! Qwen-Image 2.1 Turbo generation and editing: ChatR Labs' Uncensored Omni
-//! fine-tune of Qwen-Image 2.1 with their 4-step Turbo LoRA.
+//! Qwen-Image 2.1 Uncensored generation and editing: ChatR Labs' Uncensored
+//! Omni fine-tune of Qwen-Image 2.1, run with their 4-step Turbo LoRA.
 //!
 //! Follows diffusers' `QwenImage21Pipeline` as the model card runs the LoRA:
 //! 4 flow-matching Euler steps, no guidance, a 1024-pixel side, and 2.1's
@@ -122,7 +122,7 @@ impl QwenImage {
             })
         }
         .await
-        .context("failed to resolve Qwen-Image 2.1 Turbo's files")?;
+        .context("failed to resolve Qwen-Image 2.1 Uncensored's files")?;
         let model = Model::new(device, &paths)?;
         Ok(Self { model })
     }
