@@ -32,7 +32,11 @@ impl Model {
             .llm(&paths.text_encoder)
             .vae(&paths.vae)
             .device(&device.name)
-            .mmap(true);
+            .mmap(true)
+            // As FLUX.3 Klein and Qwen-Image 2.1 Turbo run: sd.cpp builds all
+            // of 4.6's denoiser's projections from the `Linear` its INT8 path
+            // requantizes.
+            .int8(true);
         let context =
             Context::load(&params).context("failed to load Ideogram 4.6 dev components")?;
         Ok(Self(context))

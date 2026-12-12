@@ -191,8 +191,11 @@ impl Inpaint for QwenImageUncensored {
 
 impl Inpaint for Ideogram46 {
     /// An edit of the window, its one reference, as Ideogram publishes the
-    /// model's editing; it has no inpainting pipeline. The edit comes back at
-    /// the window's size, as upstream returns one at its reference's.
+    /// model's editing; it has no inpainting pipeline. It edits the window at
+    /// its own size, at most a megapixel as Qwen-Image 2.1 Turbo does rather
+    /// than upstream's 16: a window's tokens grow with its area, and their
+    /// attention with its square. The edit comes back at the window's size,
+    /// as upstream returns one at its reference's.
     fn inference(
         &self,
         image: &RgbImage,
@@ -204,7 +207,10 @@ impl Inpaint for Ideogram46 {
             self,
             prompt,
             &[DynamicImage::ImageRgb8(image.clone())],
-            &ideogram4_6::Options::default(),
+            &ideogram4_6::Options {
+                max_reference_pixels: 1024 * 1024,
+                ..ideogram4_6::Options::default()
+            },
         )
     }
 

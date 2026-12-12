@@ -54,7 +54,6 @@ const OUTPUT_MULTIPLE: u32 = 16;
 const REFERENCE_MULTIPLE: u32 = 32;
 /// `Ideogram4_6PipelineConfig`'s limits.
 const MAX_REFERENCE_TOKENS: u64 = 20480;
-const MAX_REFERENCE_PIXELS: u64 = 4096 * 4096;
 const MIN_IMAGE_SIDE: u32 = 256;
 const MAX_IMAGE_SIDE: u32 = 8192;
 const MAX_IMAGE_PIXELS: u64 = 4096 * 4096;
@@ -74,6 +73,10 @@ pub struct Options {
     pub num_steps: u32,
     /// sd.cpp's seed; -1 picks one at random.
     pub seed: i64,
+    /// `Ideogram4_6PipelineConfig.max_reference_pixels`: each reference is
+    /// scaled down to at most this many pixels, and so is an edit with no
+    /// size.
+    pub max_reference_pixels: u64,
 }
 
 impl Default for Options {
@@ -84,6 +87,7 @@ impl Default for Options {
             // `V4_6_TURBO_12`'s.
             num_steps: 12,
             seed: -1,
+            max_reference_pixels: 4096 * 4096,
         }
     }
 }
@@ -145,7 +149,8 @@ impl Ideogram46 {
                 let first = references
                     .first()
                     .context("height and width are required for text-to-image")?;
-                (Some(first.dimensions()), snap(first.dimensions()))
+                let snapped = snap(first.dimensions(), options.max_reference_pixels);
+                (Some(first.dimensions()), snapped)
             }
             _ => bail!("pass both height and width, or neither"),
         };
@@ -156,7 +161,7 @@ impl Ideogram46 {
         check("the output image", width, height)?;
         let sizes: Vec<(u32, u32)> = references
             .iter()
-            .map(|reference| snap(reference.dimensions()))
+            .map(|reference| snap(reference.dimensions(), options.max_reference_pixels))
             .collect();
         for (index, (reference, &(width, height))) in references.iter().zip(&sizes).enumerate() {
             let (before_width, before_height) = reference.dimensions();
@@ -207,11 +212,10 @@ impl Ideogram46 {
     }
 }
 
-/// `_snap_reference_size`: `size` scaled down to at most
-/// `max_reference_pixels`, each side then floored to a multiple of 32, and
-/// at least 32.
-fn snap((width, height): (u32, u32)) -> (u32, u32) {
-    let scale = (MAX_REFERENCE_PIXELS as f64 / (f64::from(width) * f64::from(height)))
+/// `_snap_reference_size`: `size` scaled down to at most `most` pixels, each
+/// side then floored to a multiple of 32, and at least 32.
+fn snap((width, height): (u32, u32), most: u64) -> (u32, u32) {
+    let scale = (most as f64 / (f64::from(width) * f64::from(height)))
         .sqrt()
         .min(1.0);
     let side = |length: u32| {
