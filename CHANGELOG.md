@@ -1,3 +1,14 @@
+## [0.120.0](https://github.com/koharu-rs/koharu/compare/0.119.1..0.120.0) - 2026-12-12
+
+### ⛰️  Features
+
+- *(diffusion)* Run Qwen-Image 2.1 Turbo on ChatR Labs' Uncensored Omni weights with their 4-step Turbo LoRA - ([49266ea](https://github.com/koharu-rs/koharu/commit/49266eae0778fbabb79e4458746f1cc3fcd04192))
+- *(inpaint)* Name Qwen-Image 2.1 Uncensored in the interface and docs - ([619ce14](https://github.com/koharu-rs/koharu/commit/619ce1435294627997e0bebe712900bced2dbe30))
+
+### 🐛 Bug Fixes
+
+- *(llm)* Update rig to 0.48.0-rc.1, so a page a provider blocks is skipped instead of ending the translation - ([78d354a](https://github.com/koharu-rs/koharu/commit/78d354aec8701b0abd230185e9ccd2be0e5d5e95))
+
 ## [0.119.1](https://github.com/koharu-rs/koharu/compare/0.119.0..0.119.1) - 2026-12-11
 
 ### 🐛 Bug Fixes
