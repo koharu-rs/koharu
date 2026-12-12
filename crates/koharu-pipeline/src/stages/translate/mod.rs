@@ -36,8 +36,7 @@ use super::{Member, Stopped, Task, action, key, writable};
 use crate::{PipelineConfig, Stage};
 
 /// A named set of translator instructions the user can save and load later.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[derive(specta::Type)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, specta::Type)]
 pub struct InstructionPreset {
     /// The name the settings list shows.
     pub name: String,
