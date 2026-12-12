@@ -542,10 +542,17 @@
       "thresholds": "しきい値",
       "title": "パイプライン",
       "translator": {
+        "deletePreset": "プリセットを削除",
         "instructions": "追加の指示",
         "instructionsDescription": "任意。どの言語・形式でも書けます（名前の表記や口調など）。Koharu は自身のシステムプロンプトの後に、書いたとおりに追加します。",
+        "noPresets": "保存済みプリセットはありません",
+        "presetName": "プリセット名",
+        "presetNamePlaceholder": "現在の指示の名前",
+        "presetsDescription": "現在の指示を名前付きで保存し、後で読み込みます。",
         "reasoning": "推論",
         "reasoningDescription": "翻訳時にモデルの推論を使用します。",
+        "savePreset": "保存",
+        "savedPresets": "保存済みプリセット",
         "targetLanguageDescription": "テキストの翻訳先言語を選択します。",
         "vision": "ビジョン",
         "visionDescription": "翻訳時にページ画像をLLMへ入力します。"

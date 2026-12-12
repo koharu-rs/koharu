@@ -542,10 +542,17 @@
       "thresholds": "Ngưỡng nhận diện",
       "title": "Quy trình xử lý",
       "translator": {
+        "deletePreset": "Xóa cài đặt sẵn",
         "instructions": "Chỉ dẫn bổ sung",
         "instructionsDescription": "Bạn có thể ghi cách viết tên riêng, giọng văn hoặc yêu cầu khác bằng bất kỳ ngôn ngữ nào. Koharu sẽ giữ nguyên lời bạn viết và thêm vào sau chỉ dẫn hệ thống.",
+        "noPresets": "Chưa có cài đặt sẵn nào được lưu",
+        "presetName": "Tên cài đặt sẵn",
+        "presetNamePlaceholder": "Tên cho chỉ dẫn hiện tại",
+        "presetsDescription": "Lưu chỉ dẫn hiện tại dưới một tên và tải lại sau.",
         "reasoning": "Suy luận",
         "reasoningDescription": "Cho phép mô hình suy luận khi dịch.",
+        "savePreset": "Lưu",
+        "savedPresets": "Cài đặt sẵn đã lưu",
         "targetLanguageDescription": "Chọn ngôn ngữ cho bản dịch.",
         "vision": "Đọc hình ảnh",
         "visionDescription": "Gửi kèm ảnh trang truyện cho mô hình ngôn ngữ khi dịch."

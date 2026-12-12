@@ -1,6 +1,6 @@
 'use client'
 
-import { ChevronDown, ChevronRight } from 'lucide-react'
+import { ChevronDown, ChevronRight, Trash2 } from 'lucide-react'
 import { type ReactNode, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -24,12 +24,21 @@ import type {
   TranslatorConfig,
 } from '@koharu/ipc/protocol'
 import { Badge } from '@koharu/ui/components/badge'
+import { Button } from '@koharu/ui/components/button'
 import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
 } from '@koharu/ui/components/collapsible'
+import { Input } from '@koharu/ui/components/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@koharu/ui/components/popover'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@koharu/ui/components/select'
 import { Switch } from '@koharu/ui/components/switch'
 import { Textarea } from '@koharu/ui/components/textarea'
 
@@ -363,7 +372,122 @@ function TranslatorOptions({
           onChange={(instructions) => onChange({ ...value, instructions })}
         />
       </PreferenceRow>
+      <InstructionPresets value={value} onChange={onChange} />
     </>
+  )
+}
+
+/** The translator's saved instruction sets: the current instructions saved under a name, and a
+ * list of the saved ones to load or delete. */
+function InstructionPresets({
+  value,
+  onChange,
+}: {
+  value: TranslatorConfig
+  onChange: (value: TranslatorConfig) => void
+}) {
+  const { t } = useTranslation()
+  const [name, setName] = useState('')
+  const presets = value.instruction_presets ?? []
+  // The saved set whose instructions are the current ones, which deleting removes.
+  const selected =
+    presets.find((preset) => preset.instructions === (value.instructions ?? ''))?.name ?? ''
+
+  const save = () => {
+    const next = name.trim()
+    if (!next) return
+    const preset = { name: next, instructions: value.instructions ?? '' }
+    const index = presets.findIndex((candidate) => candidate.name === next)
+    const instruction_presets = [...presets]
+    if (index >= 0) instruction_presets[index] = preset
+    else instruction_presets.push(preset)
+    onChange({ ...value, instruction_presets })
+  }
+
+  const load = (next: string) => {
+    const preset = presets.find((candidate) => candidate.name === next)
+    if (!preset) return
+    setName(preset.name)
+    onChange({ ...value, instructions: preset.instructions })
+  }
+
+  const remove = () => {
+    if (!selected) return
+    onChange({
+      ...value,
+      instruction_presets: presets.filter((preset) => preset.name !== selected),
+    })
+    setName('')
+  }
+
+  return (
+    <PreferenceRow
+      title={t('settings.pipeline.translator.savedPresets')}
+      description={t('settings.pipeline.translator.presetsDescription')}
+      align='start'
+    >
+      <div className='grid gap-2'>
+        <div className='flex gap-2'>
+          <Input
+            value={name}
+            aria-label={t('settings.pipeline.translator.presetName')}
+            placeholder={t('settings.pipeline.translator.presetNamePlaceholder')}
+            className='h-8 min-w-0 flex-1 text-[12px]'
+            onChange={(event) => setName(event.currentTarget.value)}
+          />
+          <Button
+            type='button'
+            variant='outline'
+            size='sm'
+            className='h-8'
+            disabled={!name.trim()}
+            onClick={save}
+          >
+            {t('settings.pipeline.translator.savePreset')}
+          </Button>
+        </div>
+        <div className='flex gap-2'>
+          <Select
+            value={selected || null}
+            items={Object.fromEntries(presets.map((preset) => [preset.name, preset.name]))}
+            onValueChange={(next) => next && load(next)}
+          >
+            <SelectTrigger
+              aria-label={t('settings.pipeline.translator.savedPresets')}
+              className='h-8 min-w-0 flex-1 text-[11px]'
+              disabled={presets.length === 0}
+            >
+              <SelectValue
+                placeholder={
+                  presets.length === 0
+                    ? t('settings.pipeline.translator.noPresets')
+                    : t('settings.pipeline.translator.savedPresets')
+                }
+              />
+            </SelectTrigger>
+            <SelectContent>
+              {presets.map((preset) => (
+                <SelectItem key={preset.name} value={preset.name}>
+                  {preset.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Button
+            type='button'
+            variant='ghost'
+            size='icon-sm'
+            aria-label={t('settings.pipeline.translator.deletePreset')}
+            title={t('settings.pipeline.translator.deletePreset')}
+            className='shrink-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive'
+            disabled={!selected}
+            onClick={remove}
+          >
+            <Trash2 className='size-3.5' />
+          </Button>
+        </div>
+      </div>
+    </PreferenceRow>
   )
 }
 

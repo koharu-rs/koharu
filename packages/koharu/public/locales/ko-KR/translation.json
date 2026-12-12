@@ -542,10 +542,17 @@
       "thresholds": "임곗값",
       "title": "파이프라인",
       "translator": {
+        "deletePreset": "프리셋 삭제",
         "instructions": "추가 지시",
         "instructionsDescription": "선택 사항이며 어떤 언어와 형식으로든 쓸 수 있습니다(이름 표기나 말투 등). Koharu는 자체 시스템 프롬프트 뒤에 쓴 그대로 덧붙입니다.",
+        "noPresets": "저장된 프리셋이 없습니다",
+        "presetName": "프리셋 이름",
+        "presetNamePlaceholder": "현재 지침의 이름",
+        "presetsDescription": "현재 지침을 이름으로 저장하고 나중에 불러옵니다.",
         "reasoning": "추론",
         "reasoningDescription": "번역할 때 모델 추론을 사용합니다.",
+        "savePreset": "저장",
+        "savedPresets": "저장된 프리셋",
         "targetLanguageDescription": "텍스트를 번역할 언어를 선택합니다.",
         "vision": "비전",
         "visionDescription": "번역할 때 LLM에 페이지 이미지를 입력합니다."

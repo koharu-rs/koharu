@@ -582,6 +582,14 @@ export type InpainterConfig = {
   prompt?: string
 }
 
+/**  A named set of translator instructions the user can save and load later. */
+export type InstructionPreset = {
+  /**  The name the settings list shows. */
+  name: string
+  /**  The instructions it stands for, as written. */
+  instructions: string
+}
+
 /**
  *  The kind of face a text is lettered in, as its source's was: one of the
  *  kernels Morisawa, Founder, and DynaComware classify their faces by, as
@@ -1441,6 +1449,12 @@ export type TranslatorConfig = {
    *  prompt as written, and can't replace it.
    */
   instructions?: string
+  /**
+   *  The user's saved instruction sets, each a name and the instructions it
+   *  stands for; a preset writes its instructions into `instructions` when
+   *  loaded.
+   */
+  instruction_presets?: InstructionPreset[]
   /**
    *  Whether each page's turn shows the model the page itself beside its
    *  texts, as an image goes with a chat message to OpenAI's and Gemini's
