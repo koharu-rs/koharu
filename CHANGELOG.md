@@ -1,3 +1,14 @@
+## [0.121.5](https://github.com/koharu-rs/koharu/compare/0.121.4..0.121.5) - 2026-12-13
+
+### 🐛 Bug Fixes
+
+- *(diffusion)* Load stable-diffusion.cpp master-1236 - ([2f2a0bd](https://github.com/koharu-rs/koharu/commit/2f2a0bd2c6d15e1dfcf6e74ce6d66e333c532db1))
+- *(llama)* Load llama.cpp b13171 - ([9be3e86](https://github.com/koharu-rs/koharu/commit/9be3e86612aa4a8b408a8bd0351df3adc4c5c443))
+
+### 🚜 Refactor
+
+- *(llama)* Sync koharu-llama with llama-cpp-rs at 7c1275b - ([ac42391](https://github.com/koharu-rs/koharu/commit/ac42391c764308c53a546a5d2e5832668f5078c9))
+
 ## [0.121.4](https://github.com/koharu-rs/koharu/compare/0.121.3..0.121.4) - 2026-12-13
 
 ### 🐛 Bug Fixes
