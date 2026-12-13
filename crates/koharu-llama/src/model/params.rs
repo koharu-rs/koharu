@@ -229,8 +229,11 @@ impl LlamaModelParams {
 
 impl LlamaModelParams {
     /// Adds buffer type overides to move all mixture-of-experts layers to CPU.
+    ///
+    /// The pattern matches llama.cpp's `LLM_FFN_EXPS_REGEX` (`common/common.h`), including the
+    /// fused `ffn_gate_up_exps` tensors some architectures use.
     pub fn add_cpu_moe_override(self: Pin<&mut Self>) {
-        self.add_cpu_buft_override(c"\\.ffn_(up|down|gate)_(ch|)exps");
+        self.add_cpu_buft_override(c"\\.ffn_(up|down|gate|gate_up)_(ch|)exps");
     }
 
     /// Appends a buffer type override to the model parameters, to move layers matching pattern to CPU.
@@ -276,13 +279,14 @@ impl LlamaModelParams {
     /// [`fit_params`](Self::fit_params) it reflects the overrides the auto-fit chose — for example
     /// the routed-expert tensors (`blk.<N>.ffn_(up|down|gate_up|gate)_(ch|)exps`) a
     /// mixture-of-experts fit assigns to the CPU buffer type to make the model fit. Returns an empty
-    /// vector when no overrides are set. The trailing null-terminator entry the override list
-    /// carries is skipped; only entries with a non-null pattern are returned.
+    /// vector when no overrides are set. The list ends at the first null-terminator entry, as it
+    /// does for llama.cpp: the auto-fit tries several placements in the same buffer, so patterns
+    /// of a longer, discarded one can remain behind the terminator.
     #[must_use]
     pub fn tensor_buft_override_patterns(&self) -> Vec<String> {
         self.buft_overrides
             .iter()
-            .filter(|o| !o.pattern.is_null())
+            .take_while(|o| !o.pattern.is_null())
             .map(|o| {
                 // SAFETY: a non-null `pattern` is a NUL-terminated C string. For fit-produced
                 // overrides it points into process-lifetime function-local `static` storage in

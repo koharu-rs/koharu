@@ -162,7 +162,7 @@ impl LlamaSampler {
     /// - For sampler chains: returns the first non-default seed found in reverse order
     /// - For all other samplers: returns 0xFFFFFFFF
     #[must_use]
-    pub fn get_seed(&self) -> u32 {
+    pub fn seed(&self) -> u32 {
         unsafe { koharu_llama_sys::llama_sampler_get_seed(self.sampler.as_ptr()) }
     }
 

@@ -82,7 +82,7 @@ impl Engine<'_> {
     /// window they end in. Cutting back doesn't say: a sliding-window cache
     /// drops positions as its window passes them.
     fn holds_window(&self, id: i32, common: usize) -> bool {
-        let start = (common as i32 - self.window).max(0);
+        let start = common.saturating_sub(self.window as usize) as i32;
         self.window == 0 || (0..=start).contains(&self.context.kv_cache_seq_pos_min(id))
     }
 

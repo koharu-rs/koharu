@@ -192,7 +192,7 @@ fn guided(
     context: &LlamaContext,
     index: i32,
 ) -> LlamaToken {
-    let logits = context.get_logits_ith(index);
+    let logits = context.logits_ith(index);
     let token = LlamaToken(first_highest(logits.iter().copied()) as i32);
     let allowed = !matcher.is_stopped()
         && !model.vocab().is_eog(token)

@@ -1,11 +1,12 @@
 //! A safe wrapper around `llama_model`.
-use std::ffi::{CStr, CString, c_char};
+use std::ffi::{CStr, CString, c_char, c_void};
 use std::os::raw::c_int;
 use std::path::Path;
 use std::str::Utf8Error;
 
 use crate::context::LlamaContext;
 use crate::context::params::LlamaContextParams;
+use crate::gguf::GgufContext;
 use crate::llama_backend::LlamaBackend;
 use crate::model::params::LlamaModelParams;
 use crate::ptr::Ptr;
@@ -103,6 +104,19 @@ impl LlamaChatMessage {
             content: CString::new(content)?,
         })
     }
+}
+
+/// The head on the block of a DFlash draft model.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DflashVariant {
+    /// DFlash.
+    Dflash,
+    /// DFlash2: DFlash with a selector head.
+    Dflash2,
+    /// DSpark: DFlash with a Markov head.
+    DSpark,
+    /// LiliCorr: DFlash with a scorer head.
+    LiliCorr,
 }
 
 /// The RoPE type that's used within the model.
@@ -212,16 +226,54 @@ impl LlamaModel {
         unsafe { koharu_llama_sys::llama_model_is_hybrid(self.model.as_ptr()) }
     }
 
-    /// Returns how many positions the model's sliding-window attention sees, or 0 if it has none.
-    pub fn n_swa(&self) -> i32 {
-        unsafe { koharu_llama_sys::llama_model_n_swa(self.model.as_ptr()) }
-    }
-
     /// Returns how many multi-token-prediction (NextN) layers the model's file
     /// declares, which an MTP draft context runs; they load only with
     /// `load_mtp`, and a trunk-only file declares them without holding them.
     pub fn n_layer_nextn(&self) -> i32 {
         unsafe { koharu_llama_sys::llama_model_n_layer_nextn(self.model.as_ptr()) }
+    }
+
+    /// Gets the DFlash variant that the model loader picked from the head of the draft.
+    /// Returns `None` when the model is not a DFlash draft model.
+    #[must_use]
+    pub fn dflash_variant(&self) -> Option<DflashVariant> {
+        match unsafe { koharu_llama_sys::llama_model_dflash_variant(self.model.as_ptr()) } {
+            koharu_llama_sys::LLAMA_DFLASH_VARIANT_NONE => None,
+            koharu_llama_sys::LLAMA_DFLASH_VARIANT_DFLASH => Some(DflashVariant::Dflash),
+            koharu_llama_sys::LLAMA_DFLASH_VARIANT_DFLASH2 => Some(DflashVariant::Dflash2),
+            koharu_llama_sys::LLAMA_DFLASH_VARIANT_DSPARK => Some(DflashVariant::DSpark),
+            koharu_llama_sys::LLAMA_DFLASH_VARIANT_LILICORR => Some(DflashVariant::LiliCorr),
+            variant => {
+                tracing::error!(
+                    variant = variant,
+                    "Unexpected DFlash variant from llama.cpp"
+                );
+                None
+            }
+        }
+    }
+
+    /// Gets the number of candidate tokens the DFlash selector keeps per block position.
+    /// Returns zero when the model has no selector head.
+    #[must_use]
+    pub fn dflash_selector_top_k(&self) -> i32 {
+        unsafe { koharu_llama_sys::llama_model_dflash_selector_top_k(self.model.as_ptr()) }
+    }
+
+    /// Gets the target layer IDs used by a speculative draft model.
+    ///
+    /// Returns an empty slice when the model does not select target layers.
+    #[must_use]
+    pub fn target_layer_ids(&self) -> &[i32] {
+        let count =
+            unsafe { koharu_llama_sys::llama_model_target_layer_ids_n(self.model.as_ptr()) };
+        if count == 0 {
+            return &[];
+        }
+        let ids = unsafe { koharu_llama_sys::llama_model_target_layer_ids(self.model.as_ptr()) };
+
+        // The model owns this immutable array; the count check also excludes its null empty pointer.
+        unsafe { std::slice::from_raw_parts(ids, count as usize) }
     }
 
     /// Returns the number of layers within the model.
@@ -247,6 +299,17 @@ impl LlamaModel {
             .unwrap()
     }
 
+    /// Returns the sliding-window attention size, or 0 if the model has none.
+    ///
+    /// This is the window llama.cpp actually uses, which can differ from the GGUF's
+    /// `{arch}.attention.sliding_window` metadata (e.g. llama.cpp disables it for Phi-3).
+    #[must_use]
+    pub fn n_swa(&self) -> u32 {
+        // It's never possible for this to panic because while the API interface is defined as an int32_t,
+        // the field it's accessing is a uint32_t.
+        u32::try_from(unsafe { koharu_llama_sys::llama_model_n_swa(self.model.as_ptr()) }).unwrap()
+    }
+
     /// Get metadata value as a string by key name
     pub fn meta_val_str(&self, key: &str) -> Result<String, MetaValError> {
         let key_cstring = CString::new(key)?;
@@ -268,6 +331,41 @@ impl LlamaModel {
     /// Get the number of metadata key/value pairs
     pub fn meta_count(&self) -> i32 {
         unsafe { koharu_llama_sys::llama_model_meta_count(self.model.as_ptr()) }
+    }
+
+    /// Get the number of strings in a metadata string array.
+    ///
+    /// llama.cpp reads only the `tokenizer.tts_dicts` and `tokenizer.tts_dict.*` arrays.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`MetaValError::NegativeReturn`] if the model has no such array.
+    pub fn meta_arr_len(&self, key: &str) -> Result<u32, MetaValError> {
+        let key = CString::new(key)?;
+        let len =
+            unsafe { koharu_llama_sys::llama_model_meta_arr_n(self.model.as_ptr(), key.as_ptr()) };
+        u32::try_from(len).map_err(|_| MetaValError::NegativeReturn(len))
+    }
+
+    /// Get a string of a metadata string array (see [`Self::meta_arr_len`]).
+    /// Returns `None` if the array or the index does not exist.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if `key` contains a null byte or the string is not valid UTF-8.
+    pub fn meta_arr_str(&self, key: &str, index: u32) -> Result<Option<String>, MetaValError> {
+        let key = CString::new(key)?;
+        let Ok(index) = i32::try_from(index) else {
+            return Ok(None);
+        };
+        let ptr = unsafe {
+            koharu_llama_sys::llama_model_meta_arr_str(self.model.as_ptr(), key.as_ptr(), index)
+        };
+        if ptr.is_null() {
+            return Ok(None);
+        }
+        let bytes = unsafe { CStr::from_ptr(ptr) }.to_bytes().to_vec();
+        Ok(Some(String::from_utf8(bytes)?))
     }
 
     /// Get metadata key name by index
@@ -375,6 +473,46 @@ impl LlamaModel {
         let model = Ptr::new(llama_model).ok_or(LlamaModelLoadError::NullResult)?;
 
         tracing::debug!(?path, "Loaded model");
+        Ok(LlamaModel { model })
+    }
+
+    /// Creates a model from GGUF metadata, without a model file.
+    ///
+    /// llama.cpp creates the tensors that the metadata describes, as
+    /// `GGML_TYPE_F32` by default. It calls `set_tensor_data` one time for each
+    /// tensor to fill its data, for example with `ggml_backend_tensor_set`.
+    /// A panic in `set_tensor_data` aborts the process.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`LlamaModelLoadError::NullResult`] if llama.cpp cannot create the model.
+    pub fn init_from_user<F>(
+        _: &LlamaBackend,
+        metadata: &mut GgufContext,
+        mut set_tensor_data: F,
+        params: &LlamaModelParams,
+    ) -> Result<Self, LlamaModelLoadError>
+    where
+        F: FnMut(*mut koharu_llama_sys::ggml_tensor),
+    {
+        unsafe extern "C" fn trampoline<F: FnMut(*mut koharu_llama_sys::ggml_tensor)>(
+            tensor: *mut koharu_llama_sys::ggml_tensor,
+            userdata: *mut c_void,
+        ) {
+            let set_tensor_data = unsafe { &mut *userdata.cast::<F>() };
+            set_tensor_data(tensor);
+        }
+
+        // llama.cpp calls `trampoline` only during this call, so `set_tensor_data` outlives every use.
+        let llama_model = unsafe {
+            koharu_llama_sys::llama_model_init_from_user(
+                metadata.as_mut_ptr(),
+                Some(trampoline::<F>),
+                std::ptr::from_mut(&mut set_tensor_data).cast(),
+                params.params,
+            )
+        };
+        let model = Ptr::new(llama_model).ok_or(LlamaModelLoadError::NullResult)?;
         Ok(LlamaModel { model })
     }
 

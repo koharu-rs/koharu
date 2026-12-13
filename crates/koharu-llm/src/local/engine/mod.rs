@@ -137,7 +137,7 @@ struct Engine<'m> {
     /// Whether the model's state is recurrent, in whole or in part.
     recurrent: bool,
     /// How many positions the model's sliding window sees; 0 without one.
-    window: i32,
+    window: u32,
     /// Each sequence's recurrent state and sliding window after its first `at`
     /// held tokens.
     checkpoints: Vec<Option<Checkpoint>>,

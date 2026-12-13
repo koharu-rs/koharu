@@ -353,22 +353,22 @@ impl LlamaContext<'_> {
     /// Returns the maximum size in bytes of the state (rng, logits, embedding
     /// and `kv_cache`) - will often be smaller after compacting tokens
     #[must_use]
-    pub fn get_state_size(&self) -> usize {
+    pub fn state_size(&self) -> usize {
         unsafe { koharu_llama_sys::llama_state_get_size(self.synchronizable_ptr()) }
     }
 
-    /// Copies the state to the specified destination address.
+    /// Copies the state into the destination buffer.
     ///
-    /// Returns the number of bytes copied
+    /// Returns the number of bytes copied, or zero if the state cannot be copied.
     ///
-    /// # Safety
-    ///
-    /// Destination needs to have allocated enough memory.
-    pub unsafe fn copy_state_data(&self, dest: *mut u8) -> usize {
-        // Unbounded, as llama.cpp's removed `llama_copy_state_data` was: the
-        // caller vouches for `dest`'s size.
+    /// Allocate [`Self::state_size`] bytes to hold the complete state.
+    pub fn copy_state_data(&self, dest: &mut [u8]) -> usize {
         unsafe {
-            koharu_llama_sys::llama_state_get_data(self.synchronizable_ptr(), dest, usize::MAX)
+            koharu_llama_sys::llama_state_get_data(
+                self.synchronizable_ptr(),
+                dest.as_mut_ptr(),
+                dest.len(),
+            )
         }
     }
 
