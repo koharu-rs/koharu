@@ -1188,7 +1188,12 @@ pub fn on_window_event(app: &Arc<App>, label: &str, window: Arc<dyn Window>, eve
                 };
                 let composed = match ime {
                     Ime::Preedit(text, cursor) => canvas.compose(text, *cursor),
-                    Ime::Commit(text) => canvas.insert(text),
+                    // winit's commit replaces the composition without an
+                    // empty preedit first (winit-core 0.31.0-beta.5,
+                    // `Ime::Commit`), so it ends the composition here.
+                    Ime::Commit(text) => {
+                        canvas.compose("", None).and_then(|()| canvas.insert(text))
+                    }
                     _ => Ok(()),
                 };
                 if let Err(error) = composed {

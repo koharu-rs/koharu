@@ -13,7 +13,7 @@ use ui_events::{
     pointer::PointerEvent,
 };
 use ui_events_winit::{WindowEventReducer, WindowEventTranslation};
-use winit::{
+use winit_030::{
     application::ApplicationHandler,
     dpi::LogicalSize,
     event::WindowEvent,
@@ -262,7 +262,7 @@ impl ApplicationHandler for App {
 }
 
 /// The whole window, in physical pixels: the canvas fills it.
-fn window_rect(size: winit::dpi::PhysicalSize<u32>) -> Rect {
+fn window_rect(size: winit_030::dpi::PhysicalSize<u32>) -> Rect {
     Rect::new(0.0, 0.0, f64::from(size.width), f64::from(size.height))
 }
 

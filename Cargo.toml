@@ -55,7 +55,7 @@ block2 = "0.6.2"
 bytes = "1.12.1"
 bytesize = "2.7.0"
 # CEF's frames as GPU textures; tauri-runtime-cef pins this version.
-cef = { version = "=156.6.0", default-features = false, features = ["accelerated_osr"] }
+cef = { version = "=156.6.1", default-features = false, features = ["accelerated_osr"] }
 clap = { version = "4.6.7", features = ["derive"] }
 color = "0.3.3"
 craft-psd = { git = "https://github.com/storytold/craft-libs", rev = "f116cce875594b8012b772b1a9d0f1854973da2e" }
@@ -181,24 +181,23 @@ tar = "0.4.46"
 # kept an idle main thread spinning on Linux destroyed (#1535), until CEF
 # ships crrev.com/c/8829952, and a windowless browser's right-click menu
 # without Back, Forward, Print and View page source.
-tauri = { git = "https://github.com/mayocream/tauri", rev = "bb70d3a5c6a60e0a6de3a248e5fc047d4c46ac08", default-features = false, features = [
+tauri = { git = "https://github.com/mayocream/tauri", rev = "cdbca35e995ceac70c0209eb0e365e29cf125c16", default-features = false, features = [
     "compression",
     "dynamic-acl",
     "specta",
     "tracing",
 ] }
-tauri-build = { git = "https://github.com/mayocream/tauri", rev = "bb70d3a5c6a60e0a6de3a248e5fc047d4c46ac08" }
-tauri-plugin = { git = "https://github.com/mayocream/tauri", rev = "bb70d3a5c6a60e0a6de3a248e5fc047d4c46ac08", features = ["build"] }
-tauri-plugin-log = { git = "https://github.com/tauri-apps/plugins-workspace", rev = "1069850effdbab17e13202c9762e93a6110ba52b" }
-tauri-plugin-opener = { git = "https://github.com/tauri-apps/plugins-workspace", rev = "1069850effdbab17e13202c9762e93a6110ba52b" }
-tauri-plugin-process = { git = "https://github.com/tauri-apps/plugins-workspace", rev = "1069850effdbab17e13202c9762e93a6110ba52b" }
-tauri-plugin-single-instance = { git = "https://github.com/tauri-apps/plugins-workspace", rev = "1069850effdbab17e13202c9762e93a6110ba52b" }
-tauri-plugin-updater = { git = "https://github.com/tauri-apps/plugins-workspace", rev = "1069850effdbab17e13202c9762e93a6110ba52b" }
-tauri-plugin-window-state = { git = "https://github.com/tauri-apps/plugins-workspace", rev = "1069850effdbab17e13202c9762e93a6110ba52b" }
-tauri-runtime-cef = { git = "https://github.com/mayocream/tauri", rev = "bb70d3a5c6a60e0a6de3a248e5fc047d4c46ac08", features = ["unstable"] }
-# The native window and event types of `Cef::on_window_event`: the runtime's
-# own winit fork, which it does not re-export.
-tauri-winit = { version = "=0.31.0-beta.3", default-features = false }
+tauri-build = { git = "https://github.com/mayocream/tauri", rev = "cdbca35e995ceac70c0209eb0e365e29cf125c16" }
+tauri-plugin = { git = "https://github.com/mayocream/tauri", rev = "cdbca35e995ceac70c0209eb0e365e29cf125c16", features = ["build"] }
+# plugins-workspace's v3 branch with the opener plugin taking its scope as
+# serde_json::Value, which tauri-apps/tauri#15484 put in place of acl::Value.
+tauri-plugin-log = { git = "https://github.com/mayocream/plugins-workspace", rev = "8128190f25e7178bed52e090df68e1c462def147" }
+tauri-plugin-opener = { git = "https://github.com/mayocream/plugins-workspace", rev = "8128190f25e7178bed52e090df68e1c462def147" }
+tauri-plugin-process = { git = "https://github.com/mayocream/plugins-workspace", rev = "8128190f25e7178bed52e090df68e1c462def147" }
+tauri-plugin-single-instance = { git = "https://github.com/mayocream/plugins-workspace", rev = "8128190f25e7178bed52e090df68e1c462def147" }
+tauri-plugin-updater = { git = "https://github.com/mayocream/plugins-workspace", rev = "8128190f25e7178bed52e090df68e1c462def147" }
+tauri-plugin-window-state = { git = "https://github.com/mayocream/plugins-workspace", rev = "8128190f25e7178bed52e090df68e1c462def147" }
+tauri-runtime-cef = { git = "https://github.com/mayocream/tauri", rev = "cdbca35e995ceac70c0209eb0e365e29cf125c16", features = ["unstable"] }
 tempfile = "3.27.0"
 thiserror = "2.0.21"
 # disables `esaxx_fast` feature which is conflicting with `ort`
@@ -223,9 +222,13 @@ vello_cpu = { version = "0.5.0", default-features = false, features = ["std", "u
 vello_gpu = "0.5.0"
 webp = { version = "0.3.1" }
 wgpu = "30.0.1"
-winit = "0.30.13"
-# The XKB keymap tauri-winit's GTK backend makes its physical keys with.
-winit-common = { version = "=0.31.0-beta.3", features = ["xkb"] }
+# The native window and event types of `Cef::on_window_event`: the winit
+# tauri-runtime-cef pins, which it does not re-export.
+winit = { version = "=0.31.0-beta.5", default-features = false }
+# The winit ui-events-winit 0.3.0 translates, for koharu-canvas's view example.
+winit-030 = { package = "winit", version = "0.30.13" }
+# The XKB keymap winit-gtk4 makes its physical keys with.
+winit-common = { version = "=0.31.0-beta.5", features = ["xkb"] }
 windows = { version = "0.101.0", features = [
     "Win32",
     "Win32_Devices_Display",
@@ -248,18 +251,18 @@ x11rb = { version = "0.14.0", features = ["shape"] }
 zip = { version = "9.5.0", features = ["deflate"] }
 
 [patch.crates-io]
-tauri = { git = "https://github.com/mayocream/tauri", rev = "bb70d3a5c6a60e0a6de3a248e5fc047d4c46ac08" }
-tauri-plugin = { git = "https://github.com/mayocream/tauri", rev = "bb70d3a5c6a60e0a6de3a248e5fc047d4c46ac08" }
-tauri-utils = { git = "https://github.com/mayocream/tauri", rev = "bb70d3a5c6a60e0a6de3a248e5fc047d4c46ac08" }
-# The published 0.31.0-beta.3 with tauri-apps/winit-gtk4#5, which scales X11
-# windows by the font DPI as KDE's fractional scales set it (#1425), and the
-# fork's gtk4-ime branch, which gives the GTK 4 backend an input method, so
-# dead keys, Compose, IBus, and Fcitx type into Koharu on Linux.
-tauri-winit-gtk4 = { git = "https://github.com/mayocream/winit-gtk4", rev = "b5ea265088c92a1e063ac0e1e2bd05a3f705d6d3" }
-# The published 0.31.0-beta.3 with rust-windowing/winit#4798, on a branch of
+tauri = { git = "https://github.com/mayocream/tauri", rev = "cdbca35e995ceac70c0209eb0e365e29cf125c16" }
+tauri-plugin = { git = "https://github.com/mayocream/tauri", rev = "cdbca35e995ceac70c0209eb0e365e29cf125c16" }
+tauri-utils = { git = "https://github.com/mayocream/tauri", rev = "cdbca35e995ceac70c0209eb0e365e29cf125c16" }
+# The published 0.1.0 with two fixes from the fork: X11 windows scaled by the
+# font DPI as KDE's fractional scales set it (#1425), and an input method for
+# the GTK 4 backend, so dead keys, Compose, IBus, and Fcitx type into Koharu on
+# Linux.
+winit-gtk4 = { git = "https://github.com/mayocream/winit-gtk4", rev = "2a0f06032fbeeb5f33965059b033eb9b6be0c4a5" }
+# The published 0.31.0-beta.5 with rust-windowing/winit#4798, on a branch of
 # the winit-gtk4 fork: on Windows, enabling the input method held the window's
 # state lock, so a message it caused that took the lock hung the app (#1542).
-winit-win32 = { git = "https://github.com/mayocream/winit-gtk4", rev = "d22efc82f3774f43c7aaffc8e201fe436a41f5e7" }
+winit-win32 = { git = "https://github.com/mayocream/winit-gtk4", rev = "2fea0f2c10729ba605b58a74a2e4176f7f3a67a9" }
 # The published 30.0.2 with two fixes. gfx-rs/wgpu#9029: on Windows, Vulkan
 # lost the device when a frame's acquire waited past 1 s, as it does while a
 # model keeps the GPU busy (#1408). gfx-rs/wgpu#10124, from its open v30
@@ -271,11 +274,6 @@ wgpu = { git = "https://github.com/mayocream/wgpu", rev = "fc73f40c628a5d8cbd150
 # panicked when every pixel started a component of its own, as a layout
 # detection's 1×1 glyph mask does.
 imageproc = { git = "https://github.com/mayocream/imageproc", rev = "8c64b41c0c715449b250d6c4e06516fe8310a7fa" }
-# The published 156.6.0+156.0.30 with tauri-apps/cef-rs#522: under Cargo
-# 1.100's build-dir layout it copied CEF's runtime files into
-# `target/<profile>/build`, not beside the binary, so a debug run failed with
-# STATUS_DLL_NOT_FOUND.
-cef-dll-sys = { git = "https://github.com/mayocream/cef-rs", rev = "da25c86f606796bc2868bb4a43ec364340b2aa56" }
 
 [profile.dev]
 # Image decoding and the models' pre- and post-processing ran 10 to 40 times

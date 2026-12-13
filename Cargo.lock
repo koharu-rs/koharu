@@ -1391,24 +1391,12 @@ dependencies = [
 ]
 
 [[package]]
-name = "calloop"
-version = "0.14.5"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "43b32313e937c8721c9d17ee9bf60699a6402b4b7c2cb6ac1bee0ffcaa4b4e5e"
-dependencies = [
- "bitflags 2.13.2",
- "polling",
- "rustix 1.1.6",
- "tracing",
-]
-
-[[package]]
 name = "calloop-wayland-source"
 version = "0.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "95a66a987056935f7efce4ab5668920b5d0dac4a7c99991a67395f13702ddd20"
 dependencies = [
- "calloop 0.13.0",
+ "calloop",
  "rustix 0.38.44",
  "wayland-backend",
  "wayland-client",
@@ -1496,9 +1484,9 @@ dependencies = [
 
 [[package]]
 name = "cef"
-version = "156.6.0+156.0.30"
+version = "156.6.1+156.0.30"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ccf965a472527fea5b7fc508ae3dca5115a1d8f8534558fe3aa8d8712fceeec9"
+checksum = "7b278eb577363afd583ce2011095a78a37b118d757c6c02973e83a1b7a2b573f"
 dependencies = [
  "anyhow",
  "ash",
@@ -1524,8 +1512,9 @@ dependencies = [
 
 [[package]]
 name = "cef-dll-sys"
-version = "156.6.0+156.0.30"
-source = "git+https://github.com/mayocream/cef-rs?rev=da25c86f606796bc2868bb4a43ec364340b2aa56#da25c86f606796bc2868bb4a43ec364340b2aa56"
+version = "156.6.1+156.0.30"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "adb5bd4abb68f006134cdc46a429a8aaa78cf8c4736907a8c201cf1e6508edc6"
 dependencies = [
  "anyhow",
  "cc",
@@ -1925,7 +1914,7 @@ dependencies = [
  "cookie",
  "document-features",
  "idna",
- "indexmap 2.14.2",
+ "indexmap",
  "log",
  "publicsuffix",
  "serde",
@@ -2421,9 +2410,6 @@ name = "deranged"
 version = "0.5.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9e9de72ce2ad1f90dc62fa25f0f430ef85eb4b0d8fa0be4f30373bc40a21d28e"
-dependencies = [
- "serde_core",
-]
 
 [[package]]
 name = "derive_builder"
@@ -2647,7 +2633,8 @@ checksum = "75b325c5dbd37f80359721ad39aca5a29fb04c89279657cffdda8736d0c0b9d2"
 [[package]]
 name = "download-cef"
 version = "3.0.1"
-source = "git+https://github.com/mayocream/cef-rs?rev=da25c86f606796bc2868bb4a43ec364340b2aa56#da25c86f606796bc2868bb4a43ec364340b2aa56"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "734444ee6a26f89cc9f883e9de0ced6b2afef7d4c561d7c949aeb13119f8f98d"
 dependencies = [
  "bzip2",
  "clap",
@@ -3993,7 +3980,7 @@ dependencies = [
  "futures-core",
  "futures-sink",
  "http 1.6.0",
- "indexmap 2.14.2",
+ "indexmap",
  "slab",
  "tokio",
  "tokio-util",
@@ -4024,12 +4011,6 @@ dependencies = [
  "smallvec",
  "yoke",
 ]
-
-[[package]]
-name = "hashbrown"
-version = "0.12.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8a9ee70c43aaf417c914396645a0fa852624801b24ebb7ae78fe8272889ac888"
 
 [[package]]
 name = "hashbrown"
@@ -5012,17 +4993,6 @@ dependencies = [
 
 [[package]]
 name = "indexmap"
-version = "1.9.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "bd070e393353796e801d209ad339e89596eb4c8d430d18ede6a1cced8fafbd99"
-dependencies = [
- "autocfg",
- "hashbrown 0.12.3",
- "serde",
-]
-
-[[package]]
-name = "indexmap"
 version = "2.14.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cc4e190f5d26ca7051642629da2c52fc03bde85a03197c99408dcd291734c855"
@@ -5193,12 +5163,9 @@ checksum = "fefca06093eeaed707a905795e68206da0edca4edef23d2a3997a3ddbee462aa"
 dependencies = [
  "jiff-core 0.1.4",
  "jiff-static 0.2.42",
- "jiff-tzdb-platform 0.1.3",
- "log",
  "portable-atomic",
  "portable-atomic-util",
  "serde_core",
- "windows-link 0.2.1",
 ]
 
 [[package]]
@@ -5209,12 +5176,10 @@ checksum = "107f2e89536b6818514025f6787b0d94d819e54fe3b40365275fc753de485b3f"
 dependencies = [
  "jiff-core 1.0.2",
  "jiff-static 1.0.3",
- "jiff-tzdb-platform 1.0.0",
  "log",
  "portable-atomic",
  "portable-atomic-util",
  "serde_core",
- "windows-link 0.2.1",
 ]
 
 [[package]]
@@ -5257,36 +5222,6 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 3.0.10",
-]
-
-[[package]]
-name = "jiff-tzdb"
-version = "0.1.9"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "fa8377070c6bae868759445e5a77f66d84f0b72f3a054bfb00e6d038b8282da7"
-
-[[package]]
-name = "jiff-tzdb"
-version = "1.0.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "12e71a1b68a875a44a33bb7a1dd84392cb77145a3367a552a3cfe6a4f5cf3afc"
-
-[[package]]
-name = "jiff-tzdb-platform"
-version = "0.1.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "875a5a69ac2bab1a891711cf5eccbec1ce0341ea805560dcd90b7a2e925132e8"
-dependencies = [
- "jiff-tzdb 0.1.9",
-]
-
-[[package]]
-name = "jiff-tzdb-platform"
-version = "1.0.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "dc65b284afcfa8f6cf189c7274c805505314a7ab975c60e1f548bff56525420e"
-dependencies = [
- "jiff-tzdb 1.0.0",
 ]
 
 [[package]]
@@ -5545,7 +5480,7 @@ dependencies = [
  "rig-agent",
  "rig-core",
  "rmcp",
- "schemars 1.2.3",
+ "schemars",
  "serde",
  "serde_json",
  "specta",
@@ -5596,7 +5531,7 @@ dependencies = [
  "vello_cpu 0.5.0",
  "vello_gpu",
  "wgpu",
- "winit",
+ "winit 0.30.13",
 ]
 
 [[package]]
@@ -5662,7 +5597,7 @@ dependencies = [
  "rig-agent",
  "rig-core",
  "sanitize-filename",
- "schemars 1.2.3",
+ "schemars",
  "sentry",
  "serde",
  "serde_json",
@@ -5678,7 +5613,6 @@ dependencies = [
  "tauri-plugin-updater",
  "tauri-plugin-window-state",
  "tauri-runtime-cef",
- "tauri-winit",
  "tokio",
  "tokio-util",
  "tracing",
@@ -5687,6 +5621,7 @@ dependencies = [
  "webp",
  "wgpu",
  "windows 0.101.0",
+ "winit 0.31.0-beta.5",
  "winit-common",
  "x11rb 0.14.0",
  "zip",
@@ -5794,7 +5729,7 @@ dependencies = [
  "rig-core",
  "rig-memory",
  "rig-reqwest",
- "schemars 1.2.3",
+ "schemars",
  "secrecy",
  "serde",
  "serde_json",
@@ -5864,7 +5799,7 @@ dependencies = [
  "rayon",
  "rig-core",
  "rig-memory",
- "schemars 1.2.3",
+ "schemars",
  "serde",
  "serde_json",
  "specta",
@@ -5888,7 +5823,7 @@ dependencies = [
  "koharu-renderer",
  "koharu-scene",
  "kurbo",
- "schemars 1.2.3",
+ "schemars",
  "serde",
  "serde_json",
  "specta",
@@ -5989,7 +5924,7 @@ dependencies = [
  "nalgebra",
  "rayon",
  "rusqlite",
- "schemars 1.2.3",
+ "schemars",
  "semver",
  "serde",
  "serde_json",
@@ -6067,7 +6002,7 @@ dependencies = [
  "gif",
  "image-webp",
  "imagesize",
- "indexmap 2.14.2",
+ "indexmap",
  "pdf-writer",
  "png",
  "rustc-hash 2.1.3",
@@ -6373,7 +6308,7 @@ checksum = "04ede1356c8ee73a0d29ef573dbeb2123a1667cfc3ebfc7e2c41346a6e92c3c8"
 dependencies = [
  "anyhow",
  "derivre",
- "indexmap 2.14.2",
+ "indexmap",
  "rayon",
  "referencing",
  "regex-syntax",
@@ -6679,7 +6614,7 @@ version = "3.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "509eeb2603a84eccabb4d75f6ec8ba23b46bbf441aaeb863d6b83a5887fd51e4"
 dependencies = [
- "indexmap 2.14.2",
+ "indexmap",
  "serde",
 ]
 
@@ -6875,7 +6810,7 @@ dependencies = [
  "codespan-reporting",
  "half",
  "hashbrown 0.17.1",
- "indexmap 2.14.2",
+ "indexmap",
  "libm",
  "log",
  "naga-types 30.0.1",
@@ -6899,7 +6834,7 @@ dependencies = [
  "codespan-reporting",
  "half",
  "hashbrown 0.17.1",
- "indexmap 2.14.2",
+ "indexmap",
  "libm",
  "log",
  "naga-types 30.0.2",
@@ -6918,7 +6853,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "590afbf58a6f4f62873cd5cff4468061844bafa1cdf399cc954537c22d768d49"
 dependencies = [
  "hashbrown 0.17.1",
- "indexmap 2.14.2",
+ "indexmap",
  "rustc-hash 1.1.0",
  "thiserror 2.0.21",
 ]
@@ -6929,7 +6864,7 @@ version = "30.0.2"
 source = "git+https://github.com/mayocream/wgpu?rev=fc73f40c628a5d8cbd150f73dda0e9a68054ce64#fc73f40c628a5d8cbd150f73dda0e9a68054ce64"
 dependencies = [
  "hashbrown 0.17.1",
- "indexmap 2.14.2",
+ "indexmap",
  "rustc-hash 1.1.0",
  "thiserror 2.0.21",
 ]
@@ -8046,7 +7981,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3672b37090dbd86368a4145bc067582552b29c27377cad4e0a306c97f9bd7772"
 dependencies = [
  "fixedbitset",
- "indexmap 2.14.2",
+ "indexmap",
 ]
 
 [[package]]
@@ -8057,7 +7992,7 @@ checksum = "8701b58ea97060d5e5b155d383a69952a60943f0e6dfe30b04c287beb0b27455"
 dependencies = [
  "fixedbitset",
  "hashbrown 0.15.5",
- "indexmap 2.14.2",
+ "indexmap",
  "serde",
 ]
 
@@ -8241,7 +8176,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "327a4cb2ad49dc48adfdc9da89e22c64d488b508c67a044d71ba729e4521a285"
 dependencies = [
  "base64 0.23.1",
- "indexmap 2.14.2",
+ "indexmap",
  "quick-xml 0.42.0",
  "serde",
  "time",
@@ -9190,10 +9125,10 @@ dependencies = [
  "async-stream",
  "futures",
  "http 1.6.0",
- "indexmap 2.14.2",
+ "indexmap",
  "rig-core",
  "rig-memory",
- "schemars 1.2.3",
+ "schemars",
  "serde",
  "serde_json",
  "thiserror 2.0.21",
@@ -9215,12 +9150,12 @@ dependencies = [
  "glob",
  "http 1.6.0",
  "httpdate",
- "indexmap 2.14.2",
+ "indexmap",
  "mime",
  "mime_guess",
  "ordered-float",
  "rig-http",
- "schemars 1.2.3",
+ "schemars",
  "serde",
  "serde_json",
  "serde_path_to_error",
@@ -9312,14 +9247,14 @@ dependencies = [
  "http 1.6.0",
  "http-body",
  "http-body-util",
- "indexmap 2.14.2",
+ "indexmap",
  "jiff 1.0.3",
  "libc",
  "pastey 0.2.3",
  "percent-encoding",
  "pin-project-lite",
  "rand 0.10.3",
- "schemars 1.2.3",
+ "schemars",
  "serde",
  "serde_json",
  "sha2 0.11.1",
@@ -9650,25 +9585,13 @@ dependencies = [
 
 [[package]]
 name = "schemars"
-version = "0.9.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4cd191f9397d57d581cddd31014772520aa448f65ef991055d7f61582c65165f"
-dependencies = [
- "dyn-clone",
- "ref-cast",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "schemars"
 version = "1.2.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ab508826f74a77ca9d5aba6ff19b522583ee3eaf28a19384ff3d0e5835fadf6e"
 dependencies = [
  "chrono",
  "dyn-clone",
- "indexmap 2.14.2",
+ "indexmap",
  "ref-cast",
  "schemars_derive",
  "serde",
@@ -10070,7 +9993,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "debc07d7854b58dfc9e9b75c1ed833dbc8fa7e5a1458fc0c7e33d217567eb9cc"
 dependencies = [
  "foldhash 0.2.0",
- "indexmap 2.14.2",
+ "indexmap",
  "itoa",
  "memchr",
  "serde",
@@ -10152,12 +10075,8 @@ dependencies = [
  "bs58",
  "chrono",
  "hex",
- "indexmap 1.9.3",
- "indexmap 2.14.2",
  "jiff 0.2.42",
  "jiff 1.0.3",
- "schemars 0.9.0",
- "schemars 1.2.3",
  "serde_core",
  "serde_json",
  "serde_with_macros",
@@ -10447,7 +10366,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3457dea1f0eb631b4034d61d4d8c32074caa6cd1ab2d59f2327bd8461e2c0016"
 dependencies = [
  "bitflags 2.13.2",
- "calloop 0.13.0",
+ "calloop",
  "calloop-wayland-source",
  "cursor-icon",
  "libc",
@@ -10892,8 +10811,8 @@ checksum = "adb6935a6f5c20170eeceb1a3835a49e12e19d792f6dd344ccc76a985ca5a6ca"
 
 [[package]]
 name = "tauri"
-version = "3.0.0-alpha.6"
-source = "git+https://github.com/mayocream/tauri?rev=bb70d3a5c6a60e0a6de3a248e5fc047d4c46ac08#bb70d3a5c6a60e0a6de3a248e5fc047d4c46ac08"
+version = "3.0.0-alpha.7"
+source = "git+https://github.com/mayocream/tauri?rev=cdbca35e995ceac70c0209eb0e365e29cf125c16#cdbca35e995ceac70c0209eb0e365e29cf125c16"
 dependencies = [
  "anyhow",
  "bytes",
@@ -10939,8 +10858,8 @@ dependencies = [
 
 [[package]]
 name = "tauri-build"
-version = "3.0.0-alpha.4"
-source = "git+https://github.com/mayocream/tauri?rev=bb70d3a5c6a60e0a6de3a248e5fc047d4c46ac08#bb70d3a5c6a60e0a6de3a248e5fc047d4c46ac08"
+version = "3.0.0-alpha.5"
+source = "git+https://github.com/mayocream/tauri?rev=cdbca35e995ceac70c0209eb0e365e29cf125c16#cdbca35e995ceac70c0209eb0e365e29cf125c16"
 dependencies = [
  "anyhow",
  "cargo_toml",
@@ -10958,8 +10877,8 @@ dependencies = [
 
 [[package]]
 name = "tauri-codegen"
-version = "3.0.0-alpha.4"
-source = "git+https://github.com/mayocream/tauri?rev=bb70d3a5c6a60e0a6de3a248e5fc047d4c46ac08#bb70d3a5c6a60e0a6de3a248e5fc047d4c46ac08"
+version = "3.0.0-alpha.5"
+source = "git+https://github.com/mayocream/tauri?rev=cdbca35e995ceac70c0209eb0e365e29cf125c16#cdbca35e995ceac70c0209eb0e365e29cf125c16"
 dependencies = [
  "base64 0.23.1",
  "brotli 9.1.1",
@@ -10981,8 +10900,8 @@ dependencies = [
 
 [[package]]
 name = "tauri-macros"
-version = "3.0.0-alpha.4"
-source = "git+https://github.com/mayocream/tauri?rev=bb70d3a5c6a60e0a6de3a248e5fc047d4c46ac08#bb70d3a5c6a60e0a6de3a248e5fc047d4c46ac08"
+version = "3.0.0-alpha.5"
+source = "git+https://github.com/mayocream/tauri?rev=cdbca35e995ceac70c0209eb0e365e29cf125c16#cdbca35e995ceac70c0209eb0e365e29cf125c16"
 dependencies = [
  "heck",
  "proc-macro2",
@@ -10994,13 +10913,13 @@ dependencies = [
 
 [[package]]
 name = "tauri-plugin"
-version = "3.0.0-alpha.4"
-source = "git+https://github.com/mayocream/tauri?rev=bb70d3a5c6a60e0a6de3a248e5fc047d4c46ac08#bb70d3a5c6a60e0a6de3a248e5fc047d4c46ac08"
+version = "3.0.0-alpha.5"
+source = "git+https://github.com/mayocream/tauri?rev=cdbca35e995ceac70c0209eb0e365e29cf125c16#cdbca35e995ceac70c0209eb0e365e29cf125c16"
 dependencies = [
  "anyhow",
  "glob",
  "plist",
- "schemars 1.2.3",
+ "schemars",
  "serde",
  "serde_json",
  "tauri-utils",
@@ -11010,7 +10929,7 @@ dependencies = [
 [[package]]
 name = "tauri-plugin-log"
 version = "3.0.0-alpha.3"
-source = "git+https://github.com/tauri-apps/plugins-workspace?rev=1069850effdbab17e13202c9762e93a6110ba52b#1069850effdbab17e13202c9762e93a6110ba52b"
+source = "git+https://github.com/mayocream/plugins-workspace?rev=8128190f25e7178bed52e090df68e1c462def147#8128190f25e7178bed52e090df68e1c462def147"
 dependencies = [
  "android_logger",
  "fern",
@@ -11030,14 +10949,14 @@ dependencies = [
 [[package]]
 name = "tauri-plugin-opener"
 version = "3.0.0-alpha.3"
-source = "git+https://github.com/tauri-apps/plugins-workspace?rev=1069850effdbab17e13202c9762e93a6110ba52b#1069850effdbab17e13202c9762e93a6110ba52b"
+source = "git+https://github.com/mayocream/plugins-workspace?rev=8128190f25e7178bed52e090df68e1c462def147#8128190f25e7178bed52e090df68e1c462def147"
 dependencies = [
  "dunce",
  "glob",
  "objc2-app-kit 0.3.2",
  "objc2-foundation 0.3.2",
  "open",
- "schemars 1.2.3",
+ "schemars",
  "serde",
  "serde_json",
  "tauri",
@@ -11051,7 +10970,7 @@ dependencies = [
 [[package]]
 name = "tauri-plugin-process"
 version = "3.0.0-alpha.3"
-source = "git+https://github.com/tauri-apps/plugins-workspace?rev=1069850effdbab17e13202c9762e93a6110ba52b#1069850effdbab17e13202c9762e93a6110ba52b"
+source = "git+https://github.com/mayocream/plugins-workspace?rev=8128190f25e7178bed52e090df68e1c462def147#8128190f25e7178bed52e090df68e1c462def147"
 dependencies = [
  "tauri",
  "tauri-plugin",
@@ -11060,7 +10979,7 @@ dependencies = [
 [[package]]
 name = "tauri-plugin-single-instance"
 version = "3.0.0-alpha.3"
-source = "git+https://github.com/tauri-apps/plugins-workspace?rev=1069850effdbab17e13202c9762e93a6110ba52b#1069850effdbab17e13202c9762e93a6110ba52b"
+source = "git+https://github.com/mayocream/plugins-workspace?rev=8128190f25e7178bed52e090df68e1c462def147#8128190f25e7178bed52e090df68e1c462def147"
 dependencies = [
  "serde",
  "serde_json",
@@ -11075,7 +10994,7 @@ dependencies = [
 [[package]]
 name = "tauri-plugin-updater"
 version = "3.0.0-alpha.3"
-source = "git+https://github.com/tauri-apps/plugins-workspace?rev=1069850effdbab17e13202c9762e93a6110ba52b#1069850effdbab17e13202c9762e93a6110ba52b"
+source = "git+https://github.com/mayocream/plugins-workspace?rev=8128190f25e7178bed52e090df68e1c462def147#8128190f25e7178bed52e090df68e1c462def147"
 dependencies = [
  "base64 0.23.1",
  "dirs 7.0.0",
@@ -11108,7 +11027,7 @@ dependencies = [
 [[package]]
 name = "tauri-plugin-window-state"
 version = "3.0.0-alpha.3"
-source = "git+https://github.com/tauri-apps/plugins-workspace?rev=1069850effdbab17e13202c9762e93a6110ba52b#1069850effdbab17e13202c9762e93a6110ba52b"
+source = "git+https://github.com/mayocream/plugins-workspace?rev=8128190f25e7178bed52e090df68e1c462def147#8128190f25e7178bed52e090df68e1c462def147"
 dependencies = [
  "bitflags 2.13.2",
  "log",
@@ -11121,8 +11040,8 @@ dependencies = [
 
 [[package]]
 name = "tauri-runtime"
-version = "3.0.0-alpha.5"
-source = "git+https://github.com/mayocream/tauri?rev=bb70d3a5c6a60e0a6de3a248e5fc047d4c46ac08#bb70d3a5c6a60e0a6de3a248e5fc047d4c46ac08"
+version = "3.0.0-alpha.6"
+source = "git+https://github.com/mayocream/tauri?rev=cdbca35e995ceac70c0209eb0e365e29cf125c16#cdbca35e995ceac70c0209eb0e365e29cf125c16"
 dependencies = [
  "cookie",
  "dpi",
@@ -11141,8 +11060,8 @@ dependencies = [
 
 [[package]]
 name = "tauri-runtime-cef"
-version = "3.0.0-alpha.7"
-source = "git+https://github.com/mayocream/tauri?rev=bb70d3a5c6a60e0a6de3a248e5fc047d4c46ac08#bb70d3a5c6a60e0a6de3a248e5fc047d4c46ac08"
+version = "3.0.0-alpha.8"
+source = "git+https://github.com/mayocream/tauri?rev=cdbca35e995ceac70c0209eb0e365e29cf125c16#cdbca35e995ceac70c0209eb0e365e29cf125c16"
 dependencies = [
  "base64 0.22.1",
  "cef",
@@ -11169,16 +11088,17 @@ dependencies = [
  "tauri-macros",
  "tauri-runtime",
  "tauri-utils",
- "tauri-winit",
  "url",
  "windows 0.62.2",
+ "winit 0.31.0-beta.5",
+ "winit-gtk4",
  "x11-dl",
 ]
 
 [[package]]
 name = "tauri-utils"
-version = "3.0.0-alpha.4"
-source = "git+https://github.com/mayocream/tauri?rev=bb70d3a5c6a60e0a6de3a248e5fc047d4c46ac08#bb70d3a5c6a60e0a6de3a248e5fc047d4c46ac08"
+version = "3.0.0-alpha.5"
+source = "git+https://github.com/mayocream/tauri?rev=cdbca35e995ceac70c0209eb0e365e29cf125c16#cdbca35e995ceac70c0209eb0e365e29cf125c16"
 dependencies = [
  "anyhow",
  "brotli 9.1.1",
@@ -11196,8 +11116,7 @@ dependencies = [
  "plist",
  "proc-macro2",
  "quote",
- "regex",
- "schemars 1.2.3",
+ "schemars",
  "semver",
  "serde",
  "serde-untagged",
@@ -11207,77 +11126,8 @@ dependencies = [
  "thiserror 2.0.21",
  "toml 1.2.3+spec-1.1.0",
  "url",
- "urlpattern",
  "uuid",
  "walkdir",
-]
-
-[[package]]
-name = "tauri-winit"
-version = "0.31.0-beta.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c242700668a032d78af62a0d4615c34fdf6afdeb0c092fd0e060c3941a3f9c2e"
-dependencies = [
- "bitflags 2.13.2",
- "cfg_aliases",
- "cursor-icon",
- "dpi",
- "libc",
- "raw-window-handle",
- "rustix 1.1.6",
- "smol_str 0.3.7",
- "tauri-winit-gtk4",
- "tracing",
- "winit-android",
- "winit-appkit",
- "winit-core",
- "winit-orbital",
- "winit-uikit",
- "winit-web",
- "winit-win32",
-]
-
-[[package]]
-name = "tauri-winit-gtk4"
-version = "0.31.0-beta.3"
-source = "git+https://github.com/mayocream/winit-gtk4?rev=b5ea265088c92a1e063ac0e1e2bd05a3f705d6d3#b5ea265088c92a1e063ac0e1e2bd05a3f705d6d3"
-dependencies = [
- "dpi",
- "gdk4-wayland",
- "gdk4-x11",
- "gtk4",
- "raw-window-handle",
- "tauri-winit-x11",
- "wayland-client",
- "wayland-protocols",
- "winit-common",
- "winit-core",
- "x11rb 0.13.2",
- "xkbcommon-dl",
-]
-
-[[package]]
-name = "tauri-winit-x11"
-version = "0.31.0-beta.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b792264032304150eba913ca08929c2c781ee12a5aab48124b39d53114faa5d0"
-dependencies = [
- "bitflags 2.13.2",
- "bytemuck",
- "calloop 0.14.5",
- "cursor-icon",
- "dpi",
- "libc",
- "percent-encoding",
- "raw-window-handle",
- "rustix 1.1.6",
- "smol_str 0.3.7",
- "tracing",
- "winit-common",
- "winit-core",
- "x11-dl",
- "x11rb 0.13.2",
- "xkbcommon-dl",
 ]
 
 [[package]]
@@ -11652,7 +11502,7 @@ version = "1.2.3+spec-1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "26b1f26e9485c1fa43ee89fe76e9f3fb9e2e52bb227f8594b4d687496b83d073"
 dependencies = [
- "indexmap 2.14.2",
+ "indexmap",
  "serde_core",
  "serde_spanned",
  "toml_datetime",
@@ -11676,7 +11526,7 @@ version = "0.25.21+spec-1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "88497dab46de5bf343ec66b05c251e48c6213f3e9170c70a70a823f7abe886a4"
 dependencies = [
- "indexmap 2.14.2",
+ "indexmap",
  "toml_datetime",
  "toml_parser",
  "toml_writer",
@@ -11960,7 +11810,7 @@ checksum = "de12c5f7e256ff97aa9a710a5e2fb345bb59302c98d77a3d2f249100d92145d4"
 dependencies = [
  "ui-events",
  "web-time",
- "winit",
+ "winit 0.30.13",
 ]
 
 [[package]]
@@ -12129,18 +11979,6 @@ name = "urlencoding"
 version = "2.1.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "daf8dba3b7eb870caf1ddeed7bc9d2a049f3cfdfae7cb521b087cc33ae4c49da"
-
-[[package]]
-name = "urlpattern"
-version = "0.6.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "df16f50ef4cc145211879a3867ba757076b25dfee812040dcb0658bd9ae7904b"
-dependencies = [
- "icu_properties",
- "regex",
- "serde",
- "url",
-]
 
 [[package]]
 name = "utf8-zero"
@@ -12694,7 +12532,7 @@ dependencies = [
  "cfg_aliases",
  "document-features",
  "hashbrown 0.17.1",
- "indexmap 2.14.2",
+ "indexmap",
  "log",
  "naga 30.0.2",
  "naga-types 30.0.2",
@@ -13358,7 +13196,7 @@ dependencies = [
  "bitflags 2.13.2",
  "block2 0.5.1",
  "bytemuck",
- "calloop 0.13.0",
+ "calloop",
  "cfg_aliases",
  "concurrent-queue",
  "core-foundation 0.9.4",
@@ -13399,10 +13237,32 @@ dependencies = [
 ]
 
 [[package]]
-name = "winit-android"
-version = "0.31.0-beta.3"
+name = "winit"
+version = "0.31.0-beta.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d5d60d944a564986b9311e325334cc22e7e4cf726dd0ff7475fd925404215af4"
+checksum = "c4938ff06c0263c48c176c3fae59b423eec860e4b69909748d6edca118208118"
+dependencies = [
+ "bitflags 2.13.2",
+ "cfg_aliases",
+ "cursor-icon",
+ "dpi",
+ "raw-window-handle",
+ "smol_str 0.3.7",
+ "tracing",
+ "winit-android",
+ "winit-appkit",
+ "winit-core",
+ "winit-orbital",
+ "winit-uikit",
+ "winit-web",
+ "winit-win32",
+]
+
+[[package]]
+name = "winit-android"
+version = "0.31.0-beta.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f92811aba99b276b4ee7a6c72d22f6ee8b5de205eb4b8d2609c54c3b67f5ea24"
 dependencies = [
  "android-activity",
  "bitflags 2.13.2",
@@ -13416,9 +13276,9 @@ dependencies = [
 
 [[package]]
 name = "winit-appkit"
-version = "0.31.0-beta.3"
+version = "0.31.0-beta.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "23343ec0ea7ac6aa72f38009a6ff66fb63bcf6395e0622fba72794d2a762ab42"
+checksum = "18e314ba9c98d8cea057d594fc207fe3cfd8690e62a12e47882933b4d6de86ff"
 dependencies = [
  "bitflags 2.13.2",
  "block2 0.6.2",
@@ -13439,9 +13299,9 @@ dependencies = [
 
 [[package]]
 name = "winit-common"
-version = "0.31.0-beta.3"
+version = "0.31.0-beta.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e90422ff1c04502aaaac1dad1d099791c2bbb3fbb3f823019e0ce5cdeee04025"
+checksum = "b41025a5bc0e9ccfbf5914007803522cd5a1d058c64861ef1837d31a406e61ed"
 dependencies = [
  "block2 0.6.2",
  "dpi",
@@ -13451,15 +13311,14 @@ dependencies = [
  "smol_str 0.3.7",
  "tracing",
  "winit-core",
- "x11-dl",
  "xkbcommon-dl",
 ]
 
 [[package]]
 name = "winit-core"
-version = "0.31.0-beta.3"
+version = "0.31.0-beta.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b8af6307236c51847199950c15cf80e0481a250bb96ce9132f5026df4ad3d0f9"
+checksum = "e7b3c1dacf3fe98d1f23dee37818240febd024fb2b4e1f25317f5319ed9630bd"
 dependencies = [
  "bitflags 2.13.2",
  "cursor-icon",
@@ -13467,15 +13326,32 @@ dependencies = [
  "keyboard-types",
  "raw-window-handle",
  "smol_str 0.3.7",
- "url",
  "web-time",
 ]
 
 [[package]]
+name = "winit-gtk4"
+version = "0.1.0"
+source = "git+https://github.com/mayocream/winit-gtk4?rev=2a0f06032fbeeb5f33965059b033eb9b6be0c4a5#2a0f06032fbeeb5f33965059b033eb9b6be0c4a5"
+dependencies = [
+ "dpi",
+ "gdk4-wayland",
+ "gdk4-x11",
+ "gtk4",
+ "raw-window-handle",
+ "wayland-client",
+ "wayland-protocols",
+ "winit-common",
+ "winit-core",
+ "x11rb 0.14.0",
+ "xkbcommon-dl",
+]
+
+[[package]]
 name = "winit-orbital"
-version = "0.31.0-beta.3"
+version = "0.31.0-beta.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "278a8ae837902a3bc95dd2fd696d680da33f32130eecc29905358c9089cf6c50"
+checksum = "6379f50261b52ac039577455f9438d1499650af09c9d1f3f8aee51b73a61008a"
 dependencies = [
  "bitflags 2.13.2",
  "dpi",
@@ -13490,9 +13366,9 @@ dependencies = [
 
 [[package]]
 name = "winit-uikit"
-version = "0.31.0-beta.3"
+version = "0.31.0-beta.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "83315a3ea1739c8466cf23d35e3b0a2cb20c9515d8857666b633afef484740b5"
+checksum = "1554fea33c5d684b4006d2648510e0e28b84fd9ca2bc3f98532d7270f337c88d"
 dependencies = [
  "bitflags 2.13.2",
  "block2 0.6.2",
@@ -13511,9 +13387,9 @@ dependencies = [
 
 [[package]]
 name = "winit-web"
-version = "0.31.0-beta.3"
+version = "0.31.0-beta.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f539be45f95cc297bdfb80569aef38d925d64aec4133852a4d3fc5cb3660f1c9"
+checksum = "6e4b899cd77c58dcb7045030b88b37f0c6bbae028f85a535a214b7778249d01f"
 dependencies = [
  "atomic-waker",
  "bitflags 2.13.2",
@@ -13534,17 +13410,17 @@ dependencies = [
 
 [[package]]
 name = "winit-win32"
-version = "0.31.0-beta.3"
-source = "git+https://github.com/mayocream/winit-gtk4?rev=d22efc82f3774f43c7aaffc8e201fe436a41f5e7#d22efc82f3774f43c7aaffc8e201fe436a41f5e7"
+version = "0.31.0-beta.5"
+source = "git+https://github.com/mayocream/winit-gtk4?rev=2fea0f2c10729ba605b58a74a2e4176f7f3a67a9#2fea0f2c10729ba605b58a74a2e4176f7f3a67a9"
 dependencies = [
  "bitflags 2.13.2",
  "cursor-icon",
  "dpi",
+ "percent-encoding",
  "raw-window-handle",
  "smol_str 0.3.7",
  "tracing",
  "unicode-segmentation",
- "url",
  "windows-sys 0.61.2",
  "winit-common",
  "winit-core",
@@ -13594,7 +13470,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cb731d4c4d93eacc69a1ad2f270f905788a98e4a3438267bcafbe08d3431c8d8"
 dependencies = [
  "font-types 0.11.3",
- "indexmap 2.14.2",
+ "indexmap",
  "kurbo",
  "log",
  "read-fonts 0.39.2",
@@ -13647,7 +13523,6 @@ dependencies = [
  "once_cell",
  "rustix 1.1.6",
  "x11rb-protocol 0.13.2",
- "xcursor",
 ]
 
 [[package]]
@@ -14107,7 +13982,7 @@ dependencies = [
  "flate2",
  "getrandom 0.4.3",
  "hmac",
- "indexmap 2.14.2",
+ "indexmap",
  "libc",
  "lzma-rust2",
  "memchr",

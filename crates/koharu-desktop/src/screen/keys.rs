@@ -240,7 +240,7 @@ fn native_key_code(event: &KeyEvent) -> i32 {
 }
 
 /// On Linux it's the XKB keycode, the evdev code plus 8, back through the
-/// keymap tauri-winit's GTK backend made the physical key with.
+/// keymap winit-gtk4 made the physical key with.
 #[cfg(target_os = "linux")]
 fn native_key_code(event: &KeyEvent) -> i32 {
     winit_common::xkb::physicalkey_to_scancode(event.physical_key)

@@ -62,7 +62,6 @@ tauri-plugin-single-instance = { workspace = true }
 tauri-plugin-updater = { workspace = true }
 tauri-plugin-window-state = { workspace = true }
 tauri-runtime-cef = { workspace = true }
-tauri-winit = { workspace = true }
 tokio = { workspace = true }
 tokio-util = { workspace = true }
 tracing = { workspace = true }
@@ -70,6 +69,7 @@ ui-events = { workspace = true }
 url = { workspace = true }
 webp = { workspace = true }
 wgpu = { workspace = true }
+winit = { workspace = true }
 zip = { workspace = true }
 
 [target.'cfg(windows)'.dependencies]
