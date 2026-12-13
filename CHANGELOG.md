@@ -1,3 +1,9 @@
+## [0.121.4](https://github.com/koharu-rs/koharu/compare/0.121.3..0.121.4) - 2026-12-13
+
+### 🐛 Bug Fixes
+
+- *(desktop)* Declare Bluetooth, camera, microphone and location use on macOS, so a passkey step in the Kindle sign-in no longer gets the app killed - ([944e8bb](https://github.com/koharu-rs/koharu/commit/944e8bb35052d675127f983a609195efb40d1030))
+
 ## [0.121.3](https://github.com/koharu-rs/koharu/compare/0.121.2..0.121.3) - 2026-12-12
 
 ### 🐛 Bug Fixes
