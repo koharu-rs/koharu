@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>NSBluetoothAlwaysUsageDescription</key>
+    <string>Koharu uses Bluetooth so that websites you sign in to can use a passkey on your phone.</string>
+    <key>NSCameraUsageDescription</key>
+    <string>Once Koharu has access, websites you open in it can ask you for access.</string>
+    <key>NSMicrophoneUsageDescription</key>
+    <string>Once Koharu has access, websites you open in it can ask you for access.</string>
+    <key>NSLocationUsageDescription</key>
+    <string>Once Koharu has access, websites you open in it can ask you for access.</string>
+</dict>
+</plist>
