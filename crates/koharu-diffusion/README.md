@@ -36,7 +36,7 @@ Read in December 2026.
 - [sd.cpp], [sd.cpp header], [sd.cpp C API], [sd.cpp backends], [Rust std]
 
 [sd.cpp]: https://github.com/leejet/stable-diffusion.cpp
-[sd.cpp header]: https://github.com/leejet/stable-diffusion.cpp/blob/9e2415c/include/stable-diffusion.h
-[sd.cpp C API]: https://github.com/leejet/stable-diffusion.cpp/blob/9e2415c/docs/guides/c_api.md
-[sd.cpp backends]: https://github.com/leejet/stable-diffusion.cpp/blob/9e2415c/docs/guides/backend.md
+[sd.cpp header]: https://github.com/leejet/stable-diffusion.cpp/blob/da52b0f/include/stable-diffusion.h
+[sd.cpp C API]: https://github.com/leejet/stable-diffusion.cpp/blob/da52b0f/docs/guides/c_api.md
+[sd.cpp backends]: https://github.com/leejet/stable-diffusion.cpp/blob/da52b0f/docs/guides/backend.md
 [Rust std]: https://doc.rust-lang.org/std/fs/struct.OpenOptions.html
