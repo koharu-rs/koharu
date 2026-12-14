@@ -33,6 +33,7 @@ Koharu introduces a local-first workflow for manga translation, utilizing the po
 ## Features
 
 - [Projects](https://koharu.rs/guides/projects) from PNG, JPEG, WebP, AVIF, and JPEG XL images, archives, and PDFs, with long webtoon strips cut into pages
+- [ICC color management](https://koharu.rs/how-it-works/rendering#colour) that converts images with an embedded profile, such as Adobe RGB, to sRGB on import, so the canvas, the models, and every export work in sRGB
 - [Gallery](https://koharu.rs/guides/gallery) for finding series on built-in manga sites and opening a chapter as a project
 - [Selective pipeline](https://koharu.rs/guides/processing) for detection, OCR, translation, and inpainting at page or project scope
 - [Detection and segmentation](https://koharu.rs/guides/processing) for panels, speech bubbles, text, and sound effects
@@ -41,6 +42,7 @@ Koharu introduces a local-first workflow for manga translation, utilizing the po
 - [Generative inpainting](https://koharu.rs/guides/cleanup) for source-text removal and artwork reconstruction
 - [Proofreading](https://koharu.rs/guides/review) for correcting OCR and translation output
 - [GPU-based canvas](https://koharu.rs/guides/canvas) with Photoshop-style tools, from Lasso and Magic Wand to Clone Stamp, for cleanup, text placement, and page composition
+- [Pen support](https://koharu.rs/guides/canvas) with pressure for Brush, Eraser, Remove, and Clone Stamp, and a pen's eraser end that erases with any tool
 - [Multilingual text shaping and layout](https://koharu.rs/guides/typesetting) with automatic fitting, font fallback, vertical CJK, ruby, and right-to-left text
 - [PNG, JPEG, WebP, AVIF, JPEG XL, CBZ, PDF, and layered PSD export](https://koharu.rs/guides/export) for flattened delivery and layered editing
 - [Reader](https://koharu.rs/guides/reader) for reading a project as a book, two pages at a time
