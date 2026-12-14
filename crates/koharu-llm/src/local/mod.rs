@@ -32,6 +32,7 @@ use serde_json::Value;
 
 use engine::{Files, Job, Step};
 use markup::{Item, Markup, Parser};
+pub use wire::answer;
 use wire::{Gguf, Part, Prompt};
 
 use crate::KOHARU;

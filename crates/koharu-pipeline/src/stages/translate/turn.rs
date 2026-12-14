@@ -266,14 +266,19 @@ pub(super) fn keys(count: usize) -> Vec<String> {
         .collect()
 }
 
-/// The page as a JSON object of `keys` to `texts`, a text a line, in order.
+/// The page as a JSON object of `keys` to `texts`, a text a line.
 pub(super) fn numbered(keys: &[String], texts: &[String]) -> String {
-    let lines = keys
-        .iter()
-        .zip(texts)
-        .map(|(key, text)| format!("  {}: {}", json!(key), json!(text)))
-        .collect::<Vec<_>>();
-    format!("{{\n{}\n}}", lines.join(",\n"))
+    format!("{:#}", object(keys, texts))
+}
+
+/// A JSON object of `keys` to `texts`.
+pub(super) fn object(keys: &[String], texts: &[String]) -> Value {
+    Value::Object(
+        keys.iter()
+            .cloned()
+            .zip(texts.iter().cloned().map(Value::String))
+            .collect(),
+    )
 }
 
 /// An object with a string for each of `keys`. Every property is required,

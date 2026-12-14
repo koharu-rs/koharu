@@ -2,7 +2,7 @@
 //! with its sampling settings and grammar, and the reply's parts as rig's
 //! blocks.
 
-use std::sync::Arc;
+use std::{io, sync::Arc};
 
 use rig_core::{
     catalog::{ModelFacts, ModelSpec},
@@ -20,6 +20,7 @@ use rig_core::{
         document::{Reassemble, Serves},
     },
 };
+use serde::Serialize as _;
 use serde_json::{Map, Value, json};
 
 use super::{
@@ -198,6 +199,44 @@ fn grammar(output: OutputSchema) -> Result<String, serde_json::Error> {
         });
     }
     serde_json::to_string(&schema)
+}
+
+/// `value` as a local model writes an answer its grammar holds.
+pub fn answer(value: &Value) -> String {
+    let mut bytes = Vec::new();
+    let mut serializer = serde_json::Serializer::with_formatter(&mut bytes, Separators);
+    value
+        .serialize(&mut serializer)
+        .expect("a JSON value writes to memory");
+    String::from_utf8(bytes).expect("serde_json writes UTF-8")
+}
+
+/// serde_json's compact form with the grammar's separators.
+struct Separators;
+
+impl serde_json::ser::Formatter for Separators {
+    fn begin_array_value<W: ?Sized + io::Write>(
+        &mut self,
+        out: &mut W,
+        first: bool,
+    ) -> io::Result<()> {
+        self.begin_object_key(out, first)
+    }
+
+    fn begin_object_key<W: ?Sized + io::Write>(
+        &mut self,
+        out: &mut W,
+        first: bool,
+    ) -> io::Result<()> {
+        match first {
+            true => Ok(()),
+            false => out.write_all(b", "),
+        }
+    }
+
+    fn begin_object_value<W: ?Sized + io::Write>(&mut self, out: &mut W) -> io::Result<()> {
+        out.write_all(b": ")
+    }
 }
 
 /// A tool as chat templates read it.
