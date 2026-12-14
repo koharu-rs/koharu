@@ -3,6 +3,7 @@
 
 mod app;
 mod commands;
+mod decoders;
 mod events;
 mod gallery;
 mod library;
@@ -26,6 +27,9 @@ pub use crate::{commands::bindings, events::bindings as event_bindings};
 
 /// Runs the app, which opens `files` as a double-click or Open With asked.
 pub fn run(context: tauri::Context<CefRuntime>, files: Vec<PathBuf>) -> Result<()> {
+    // Before anything decodes a page.
+    decoders::register();
+
     // One Tokio runtime: async commands run on the one the pipeline's
     // scheduler runs on.
     tauri::async_runtime::set(tokio::runtime::Handle::current());

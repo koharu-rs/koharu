@@ -46,12 +46,15 @@ alphanumeric-sort = "1.5.8"
 anyhow = "1.0.104"
 arboard = "3.7.0"
 atomicwrites = "0.4.4"
+# Without its CLI, which writes PNGs.
+avif-decode = { version = "3.0.0", default-features = false }
 axum = "0.8.9"
 backon = { version = "1.6.0", default-features = false, features = ["std", "tokio-sleep"] }
 base64 = "0.23.1"
 bindgen = { version = "0.73.2", default-features = false, features = ["logging", "runtime"] }
 blake3 = "1.8.7"
 block2 = "0.6.2"
+bytemuck = "1.25.0"
 bytes = "1.12.1"
 bytesize = "2.7.0"
 # CEF's frames as GPU textures; tauri-runtime-cef pins this version.
@@ -85,13 +88,17 @@ icu_locale_core = { version = "2.4.0", features = ["alloc", "serde"] }
 icu_normalizer = { version = "2.4.0", default-features = false, features = ["compiled_data"] }
 icu_properties = { version = "2.4.0", features = ["compiled_data"] }
 icu_segmenter = { version = "2.4.0", features = ["compiled_data", "unstable"] }
-image = "0.25.10"
+# rav1e's assembly, which AVIF export spends its time in, built with NASM on x86.
+image = { version = "0.25.10", features = ["nasm"] }
 imageproc = "0.27.0"
 imbl = { version = "7.0.2", features = ["serde"] }
 indoc = "2.0.8"
 jieba-rs = "0.12.0"
 json-patch = { version = "5.0.0", default-features = false }
 jsonptr = "0.8.2"
+# CEF's wrapper links MSVC's static C runtime, and every static C++ library in
+# the app must link the same one.
+jxl-codec = { version = "0.2.1", features = ["static-crt"] }
 keepawake = "0.6.1"
 keyring = "4.2.0"
 koharu-extensions = { git = "https://github.com/koharu-rs/extensions", rev = "f5bb72d340c19c852d72a2598ab574cce8d6162f" }

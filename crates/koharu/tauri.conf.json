@@ -50,6 +50,8 @@
       { "ext": ["png"], "rank": "Alternate", "mimeType": "image/png" },
       { "ext": ["jpg", "jpeg"], "rank": "Alternate", "mimeType": "image/jpeg" },
       { "ext": ["webp"], "rank": "Alternate", "mimeType": "image/webp" },
+      { "ext": ["avif"], "rank": "Alternate", "mimeType": "image/avif" },
+      { "ext": ["jxl"], "rank": "Alternate", "mimeType": "image/jxl" },
       { "ext": ["cbz"], "rank": "Alternate", "mimeType": "application/vnd.comicbook+zip" },
       { "ext": ["cbr"], "rank": "Alternate", "mimeType": "application/vnd.comicbook-rar" },
       { "ext": ["pdf"], "rank": "Alternate", "mimeType": "application/pdf" }

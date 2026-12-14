@@ -34,6 +34,7 @@ jobs:
             libssl-dev \
             libayatana-appindicator3-dev \
             librsvg2-dev \
+            nasm \
             fonts-noto-cjk \
             dbus-x11 \
             gnome-keyring

@@ -41,15 +41,15 @@ Create, open, or delete projects here. A project's name is its file name, so a n
   </Step>
 </Steps>
 
-| Source                            | Imported result                                                  |
-| --------------------------------- | ---------------------------------------------------------------- |
-| PNG, JPEG (`.jpg`, `.jpeg`), WebP | One page per image                                               |
-| ZIP, CBZ, RAR, CBR                | One page per PNG, JPEG, or WebP entry; other entries are skipped |
-| PDF                               | One page per document page                                       |
+| Source                                                    | Imported result                                                                 |
+| --------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| PNG, JPEG (`.jpg`, `.jpeg`), WebP, AVIF, JPEG XL (`.jxl`) | One page per image                                                              |
+| ZIP, CBZ, RAR, CBR                                        | One page per PNG, JPEG, WebP, AVIF, or JPEG XL entry; other entries are skipped |
+| PDF                                                       | One page per document page                                                      |
 
 An image taller than 3840 pixels and more than five times as tall as it is wide, such as a webtoon episode saved as one file, is cut into pages at the blank gaps between its panels.
 
-An image with an embedded color profile, such as Adobe RGB or a print grayscale profile, is converted to sRGB as it comes in, as a browser shows it. An image without one is taken as sRGB.
+An image with an embedded color profile, such as Adobe RGB or a print grayscale profile, is converted to sRGB as it comes in, as a browser shows it. An image without one is taken as sRGB, and so is an AVIF, whose color profile isn't read.
 
 A PDF page that holds only a scan, an image covering the page with at most an invisible OCR text layer, comes in at the scanned image's own size. Any other page is rendered at 300 DPI.
 
@@ -59,7 +59,7 @@ Files that operating systems leave in archives, such as macOS's `__MACOSX` resou
 
 Double-click a `.khr` file to open it where it is. A project outside the projects folder doesn't appear on the start screen, so open it the same way next time.
 
-Open a PNG, JPEG, WebP, CBZ, CBR, or PDF with Koharu, such as with **Open with → Koharu**, to import its pages into the open project. With no project open, they go into the project named after the file, which is created if there's none. Koharu joins these files' **Open with** list without becoming their default app.
+Open a PNG, JPEG, WebP, AVIF, JPEG XL, CBZ, CBR, or PDF with Koharu, such as with **Open with → Koharu**, to import its pages into the open project. With no project open, they go into the project named after the file, which is created if there's none. Koharu joins these files' **Open with** list without becoming their default app.
 
 If Koharu is already running, the file opens in its window. A file Koharu can't read is skipped without a message. On Linux, the `.deb` and `.rpm` packages register these files; the AppImage doesn't.
 

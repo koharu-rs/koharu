@@ -64,8 +64,8 @@ pub enum ImportSource {
 }
 
 /// The page files the file dialog offers.
-const EXTENSIONS: [&str; 9] = [
-    "png", "jpg", "jpeg", "webp", "zip", "cbz", "rar", "cbr", "pdf",
+const EXTENSIONS: [&str; 11] = [
+    "png", "jpg", "jpeg", "webp", "avif", "jxl", "zip", "cbz", "rar", "cbr", "pdf",
 ];
 
 /// PDF points to pixels at 300 DPI, for a page that isn't a scan, which keeps
@@ -101,8 +101,10 @@ static METADATA: LazyLock<GlobSet> = LazyLock::new(|| {
 fn raster(name: &Path) -> bool {
     matches!(
         ImageFormat::from_path(name),
-        Ok(ImageFormat::Png | ImageFormat::Jpeg | ImageFormat::WebP)
+        Ok(ImageFormat::Png | ImageFormat::Jpeg | ImageFormat::WebP | ImageFormat::Avif)
     )
+    // `image` has no format for JPEG XL: its decoder is a hook.
+    || name.extension().is_some_and(|e| e.eq_ignore_ascii_case("jxl"))
 }
 
 /// An image's name, its file's without the extension, when it has one, and
@@ -187,8 +189,8 @@ impl Tool for Import {
 
     fn description(&self) -> String {
         "Add the pages of files and folders on this machine after the project's last page, as \
-         one undo step, as the editor's import does: PNG, JPEG, and WebP images, ZIP, CBZ, RAR, \
-         and CBR archives of them, PDFs, and the page files directly in a folder, in name order. \
+         one undo step, as the editor's import does: PNG, JPEG, WebP, AVIF, and JPEG XL images, \
+         ZIP, CBZ, RAR, and CBR archives of them, PDFs, and the page files directly in a folder, in name order. \
          A long strip is cut into pages at its gutters. Answers what changed."
             .to_owned()
     }

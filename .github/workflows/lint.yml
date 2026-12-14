@@ -33,7 +33,8 @@ jobs:
             libxdo-dev \
             libssl-dev \
             libayatana-appindicator3-dev \
-            librsvg2-dev
+            librsvg2-dev \
+            nasm
       - uses: actions/checkout@v7
       - uses: Swatinem/rust-cache@v2
         with:

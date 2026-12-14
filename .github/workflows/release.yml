@@ -57,6 +57,12 @@ jobs:
         with:
           version: '22.1.8'
 
+      # rav1d and rav1e, which decode and encode AVIF, assemble their x86 code
+      # with NASM; rav1e's CI installs it this way.
+      - name: Install NASM
+        if: startsWith(matrix.platform, 'windows')
+        uses: ilammy/setup-nasm@v1
+
       - name: install dependencies (ubuntu only)
         if: startsWith(matrix.platform, 'ubuntu')
         run: |
@@ -71,7 +77,8 @@ jobs:
             libxdo-dev \
             libssl-dev \
             libayatana-appindicator3-dev \
-            librsvg2-dev
+            librsvg2-dev \
+            nasm
 
       - name: Install dependencies
         run: bun install

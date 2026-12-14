@@ -65,11 +65,13 @@ do: with the scene's own queries and edits, its undo and redo, and its history.
   install's folder too, and debug builds use it, so they share a per-user
   install's projects.
 - **Import** makes a page of each image, of each image in a ZIP, CBZ, RAR, or
-  CBR archive, and of each page of a PDF, in name order. Every page is drawn,
+  CBR archive, and of each page of a PDF, in name order. AVIF and JPEG XL,
+  which `image` can't decode, open through its decoding hooks, registered as
+  the app starts, so every reader of a page opens them. Every page is drawn,
   read, and exported as sRGB, so an image whose file embeds a colour profile
   is converted from it, and one with none, or with one that isn't valid, is
   taken as sRGB, as a browser treats a tagged and an untagged image [CSS
-  Color 4].
+  Color 4]. An AVIF's profile isn't read, since avif-parse doesn't give it.
 - **Opening files.** A double-clicked `.khr` opens where it is, as Photoshop
   opens a document, and an image, CBZ, CBR, or PDF opened with Koharu
   imports, into the project named after it when none is open; one that fails

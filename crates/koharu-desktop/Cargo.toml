@@ -15,6 +15,8 @@ publish.workspace = true
 alphanumeric-sort = { workspace = true }
 anyhow = { workspace = true }
 arboard = { workspace = true }
+avif-decode = { workspace = true }
+bytemuck = { workspace = true }
 cef = { workspace = true }
 dirs = { workspace = true }
 fs-err = { workspace = true }
@@ -24,6 +26,7 @@ hayro = { workspace = true }
 heck = { workspace = true }
 image = { workspace = true }
 indoc = { workspace = true }
+jxl-codec = { workspace = true }
 koharu-agent = { workspace = true }
 koharu-canvas = { workspace = true }
 koharu-config = { workspace = true }
