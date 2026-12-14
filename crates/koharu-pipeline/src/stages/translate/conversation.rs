@@ -62,12 +62,9 @@ pub(super) fn history(
                 return None;
             }
             let keys = turn::keys(texts.len());
-            // The answer as a local model writes one, in the only layout its
-            // grammar allows, so the history shows none it can't write.
-            let answer = koharu_llm::answer(&turn::object(&keys, &translations));
             let messages = [
                 Message::user(turn::numbered(&keys, &texts)),
-                Message::assistant(answer),
+                Message::assistant(turn::answer(&keys, &translations)),
             ];
             Some(Exchange {
                 page: before,
