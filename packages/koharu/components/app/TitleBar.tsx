@@ -474,9 +474,13 @@ export function TitleBar() {
 type ExportLabel = 'menu.export' | 'menu.exportSelected'
 
 /** An export whose options its dialog asks for. */
-type ExportOptions = { label: ExportLabel; pages: PageId[] | null; format: 'jpeg' | 'webp' | 'cbz' }
+type ExportOptions = {
+  label: ExportLabel
+  pages: PageId[] | null
+  format: 'jpeg' | 'webp' | 'avif' | 'cbz'
+}
 
-const imageNames = { png: 'PNG', jpeg: 'JPEG', webp: 'WebP' } as const
+const imageNames = { png: 'PNG', jpeg: 'JPEG', webp: 'WebP', avif: 'AVIF' } as const
 
 /** An export a folder holding its files stopped, to run again into `destination`, replacing them. */
 type Replacing = {
@@ -498,8 +502,8 @@ function useExport(label: ExportLabel, onReplacing: (replacing: Replacing) => vo
   )
 }
 
-/** The formats the pages go out in, all of them when `pages` is null. JPEG, WebP, and CBZ ask for
- * their options first. One export runs at a time. */
+/** The formats the pages go out in, all of them when `pages` is null. JPEG, WebP, AVIF, and CBZ
+ * ask for their options first. One export runs at a time. */
 function ExportMenu({
   label,
   pages,
@@ -520,6 +524,7 @@ function ExportMenu({
     ['PNG', () => run(pages, { images: 'png' })],
     ['JPEG', () => onOptions({ label, pages, format: 'jpeg' })],
     ['WebP', () => onOptions({ label, pages, format: 'webp' })],
+    ['AVIF', () => onOptions({ label, pages, format: 'avif' })],
     [
       'PSD',
       () =>
@@ -553,7 +558,8 @@ function ExportMenu({
 }
 
 /** An export's options before its destination, as Photoshop's Export As asks for them: a CBZ's
- * image format, and a JPEG's or WebP's quality. They stay as last set while the app runs. */
+ * image format, and the quality of a format that loses some. They stay as last set while the app
+ * runs. */
 function ExportDialog({
   options,
   open,
@@ -571,7 +577,13 @@ function ExportDialog({
   const [quality, setQuality] = useState(90)
   const image = options.format === 'cbz' ? cbz : options.format
   const format: ImageFormat =
-    image === 'png' ? 'png' : image === 'jpeg' ? { jpeg: { quality } } : { webp: { quality } }
+    image === 'png'
+      ? 'png'
+      : image === 'jpeg'
+        ? { jpeg: { quality } }
+        : image === 'webp'
+          ? { webp: { quality } }
+          : { avif: { quality } }
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
