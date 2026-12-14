@@ -1,3 +1,13 @@
+## [0.121.6](https://github.com/koharu-rs/koharu/compare/0.121.5..0.121.6) - 2026-12-14
+
+### 🐛 Bug Fixes
+
+- *(pipeline)* Write the translation history's answers in the one-line layout the local grammar allows - ([847ffa1](https://github.com/koharu-rs/koharu/commit/847ffa14b566c167722e2b6f93f277fc0972fcf6))
+
+### 🚜 Refactor
+
+- *(pipeline)* Move the translation history's answer writer from koharu-llm into the translate stage - ([25f2d13](https://github.com/koharu-rs/koharu/commit/25f2d135e33e143401ce05fa6069b71e610928b8))
+
 ## [0.121.5](https://github.com/koharu-rs/koharu/compare/0.121.4..0.121.5) - 2026-12-13
 
 ### 🐛 Bug Fixes
