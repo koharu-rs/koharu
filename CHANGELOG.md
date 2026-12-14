@@ -1,3 +1,18 @@
+## [0.122.0](https://github.com/koharu-rs/koharu/compare/0.121.6..0.122.0) - 2026-12-14
+
+### ⛰️  Features
+
+- *(export)* Write JPEG XL pages - ([ef4599e](https://github.com/koharu-rs/koharu/commit/ef4599e3177125432831bc16674fd6f5326fe2b9))
+- *(export)* Write AVIF pages - ([5996894](https://github.com/koharu-rs/koharu/commit/5996894eddb0842035538abbf699b07634d25598))
+- *(import)* Open AVIF and JPEG XL pages - ([391480d](https://github.com/koharu-rs/koharu/commit/391480d5049726c7991cbac3b3e59875c2593332))
+
+### 📚 Documentation
+
+- Fold OCR into the detection feature - ([b3663a1](https://github.com/koharu-rs/koharu/commit/b3663a1f33b129f9c8483df0fa6c652c474f0e92))
+- Fold pens and ICC into the canvas and projects features - ([71c9158](https://github.com/koharu-rs/koharu/commit/71c91586e47de98d44e5418adba347450bf6586b))
+- List pen support and ICC color management - ([e3d1d4d](https://github.com/koharu-rs/koharu/commit/e3d1d4d8a3b38127667c8e170766683749f4c665))
+- List AVIF and JPEG XL, the gallery and the reader, and the CMake and NASM builds need - ([dca6e79](https://github.com/koharu-rs/koharu/commit/dca6e797293243bae550ef998f40fff926bbe254))
+
 ## [0.121.6](https://github.com/koharu-rs/koharu/compare/0.121.5..0.121.6) - 2026-12-14
 
 ### 🐛 Bug Fixes
