@@ -35,8 +35,7 @@ Koharu introduces a local-first workflow for manga translation, utilizing the po
 - [Projects](https://koharu.rs/guides/projects) from PNG, JPEG, WebP, AVIF, and JPEG XL images, archives, and PDFs, with long webtoon strips cut into pages and embedded ICC profiles, such as Adobe RGB, converted to sRGB
 - [Gallery](https://koharu.rs/guides/gallery) for finding series on built-in manga sites and opening a chapter as a project
 - [Selective pipeline](https://koharu.rs/guides/processing) for detection, OCR, translation, and inpainting at page or project scope
-- [Detection and segmentation](https://koharu.rs/guides/processing) for panels, speech bubbles, text, and sound effects
-- [OCR](https://koharu.rs/models/vision) for Japanese, Chinese, Korean, and English manga text
+- [Detection, segmentation, and OCR](https://koharu.rs/models/vision) for panels, speech bubbles, text, and sound effects, reading Japanese, Chinese, Korean, and English manga text
 - [Local GGUF inference and hosted providers](https://koharu.rs/models/providers) for LLM translation, including ChatGPT, GitHub Copilot, and Grok sign-in
 - [Generative inpainting](https://koharu.rs/guides/cleanup) for source-text removal and artwork reconstruction
 - [Proofreading](https://koharu.rs/guides/review) for correcting OCR and translation output
