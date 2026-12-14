@@ -525,12 +525,7 @@ impl App {
                 Effect::Detect { page, rect } => self
                     .process(
                         Target::Region { page, rect },
-                        BTreeSet::from([
-                            Stage::Detect,
-                            Stage::Recognize,
-                            Stage::Inpaint,
-                            Stage::Translate,
-                        ]),
+                        BTreeSet::from([Stage::Detect]),
                         None,
                     )
                     .map(drop),

@@ -222,7 +222,7 @@ impl Task {
 pub(crate) struct Inputs {
     pub(crate) config: Arc<PipelineConfig>,
     pub(crate) area: Option<Arc<inpaint::AreaWork>>,
-    pub(crate) region: Option<Arc<detect::RegionWork>>,
+    pub(crate) region: Option<Rect>,
     pub(crate) conversation: Option<OwnedMutexGuard<translate::Conversation>>,
 }
 

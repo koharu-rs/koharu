@@ -31,7 +31,7 @@ pub enum Effect {
         mask: Vec<u8>,
     },
     /// The box the text block tool drew, in page pixels, for the host to run
-    /// detection in, and the other stages on the blocks it adds there.
+    /// detection in.
     Detect {
         page: PageId,
         rect: koharu_scene::Rect,

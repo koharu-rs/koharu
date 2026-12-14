@@ -8,7 +8,7 @@ mod model;
 mod region;
 mod tree;
 
-use std::{collections::BTreeMap, sync::Arc};
+use std::collections::BTreeMap;
 
 use koharu_ml::koharu_layout_highres::{Options, Typography};
 use koharu_ml::yuzumarker_font_detection::Kernel;
@@ -19,7 +19,6 @@ use serde::{Deserialize, Deserializer, Serialize, de::Error as _};
 
 use self::layers::Measured;
 pub use self::model::Detector;
-pub(crate) use self::region::RegionWork;
 use super::{Task, key};
 use crate::{PipelineConfig, Stage};
 
@@ -79,7 +78,7 @@ pub(crate) struct Detection {
 pub(crate) async fn detect(
     task: &Task,
     config: &PipelineConfig,
-    region: Option<Arc<RegionWork>>,
+    region: Option<koharu_scene::Rect>,
 ) -> anyhow::Result<()> {
     let member = &task.members[0];
     let read = member.clone();
@@ -94,7 +93,7 @@ pub(crate) async fn detect(
     };
     let key = key(Stage::Detect, config).expect("a detector is Koharu's");
     let config = config.detector;
-    let options = match &region {
+    let options = match region {
         Some(_) => region::OPTIONS,
         None => Options {
             text: config.thresholds.text,
@@ -118,14 +117,13 @@ pub(crate) async fn detect(
         .await?;
     let page = member.page;
     let name = config.model.to_string();
-    let drawn = region.clone();
     let (layout, typography, masks, crops) = tokio::task::spawn_blocking(move || {
         let pixels = scan.to_rgb8();
         let layout = {
             let _span = tracing::info_span!("layout").entered();
             let mut layout = detected.layout(&pixels);
-            if let Some(region) = drawn {
-                region.keep(&mut layout);
+            if let Some(drawn) = region {
+                region::keep(drawn, &mut layout);
             }
             layout
         };
@@ -184,7 +182,7 @@ pub(crate) async fn detect(
         .apply(Stage::Detect, move |session| {
             let project = session.project();
             match region {
-                Some(region) => region.ops(&project, page, measured, &name),
+                Some(drawn) => region::ops(drawn, &project, page, measured, &name),
                 None => ops(&project, page, measured, &name),
             }
         })

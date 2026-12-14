@@ -1355,9 +1355,8 @@ export type Target =
       }
     } & { blocks?: never; pages?: never; region?: never })
   /**
-   *  The box the text block tool drew on a page: detection there alone,
-   *  and the other stages on the blocks it adds. Only the canvas draws one,
-   *  so the agent's tools leave it out.
+   *  Detection only, in the box the text block tool drew on a page. Only
+   *  the canvas draws one, so the agent's tools leave it out.
    */
   | ({
       region: {
@@ -1425,7 +1424,7 @@ export type Tool =
   | 'text'
   /**
    *  Draws a box over a text detection missed: detection runs in it again,
-   *  then recognition, inpainting, and translation on what it adds.
+   *  and where it finds none, the box is an empty block.
    */
   | 'block'
   | 'draw'

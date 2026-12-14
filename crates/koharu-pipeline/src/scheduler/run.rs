@@ -10,16 +10,13 @@ use std::{
 };
 
 use koharu_runtime::{Awake, keep_awake};
-use koharu_scene::{Content, LayerId, PageId, Project, ProjectId, Session};
+use koharu_scene::{Content, LayerId, PageId, Project, ProjectId, Rect, Session};
 use parking_lot::Mutex;
 use petgraph::stable_graph::{NodeIndex, StableDiGraph};
 use tokio_util::sync::CancellationToken;
 
 use super::Mode;
-use crate::{
-    Error, PipelineConfig, Result, RunId, Stage, Target,
-    stages::{detect::RegionWork, inpaint::AreaWork},
-};
+use crate::{Error, PipelineConfig, Result, RunId, Stage, Target, stages::inpaint::AreaWork};
 
 pub(crate) struct Run {
     pub(super) id: RunId,
@@ -28,7 +25,7 @@ pub(crate) struct Run {
     pub(super) project: ProjectId,
     pub(super) config: Arc<PipelineConfig>,
     pub(super) area: Option<Arc<AreaWork>>,
-    pub(super) region: Option<Arc<RegionWork>>,
+    pub(super) region: Option<Rect>,
     pub(super) graph: StableDiGraph<Job, ()>,
     pub(super) cancel: CancellationToken,
     _awake: Awake,
@@ -49,7 +46,7 @@ pub(crate) struct Plan {
     mode: Mode,
     pages: Vec<(PageId, Option<Arc<[LayerId]>>)>,
     area: Option<Arc<AreaWork>>,
-    region: Option<Arc<RegionWork>>,
+    region: Option<Rect>,
 }
 
 impl Plan {
@@ -143,15 +140,15 @@ impl Plan {
                 }
             }
             Target::Region { page, rect } => {
-                if !stages.contains(&Stage::Detect) {
-                    return Err(Error::invalid("a box takes detection"));
+                if stages.iter().ne([Stage::Detect].iter()) {
+                    return Err(Error::invalid("a box takes detection only"));
                 }
                 project.page(*page)?;
                 Self {
                     mode: Mode::Interactive,
                     pages: vec![(*page, None)],
                     area: None,
-                    region: Some(Arc::new(RegionWork::new(*rect))),
+                    region: Some(*rect),
                 }
             }
         })
@@ -289,13 +286,9 @@ mod tests {
             height: 1,
         };
         let region = Target::Region { page, rect };
-        assert!(Plan::new(&project, &region, &stages(&[Stage::Recognize])).is_err());
-        let found = Plan::new(
-            &project,
-            &region,
-            &stages(&[Stage::Detect, Stage::Translate]),
-        )?;
-        assert_eq!(found.pages.len(), 1);
+        let plan = |chosen: &[Stage]| Plan::new(&project, &region, &stages(chosen));
+        assert!(plan(&[Stage::Detect, Stage::Translate]).is_err());
+        assert_eq!(plan(&[Stage::Detect])?.pages.len(), 1);
         Ok(())
     }
 
