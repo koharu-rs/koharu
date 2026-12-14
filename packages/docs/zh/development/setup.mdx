@@ -5,17 +5,21 @@ description: '运行桌面应用、选择针对性检查并重新生成派生绑
 
 ## 前置条件
 
-Koharu 基于 Rust 1.97.1（2024 edition）、Bun 1.3.14 和 LLVM 22.1.8 开发，仓库不会固定这些版本。LLVM 提供 `-sys` crate 生成绑定所需的 libclang；原生库本身是运行时下载的预编译软件包，因此不需要 C++ 构建系统。
+Koharu 基于 Rust 1.97.1（2024 edition）、Bun 1.3.14 和 LLVM 22.1.8 开发，仓库不会固定这些版本。LLVM 提供 `-sys` crate 生成绑定所需的 libclang。模型运行时是运行时下载的预编译软件包，但读写 JPEG XL 的 libjxl 和 CEF 的包装层会用 CMake 从源码构建；在 x86-64 上，读写 AVIF 的 AV1 编解码器会用 NASM 汇编其代码。
 
 <Tabs>
-  <Tab title='Windows'>安装 MSVC C/C++ 构建工具，用于原生依赖。</Tab>
+  <Tab title='Windows'>
+    安装 MSVC C/C++ 构建工具、CMake、Ninja 和 NASM。libjxl 无法用 MSVC 自带的编译器构建，因此用 LLVM
+    的 `clang-cl` 构建。
+  </Tab>
   <Tab title='Linux'>
-    安装 CI 使用的软件包：`build-essential`、`libgtk-4-dev`、`libxdo-dev`、`libssl-dev`、
+    安装 CMake 和 CI
+    使用的软件包：`build-essential`、`nasm`、`libgtk-4-dev`、`libxdo-dev`、`libssl-dev`、
     `libayatana-appindicator3-dev` 和 `librsvg2-dev`。测试还需要 `fonts-noto-cjk`、`dbus-x11` 和
     `gnome-keyring`。
   </Tab>
   <Tab title='macOS'>
-    安装平台 C/C++ 开发工具，并添加 CEF 辅助进程要构建的 Rust 目标： `rustup target add
+    安装平台 C/C++ 开发工具和 CMake，并添加 CEF 辅助进程要构建的 Rust 目标： `rustup target add
     aarch64-apple-darwin x86_64-apple-darwin`。
   </Tab>
 </Tabs>

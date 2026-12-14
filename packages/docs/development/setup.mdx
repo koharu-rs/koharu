@@ -5,18 +5,21 @@ description: 'Run the desktop app, choose a focused check, and regenerate derive
 
 ## Prerequisites
 
-Koharu is developed against Rust 1.97.1 with the 2024 edition, Bun 1.3.14, and LLVM 22.1.8. The repository does not pin these versions. LLVM supplies the libclang that the `-sys` crates' bindings are generated with; the native libraries themselves are prebuilt packages downloaded at runtime, so no C++ build system is required.
+Koharu is developed against Rust 1.97.1 with the 2024 edition, Bun 1.3.14, and LLVM 22.1.8. The repository does not pin these versions. LLVM supplies the libclang that the `-sys` crates' bindings are generated with. The model runtimes are prebuilt packages downloaded at runtime, but libjxl, which reads and writes JPEG XL, and CEF's wrapper are built from source with CMake, and on x86-64 the AV1 codecs that read and write AVIF assemble their code with NASM.
 
 <Tabs>
-  <Tab title='Windows'>Install the MSVC C/C++ build tools for native dependencies.</Tab>
+  <Tab title='Windows'>
+    Install the MSVC C/C++ build tools, CMake, Ninja, and NASM. libjxl builds with LLVM's
+    `clang-cl`, as MSVC's own compiler can't build it.
+  </Tab>
   <Tab title='Linux'>
-    Install the packages the CI workflow uses: `build-essential`, `libgtk-4-dev`, `libxdo-dev`,
-    `libssl-dev`, `libayatana-appindicator3-dev`, and `librsvg2-dev`. Tests also need
+    Install CMake and the packages the CI workflow uses: `build-essential`, `nasm`, `libgtk-4-dev`,
+    `libxdo-dev`, `libssl-dev`, `libayatana-appindicator3-dev`, and `librsvg2-dev`. Tests also need
     `fonts-noto-cjk`, `dbus-x11`, and `gnome-keyring`.
   </Tab>
   <Tab title='macOS'>
-    Install the platform C/C++ development tools, and add the Rust targets CEF's helper processes
-    build for: `rustup target add aarch64-apple-darwin x86_64-apple-darwin`.
+    Install the platform C/C++ development tools and CMake, and add the Rust targets CEF's helper
+    processes build for: `rustup target add aarch64-apple-darwin x86_64-apple-darwin`.
   </Tab>
 </Tabs>
 

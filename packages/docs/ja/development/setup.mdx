@@ -5,18 +5,21 @@ description: 'デスクトップアプリを実行し、必要な確認を選び
 
 ## 前提条件
 
-Koharu は Rust 1.97.1（2024 edition）、Bun 1.3.14、LLVM 22.1.8 で開発されています。リポジトリではこれらのバージョンを固定していません。LLVM は `-sys` クレートのバインディング生成に使う libclang を提供します。ネイティブライブラリ自体は実行時にダウンロードされるビルド済みパッケージなので、C++ のビルドシステムは不要です。
+Koharu は Rust 1.97.1（2024 edition）、Bun 1.3.14、LLVM 22.1.8 で開発されています。リポジトリではこれらのバージョンを固定していません。LLVM は `-sys` クレートのバインディング生成に使う libclang を提供します。モデルのランタイムは実行時にダウンロードされるビルド済みパッケージですが、JPEG XL を読み書きする libjxl と CEF のラッパーは CMake でソースからビルドされ、x86-64 では AVIF を読み書きする AV1 コーデックが NASM でアセンブリをビルドします。
 
 <Tabs>
-  <Tab title='Windows'>ネイティブ依存関係用に MSVC の C/C++ ビルドツールをインストールします。</Tab>
+  <Tab title='Windows'>
+    MSVC の C/C++ ビルドツール、CMake、Ninja、NASM をインストールします。libjxl は MSVC
+    自体のコンパイラーではビルドできないため、LLVM の `clang-cl` でビルドされます。
+  </Tab>
   <Tab title='Linux'>
-    CI と同じ `build-essential`、`libgtk-4-dev`、`libxdo-dev`、`libssl-dev`、
+    CMake と、CI と同じ `build-essential`、`nasm`、`libgtk-4-dev`、`libxdo-dev`、`libssl-dev`、
     `libayatana-appindicator3-dev`、`librsvg2-dev` をインストールします。テストには
     `fonts-noto-cjk`、`dbus-x11`、`gnome-keyring` も必要です。
   </Tab>
   <Tab title='macOS'>
-    プラットフォームの C/C++ 開発ツールをインストールし、CEF のヘルパープロセスがビルドする Rust
-    ターゲットを追加します: `rustup target add aarch64-apple-darwin x86_64-apple-darwin`。
+    プラットフォームの C/C++ 開発ツールと CMake をインストールし、CEF のヘルパープロセスがビルドする
+    Rust ターゲットを追加します: `rustup target add aarch64-apple-darwin x86_64-apple-darwin`。
   </Tab>
 </Tabs>
 
