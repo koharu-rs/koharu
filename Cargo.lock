@@ -5854,7 +5854,6 @@ dependencies = [
  "kurbo",
  "parking_lot 0.13.0",
  "pollster",
- "pyvi",
  "quick_cache",
  "rayon",
  "serde",
@@ -5870,6 +5869,7 @@ dependencies = [
  "tracing",
  "unicode-bidi",
  "vello_gpu",
+ "vi-tokenizer",
  "webp",
  "wgpu",
 ]
@@ -8467,17 +8467,6 @@ name = "pxfm"
 version = "0.1.30"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d55d956fa96f5ec02be2e13af0e20391a5aa83d6a074e3ad368959d0fab299ea"
-
-[[package]]
-name = "pyvi"
-version = "0.1.0"
-source = "git+https://github.com/koharu-rs/pyvi?rev=37f5c15eb69f14ddae55378278b53b31bbe93ebc#37f5c15eb69f14ddae55378278b53b31bbe93ebc"
-dependencies = [
- "crfs",
- "icu_normalizer",
- "icu_properties",
- "regex",
-]
 
 [[package]]
 name = "qoi"
@@ -12145,6 +12134,18 @@ name = "version_check"
 version = "0.9.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
+
+[[package]]
+name = "vi-tokenizer"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "34c597a3cd0dc7cf3c83d42d402968f0704a77e1c57f9249e30c69efccbcbb89"
+dependencies = [
+ "crfs",
+ "icu_normalizer",
+ "icu_properties",
+ "regex",
+]
 
 [[package]]
 name = "vswhom"

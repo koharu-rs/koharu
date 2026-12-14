@@ -122,7 +122,6 @@ petgraph = "0.8.3"
 pollster = "1.0.1"
 prettyplease = "0.3.0"
 proc-macro2 = "1.0.107"
-pyvi = { git = "https://github.com/koharu-rs/pyvi", rev = "37f5c15eb69f14ddae55378278b53b31bbe93ebc" }
 quick_cache = "0.8.0"
 quote = "1.0.47"
 rars = "0.13.0"
@@ -220,6 +219,7 @@ url = { version = "2.5.8", features = ["serde"] }
 uuid = { version = "1.29.2", features = ["v4", "v7", "serde"] }
 vello_cpu = { version = "0.5.0", default-features = false, features = ["std", "u8_pipeline"] }
 vello_gpu = "0.5.0"
+vi-tokenizer = "0.1.0"
 webp = { version = "0.3.1" }
 wgpu = "30.0.1"
 # The native window and event types of `Cef::on_window_event`: the winit

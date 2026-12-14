@@ -31,7 +31,6 @@ koharu-scene = { workspace = true }
 kurbo = { workspace = true }
 parking_lot = { workspace = true }
 pollster = { workspace = true }
-pyvi = { workspace = true }
 quick_cache = { workspace = true }
 rayon = { workspace = true }
 serde = { workspace = true }
@@ -46,6 +45,7 @@ tokio = { workspace = true }
 tracing = { workspace = true }
 unicode-bidi = { workspace = true }
 vello_gpu = { workspace = true }
+vi-tokenizer = { workspace = true }
 webp = { workspace = true }
 wgpu = { workspace = true }
 

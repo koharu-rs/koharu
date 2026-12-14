@@ -283,7 +283,7 @@ pub(super) fn segments(shaped: &ShapedText, breaking: Breaking) -> Vec<Segment> 
     }
     // Vietnamese words, whose syllables a line had better not break between.
     let words = match styled.vietnamese {
-        true => pyvi::tokenize(&styled.text),
+        true => vi_tokenizer::tokenize(&styled.text),
         false => Vec::new(),
     };
     // A cut inside a cluster, such as a ligature, inside an upright group, or
