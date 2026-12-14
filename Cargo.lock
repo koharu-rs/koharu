@@ -8830,9 +8830,9 @@ dependencies = [
 
 [[package]]
 name = "rars"
-version = "0.13.3"
+version = "0.13.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e6abaf01589142b54942df270feb7b16de9cfc36ccd0e41c954e1c3bc6ac798e"
+checksum = "463f90a07f4283c4e186dd001ff4b6f93a544538fd52903746a9ac3237624e18"
 dependencies = [
  "aes",
  "aho-corasick",
