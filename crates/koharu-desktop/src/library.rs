@@ -65,9 +65,13 @@ impl Library {
             .with_context(|| format!("failed to open {}", path.display()))
     }
 
+    pub fn exists(&self, name: &str) -> Result<bool> {
+        Ok(self.path(name)?.try_exists()?)
+    }
+
     /// The project `name`, created when there's none.
     pub fn open_or_create(&self, name: &str) -> Result<Session> {
-        if self.path(name)?.exists() {
+        if self.exists(name)? {
             self.open(name)
         } else {
             self.create(name)

@@ -101,7 +101,7 @@ jsonptr = "0.8.2"
 jxl-codec = { version = "0.2.1", features = ["static-crt"] }
 keepawake = "0.6.1"
 keyring = "4.2.0"
-koharu-extensions = { git = "https://github.com/koharu-rs/extensions", rev = "f5bb72d340c19c852d72a2598ab574cce8d6162f" }
+koharu-extensions = { git = "https://github.com/koharu-rs/extensions", rev = "ca44f2426171b1d31e7e0f7b1106496bfa6171eb" }
 krilla = { version = "0.8.2", default-features = false, features = ["raster-images"] }
 kurbo = "0.13.1"
 libloading = "0.9.0"

@@ -5745,7 +5745,7 @@ dependencies = [
 [[package]]
 name = "koharu-extensions"
 version = "0.1.0"
-source = "git+https://github.com/koharu-rs/extensions?rev=f5bb72d340c19c852d72a2598ab574cce8d6162f#f5bb72d340c19c852d72a2598ab574cce8d6162f"
+source = "git+https://github.com/koharu-rs/extensions?rev=ca44f2426171b1d31e7e0f7b1106496bfa6171eb#ca44f2426171b1d31e7e0f7b1106496bfa6171eb"
 dependencies = [
  "aes-gcm",
  "anyhow",

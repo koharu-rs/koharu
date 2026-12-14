@@ -5,6 +5,7 @@
 use std::sync::Arc;
 
 use anyhow::{Context as _, Result};
+use futures::{StreamExt as _, stream};
 use koharu_extensions::{Chapter, Extension, PageSide, ReadingDirection};
 use koharu_scene::{Created, Edit, Hash, Op, PageId, Session};
 use parking_lot::Mutex;
@@ -55,42 +56,49 @@ pub async fn read(
 ) -> Result<Reading> {
     let chapter = extension.chapter(&http, url).await?;
     let name = name(&chapter, url);
-    tracing::info!(pages = chapter.pages.len(), "read chapter");
     let reading = Reading {
         project: name.clone(),
         direction: chapter.direction,
         first_page: chapter.first_page,
     };
+    // Once a chapter has a project, its pages belong to the user. Even an
+    // empty or interrupted import opens as-is without asking for page data.
+    let existing = app.library.exists(&name)?;
+    let pages = if existing {
+        None
+    } else {
+        Some(chapter.pages.await?)
+    };
     let opening = Arc::clone(app);
     let opened = name.clone();
     tokio::task::spawn_blocking(move || {
-        let session = opening.library.open_or_create(&opened)?;
+        let session = if existing {
+            opening.library.open(&opened)?
+        } else {
+            opening.library.create(&opened)?
+        };
         opening.open(opened, session)
     })
     .await??;
-    let total = u32::try_from(chapter.pages.len())?;
-    let telling = Arc::clone(app);
-    let loading = AbortOnDropHandle::new(tokio::spawn(load(
-        extension,
-        http,
-        chapter,
-        app.session()?,
-        move |loaded, error| {
+    let Some(pages) = pages else {
+        return Ok(reading);
+    };
+    let total = u32::try_from(pages.len())?;
+    tracing::info!(pages = total, "read chapter");
+    let mut current = app.project.lock();
+    if let Some(project) = current.as_mut().filter(|project| project.name == name) {
+        let placing = Placing::new(Arc::clone(&project.session), reading.direction);
+        let telling = Arc::clone(app);
+        let tell = move |loaded, error| {
             let loading = Loading {
                 loaded,
                 total,
                 error,
             };
             telling.emit(events::CHAPTER, loading);
-        },
-    )));
-    if let Some(project) = app
-        .project
-        .lock()
-        .as_mut()
-        .filter(|project| project.name == name)
-    {
-        project.loading = Some(loading);
+        };
+        let loading = tokio::spawn(load(extension, http, pages, placing, tell));
+        project.loading = Some(AbortOnDropHandle::new(loading));
     }
     Ok(reading)
 }
@@ -122,52 +130,46 @@ fn name(chapter: &Chapter, url: &Url) -> String {
     sanitize_filename::sanitize_with_options(name, options)
 }
 
-/// Loads `chapter`'s pages into `session` in order, through `extension` and
-/// `http`, telling `tell` how many are in after each, and why it stopped
-/// when one fails.
+/// Overlap page requests while one writer feeds the strip and project in
+/// reading order. Closing the project drops the pending tasks.
 async fn load(
     extension: &'static dyn Extension,
     http: reqwest::Client,
-    chapter: Chapter,
-    session: Arc<Mutex<Session>>,
+    pages: Vec<String>,
+    mut placing: Placing,
     tell: impl Fn(u32, Option<String>) + Send,
 ) {
-    let mut placing = Placing::new(session, chapter.direction);
+    let total = pages.len();
+    let mut downloads = stream::iter(pages)
+        .map(|page| {
+            let http = http.clone();
+            AbortOnDropHandle::new(tokio::spawn(
+                async move { extension.page(&http, &page).await },
+            ))
+        })
+        .buffered(8);
     let mut loaded = 0;
     tell(loaded, None);
-    for (index, page) in chapter.pages.iter().enumerate() {
-        let last = index + 1 == chapter.pages.len();
-        match self::page(extension, &http, page, placing, last).await {
-            Ok(placed) => {
-                placing = placed;
-                loaded += 1;
-                tell(loaded, None);
-            }
-            Err(error) => {
-                let error = format!("failed to load page {}: {error:#}", loaded + 1);
-                tracing::error!("{error}");
-                tell(loaded, Some(error));
-                return;
-            }
+    let result = async {
+        while let Some(download) = downloads.next().await {
+            let image = download??;
+            let last = loaded as usize + 1 == total;
+            placing = tokio::task::spawn_blocking(move || {
+                placing.add(image, last)?;
+                Ok::<_, anyhow::Error>(placing)
+            })
+            .await??;
+            loaded += 1;
+            tell(loaded, None);
         }
+        Ok::<_, anyhow::Error>(())
     }
-}
-
-/// Loads `page` through `placing`, which it gives back; the `last` ends a
-/// strip.
-async fn page(
-    extension: &dyn Extension,
-    http: &reqwest::Client,
-    page: &str,
-    mut placing: Placing,
-    last: bool,
-) -> Result<Placing> {
-    let image = extension.page(http, page).await?;
-    tokio::task::spawn_blocking(move || {
-        placing.add(image, last)?;
-        Ok(placing)
-    })
-    .await?
+    .await;
+    if let Err(error) = result {
+        let error = format!("failed to load page {}: {error:#}", loaded + 1);
+        tracing::error!("{error}");
+        tell(loaded, Some(error));
+    }
 }
 
 /// A chapter's pages going into a project in order, each after the last
