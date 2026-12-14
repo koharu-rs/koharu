@@ -92,38 +92,57 @@ pub(super) fn masks(
         .collect()
 }
 
+/// A page's layout with each of its letterings measured: by its index, its
+/// typography, how likely each kernel is to be its font, and its mask,
+/// grown.
+pub(super) struct Measured {
+    pub(super) layout: Layout,
+    pub(super) typography: Vec<Option<Typography>>,
+    pub(super) kernels: Vec<Option<Kernels>>,
+    pub(super) masks: Vec<Option<Grown>>,
+}
+
+impl Measured {
+    /// Lettering `at`'s block, with what detection records of it, and its
+    /// mask, which the block takes.
+    pub(super) fn block(&mut self, at: usize, model: &str) -> (Value, Option<Grown>) {
+        let lettering = &self.layout.lettering[at];
+        let typography = self.typography[at].as_ref();
+        let detection = Detection {
+            score: lettering.score,
+            kernels: self.kernels[at]
+                .as_ref()
+                .map_or_else(BTreeMap::new, rounded),
+            stroke: typography.and_then(stroke),
+        };
+        let layer = recorded(block(lettering, typography), detection, model);
+        (layer, self.masks[at].take())
+    }
+}
+
 /// The ops adding the layout's parts at the top of the page, before the
 /// layers left there, with each block's mask; no block for a lettering one of
 /// the `kept` boxes holds.
 pub(super) fn additions(
-    layout: &Layout,
-    typography: &[Option<Typography>],
-    kernels: &[Option<Kernels>],
-    masks: Vec<Option<Grown>>,
+    measured: Measured,
     kept: &[kurbo::Rect],
     page: PageId,
     model: &str,
 ) -> Result<Vec<Op>> {
-    let tree = Tree::new(layout, kept);
+    let top = Tree::new(&measured.layout, kept).top;
     let mut adding = Adding {
-        layout,
-        typography,
-        kernels,
-        masks,
+        measured,
         page,
         model,
         ops: Vec::new(),
         labels: 0,
     };
-    adding.add(&tree.top, None)?;
+    adding.add(&top, None)?;
     Ok(adding.ops)
 }
 
 struct Adding<'a> {
-    layout: &'a Layout,
-    typography: &'a [Option<Typography>],
-    kernels: &'a [Option<Kernels>],
-    masks: Vec<Option<Grown>>,
+    measured: Measured,
     page: PageId,
     model: &'a str,
     ops: Vec<Op>,
@@ -139,43 +158,22 @@ impl Adding<'_> {
                 score,
                 ..Detection::default()
             };
-            let (mut layer, detection) = match node.part {
+            let layout = &self.measured.layout;
+            let (layer, mask) = match node.part {
                 Part::Panel(at) => {
-                    let panel = &self.layout.panels[at];
+                    let panel = &layout.panels[at];
                     let [x0, y0, x1, y1] = panel.bbox.map(f64::from);
                     let outline = kurbo::Rect::new(x0, y0, x1, y1).to_path(0.0).to_svg();
-                    (
-                        json!({"kind": "panel", "outline": outline}),
-                        scored(panel.score),
-                    )
+                    let layer = json!({"kind": "panel", "outline": outline});
+                    (recorded(layer, scored(panel.score), self.model), None)
                 }
                 Part::Bubble(at) => {
-                    let bubble = &self.layout.bubbles[at];
-                    (
-                        json!({"kind": "balloon", "outline": bubble.outline.to_svg()}),
-                        scored(bubble.score),
-                    )
+                    let bubble = &layout.bubbles[at];
+                    let layer = json!({"kind": "balloon", "outline": bubble.outline.to_svg()});
+                    (recorded(layer, scored(bubble.score), self.model), None)
                 }
-                Part::Lettering(at) => {
-                    let lettering = &self.layout.lettering[at];
-                    let typography = self.typography[at].as_ref();
-                    let detection = Detection {
-                        score: lettering.score,
-                        kernels: self.kernels[at]
-                            .as_ref()
-                            .map_or_else(BTreeMap::new, rounded),
-                        stroke: typography.and_then(stroke),
-                    };
-                    (block(lettering, typography), detection)
-                }
+                Part::Lettering(at) => self.measured.block(at, self.model),
             };
-            // The font model read the kernels beside the detector.
-            let parameters = (!detection.kernels.is_empty())
-                .then(|| json!({"fonts": "YuzuMarker.FontDetection"}));
-            layer["attributes"] = json!({
-                "c2pa": {"detection": action("c2pa.created", self.model, parameters)},
-                "koharu": {"detection": detection},
-            });
             self.ops.push(serde_json::from_value(json!({
                 "op": "add_layer",
                 "id": format!("${label}"),
@@ -184,9 +182,7 @@ impl Adding<'_> {
                 "index": index,
                 "layer": layer,
             }))?);
-            if let Part::Lettering(at) = node.part
-                && let Some((rect, pixels)) = self.masks[at].take()
-            {
+            if let Some((rect, pixels)) = mask {
                 self.ops.push(Op::WritePixels {
                     layer: Ref::try_from(format!("${label}.mask")).map_err(anyhow::Error::msg)?,
                     rect,
@@ -197,6 +193,20 @@ impl Adding<'_> {
         }
         Ok(())
     }
+}
+
+/// `layer` with its C2PA action and `detection` in its attributes.
+fn recorded(mut layer: Value, detection: Detection, model: &str) -> Value {
+    let parameters = match detection.kernels.is_empty() {
+        true => None,
+        // The font model read the kernels beside the detector.
+        false => Some(json!({"fonts": "YuzuMarker.FontDetection"})),
+    };
+    layer["attributes"] = json!({
+        "c2pa": {"detection": action("c2pa.created", model, parameters)},
+        "koharu": {"detection": detection},
+    });
+    layer
 }
 
 /// The kernels as a block keeps them: to three places, without those under

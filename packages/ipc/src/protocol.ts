@@ -1336,9 +1336,9 @@ export type Stroke = {
 export type Target =
   /**  Every page. */
   | 'project'
-  | ({ pages: PageId[] } & { area?: never; blocks?: never })
+  | ({ pages: PageId[] } & { area?: never; blocks?: never; region?: never })
   /**  Recognition, inpainting, or translation on blocks. */
-  | ({ blocks: LayerId[] } & { area?: never; pages?: never })
+  | ({ blocks: LayerId[] } & { area?: never; pages?: never; region?: never })
   /**
    *  Inpainting only, onto `layer`, a raster or a block's clean-up, whose
    *  mask opens there, or a new raster layer limited by a layer mask to the
@@ -1353,7 +1353,18 @@ export type Target =
         prompt: string | null
         layer: LayerId | null
       }
-    } & { blocks?: never; pages?: never })
+    } & { blocks?: never; pages?: never; region?: never })
+  /**
+   *  The box the text block tool drew on a page: detection there alone,
+   *  and the other stages on the blocks it adds. Only the canvas draws one,
+   *  so the agent's tools leave it out.
+   */
+  | ({
+      region: {
+        page: PageId
+        rect: Rect
+      }
+    } & { area?: never; blocks?: never; pages?: never })
 
 /**
  *  Styled text in a frame. `content` is set when its layer is added; after
@@ -1412,7 +1423,10 @@ export type Tool =
    */
   | 'magic_wand'
   | 'text'
-  /**  Draws a text block, for a text detection missed. */
+  /**
+   *  Draws a box over a text detection missed: detection runs in it again,
+   *  then recognition, inpainting, and translation on what it adds.
+   */
   | 'block'
   | 'draw'
   | 'eraser'

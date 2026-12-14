@@ -15,7 +15,6 @@ use crate::{
     selection::Selection,
     snapshot::Snapshot,
     tools::{
-        block,
         brush::{Source, Stroke},
         direct::{Pick, Reshape},
         mark::Mark,
@@ -134,7 +133,16 @@ impl Gesture {
             Self::Transform(transform) => Ok(transform.finish(cx)),
             // The canvas types into a draft itself.
             Self::Draft(_) => Ok(Vec::new()),
-            Self::Block(draft) => block::finish(&draft, cx),
+            // The host runs detection in the box and adds its blocks; a
+            // click asks for none.
+            Self::Block(draft) => {
+                let (page, size) = (cx.snapshot.page().id, cx.snapshot.size());
+                let (width, height) = (size.width as u32, size.height as u32);
+                let rect = koharu_scene::Rect::covering(draft.rect(), width, height)
+                    .filter(|_| !draft.clicked(cx));
+                let detect = rect.map(|rect| Effect::Detect { page, rect });
+                Ok(Vec::from_iter(detect))
+            }
             Self::Pan(_) | Self::Turn(_) => Ok(Vec::new()),
             Self::Stroke(stroke) => stroke.finish(cx),
             Self::Reshape(reshape) => Ok(reshape.finish()),

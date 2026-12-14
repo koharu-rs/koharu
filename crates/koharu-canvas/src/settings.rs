@@ -22,7 +22,8 @@ pub enum Tool {
     /// one's colour.
     MagicWand,
     Text,
-    /// Draws a text block, for a text detection missed.
+    /// Draws a box over a text detection missed: detection runs in it again,
+    /// then recognition, inpainting, and translation on what it adds.
     Block,
     Draw,
     Eraser,

@@ -16,7 +16,10 @@ use petgraph::stable_graph::{NodeIndex, StableDiGraph};
 use tokio_util::sync::CancellationToken;
 
 use super::Mode;
-use crate::{Error, PipelineConfig, Result, RunId, Stage, Target, stages::inpaint::AreaWork};
+use crate::{
+    Error, PipelineConfig, Result, RunId, Stage, Target,
+    stages::{detect::RegionWork, inpaint::AreaWork},
+};
 
 pub(crate) struct Run {
     pub(super) id: RunId,
@@ -25,6 +28,7 @@ pub(crate) struct Run {
     pub(super) project: ProjectId,
     pub(super) config: Arc<PipelineConfig>,
     pub(super) area: Option<Arc<AreaWork>>,
+    pub(super) region: Option<Arc<RegionWork>>,
     pub(super) graph: StableDiGraph<Job, ()>,
     pub(super) cancel: CancellationToken,
     _awake: Awake,
@@ -45,6 +49,7 @@ pub(crate) struct Plan {
     mode: Mode,
     pages: Vec<(PageId, Option<Arc<[LayerId]>>)>,
     area: Option<Arc<AreaWork>>,
+    region: Option<Arc<RegionWork>>,
 }
 
 impl Plan {
@@ -66,6 +71,7 @@ impl Plan {
             mode: Mode::Batch,
             pages: pages.into_iter().map(|page| (page, None)).collect(),
             area: None,
+            region: None,
         };
         Ok(match target {
             Target::Project => pages(project.pages().map(|page| page.id).collect()),
@@ -100,6 +106,7 @@ impl Plan {
                         .filter_map(|page| Some((page.id, Some(held.remove(&page.id)?.into()))))
                         .collect(),
                     area: None,
+                    region: None,
                 }
             }
             Target::Area {
@@ -132,6 +139,19 @@ impl Plan {
                         prompt: prompt.map(str::to_owned),
                         layer: *layer,
                     })),
+                    region: None,
+                }
+            }
+            Target::Region { page, rect } => {
+                if !stages.contains(&Stage::Detect) {
+                    return Err(Error::invalid("a box takes detection"));
+                }
+                project.page(*page)?;
+                Self {
+                    mode: Mode::Interactive,
+                    pages: vec![(*page, None)],
+                    area: None,
+                    region: Some(Arc::new(RegionWork::new(*rect))),
                 }
             }
         })
@@ -184,6 +204,7 @@ impl Run {
             project,
             config: Arc::new(config),
             area: plan.area,
+            region: plan.region,
             graph,
             cancel: CancellationToken::new(),
             _awake: keep_awake(),
@@ -260,6 +281,21 @@ mod tests {
         };
         assert!(Plan::new(&project, &area, &stages(&[Stage::Translate])).is_err());
         assert!(Plan::new(&project, &area, &stages(&[Stage::Inpaint])).is_ok());
+
+        let rect = Rect {
+            x: 0,
+            y: 0,
+            width: 2,
+            height: 1,
+        };
+        let region = Target::Region { page, rect };
+        assert!(Plan::new(&project, &region, &stages(&[Stage::Recognize])).is_err());
+        let found = Plan::new(
+            &project,
+            &region,
+            &stages(&[Stage::Detect, Stage::Translate]),
+        )?;
+        assert_eq!(found.pages.len(), 1);
         Ok(())
     }
 

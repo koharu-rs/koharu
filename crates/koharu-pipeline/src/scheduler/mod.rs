@@ -350,7 +350,12 @@ impl Scheduler {
                     job: candidate.job,
                     page: job.page,
                     index: job.index,
-                    blocks: job.blocks.clone(),
+                    // A box's other stages work on the blocks its detection,
+                    // which runs ahead of them, added.
+                    blocks: match &run.region {
+                        Some(region) if job.stage != Stage::Detect => Some(region.added()),
+                        _ => job.blocks.clone(),
+                    },
                     session: Arc::clone(&run.session),
                     cancel: run.cancel.clone(),
                     started: Default::default(),
@@ -362,6 +367,7 @@ impl Scheduler {
         let inputs = Inputs {
             config: Arc::clone(&run.config),
             area: run.area.clone(),
+            region: run.region.clone(),
             conversation: (first.stage == Stage::Translate).then(|| {
                 self.conversations
                     .lock(run.project)

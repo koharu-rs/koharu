@@ -73,6 +73,11 @@ impl Host {
                 Effect::Inpaint { rect, .. } => {
                     tracing::info!("remove asked to inpaint {rect:?}; the example runs no model");
                 }
+                Effect::Detect { rect, .. } => {
+                    tracing::info!(
+                        "text block asked to detect in {rect:?}; the example runs no model"
+                    );
+                }
                 Effect::BrushDiameter(diameter) => {
                     self.brush.diameter = diameter;
                     self.canvas.set_brush(self.brush);
