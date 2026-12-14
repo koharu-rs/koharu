@@ -1,3 +1,9 @@
+## [0.122.2](https://github.com/koharu-rs/koharu/compare/0.122.1..0.122.2) - 2026-12-14
+
+### 🐛 Bug Fixes
+
+- *(canvas)* Run detection and the other stages in a text block box - ([8234d3a](https://github.com/koharu-rs/koharu/commit/8234d3a43a87036ae78ef02043ec4d68537cad8f))
+
 ## [0.122.1](https://github.com/koharu-rs/koharu/compare/0.122.0..0.122.1) - 2026-12-14
 
 ### ⚡ Performance
