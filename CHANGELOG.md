@@ -1,3 +1,9 @@
+## [0.122.3](https://github.com/koharu-rs/koharu/compare/0.122.2..0.122.3) - 2026-12-14
+
+### 🐛 Bug Fixes
+
+- *(canvas)* Run only detection in a text block box and add the box where it finds none - ([be2aa3b](https://github.com/koharu-rs/koharu/commit/be2aa3b3ebbc3bd69b266129cb467d19e27ee95d))
+
 ## [0.122.2](https://github.com/koharu-rs/koharu/compare/0.122.1..0.122.2) - 2026-12-14
 
 ### 🐛 Bug Fixes
