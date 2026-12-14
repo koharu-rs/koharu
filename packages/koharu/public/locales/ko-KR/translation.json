@@ -360,6 +360,7 @@
     "deleteTitle": "페이지를 삭제할까요?",
     "emptyDescription": "이미지 파일이나 폴더를 가져오거나 끌어다 놓거나, 이미지를 붙여넣어 페이지를 추가하세요.",
     "emptyTitle": "아직 페이지가 없습니다",
+    "goToPage": "페이지로 이동",
     "importAction": "가져오기",
     "importFiles": "파일…",
     "importFolder": "폴더…",
@@ -367,6 +368,7 @@
     "importingAction": "가져오는 중…",
     "noImage": "이미지 없음",
     "pageNumber": "{{number}}페이지",
+    "pageOfCount": "{{number}} / {{count}}페이지",
     "pages": "페이지",
     "run": {
       "detect": "감지",

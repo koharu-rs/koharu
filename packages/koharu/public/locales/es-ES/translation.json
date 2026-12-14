@@ -360,6 +360,7 @@
     "deleteTitle": "¿Eliminar página?",
     "emptyDescription": "Importa o arrastra archivos de imagen o una carpeta, o pega una imagen, para añadir páginas.",
     "emptyTitle": "Aún no hay páginas",
+    "goToPage": "Ir a la página",
     "importAction": "Importar",
     "importFiles": "Archivos…",
     "importFolder": "Carpeta…",
@@ -367,6 +368,7 @@
     "importingAction": "Importando…",
     "noImage": "Sin imagen",
     "pageNumber": "Página {{number}}",
+    "pageOfCount": "Página {{number}} / {{count}}",
     "pages": "Páginas",
     "run": {
       "detect": "Detectar",

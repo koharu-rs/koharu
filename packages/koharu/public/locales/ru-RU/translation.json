@@ -360,6 +360,7 @@
     "deleteTitle": "Удалить страницу?",
     "emptyDescription": "Импортируйте или перетащите изображения или папку либо вставьте изображение, чтобы добавить страницы.",
     "emptyTitle": "Страниц пока нет",
+    "goToPage": "Перейти к странице",
     "importAction": "Импорт",
     "importFiles": "Файлы…",
     "importFolder": "Папка…",
@@ -367,6 +368,7 @@
     "importingAction": "Импорт…",
     "noImage": "Нет изображения",
     "pageNumber": "Страница {{number}}",
+    "pageOfCount": "Страница {{number}} / {{count}}",
     "pages": "Страницы",
     "run": {
       "detect": "Обнаружить",

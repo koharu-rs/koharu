@@ -360,6 +360,7 @@
     "deleteTitle": "Xóa trang này?",
     "emptyDescription": "Nhập hoặc kéo thả tệp ảnh hay thư mục, hoặc dán ảnh để thêm trang.",
     "emptyTitle": "Chưa có trang nào",
+    "goToPage": "Đi đến trang",
     "importAction": "Nhập",
     "importFiles": "Tệp…",
     "importFolder": "Thư mục…",
@@ -367,6 +368,7 @@
     "importingAction": "Đang nhập…",
     "noImage": "Không có ảnh",
     "pageNumber": "Trang {{number}}",
+    "pageOfCount": "Trang {{number}} / {{count}}",
     "pages": "Trang",
     "run": {
       "detect": "Phát hiện vùng chữ",

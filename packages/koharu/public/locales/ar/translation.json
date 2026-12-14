@@ -360,6 +360,7 @@
     "deleteTitle": "حذف الصفحة؟",
     "emptyDescription": "استورد ملفات صور أو مجلدًا أو أفلتها هنا، أو الصق صورة لإضافة صفحات.",
     "emptyTitle": "لا توجد صفحات بعد",
+    "goToPage": "الانتقال إلى الصفحة",
     "importAction": "استيراد",
     "importFiles": "ملفات…",
     "importFolder": "مجلد…",
@@ -367,6 +368,7 @@
     "importingAction": "جارٍ الاستيراد…",
     "noImage": "لا توجد صورة",
     "pageNumber": "الصفحة {{number}}",
+    "pageOfCount": "الصفحة {{number}} / {{count}}",
     "pages": "الصفحات",
     "run": {
       "detect": "كشف",

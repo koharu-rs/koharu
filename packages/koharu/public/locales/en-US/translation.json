@@ -360,6 +360,7 @@
     "deleteTitle": "Delete page?",
     "emptyDescription": "Import or drop image files or a folder, or paste an image, to add pages.",
     "emptyTitle": "No pages yet",
+    "goToPage": "Go to page",
     "importAction": "Import",
     "importFiles": "Files…",
     "importFolder": "Folder…",
@@ -367,6 +368,7 @@
     "importingAction": "Importing…",
     "noImage": "No image",
     "pageNumber": "Page {{number}}",
+    "pageOfCount": "Page {{number}} / {{count}}",
     "pages": "Pages",
     "run": {
       "detect": "Detect",

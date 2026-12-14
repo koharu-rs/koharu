@@ -360,6 +360,7 @@
     "deleteTitle": "Sayfa silinsin mi?",
     "emptyDescription": "Sayfa eklemek için görüntü dosyalarını veya bir klasörü içe aktarın ya da sürükleyip bırakın veya bir görüntü yapıştırın.",
     "emptyTitle": "Henüz sayfa yok",
+    "goToPage": "Sayfaya git",
     "importAction": "İçe Aktar",
     "importFiles": "Dosyalar…",
     "importFolder": "Klasör…",
@@ -367,6 +368,7 @@
     "importingAction": "İçe aktarılıyor…",
     "noImage": "Görüntü yok",
     "pageNumber": "Sayfa {{number}}",
+    "pageOfCount": "Sayfa {{number}} / {{count}}",
     "pages": "Sayfalar",
     "run": {
       "detect": "Algıla",

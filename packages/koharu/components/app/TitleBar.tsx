@@ -28,7 +28,13 @@ import {
 import { applyDefaultStyles, deleteSelection } from '@/lib/scene'
 import { useKeyboard, type Shortcut } from '@/lib/shortcuts'
 import { useKoharuStore } from '@/lib/store'
-import { commands, type ExportFormat, type ImageFormat, type PageId } from '@koharu/ipc/protocol'
+import {
+  commands,
+  type ExportFormat,
+  type ImageFormat,
+  type PageId,
+  type PageSummary,
+} from '@koharu/ipc/protocol'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -47,6 +53,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@koharu/ui/components/dialog'
+import { Input } from '@koharu/ui/components/input'
 import {
   Menubar,
   MenubarCheckboxItem,
@@ -62,7 +69,7 @@ import {
 } from '@koharu/ui/components/menubar'
 import { Slider } from '@koharu/ui/components/slider'
 import { ToggleGroup, ToggleGroupItem } from '@koharu/ui/components/toggle-group'
-import { cn } from '@koharu/ui/lib/utils'
+import { clamp, cn } from '@koharu/ui/lib/utils'
 
 export function TitleBar() {
   const { t } = useTranslation()
@@ -87,7 +94,6 @@ export function TitleBar() {
   const pageQuery = usePage(Boolean(project))
   const pages = project?.pages ?? []
   const page = project ? (pageQuery.data ?? null) : null
-  const pageNumber = page ? pages.findIndex((candidate) => candidate.id === page.id) + 1 : 0
   const history = project?.history
   const original = useKoharuStore((state) => state.original)
   const setOriginal = useKoharuStore((state) => state.setOriginal)
@@ -420,7 +426,7 @@ export function TitleBar() {
               {page && (
                 <>
                   <span className='mx-2'>/</span>
-                  <span>{t('navigator.pageNumber', { number: pageNumber })}</span>
+                  <PageBox pages={pages} page={page.id} />
                 </>
               )}
             </span>
@@ -468,6 +474,62 @@ export function TitleBar() {
         <ReplaceDialog replacing={replacing} open={replaceOpen} onOpenChange={setReplaceOpen} />
       )}
     </>
+  )
+}
+
+/** The shown page's number and the page count, as Acrobat's page box shows them. A click takes
+ * another number, and Enter shows that page as a click in the page rail does, the first or the
+ * last for a number past either end; Escape, leaving the field, or what isn't a number keeps the
+ * page shown. */
+function PageBox({ pages, page: shown }: { pages: PageSummary[]; page: PageId }) {
+  const { t } = useTranslation()
+  const number = pages.findIndex((page) => page.id === shown) + 1
+  const [draft, setDraft] = useState<string | null>(null)
+  const go = (typed: string) => {
+    // NFKC reads the full-width digits a Japanese or Chinese input method types.
+    const digits = typed.normalize('NFKC').trim()
+    const page = /^\d+$/.test(digits) ? pages[clamp(Number(digits), 1, pages.length) - 1] : null
+    if (!page || page.id === shown) return
+    const { selectPages, selectLayers } = useKoharuStore.getState()
+    selectPages([page.id])
+    selectLayers([])
+    send(commands.show, page.id, null)
+  }
+
+  if (draft === null) {
+    return (
+      <button
+        type='button'
+        className='pointer-events-auto rounded px-1 tabular-nums outline-none hover:bg-primary/10 hover:text-foreground focus-visible:bg-primary/10 focus-visible:text-foreground'
+        onClick={() => setDraft(String(number))}
+      >
+        {t('navigator.pageOfCount', { number, count: pages.length })}
+      </button>
+    )
+  }
+  return (
+    <span className='pointer-events-auto inline-flex items-center gap-1 tabular-nums'>
+      <Input
+        autoFocus
+        value={draft}
+        inputMode='numeric'
+        aria-label={t('navigator.goToPage')}
+        style={{ width: `${String(pages.length).length + 2}ch` }}
+        className='h-5 rounded px-1 py-0 text-center text-[11px] text-foreground select-text [-webkit-app-region:no-drag] focus-visible:ring-0'
+        onFocus={(event) => event.currentTarget.select()}
+        onChange={(event) => setDraft(event.currentTarget.value)}
+        onBlur={() => setDraft(null)}
+        onKeyDown={(event) => {
+          if (event.nativeEvent.isComposing) return
+          if (event.key === 'Enter') go(draft)
+          if (event.key === 'Enter' || event.key === 'Escape') {
+            event.preventDefault()
+            setDraft(null)
+          }
+        }}
+      />
+      <span>/ {pages.length}</span>
+    </span>
   )
 }
 

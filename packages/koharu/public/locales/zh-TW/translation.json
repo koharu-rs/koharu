@@ -360,6 +360,7 @@
     "deleteTitle": "刪除頁面？",
     "emptyDescription": "匯入或拖入影像檔案或資料夾，或貼上影像以新增頁面。",
     "emptyTitle": "尚無頁面",
+    "goToPage": "跳至頁面",
     "importAction": "匯入",
     "importFiles": "檔案…",
     "importFolder": "資料夾…",
@@ -367,6 +368,7 @@
     "importingAction": "正在匯入…",
     "noImage": "無影像",
     "pageNumber": "第 {{number}} 頁",
+    "pageOfCount": "第 {{number}} / {{count}} 頁",
     "pages": "頁面",
     "run": {
       "detect": "偵測",

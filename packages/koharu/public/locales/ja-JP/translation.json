@@ -360,6 +360,7 @@
     "deleteTitle": "ページを削除しますか？",
     "emptyDescription": "画像ファイルやフォルダーを読み込むかドロップするか、画像を貼り付けてページを追加します。",
     "emptyTitle": "ページがまだありません",
+    "goToPage": "ページへ移動",
     "importAction": "読み込む",
     "importFiles": "ファイル…",
     "importFolder": "フォルダー…",
@@ -367,6 +368,7 @@
     "importingAction": "読み込み中…",
     "noImage": "画像なし",
     "pageNumber": "{{number}}ページ目",
+    "pageOfCount": "{{number}} / {{count}} ページ",
     "pages": "ページ",
     "run": {
       "detect": "検出",

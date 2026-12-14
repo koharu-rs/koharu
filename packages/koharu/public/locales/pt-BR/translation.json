@@ -360,6 +360,7 @@
     "deleteTitle": "Excluir página?",
     "emptyDescription": "Importe ou arraste arquivos de imagem ou uma pasta, ou cole uma imagem, para adicionar páginas.",
     "emptyTitle": "Ainda não há páginas",
+    "goToPage": "Ir para a página",
     "importAction": "Importar",
     "importFiles": "Arquivos…",
     "importFolder": "Pasta…",
@@ -367,6 +368,7 @@
     "importingAction": "Importando…",
     "noImage": "Sem imagem",
     "pageNumber": "Página {{number}}",
+    "pageOfCount": "Página {{number}} / {{count}}",
     "pages": "Páginas",
     "run": {
       "detect": "Detectar",

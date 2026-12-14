@@ -360,6 +360,7 @@
     "deleteTitle": "要删除页面？",
     "emptyDescription": "要添加页面，先导入或者拖进图像文件、文件夹，或者粘贴一张图像。",
     "emptyTitle": "还呒没页面",
+    "goToPage": "跳转到页面",
     "importAction": "导入",
     "importFiles": "文件…",
     "importFolder": "文件夹…",
@@ -367,6 +368,7 @@
     "importingAction": "来勒导入…",
     "noImage": "呒没图像",
     "pageNumber": "第 {{number}} 页",
+    "pageOfCount": "第 {{number}} / {{count}} 页",
     "pages": "页面",
     "run": {
       "detect": "检测",
