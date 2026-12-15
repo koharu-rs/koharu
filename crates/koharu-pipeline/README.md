@@ -247,8 +247,8 @@ what the model reads from the next page on, and reopening the project, or
 changing the model or the instructions, loses nothing.
 
 - **A page** is its unlocked texts as a JSON object keyed by reading order, and
-  the answer must keep the keys. One still without an answer after it's asked
-  again, or with a blank translation, fails.
+  the answer must keep the keys and leave no text blank. One still without such
+  an answer after it's asked again fails.
 - **A page that got no answer** is asked again by why:
 
   | Why | Asked again |
@@ -257,7 +257,8 @@ changing the model or the instructions, loses nothing.
   | its answer copies the page before's for different texts | once, without the history it copied |
   | its provider blocked it, or its answer, for its content | once, without the history, which may be what's blocked |
   | it doesn't fit the model's window, or a model that doesn't say its window cut its answer off | once, with the older half of the history dropped |
-  | a local model's answer was cut off, as one that repeats itself is | twice, at 0.4 and 0.8, as Whisper falls back [Whisper]: greedy, it would come out the same |
+  | its answer leaves a text blank, as when a sentence split over balloons ends sooner in the target | once as it was, or a local model as below |
+  | a local model's answer was cut off, as one that repeats itself is, or leaves a text blank | twice, at 0.4 and 0.8, as Whisper falls back [Whisper]: greedy, it would come out the same |
 - **A text given back unchanged**, such as a copyright line, keeps its own
   lettering: its clean-up is hidden and it gets no translation.
 - **Vision** shows the model the scan, 1,280 pixels on its longer side, ahead
