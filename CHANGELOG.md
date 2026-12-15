@@ -1,3 +1,11 @@
+## [0.122.4](https://github.com/koharu-rs/koharu/compare/0.122.3..0.122.4) - 2026-12-15
+
+### 🐛 Bug Fixes
+
+- *(desktop)* Keep input off the closing browser when CEF's frames fall back to software, so the window no longer ignores every click and key ([#2047](https://github.com/koharu-rs/koharu/issues/2047)) - ([9ee491e](https://github.com/koharu-rs/koharu/commit/9ee491e3ee5c8ce3d0cbdacb80967653144eb027))
+- *(inpaint)* Draw FLUX.3 Klein's windows at a megapixel at most, as the other edit models do ([#2046](https://github.com/koharu-rs/koharu/issues/2046)) - ([c161b78](https://github.com/koharu-rs/koharu/commit/c161b78e67648963f7908ab821b9e0214e27a17b))
+- *(llm)* Drop the repeat penalty from the general local models, so translation no longer leaves texts blank - ([ee924be](https://github.com/koharu-rs/koharu/commit/ee924be60d47ef36aeeec1db58ff577baf713569))
+
 ## [0.122.3](https://github.com/koharu-rs/koharu/compare/0.122.2..0.122.3) - 2026-12-14
 
 ### 🐛 Bug Fixes
