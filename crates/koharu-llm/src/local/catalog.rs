@@ -63,7 +63,9 @@ impl Quantization {
     }
 }
 
-/// The settings every entry shares: min-p 0.05 and a repeat penalty of 1.2.
+/// The settings every entry shares: min-p 0.05 and no repeat penalty, which
+/// would fall on the quote that opens each text of a JSON answer, and leave
+/// texts blank.
 const fn sampling(temperature: f64, top_k: u32, top_p: f64) -> Sampling {
     Sampling {
         temperature: Some(temperature),
@@ -72,7 +74,7 @@ const fn sampling(temperature: f64, top_k: u32, top_p: f64) -> Sampling {
         seed: None,
         top_k: Some(top_k),
         min_p: Some(0.05),
-        repeat_penalty: Some(1.2),
+        repeat_penalty: None,
         repeat_last_n: None,
         frequency_penalty: None,
         presence_penalty: None,
