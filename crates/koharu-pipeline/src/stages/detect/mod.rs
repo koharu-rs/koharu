@@ -29,6 +29,10 @@ pub struct DetectorConfig {
     pub model: Detector,
     /// Whether onomatopoeia get blocks, as text does.
     pub onomatopoeia: bool,
+    /// Per-run guard for scans that must stay unmarked until detection commits.
+    #[serde(skip)]
+    #[specta(skip)]
+    pub unmarked_only: bool,
     /// Whether YuzuMarker.FontDetection reads each lettering's style, which
     /// placement letters its translation in; antique without it.
     pub style: bool,
@@ -183,7 +187,7 @@ pub(crate) async fn detect(
             let project = session.project();
             match region {
                 Some(drawn) => region::ops(drawn, &project, page, measured, &name),
-                None => ops(&project, page, measured, &name),
+                None => ops(&project, page, measured, &name, config.unmarked_only),
             }
         })
         .await
@@ -196,10 +200,15 @@ fn ops(
     page: PageId,
     measured: Measured,
     model: &str,
+    unmarked_only: bool,
 ) -> anyhow::Result<Vec<Op>> {
     let Ok(shown) = project.page(page) else {
         return Ok(Vec::new());
     };
+    anyhow::ensure!(
+        !unmarked_only || shown.layers.is_empty(),
+        "page was edited during detection; existing layers kept"
+    );
     let mut ops = Vec::new();
     removals(&shown.layers, &mut ops);
     let kept = kept(project, page);
@@ -297,20 +306,23 @@ mod tests {
             panel: None,
             room: None,
         };
-        let layout = Layout {
-            width: 400,
-            height: 400,
-            lettering: vec![lettering(20.0), lettering(80.0)],
-            bubbles: Vec::new(),
-            panels: Vec::new(),
+        let measured = || {
+            let layout = Layout {
+                width: 400,
+                height: 400,
+                lettering: vec![lettering(20.0), lettering(80.0)],
+                bubbles: Vec::new(),
+                panels: Vec::new(),
+            };
+            Measured {
+                masks: layers::masks(&layout, &[None, None], None),
+                typography: vec![None, None],
+                kernels: vec![None, None],
+                layout,
+            }
         };
-        let measured = Measured {
-            masks: layers::masks(&layout, &[None, None], None),
-            typography: vec![None, None],
-            kernels: vec![None, None],
-            layout,
-        };
-        let ops = ops(&project, page, measured, "test")?;
+        assert!(ops(&project, page, measured(), "test", true).is_err());
+        let ops = ops(&project, page, measured(), "test", false)?;
         session.apply(Edit {
             label: "detect".to_owned(),
             ops,

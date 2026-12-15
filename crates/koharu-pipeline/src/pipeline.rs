@@ -45,6 +45,11 @@ impl Pipeline {
         }))
     }
 
+    /// Snapshot for a run overriding a single setting.
+    pub fn config(&self) -> PipelineConfig {
+        self.0.config.read().clone()
+    }
+
     /// Follows a changed `[pipeline]`. A model switched away from leaves
     /// memory once the work queued with it ends; runs already asked for keep
     /// the settings they started with.
@@ -61,9 +66,7 @@ impl Pipeline {
 
     /// Queues `request` on the project `session` holds and returns its run.
     pub fn run(&self, session: Arc<Mutex<Session>>, request: Request) -> Result<RunId> {
-        let config = request
-            .config
-            .unwrap_or_else(|| self.0.config.read().clone());
+        let config = request.config.unwrap_or_else(|| self.config());
         let project = session.lock().project();
         let plan = Plan::new(&project, &request.target, &request.stages)?;
         let id = RunId(self.0.next.fetch_add(1, Ordering::Relaxed));

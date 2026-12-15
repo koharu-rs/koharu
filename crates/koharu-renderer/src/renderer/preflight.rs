@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 
 use anyhow::Result;
-use koharu_scene::{Content as SceneContent, LayerId, PageId, Project, Role};
+use koharu_scene::{Content as SceneContent, LayerId, PageId, Project, Role, Text};
 use kurbo::Rect;
 use serde::Serialize;
 use specta::Type;
@@ -102,8 +102,6 @@ impl Renderer {
     pub fn preflight(&self, project: &Project, page: PageId) -> Result<Vec<Finding>> {
         use PreflightIssue::*;
         use PreflightSeverity::{Info, Warning};
-        let size = project.page(page)?.size;
-        let area = Rect::new(0., 0., f64::from(size.width), f64::from(size.height));
         let mut findings = Vec::new();
         for (index, id) in project.story(page)?.into_iter().enumerate() {
             let layer = project.layer(id)?;
@@ -157,36 +155,55 @@ impl Renderer {
                 SceneContent::Text(text) => text.as_ref(),
                 _ => continue,
             };
-            let layout = match self.text(project, id, text) {
-                Ok(Some(Content::Text(layout))) => layout,
-                Ok(_) => continue,
+            match self.check_text(project, id, text) {
+                Ok(Some((scale, issues))) => {
+                    for issue in issues {
+                        report(issue, Warning, Some(scale));
+                    }
+                }
+                Ok(None) => (),
                 Err(error) => {
                     tracing::warn!(%id, %error, "preflight couldn't lay out text");
                     report(LayoutFailed, Warning, None);
-                    continue;
                 }
-            };
-            let resolved = &layout.resolved;
-            let mut report = |issue| report(issue, Warning, Some(resolved.scale));
-            if resolved.overflowed {
-                report(Overflow);
-            } else if layout.minimum_size {
-                report(MinimumSize);
-            }
-            if !resolved.uncovered.is_empty() {
-                report(MissingGlyphs);
-            }
-            if layout
-                .runs
-                .iter()
-                .any(|run| run.font.fallback && !run.glyphs.is_empty())
-            {
-                report(FontFallback);
-            }
-            if text::bounds(&layout, text.transform).is_some_and(|ink| ink.intersect(area) != ink) {
-                report(OutsidePage);
             }
         }
         Ok(findings)
+    }
+
+    /// Check a proposed text in its layer's place, before committing an edit.
+    pub fn check_text(
+        &self,
+        project: &Project,
+        id: LayerId,
+        text: &Text,
+    ) -> Result<Option<(f32, Vec<PreflightIssue>)>> {
+        use PreflightIssue::*;
+        let Some(Content::Text(layout)) = self.text(project, id, text)? else {
+            return Ok(None);
+        };
+        let size = project.parent(id)?.0.size;
+        let area = Rect::new(0., 0., f64::from(size.width), f64::from(size.height));
+        let resolved = &layout.resolved;
+        let mut issues = Vec::new();
+        if resolved.overflowed {
+            issues.push(Overflow);
+        } else if layout.minimum_size {
+            issues.push(MinimumSize);
+        }
+        if !resolved.uncovered.is_empty() {
+            issues.push(MissingGlyphs);
+        }
+        if layout
+            .runs
+            .iter()
+            .any(|run| run.font.fallback && !run.glyphs.is_empty())
+        {
+            issues.push(FontFallback);
+        }
+        if text::bounds(&layout, text.transform).is_some_and(|ink| ink.intersect(area) != ink) {
+            issues.push(OutsidePage);
+        }
+        Ok(Some((resolved.scale, issues)))
     }
 }
