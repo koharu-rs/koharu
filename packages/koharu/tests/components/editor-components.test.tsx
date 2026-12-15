@@ -125,7 +125,17 @@ it('keeps the selection and destination across replacement and Preflight confirm
       kind: 'review',
       destination: 'out',
       revision: 'latest',
-      findings: [{ page: 'p2', layer: 'block', number: 2, issue: 'overflow' }],
+      findings: [
+        {
+          page: 'p2',
+          layer: 'block',
+          number: 2,
+          issue: 'overflow',
+          severity: 'warning',
+          role: 'sfx',
+          scale: 0.5,
+        },
+      ],
     })
     .mockResolvedValueOnce(null)
   render(<TitleBar />)

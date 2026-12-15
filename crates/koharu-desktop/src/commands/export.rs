@@ -24,7 +24,7 @@ use image::{
 use jxl_codec::{Channels, EncodeOptions, Quality, Samples};
 use koharu_agent::{failed, schema};
 use koharu_psd::Labels;
-use koharu_renderer::{Finding, Renderer};
+use koharu_renderer::{Finding, PreflightSeverity, Renderer};
 use koharu_scene::{Background, PageId, Project, Revision, Session};
 use krilla::{Document, geom::Size, image::Image, page::PageSettings};
 use parking_lot::Mutex;
@@ -230,6 +230,12 @@ pub enum ExportPrompt {
     },
 }
 
+// Notes remain visible in the panel, but never require export confirmation.
+fn export_warnings(mut findings: Vec<Finding>) -> Vec<Finding> {
+    findings.retain(|finding| finding.severity == PreflightSeverity::Warning);
+    findings
+}
+
 /// Pick the destination once. Confirm replacement independently of the
 /// findings, which can change while either dialog is up.
 #[tauri::command]
@@ -292,6 +298,7 @@ pub async fn export(
     let app = Arc::clone(&app);
     Ok(tokio::task::spawn_blocking(move || -> anyhow::Result<_> {
         let (revision, findings) = app.check_texts(pages.as_deref())?;
+        let findings = export_warnings(findings);
         ensure!(
             Arc::ptr_eq(&session, &app.session()?),
             "the open project changed"
@@ -667,5 +674,30 @@ fn a_change_after_preflight_stops_export_before_writing() -> anyhow::Result<()> 
         image::image_dimensions(destination.join(&files[0]))?,
         (64, 64)
     );
+    Ok(())
+}
+
+#[test]
+fn notes_alone_do_not_prompt_before_export() -> anyhow::Result<()> {
+    use koharu_renderer::PreflightIssue;
+    let dir = tempfile::tempdir()?;
+    let mut session = Session::create(dir.path().join("test.khr"), koharu_scene::Meta::default())?;
+    let change = session.apply(koharu_scene::Edit {
+        label: "add texts".into(),
+        ops: serde_json::from_value(serde_json::json!([
+            {"op":"add_page", "id":"$page", "index":0, "size":{"width":64,"height":64}},
+            {"op":"add_layer", "page":"$page", "id":"$mark", "index":0,
+             "layer":{"kind":"block", "source":{"content":"..."}}},
+            {"op":"set_attribute", "layer":"$mark", "namespace":"koharu", "key":"unchanged", "value":true},
+            {"op":"add_layer", "page":"$page", "index":1,
+             "layer":{"kind":"block", "source":{"content":"Hello"}}}
+        ]))?,
+    })?;
+    let report = Renderer::new().preflight(&session.project(), change.pages.added[0])?;
+    assert_eq!(report.len(), 2);
+    assert!(export_warnings(vec![report[0]]).is_empty());
+    let warnings = export_warnings(report);
+    assert_eq!(warnings.len(), 1);
+    assert_eq!(warnings[0].issue, PreflightIssue::MissingTranslation);
     Ok(())
 }

@@ -405,6 +405,7 @@
     "clean": "問題はありません。",
     "failed": "確認に失敗しました",
     "fontFallback": "代替フォントが使われています",
+    "info": "参考",
     "layoutFailed": "テキストの配置を確認できませんでした",
     "minimumSize": "文字が最小サイズまで縮小されています",
     "missingGlyphs": "表示できない文字があります",
@@ -412,10 +413,12 @@
     "outsidePage": "テキストがページ外にあります",
     "overflow": "テキストが枠からはみ出しています",
     "review": "今すぐ確認",
+    "scale": "文字サイズ：{{percent}}",
     "scanning": "確認中…",
     "title": "プリフライト",
     "unchangedTranslation": "翻訳が原文と同じです",
-    "warning": "要確認：{{total}} 件"
+    "warning": "要確認：{{total}} 件",
+    "warningLabel": "警告"
   },
   "reader": {
     "coverAlone": "表紙を単独で",

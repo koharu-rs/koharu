@@ -405,6 +405,7 @@
     "clean": "Aucun problème détecté.",
     "failed": "Échec de la vérification",
     "fontFallback": "Police de substitution utilisée",
+    "info": "Note",
     "layoutFailed": "Impossible de vérifier la mise en page du texte",
     "minimumSize": "Texte réduit à la taille minimale",
     "missingGlyphs": "Glyphes manquants",
@@ -412,10 +413,12 @@
     "outsidePage": "Texte hors de la page",
     "overflow": "Le texte déborde du cadre",
     "review": "Vérifier maintenant",
+    "scale": "Taille du texte : {{percent}}",
     "scanning": "Vérification…",
     "title": "Contrôle en amont",
     "unchangedTranslation": "Traduction identique à l’original",
-    "warning": "Problèmes à vérifier : {{total}}"
+    "warning": "Problèmes à vérifier : {{total}}",
+    "warningLabel": "Avertissement"
   },
   "reader": {
     "coverAlone": "Couverture seule",

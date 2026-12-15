@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 
 use anyhow::Result;
-use koharu_scene::{Content as SceneContent, LayerId, PageId, Project};
+use koharu_scene::{Content as SceneContent, LayerId, PageId, Project, Role};
 use kurbo::Rect;
 use serde::Serialize;
 use specta::Type;
@@ -25,13 +25,24 @@ pub enum PreflightIssue {
     LayoutFailed,
 }
 
-/// One finding, numbered as Story numbers the text, including texts without findings.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub enum PreflightSeverity {
+    Warning,
+    Info,
+}
+
+/// One finding, numbered as Story numbers the text, including texts without findings.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Type)]
 pub struct Finding {
     pub page: PageId,
     pub layer: LayerId,
     pub number: usize,
     pub issue: PreflightIssue,
+    pub severity: PreflightSeverity,
+    pub role: Option<Role>,
+    /// Fitted size relative to the set size, when layout succeeded.
+    pub scale: Option<f32>,
 }
 
 /// One per open project. Keep the report, not a chapter of text layouts.
@@ -90,17 +101,25 @@ impl PreflightCache {
 impl Renderer {
     pub fn preflight(&self, project: &Project, page: PageId) -> Result<Vec<Finding>> {
         use PreflightIssue::*;
+        use PreflightSeverity::{Info, Warning};
         let size = project.page(page)?.size;
         let area = Rect::new(0., 0., f64::from(size.width), f64::from(size.height));
         let mut findings = Vec::new();
         for (index, id) in project.story(page)?.into_iter().enumerate() {
             let layer = project.layer(id)?;
-            let mut report = |issue| {
+            let role = match &layer.content {
+                SceneContent::Block(block) => Some(block.role),
+                _ => None,
+            };
+            let mut report = |issue, severity, scale| {
                 findings.push(Finding {
                     page,
                     layer: id,
                     number: index + 1,
                     issue,
+                    severity,
+                    role,
+                    scale,
                 })
             };
             let text = match &layer.content {
@@ -117,9 +136,19 @@ impl Renderer {
                             .and_then(|v| v.as_bool())
                             == Some(true)
                         {
-                            report(UnchangedTranslation);
+                            // An unchanged mark can be intentional. Never downgrade a
+                            // missing translation, a number, or text in another script.
+                            let source = block.source.content.text();
+                            let severity = if !source.trim().is_empty()
+                                && !source.chars().any(char::is_alphanumeric)
+                            {
+                                Info
+                            } else {
+                                Warning
+                            };
+                            report(UnchangedTranslation, severity, None);
                         } else {
-                            report(MissingTranslation);
+                            report(MissingTranslation, Warning, None);
                         }
                         continue;
                     };
@@ -133,11 +162,12 @@ impl Renderer {
                 Ok(_) => continue,
                 Err(error) => {
                     tracing::warn!(%id, %error, "preflight couldn't lay out text");
-                    report(LayoutFailed);
+                    report(LayoutFailed, Warning, None);
                     continue;
                 }
             };
             let resolved = &layout.resolved;
+            let mut report = |issue| report(issue, Warning, Some(resolved.scale));
             if resolved.overflowed {
                 report(Overflow);
             } else if layout.minimum_size {

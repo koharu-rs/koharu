@@ -785,6 +785,82 @@ fn preflight_tracks_visible_blocks_and_the_rendered_ink() {
 }
 
 #[test]
+fn preflight_only_downgrades_marks_left_unchanged_by_the_translator() {
+    use koharu_renderer::{PreflightIssue::*, PreflightSeverity::*};
+    let (_dir, mut session, sheet, change) = page(
+        400,
+        400,
+        ["…?!", "※", "誠同病院", "42", "..."]
+            .iter()
+            .enumerate()
+            .map(|(index, source)| {
+                json!({
+                    "op":"add_layer", "id":format!("$b{index}"), "page":"$page", "index":index,
+                    "layer":{"kind":"block", "source":{"content":source}}
+                })
+            })
+            .collect(),
+    );
+    apply(
+        &mut session,
+        (0..4)
+            .map(|i| {
+                json!({
+                    "op":"set_attribute", "layer":layer(&change, &format!("b{i}")),
+                    "namespace":"koharu", "key":"unchanged", "value":true
+                })
+            })
+            .collect(),
+    );
+    let report = renderer().preflight(&session.project(), sheet).unwrap();
+    assert_eq!(
+        report
+            .iter()
+            .map(|f| (f.issue, f.severity))
+            .collect::<Vec<_>>(),
+        [
+            (UnchangedTranslation, Info),
+            (UnchangedTranslation, Info),
+            (UnchangedTranslation, Warning),
+            (UnchangedTranslation, Warning),
+            (MissingTranslation, Warning),
+        ]
+    );
+}
+
+#[test]
+fn preflight_keeps_the_sound_effect_role_and_actual_fitted_size() {
+    use koharu_renderer::{PreflightIssue, PreflightSeverity};
+    let (_dir, session, sheet, change) = page(
+        400,
+        400,
+        vec![json!({
+            "op":"add_layer", "id":"$sound", "page":"$page", "index":0,
+            "layer":{"kind":"block", "role":"sfx", "source":{"content":"RING"},
+                "translation":{"content":"BRRRING", "style":{"chars":{"size":50.0}},
+                "frame":{"box":{"bounds":{"x":30.0,"y":30.0,"width":12.0,"height":12.0},"fit":"shrink"}}}}
+        })],
+    );
+    let renderer = renderer();
+    let report = renderer.preflight(&session.project(), sheet).unwrap();
+    let overflow = report
+        .iter()
+        .find(|f| f.issue == PreflightIssue::Overflow)
+        .unwrap();
+    let frame = renderer.render(&session, sheet).unwrap();
+    let scale = frame
+        .translation(layer(&change, "sound"))
+        .unwrap()
+        .text()
+        .unwrap()
+        .scale;
+    assert!(scale < 1.0);
+    assert_eq!(overflow.scale, Some(scale));
+    assert_eq!(overflow.role, Some(koharu_scene::Role::Sfx));
+    assert_eq!(overflow.severity, PreflightSeverity::Warning);
+}
+
+#[test]
 fn a_partial_preflight_does_not_keep_stale_findings_for_unselected_pages() {
     let (_dir, mut session, first, change) = page(
         100,

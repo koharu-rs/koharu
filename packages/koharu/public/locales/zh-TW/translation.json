@@ -405,6 +405,7 @@
     "clean": "未發現問題。",
     "failed": "檢查失敗",
     "fontFallback": "使用了替代字型",
+    "info": "提示",
     "layoutFailed": "無法檢查文字排版",
     "minimumSize": "文字已縮至最小",
     "missingGlyphs": "缺少字形",
@@ -412,10 +413,12 @@
     "outsidePage": "文字超出頁面",
     "overflow": "文字超出文字框",
     "review": "立即檢視",
+    "scale": "字級：{{percent}}",
     "scanning": "正在檢查…",
     "title": "預檢",
     "unchangedTranslation": "譯文與原文相同",
-    "warning": "待檢查的問題：{{total}}"
+    "warning": "待檢查的問題：{{total}}",
+    "warningLabel": "警告"
   },
   "reader": {
     "coverAlone": "封面單獨",

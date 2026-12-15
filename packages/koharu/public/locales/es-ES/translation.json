@@ -405,6 +405,7 @@
     "clean": "No se encontraron problemas.",
     "failed": "Error de comprobación",
     "fontFallback": "Se ha usado una fuente alternativa",
+    "info": "Nota",
     "layoutFailed": "No se pudo comprobar la disposición del texto",
     "minimumSize": "Texto reducido al tamaño mínimo",
     "missingGlyphs": "Faltan glifos",
@@ -412,10 +413,12 @@
     "outsidePage": "Texto fuera de la página",
     "overflow": "El texto desborda el marco",
     "review": "Revisar ahora",
+    "scale": "Tamaño de letra: {{percent}}",
     "scanning": "Comprobando…",
     "title": "Comprobación",
     "unchangedTranslation": "Traducción idéntica al original",
-    "warning": "Problemas por revisar: {{total}}"
+    "warning": "Problemas por revisar: {{total}}",
+    "warningLabel": "Advertencia"
   },
   "reader": {
     "coverAlone": "Portada sola",

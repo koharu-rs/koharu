@@ -1,6 +1,6 @@
 'use client'
 
-import { ClipboardCheck } from 'lucide-react'
+import { ClipboardCheck, Info } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { usePage, usePreflight } from '@/lib/queries'
@@ -14,6 +14,8 @@ interface StatusBarProps {
 export function StatusBar({ onZoomChange }: StatusBarProps) {
   const { t } = useTranslation()
   const report = usePreflight()
+  const warnings = report.data?.filter((item) => item.severity === 'warning').length
+  const Indicator = warnings === 0 && !report.isError && !report.isFetching ? Info : ClipboardCheck
   const showPanel = useKoharuStore((state) => state.showPanel)
   const page = usePage().data
   // Selects the displayed percentage so translation-only camera changes do not re-render the bar.
@@ -44,13 +46,13 @@ export function StatusBar({ onZoomChange }: StatusBarProps) {
           className='flex items-center gap-1 tabular-nums hover:text-primary'
           onClick={() => showPanel('preflight')}
         >
-          <ClipboardCheck className='size-3' />
+          <Indicator className='size-3' />
           {t('preflight.title')} ·{' '}
           {report.isError
             ? t('preflight.failed')
             : report.isFetching
               ? t('preflight.scanning')
-              : report.data?.length}
+              : warnings || t('preflight.info')}
         </button>
       )}
       {page && (

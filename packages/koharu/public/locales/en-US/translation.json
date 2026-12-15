@@ -405,6 +405,7 @@
     "clean": "No issues found.",
     "failed": "Check failed",
     "fontFallback": "Substitute font used",
+    "info": "Note",
     "layoutFailed": "Could not check text layout",
     "minimumSize": "Text shrunk to minimum size",
     "missingGlyphs": "Missing glyphs",
@@ -412,10 +413,12 @@
     "outsidePage": "Text outside page",
     "overflow": "Text overflows its frame",
     "review": "Review now",
+    "scale": "Font size: {{percent}}",
     "scanning": "Checking…",
     "title": "Preflight",
     "unchangedTranslation": "Translation unchanged",
-    "warning": "Issues to review: {{total}}"
+    "warning": "Issues to review: {{total}}",
+    "warningLabel": "Warning"
   },
   "reader": {
     "coverAlone": "Cover alone",

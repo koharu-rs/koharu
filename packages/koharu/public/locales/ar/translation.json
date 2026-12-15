@@ -405,6 +405,7 @@
     "clean": "لم يتم العثور على مشاكل.",
     "failed": "فشل الفحص",
     "fontFallback": "تم استخدام خط بديل",
+    "info": "معلومة",
     "layoutFailed": "تعذر التحقق من تخطيط النص",
     "minimumSize": "تم تصغير النص إلى الحد الأدنى",
     "missingGlyphs": "محارف مفقودة",
@@ -412,10 +413,12 @@
     "outsidePage": "النص خارج الصفحة",
     "overflow": "النص يتجاوز الإطار",
     "review": "مراجعة الآن",
+    "scale": "حجم الخط: {{percent}}",
     "scanning": "جارٍ الفحص…",
     "title": "الفحص المسبق",
     "unchangedTranslation": "الترجمة مطابقة للأصل",
-    "warning": "مشاكل تتطلب المراجعة: {{total}}"
+    "warning": "مشاكل تتطلب المراجعة: {{total}}",
+    "warningLabel": "تحذير"
   },
   "reader": {
     "coverAlone": "الغلاف وحده",

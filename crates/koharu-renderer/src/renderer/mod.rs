@@ -25,7 +25,7 @@ use crate::{
 mod preflight;
 mod retained;
 
-pub use preflight::{Finding, PreflightCache, PreflightIssue};
+pub use preflight::{Finding, PreflightCache, PreflightIssue, PreflightSeverity};
 
 /// The process's renderer.
 static RENDERER: LazyLock<Renderer> = LazyLock::new(Renderer::new);

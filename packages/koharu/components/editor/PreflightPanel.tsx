@@ -1,5 +1,6 @@
 'use client'
 
+import { Info, TriangleAlert } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { useShowPage } from '@/components/editor/StoryPanel'
@@ -27,7 +28,11 @@ export function Findings({
   findings: Finding[]
   review?: (finding: Finding) => void
 }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const percent = new Intl.NumberFormat(i18n.language, {
+    style: 'percent',
+    maximumFractionDigits: 1,
+  })
   const pages = useProject().data?.pages ?? []
   const groups = Map.groupBy(findings, (finding) => finding.page)
   const selected = useKoharuStore((state) => state.selectedLayers)
@@ -40,7 +45,35 @@ export function Findings({
           {t('navigator.pageNumber', { number: index + 1 })} · {items.length}
         </h3>
         {items.map((item) => {
-          const label = `${item.number}. ${t(`preflight.${item.issue}`)}`
+          const note = item.severity === 'info'
+          const Icon = note ? Info : TriangleAlert
+          const label = (
+            <span className='flex items-start gap-1.5'>
+              <Icon
+                aria-hidden
+                className={
+                  note
+                    ? 'mt-0.5 size-3 shrink-0 text-muted-foreground'
+                    : 'mt-0.5 size-3 shrink-0 text-amber-600 dark:text-amber-400'
+                }
+              />
+              <span className='min-w-0 wrap-anywhere'>
+                <span className='sr-only'>
+                  {t(note ? 'preflight.info' : 'preflight.warningLabel')}:{' '}
+                </span>
+                {item.number}. {t(`preflight.${item.issue}`)}
+                {item.role === 'sfx' && (
+                  <span className='text-muted-foreground'> · {t('story.sfx')}</span>
+                )}
+                {item.scale !== null &&
+                  (item.issue === 'overflow' || item.issue === 'minimumSize') && (
+                    <span className='block text-muted-foreground tabular-nums'>
+                      {t('preflight.scale', { percent: percent.format(item.scale) })}
+                    </span>
+                  )}
+              </span>
+            </span>
+          )
           const key = `${item.layer}-${item.issue}`
           return review ? (
             <button

@@ -405,6 +405,7 @@
     "clean": "Sorun bulunamadı.",
     "failed": "Kontrol başarısız",
     "fontFallback": "Yedek yazı tipi kullanıldı",
+    "info": "Not",
     "layoutFailed": "Metin düzeni kontrol edilemedi",
     "minimumSize": "Metin en küçük boyuta indirildi",
     "missingGlyphs": "Eksik glifler",
@@ -412,10 +413,12 @@
     "outsidePage": "Metin sayfa dışında",
     "overflow": "Metin çerçeveden taşıyor",
     "review": "Şimdi incele",
+    "scale": "Yazı boyutu: {{percent}}",
     "scanning": "Kontrol ediliyor…",
     "title": "Ön kontrol",
     "unchangedTranslation": "Çeviri kaynak metinle aynı",
-    "warning": "İncelenecek sorunlar: {{total}}"
+    "warning": "İncelenecek sorunlar: {{total}}",
+    "warningLabel": "Uyarı"
   },
   "reader": {
     "coverAlone": "Kapak tek başına",

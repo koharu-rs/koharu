@@ -425,6 +425,10 @@ export type Finding = {
   layer: LayerId
   number: number
   issue: PreflightIssue
+  severity: PreflightSeverity
+  role: Role | null
+  /**  Fitted size relative to the set size, when layout succeeded. */
+  scale: number | null
 }
 
 /**  How a box's text meets the box. */
@@ -1066,6 +1070,8 @@ export type PreflightIssue =
   | 'fontFallback'
   | 'outsidePage'
   | 'layoutFailed'
+
+export type PreflightSeverity = 'warning' | 'info'
 
 export type ProjectAnswer = {
   id: ProjectId

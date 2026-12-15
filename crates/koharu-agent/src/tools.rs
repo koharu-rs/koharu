@@ -14,7 +14,7 @@ use image::{
     imageops::{self, FilterType},
 };
 use koharu_pipeline::{Event, Pipeline, Request, RunId, Stage, Target};
-use koharu_renderer::{PreflightCache, Renderer};
+use koharu_renderer::{PreflightCache, PreflightSeverity, Renderer};
 use koharu_scene::{Bounds, Change, LayerId, Op, PageId, Query, Session, Transform};
 use kurbo::{BezPath, Shape as _};
 use parking_lot::Mutex;
@@ -208,8 +208,7 @@ impl Tool for Preflight {
     type Error = ToolExecutionError;
 
     fn description(&self) -> String {
-        "Read up to 50 translation, font and layout warnings. Recheck after requested fixes."
-            .to_owned()
+        "Read up to 50 findings. Info needs no fix. Recheck after requested fixes.".to_owned()
     }
 
     fn parameters(&self) -> Value {
@@ -240,9 +239,10 @@ impl Tool for Preflight {
                 )
                 .map_err(failed)?;
             let total = report.len();
+            let warnings = report.iter().filter(|f| f.severity == PreflightSeverity::Warning).count();
             let findings =
                 &report[args.offset.min(total)..args.offset.saturating_add(50).min(total)];
-            Ok(json!({"revision": revision, "total": total, "findings": findings}))
+            Ok(json!({"revision": revision, "total": total, "warnings": warnings, "findings": findings}))
         })
         .await
         .map_err(failed)?
@@ -716,17 +716,21 @@ mod tests {
         let other = add_page(&tools, 100, 100);
         let mut context = tools.tool_context();
         let edit = json!({"label":"test", "ops":[{"op":"add_layer", "page":page, "index":0,
-            "layer":{"kind":"block", "source":{"content":"Hello"}}}]});
+            "layer":{"kind":"block", "source":{"content":"Hello"}}},
+            {"op":"add_layer", "page":page, "id":"$mark", "index":1,
+            "layer":{"kind":"block", "source":{"content":"..."}}},
+            {"op":"set_attribute", "layer":"$mark", "namespace":"koharu", "key":"unchanged", "value":true}]});
         Edit.call(&mut context, serde_json::from_value(edit).unwrap())
             .await
             .unwrap();
         let revision = tools.session.lock().revision();
-        for (page, count) in [(None, 1), (Some(page), 1), (Some(other), 0)] {
+        for (page, count) in [(None, 2), (Some(page), 2), (Some(other), 0)] {
             let report = Preflight
                 .call(&mut context, PreflightArgs { page, offset: 0 })
                 .await
                 .unwrap();
             assert_eq!(report["total"], count);
+            assert_eq!(report["warnings"], if count == 0 { 0 } else { 1 });
             assert_eq!(report["revision"], json!(revision));
         }
         assert_eq!(tools.session.lock().revision(), revision);

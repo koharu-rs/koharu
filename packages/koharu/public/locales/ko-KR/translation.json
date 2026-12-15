@@ -405,6 +405,7 @@
     "clean": "문제가 없습니다.",
     "failed": "점검 실패",
     "fontFallback": "대체 글꼴 사용",
+    "info": "참고",
     "layoutFailed": "텍스트 레이아웃을 확인할 수 없음",
     "minimumSize": "최소 크기까지 축소됨",
     "missingGlyphs": "글리프 누락",
@@ -412,10 +413,12 @@
     "outsidePage": "텍스트가 페이지를 벗어남",
     "overflow": "텍스트가 프레임을 벗어남",
     "review": "지금 확인",
+    "scale": "글자 크기: {{percent}}",
     "scanning": "확인 중…",
     "title": "사전 점검",
     "unchangedTranslation": "원문과 동일한 번역",
-    "warning": "확인할 문제: {{total}}개"
+    "warning": "확인할 문제: {{total}}개",
+    "warningLabel": "경고"
   },
   "reader": {
     "coverAlone": "표지 단독",
