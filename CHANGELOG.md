@@ -1,3 +1,13 @@
+## [0.123.0](https://github.com/koharu-rs/koharu/compare/0.122.5..0.123.0) - 2026-12-15
+
+### ⛰️  Features
+
+- *(llm)* Add Qwen 4 35B A3B Uncensored - ([b95750b](https://github.com/koharu-rs/koharu/commit/b95750b2e685cd13c0203f934f5bd65789c9526d))
+
+### 📚 Documentation
+
+- List the uncensored local models by size - ([97865d0](https://github.com/koharu-rs/koharu/commit/97865d034916e892ef8a84e8f754f0c2204b6def))
+
 ## [0.122.5](https://github.com/koharu-rs/koharu/compare/0.122.4..0.122.5) - 2026-12-15
 
 ### 🐛 Bug Fixes
