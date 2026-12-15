@@ -1071,6 +1071,71 @@ pub(crate) static MODELS: &[Entry] = &[
         languages: None,
     },
     Entry {
+        id: "qwen4-35b-a3b-uncensored",
+        name: "Qwen 4 35B A3B Uncensored",
+        repository: Repository::model(
+            "HauhauCS/Qwen4-35B-A3B-Uncensored-HauhauCS-Balanced",
+            "0750406588815b19857082c9c05c7ba4ba05ce21",
+        ),
+        quantizations: &[
+            Quantization::new(
+                "Q4_K_P",
+                "Q4_K P",
+                "Qwen4-35B-A3B-Uncensored-HauhauCS-Balanced-Q4_K_P.gguf",
+            ),
+            Quantization::new(
+                "IQ2_M",
+                "IQ2 M",
+                "Qwen4-35B-A3B-Uncensored-HauhauCS-Balanced-IQ2_M.gguf",
+            ),
+            Quantization::new(
+                "IQ3_M",
+                "IQ3 M",
+                "Qwen4-35B-A3B-Uncensored-HauhauCS-Balanced-IQ3_M.gguf",
+            ),
+            Quantization::new(
+                "IQ3_XS",
+                "IQ3 XS",
+                "Qwen4-35B-A3B-Uncensored-HauhauCS-Balanced-IQ3_XS.gguf",
+            ),
+            Quantization::new(
+                "IQ4_XS",
+                "IQ4 XS",
+                "Qwen4-35B-A3B-Uncensored-HauhauCS-Balanced-IQ4_XS.gguf",
+            ),
+            Quantization::new(
+                "Q2_K_P",
+                "Q2_K P",
+                "Qwen4-35B-A3B-Uncensored-HauhauCS-Balanced-Q2_K_P.gguf",
+            ),
+            Quantization::new(
+                "Q3_K_P",
+                "Q3_K P",
+                "Qwen4-35B-A3B-Uncensored-HauhauCS-Balanced-Q3_K_P.gguf",
+            ),
+            Quantization::new(
+                "Q5_K_P",
+                "Q5_K P",
+                "Qwen4-35B-A3B-Uncensored-HauhauCS-Balanced-Q5_K_P.gguf",
+            ),
+            Quantization::new(
+                "Q6_K_P",
+                "Q6_K P",
+                "Qwen4-35B-A3B-Uncensored-HauhauCS-Balanced-Q6_K_P.gguf",
+            ),
+            Quantization::new(
+                "Q8_K_P",
+                "Q8_K P",
+                "Qwen4-35B-A3B-Uncensored-HauhauCS-Balanced-Q8_K_P.gguf",
+            ),
+        ],
+        projector: Some("mmproj-Qwen4-35B-A3B-Uncensored-HauhauCS-Balanced-f16.gguf"),
+        markup: Some(&markup::FUNCTION_TAGS),
+        kind: None,
+        sampling: sampling(0.2, 20, 0.8),
+        languages: None,
+    },
+    Entry {
         id: "index-translate-2b",
         name: "Index-Translate 2B",
         repository: Repository::model(
