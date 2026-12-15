@@ -17,6 +17,10 @@ Choose **Light**, **Dark**, or **System**, and the interface language. These set
 
 Lists every tool's and command's key, grouped as the menus group them, with a search by name or key. Click a key and press another to change it. A key another command has moves after Koharu asks, and **Reset all** brings back Photoshop's keys. See [keyboard shortcuts](/reference/shortcuts#changing-keys). Your keys are saved on this device, not in `config.toml`.
 
+## Hardware
+
+Lists the graphics processors Koharu found. The one local models run on says **Selected automatically for local models** and shows its free memory; there is nothing to choose. A GPU Koharu can't use says why: its CUDA compute capability or driver is too old, with **Get NVIDIA drivers** for the driver, or the error it hit starting there. The GPU button beside Settings in the page list opens this page, lists the GPUs on hover, and shows a warning when no GPU can run models or one can't be used. See [hardware](/hardware).
+
 ## Pipeline
 
 Choose a model for each stage: the detector, recognizer, inpainter, and translator. The detector has **Onomatopoeia**, **Style detection**, and, under **Advanced**, **Mask dilation** and text and onomatopoeia thresholds; the inpainter has the prompt the generative models follow; the translator has **Vision**, **Reasoning**, the target language, and **Additional instructions**. The processing selector also sets the translation model and target language. See [vision and inpainting models](/models/vision) and [translation settings](/models/translation).
