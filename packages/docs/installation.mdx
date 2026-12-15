@@ -5,25 +5,25 @@ description: 'Download a release, complete the first run, and keep the app up to
 
 <Steps>
   <Step title="Choose a release">
-    Open the [latest GitHub release](https://github.com/koharu-rs/koharu/releases/latest) and select the package for your operating system and processor.
+    Open the [latest GitHub release](https://github.com/koharu-rs/koharu/releases/latest) and select the package for your operating system and processor from **Assets** at the bottom of the release. File names include the version, shown here as `<version>`. The `.sig` files and `latest.json` are for the updater; you don't need them.
 
     <Tabs>
       <Tab title="Windows">
-        Run the Windows installer (`-setup.exe` or `.msi`) from the release, or install with WinGet:
+        Run one Windows installer from the release: `Koharu_<version>_x64-setup.exe` or `Koharu_<version>_x64_en-US.msi`. Or install with WinGet instead, which installs the same release installer:
 
         ```powershell
         winget install --id mayocream.koharu
         ```
       </Tab>
       <Tab title="macOS">
-        Koharu needs macOS 26 or later. Choose the Apple-silicon release and place Koharu in Applications, or install with Homebrew:
+        Koharu needs macOS 26 or later on Apple silicon. Download `Koharu_<version>_aarch64.dmg`, open it, and place Koharu in Applications, or install with Homebrew:
 
         ```bash
         brew install --cask koharu
         ```
       </Tab>
       <Tab title="Linux">
-        Choose the `.deb` or `.rpm` package for your processor (x86-64 or ARM64). Install any desktop-library dependencies reported by your package manager. On other distributions, use the `.AppImage`, which needs GTK 4 installed.
+        Choose the `.deb` or `.rpm` package for your processor: `amd64` or `x86_64` in the file name for x86-64, `arm64` or `aarch64` for ARM64. Install any desktop-library dependencies reported by your package manager. On other distributions, use the `.AppImage`, which needs GTK 4 installed.
       </Tab>
     </Tabs>
 
