@@ -1,3 +1,9 @@
+## [0.122.5](https://github.com/koharu-rs/koharu/compare/0.122.4..0.122.5) - 2026-12-15
+
+### 🐛 Bug Fixes
+
+- *(translate)* Ask a page again when its answer leaves a text blank - ([efbb184](https://github.com/koharu-rs/koharu/commit/efbb1842614f659b739e295cec1e0bb175faec31))
+
 ## [0.122.4](https://github.com/koharu-rs/koharu/compare/0.122.3..0.122.4) - 2026-12-15
 
 ### 🐛 Bug Fixes
