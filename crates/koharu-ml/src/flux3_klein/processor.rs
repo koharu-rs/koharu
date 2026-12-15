@@ -21,12 +21,15 @@ const RESIZE: ResizeAlg = ResizeAlg::Convolution(FilterType::Lanczos3);
 pub(super) type Region = (u32, u32, u32, u32);
 
 /// The references a generation conditions on. One is kept whole: fitted
-/// under 4 megapixels and padded to the token grid with its reflection, with
+/// under `area` pixels and padded to the token grid with its reflection, with
 /// the box the result is cropped back to. Several are each fitted under 1
 /// megapixel and center-cropped.
-pub(super) fn references(images: &[DynamicImage]) -> Result<(Vec<RgbImage>, Option<Region>)> {
+pub(super) fn references(
+    images: &[DynamicImage],
+    area: u32,
+) -> Result<(Vec<RgbImage>, Option<Region>)> {
     if let [image] = images {
-        let image = resize_if_canvas_exceeds_area(&image.to_rgb8())?;
+        let image = resize_if_canvas_exceeds_area(&image.to_rgb8(), area)?;
         let (width, height) = canvas_size(image.width(), image.height());
         let (canvas, region) = reflect_fill(&image, width, height);
         return Ok((vec![canvas], Some(region)));
@@ -85,19 +88,19 @@ fn canvas_size(width: u32, height: u32) -> (u32, u32) {
 }
 
 /// `_resize_if_canvas_exceeds_area`: downscaled, keeping the aspect ratio,
-/// until its canvas fits 4 megapixels and its sides 4096 pixels.
-fn resize_if_canvas_exceeds_area(image: &RgbImage) -> Result<RgbImage> {
-    const TARGET_AREA: f64 = 4.0 * 1024.0 * 1024.0;
+/// until its canvas fits `area` pixels and its sides 4096.
+fn resize_if_canvas_exceeds_area(image: &RgbImage, area: u32) -> Result<RgbImage> {
+    let area = f64::from(area);
     let (width, height) = (f64::from(image.width()), f64::from(image.height()));
     let mut scale = 1f64
-        .min((TARGET_AREA / (width * height)).sqrt())
+        .min((area / (width * height)).sqrt())
         .min(f64::from(MAX_SIDE) / width.max(height));
     let (fit_width, fit_height) = loop {
         // Python's round(), ties to even.
         let fit = |side: f64| ((side * scale).round_ties_even() as u32).max(1);
         let (fit_width, fit_height) = (fit(width), fit(height));
         let (canvas_width, canvas_height) = canvas_size(fit_width, fit_height);
-        if f64::from(canvas_width) * f64::from(canvas_height) <= TARGET_AREA {
+        if f64::from(canvas_width) * f64::from(canvas_height) <= area {
             break (fit_width, fit_height);
         }
         scale *= 0.995;

@@ -43,6 +43,9 @@ pub struct GenerateOptions {
     /// sd.cpp's seed; -1 picks one at random.
     pub seed: i64,
     pub num_images_per_prompt: i32,
+    /// The area a lone reference is fitted under, at least 64x64, and so the
+    /// output's when it takes the reference's size.
+    pub max_reference_pixels: u32,
 }
 
 impl Default for GenerateOptions {
@@ -54,6 +57,8 @@ impl Default for GenerateOptions {
             num_inference_steps: 16,
             seed: -1,
             num_images_per_prompt: 1,
+            // `_resize_if_canvas_exceeds_area`'s target area upstream.
+            max_reference_pixels: 4 * 1024 * 1024,
         }
     }
 }
@@ -119,7 +124,13 @@ impl Flux3Klein {
             "FLUX.3 Image Klein takes at most {MAX_REFERENCES} reference images"
         );
 
-        let (references, region) = processor::references(references)?;
+        // The least canvas is 64x64, which no scale fits under less.
+        ensure!(
+            options.max_reference_pixels >= 64 * 64,
+            "max_reference_pixels must be at least 64x64"
+        );
+
+        let (references, region) = processor::references(references, options.max_reference_pixels)?;
         let height = options
             .height
             .or_else(|| references.first().map(RgbImage::height))

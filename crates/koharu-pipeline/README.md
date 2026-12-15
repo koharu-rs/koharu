@@ -224,7 +224,9 @@ the mask, is left to the model.
 
 The model redraws in windows at the page's own scale, each lettering with 256
 pixels of context around it, merged with the windows it overlaps while the
-merge stays within a megapixel. A window never spans two panels.
+merge stays within a megapixel. A window never spans two panels. An edit model
+draws a window past a megapixel, around one large lettering or area, at a
+megapixel, and its redraw is scaled back.
 
 | Inpainter | Redraws | Takes a prompt | Keeps |
 |---|---|---|---|
