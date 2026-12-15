@@ -1,0 +1,162 @@
+//! Text a reader sees, in Story order. Use the same retained layout and ink
+//! bounds as the canvas without decoding a scan or drawing a frame.
+
+use std::collections::HashMap;
+
+use anyhow::Result;
+use koharu_scene::{Content as SceneContent, LayerId, PageId, Project};
+use kurbo::Rect;
+use serde::Serialize;
+use specta::Type;
+
+use super::Renderer;
+use crate::{frame::Content, text};
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub enum PreflightIssue {
+    MissingTranslation,
+    UnchangedTranslation,
+    Overflow,
+    MinimumSize,
+    MissingGlyphs,
+    FontFallback,
+    OutsidePage,
+    LayoutFailed,
+}
+
+/// One finding, numbered as Story numbers the text, including texts without findings.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Type)]
+pub struct Finding {
+    pub page: PageId,
+    pub layer: LayerId,
+    pub number: usize,
+    pub issue: PreflightIssue,
+}
+
+/// One per open project. Keep the report, not a chapter of text layouts.
+#[derive(Default)]
+pub struct PreflightCache {
+    previous: Option<Project>,
+    pages: HashMap<PageId, Vec<Finding>>,
+}
+
+impl PreflightCache {
+    pub fn scan(
+        &mut self,
+        renderer: &Renderer,
+        project: Project,
+        selected: Option<&[PageId]>,
+    ) -> anyhow::Result<Vec<Finding>> {
+        for page in selected.into_iter().flatten() {
+            project.page(*page)?;
+        }
+        // A snapshot shares untouched pages. Comparing by value as well
+        // covers shared tree nodes copied on write, undo and missed events.
+        if let Some(old) = &self.previous {
+            if old.id() != project.id() || old.meta() != project.meta() {
+                self.pages.clear();
+            } else {
+                self.pages.retain(|id, findings| {
+                    old.page(*id)
+                        .ok()
+                        .zip(project.page(*id).ok())
+                        .is_some_and(|(a, b)| std::ptr::eq(a, b) || a == b)
+                        && !findings
+                            .iter()
+                            .any(|f| f.issue == PreflightIssue::LayoutFailed)
+                });
+            }
+        }
+        let renderer = renderer.passing();
+        let mut report = Vec::new();
+        let project = self.previous.insert(project);
+        for page in project
+            .pages()
+            .filter(|page| selected.is_none_or(|ids| ids.contains(&page.id)))
+        {
+            let findings = match self.pages.entry(page.id) {
+                std::collections::hash_map::Entry::Occupied(entry) => entry.into_mut(),
+                std::collections::hash_map::Entry::Vacant(entry) => {
+                    entry.insert(renderer.preflight(project, page.id)?)
+                }
+            };
+            report.extend_from_slice(findings);
+        }
+        Ok(report)
+    }
+}
+
+impl Renderer {
+    pub fn preflight(&self, project: &Project, page: PageId) -> Result<Vec<Finding>> {
+        use PreflightIssue::*;
+        let size = project.page(page)?.size;
+        let area = Rect::new(0., 0., f64::from(size.width), f64::from(size.height));
+        let mut findings = Vec::new();
+        for (index, id) in project.story(page)?.into_iter().enumerate() {
+            let layer = project.layer(id)?;
+            let mut report = |issue| {
+                findings.push(Finding {
+                    page,
+                    layer: id,
+                    number: index + 1,
+                    issue,
+                })
+            };
+            let text = match &layer.content {
+                SceneContent::Block(block) => {
+                    let Some(text) = block
+                        .translation
+                        .as_ref()
+                        .filter(|t| !t.content.text().trim().is_empty())
+                    else {
+                        if layer
+                            .attributes
+                            .get("koharu")
+                            .and_then(|a| a.get("unchanged"))
+                            .and_then(|v| v.as_bool())
+                            == Some(true)
+                        {
+                            report(UnchangedTranslation);
+                        } else {
+                            report(MissingTranslation);
+                        }
+                        continue;
+                    };
+                    text
+                }
+                SceneContent::Text(text) => text.as_ref(),
+                _ => continue,
+            };
+            let layout = match self.text(project, id, text) {
+                Ok(Some(Content::Text(layout))) => layout,
+                Ok(_) => continue,
+                Err(error) => {
+                    tracing::warn!(%id, %error, "preflight couldn't lay out text");
+                    report(LayoutFailed);
+                    continue;
+                }
+            };
+            let resolved = &layout.resolved;
+            if resolved.overflowed {
+                report(Overflow);
+            } else if layout.minimum_size {
+                report(MinimumSize);
+            }
+            if !resolved.uncovered.is_empty() {
+                report(MissingGlyphs);
+            }
+            if layout
+                .runs
+                .iter()
+                .any(|run| run.font.fallback && !run.glyphs.is_empty())
+            {
+                report(FontFallback);
+            }
+            if text::bounds(&layout, text.transform).is_some_and(|ink| ink.intersect(area) != ink) {
+                report(OutsidePage);
+            }
+        }
+        Ok(findings)
+    }
+}

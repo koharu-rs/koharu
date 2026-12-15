@@ -1,8 +1,9 @@
 'use client'
 
+import { ClipboardCheck } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
-import { usePage } from '@/lib/queries'
+import { usePage, usePreflight } from '@/lib/queries'
 import { useKoharuStore } from '@/lib/store'
 import { Slider } from '@koharu/ui/components/slider'
 
@@ -12,6 +13,8 @@ interface StatusBarProps {
 
 export function StatusBar({ onZoomChange }: StatusBarProps) {
   const { t } = useTranslation()
+  const report = usePreflight()
+  const showPanel = useKoharuStore((state) => state.showPanel)
   const page = usePage().data
   // Selects the displayed percentage so translation-only camera changes do not re-render the bar.
   const zoom = useKoharuStore((state) => state.camera && Math.round(state.camera.zoom * 100))
@@ -35,6 +38,21 @@ export function StatusBar({ onZoomChange }: StatusBarProps) {
         )}
       </div>
       <div className='flex-1' />
+      {page && (report.isError || report.isFetching || Boolean(report.data?.length)) && (
+        <button
+          type='button'
+          className='flex items-center gap-1 tabular-nums hover:text-primary'
+          onClick={() => showPanel('preflight')}
+        >
+          <ClipboardCheck className='size-3' />
+          {t('preflight.title')} ·{' '}
+          {report.isError
+            ? t('preflight.failed')
+            : report.isFetching
+              ? t('preflight.scanning')
+              : report.data?.length}
+        </button>
+      )}
       {page && (
         <span className='tabular-nums'>
           {page.size.width} × {page.size.height} px

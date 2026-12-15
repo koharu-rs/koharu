@@ -30,6 +30,7 @@ import { toast } from '@koharu/ui/components/toast'
 import i18n from './i18n'
 import { useKoharuStore } from './store'
 
+export const preflightKey = ['preflight'] as const
 export const projectKey = ['project'] as const
 export const pageKey = ['page'] as const
 /** Each page Story lists, by its id, whether or not the canvas shows it. */
@@ -165,6 +166,20 @@ const fontsQuery = queryOptions({
 /** The open project, read again after every change the desktop tells. */
 export function useProject(enabled = true) {
   return useQuery({ ...projectQuery, enabled })
+}
+
+/** Let successive edits in a batch cancel the pending read before it crosses IPC. */
+export function usePreflight() {
+  const name = useProject().data?.name
+  return useQuery({
+    queryKey: [...preflightKey, name],
+    enabled: name !== undefined,
+    queryFn: async ({ signal }) => {
+      await new Promise((resolve) => setTimeout(resolve, 200))
+      signal.throwIfAborted()
+      return commands.preflight()
+    },
+  })
 }
 
 /** The open project's pages, in order. */

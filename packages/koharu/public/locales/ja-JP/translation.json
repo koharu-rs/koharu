@@ -400,6 +400,23 @@
     "cleanup": "クリーンアップ",
     "outline": "輪郭"
   },
+  "preflight": {
+    "anyway": "そのまま書き出す",
+    "clean": "問題はありません。",
+    "failed": "確認に失敗しました",
+    "fontFallback": "代替フォントが使われています",
+    "layoutFailed": "テキストの配置を確認できませんでした",
+    "minimumSize": "文字が最小サイズまで縮小されています",
+    "missingGlyphs": "表示できない文字があります",
+    "missingTranslation": "翻訳がありません",
+    "outsidePage": "テキストがページ外にあります",
+    "overflow": "テキストが枠からはみ出しています",
+    "review": "今すぐ確認",
+    "scanning": "確認中…",
+    "title": "プリフライト",
+    "unchangedTranslation": "翻訳が原文と同じです",
+    "warning": "要確認：{{total}} 件"
+  },
   "reader": {
     "coverAlone": "表紙を単独で",
     "edit": "編集",

@@ -400,6 +400,23 @@
     "cleanup": "Cleanup",
     "outline": "Outline"
   },
+  "preflight": {
+    "anyway": "Export anyway",
+    "clean": "No issues found.",
+    "failed": "Check failed",
+    "fontFallback": "Substitute font used",
+    "layoutFailed": "Could not check text layout",
+    "minimumSize": "Text shrunk to minimum size",
+    "missingGlyphs": "Missing glyphs",
+    "missingTranslation": "Missing translation",
+    "outsidePage": "Text outside page",
+    "overflow": "Text overflows its frame",
+    "review": "Review now",
+    "scanning": "Checking…",
+    "title": "Preflight",
+    "unchangedTranslation": "Translation unchanged",
+    "warning": "Issues to review: {{total}}"
+  },
   "reader": {
     "coverAlone": "Cover alone",
     "edit": "Edit",

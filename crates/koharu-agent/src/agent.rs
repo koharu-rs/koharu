@@ -43,6 +43,7 @@ const PROMPT: &str = indoc! {"
     The project's state when the request began is the JSON file with id project; tool results report changes since.
     Use the provided tools whenever the user asks to inspect or change the project. Never claim a change succeeded unless its tool result says it succeeded.
     All project changes are revisioned and reversible. Do not ask for permission. Continue using tools until the request is complete or cannot be completed.
+    For preflight corrections, fix only what was requested. Recheck affected pages and report remaining or new warnings. Stop if no progress is made.
     Do not invent identifiers. Preserve artwork and existing authored content unless the user asks to change them."};
 
 /// `[agent]`: the agent's model and how much it reasons.
@@ -403,6 +404,7 @@ mod tests {
             Arc::new(parking_lot::Mutex::new(session)),
             koharu_pipeline::Pipeline::new(koharu_pipeline::PipelineConfig::default()),
             koharu_renderer::Renderer::new(),
+            Arc::default(),
         );
         (dir, tools, id)
     }

@@ -22,6 +22,11 @@ use super::{
 /// it shrinks to, bounds that only text no room limits, such as one with no
 /// line height, or a room too small for anything, reaches.
 const CEILING: f32 = 256.0;
+const FLOOR: f32 = 0.5;
+
+pub(super) fn at_minimum(frame: &koharu_scene::Frame, scale: f32) -> bool {
+    shrinks(frame) && scale <= if fills(frame) { FLOOR / CEILING } else { FLOOR }
+}
 
 /// Whole words drawn at less of their size than this take a hyphen when that
 /// makes them `GAIN` times larger: under it a text looks smaller than its
@@ -106,7 +111,7 @@ pub(super) fn fit(
     // Comicraft avoids a hyphen whenever it can, and at the floor a balloon's
     // margin narrows to half, short of letters on its border, which read as
     // cut off.
-    let floor = if shrinks(&styled.frame) { 0.5 } else { 1.0 };
+    let floor = if shrinks(&styled.frame) { FLOOR } else { 1.0 };
     let mut placed = largest_fit(
         floor,
         |scale| overflows(styled, room, &words, scale),

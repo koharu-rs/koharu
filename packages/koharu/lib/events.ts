@@ -9,6 +9,7 @@ import i18n from './i18n'
 import {
   pageKey,
   pagesKey,
+  preflightKey,
   projectKey,
   queryClient,
   refresh,
@@ -90,11 +91,12 @@ function receiveProject(name: string | null): void {
     useKoharuStore.setState({ loading: null })
     queryClient.removeQueries({ queryKey: thumbnailKey })
   }
+  queryClient.removeQueries({ queryKey: preflightKey })
   if (name === null) {
     queryClient.setQueryData(projectKey, null)
     queryClient.setQueryData(pageKey, null)
   } else {
-    void refresh(projectKey, pageKey, pagesKey, thumbnailKey).catch(() => undefined)
+    void refresh(projectKey, pageKey, pagesKey, thumbnailKey, preflightKey).catch(() => undefined)
   }
 }
 
@@ -141,5 +143,6 @@ function receiveChange(change: Change): void {
   // join it rather than start again, so it's dropped first.
   const stories = named.map((page) => [...pagesKey, page])
   for (const queryKey of stories) void queryClient.cancelQueries({ queryKey, exact: true })
-  void refresh(projectKey, pageKey, ...stories).catch(() => undefined)
+  void queryClient.cancelQueries({ queryKey: preflightKey })
+  void refresh(projectKey, pageKey, preflightKey, ...stories).catch(() => undefined)
 }

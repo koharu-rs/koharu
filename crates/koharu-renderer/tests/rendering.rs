@@ -721,3 +721,113 @@ fn a_kernel_style_sets_what_a_text_leaves_out_and_redefining_it_changes_its_text
     let redefined = json!({"weight": 700, "italic": false});
     assert_eq!(face(rounded, Some(redefined)), (true, false, true));
 }
+
+#[test]
+fn preflight_tracks_visible_blocks_and_the_rendered_ink() {
+    use koharu_renderer::PreflightIssue::*;
+    let (_dir, mut session, page, change) = page(
+        400,
+        400,
+        vec![
+            json!({"op":"add_layer", "id":"$source", "page":"$page", "index":0,
+            "layer":{"kind":"block", "source":{"content":"Hello"}}}),
+            json!({"op":"add_layer", "id":"$hidden", "page":"$page", "index":1,
+            "layer":{"kind":"block", "visible":false, "source":{"content":"Hidden"}}}),
+            json!({"op":"add_layer", "id":"$text", "page":"$page", "index":2,
+            "layer":{"kind":"text", "content":"A narration far too long for its small box",
+            "style":{"chars":{"family":"Nonexistent Preflight Test Family", "size":20.0}},
+            "frame":{"box":{"bounds":{"x":500.0,"y":0.0,"width":120.0,"height":40.0},"fit":"none"}}}}),
+        ],
+    );
+    let renderer = renderer();
+    let source = layer(&change, "source");
+    let text_id = layer(&change, "text");
+    let issues = |session: &Session| {
+        renderer
+            .preflight(&session.project(), page)
+            .unwrap()
+            .into_iter()
+            .map(|f| (f.layer, f.issue))
+            .collect::<Vec<_>>()
+    };
+    let findings = issues(&session);
+    assert!(findings.contains(&(source, MissingTranslation)));
+    assert!(
+        !findings
+            .iter()
+            .any(|(id, _)| *id == layer(&change, "hidden"))
+    );
+    assert!(findings.contains(&(text_id, OutsidePage)));
+    assert!(findings.contains(&(text_id, FontFallback)));
+    assert_eq!(
+        findings.contains(&(text_id, Overflow)),
+        text(&renderer.render(&session, page).unwrap(), &change, "text").overflowed
+    );
+    apply(
+        &mut session,
+        vec![
+            json!({"op":"set_attribute","layer":source,"namespace":"koharu","key":"unchanged","value":true}),
+        ],
+    );
+    assert!(issues(&session).contains(&(source, UnchangedTranslation)));
+    apply(
+        &mut session,
+        vec![json!({"op":"set_text","layer":source,"text":"Bonjour"})],
+    );
+    apply(
+        &mut session,
+        vec![json!({"op":"set_text","layer":source,"text":""})],
+    );
+    assert!(issues(&session).contains(&(source, MissingTranslation)));
+    session.undo().unwrap();
+    session.undo().unwrap();
+    assert!(issues(&session).contains(&(source, UnchangedTranslation)));
+}
+
+#[test]
+fn a_partial_preflight_does_not_keep_stale_findings_for_unselected_pages() {
+    let (_dir, mut session, first, change) = page(
+        100,
+        100,
+        vec![json!({
+            "op":"add_layer", "id":"$block", "page":"$page", "index":0,
+            "layer":{"kind":"block", "source":{"content":"Hello"}}
+        })],
+    );
+    let second = apply(
+        &mut session,
+        vec![json!({
+            "op":"add_page", "index":1, "size":{"width":100,"height":100}
+        })],
+    )
+    .pages
+    .added[0];
+    let renderer = renderer();
+    let mut cache = koharu_renderer::PreflightCache::default();
+    let initial = cache.scan(&renderer, session.project(), None).unwrap();
+    assert_eq!(initial.len(), 1);
+    assert_eq!(initial[0].page, first);
+    apply(
+        &mut session,
+        vec![
+            json!({"op":"update_layer", "layer":layer(&change,"block"), "patch":{"visible":false}}),
+        ],
+    );
+    assert!(
+        cache
+            .scan(&renderer, session.project(), Some(&[second]))
+            .unwrap()
+            .is_empty()
+    );
+    assert!(
+        cache
+            .scan(&renderer, session.project(), None)
+            .unwrap()
+            .is_empty()
+    );
+    session.undo().unwrap();
+    assert_eq!(
+        cache.scan(&renderer, session.project(), None).unwrap(),
+        initial
+    );
+}

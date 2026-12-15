@@ -27,6 +27,8 @@ pub(crate) struct Font {
     /// The face's file and its index in it.
     pub data: FontData,
     pub family_name: String,
+    /// A match outside the requested family, local to this chain.
+    pub fallback: bool,
     pub post_script_name: String,
     /// The instance of a variable face, and the slant fontique fakes for a
     /// face without one.
@@ -161,6 +163,7 @@ impl Font {
         Ok(Self {
             data: FontData::new(found.blob, found.index),
             family_name,
+            fallback: false,
             post_script_name,
             synthesis: found.synthesis,
             faux_bold,

@@ -396,6 +396,11 @@ export type ExportFormat =
   | ({ cbz: ImageFormat } & { images?: never; psd?: never })
   | 'pdf'
 
+/**  Nothing has been written while either confirmation is outstanding. */
+export type ExportPrompt =
+  | { kind: 'replace'; destination: string }
+  | { kind: 'review'; destination: string; revision: Revision; findings: Finding[] }
+
 /**
  *  The font a kernel's style sets for one script; each value it leaves out
  *  is antique's.
@@ -413,6 +418,14 @@ export type FacingPage = {
 }
 
 export type FillRule = 'non_zero' | 'even_odd'
+
+/**  One finding, numbered as Story numbers the text, including texts without findings. */
+export type Finding = {
+  page: PageId
+  layer: LayerId
+  number: number
+  issue: PreflightIssue
+}
 
 /**  How a box's text meets the box. */
 export type Fit =
@@ -1044,6 +1057,16 @@ export type Preferences = {
   providers: Providers
 }
 
+export type PreflightIssue =
+  | 'missingTranslation'
+  | 'unchangedTranslation'
+  | 'overflow'
+  | 'minimumSize'
+  | 'missingGlyphs'
+  | 'fontFallback'
+  | 'outsidePage'
+  | 'layoutFailed'
+
 export type ProjectAnswer = {
   id: ProjectId
   /**  The format version the file holds. */
@@ -1656,10 +1679,16 @@ export const commands = {
   /** Adds pages after the project's last: from picked or dropped files and folders, in name order, numbers by value, and an archive's or a PDF's own pages in theirs; or from the clipboard's image. Gives back the first page added, if any. */
   import: (source: ImportSource) =>
     runner('import', (options) => invoke<PageId | null>('import', { source }, options)),
-  /** Picks where the open project's pages go, and writes them there: `pages` alone, or every page when it's `None`, in the project's order. A picked folder already holding files of the kind the export writes is answered, with nothing written, as Lightroom's export asks before replacing one; given back as `destination`, the export writes into it. */
-  export: (pages: PageId[] | null, format: ExportFormat, destination: string | null) =>
+  preflight: () => runner('preflight', (options) => invoke<Finding[]>('preflight', {}, options)),
+  /** Pick the destination once. Confirm replacement independently of the findings, which can change while either dialog is up. */
+  export: (
+    pages: PageId[] | null,
+    format: ExportFormat,
+    destination: string | null,
+    reviewed: Revision | null,
+  ) =>
     runner('export', (options) =>
-      invoke<string | null>('export', { pages, format, destination }, options),
+      invoke<ExportPrompt | null>('export', { pages, format, destination, reviewed }, options),
     ),
   /** Where the user's layout puts each US punctuation key, by `KeyboardEvent.code`: the key a shortcut on the US key takes instead, and what it types. Read on the main thread, whose layout its window's keys arrive in. */
   getKeyboard: () =>

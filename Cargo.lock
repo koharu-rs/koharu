@@ -5709,6 +5709,7 @@ dependencies = [
  "tauri-plugin-updater",
  "tauri-plugin-window-state",
  "tauri-runtime-cef",
+ "tempfile",
  "tokio",
  "tokio-util",
  "tracing",

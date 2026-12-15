@@ -24,14 +24,14 @@ use image::{
 use jxl_codec::{Channels, EncodeOptions, Quality, Samples};
 use koharu_agent::{failed, schema};
 use koharu_psd::Labels;
-use koharu_renderer::Renderer;
-use koharu_scene::{Background, PageId, Project, Session};
+use koharu_renderer::{Finding, Renderer};
+use koharu_scene::{Background, PageId, Project, Revision, Session};
 use krilla::{Document, geom::Size, image::Image, page::PageSettings};
 use parking_lot::Mutex;
 use rayon::prelude::*;
 use rig_core::tool::{Tool, ToolContext, ToolExecutionError};
 use schemars::JsonSchema;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use specta::Type;
 use tauri::{State, Window};
@@ -216,11 +216,22 @@ fn opaque(image: RgbaImage) -> DynamicImage {
     }
 }
 
-/// Picks where the open project's pages go, and writes them there: `pages`
-/// alone, or every page when it's `None`, in the project's order. A picked
-/// folder already holding files of the kind the export writes is answered,
-/// with nothing written, as Lightroom's export asks before replacing one;
-/// given back as `destination`, the export writes into it.
+/// Nothing has been written while either confirmation is outstanding.
+#[derive(Serialize, Type)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum ExportPrompt {
+    Replace {
+        destination: PathBuf,
+    },
+    Review {
+        destination: PathBuf,
+        revision: Revision,
+        findings: Vec<Finding>,
+    },
+}
+
+/// Pick the destination once. Confirm replacement independently of the
+/// findings, which can change while either dialog is up.
 #[tauri::command]
 #[specta::specta]
 pub async fn export(
@@ -229,13 +240,13 @@ pub async fn export(
     pages: Option<Vec<PageId>>,
     format: ExportFormat,
     destination: Option<PathBuf>,
-) -> Result<Option<PathBuf>> {
-    let name = app
-        .project
-        .lock()
-        .as_ref()
-        .map(|project| project.name.clone())
-        .context("no project is open")?;
+    reviewed: Option<Revision>,
+) -> Result<Option<ExportPrompt>> {
+    let (name, session) = {
+        let project = app.project.lock();
+        let project = project.as_ref().context("no project is open")?;
+        (project.name.clone(), Arc::clone(&project.session))
+    };
     let dialog = rfd::AsyncFileDialog::new().set_parent(&window);
     // Given back once the user agreed to export into it.
     let agreed = destination.is_some();
@@ -274,23 +285,35 @@ pub async fn export(
                 .is_some_and(|its| its.eq_ignore_ascii_case(kind))
         })
     {
-        return Ok(Some(destination));
+        return Ok(Some(ExportPrompt::Replace { destination }));
     }
     // What's being typed is exported too.
     app.screen.finish_typing(Arc::clone(&app)).await;
     let app = Arc::clone(&app);
-    tokio::task::spawn_blocking(move || {
-        let session = app.session()?;
+    Ok(tokio::task::spawn_blocking(move || -> anyhow::Result<_> {
+        let (revision, findings) = app.check_texts(pages.as_deref())?;
+        ensure!(
+            Arc::ptr_eq(&session, &app.session()?),
+            "the open project changed"
+        );
+        if !findings.is_empty() && reviewed.as_ref() != Some(&revision) {
+            return Ok(Some(ExportPrompt::Review {
+                destination,
+                revision,
+                findings,
+            }));
+        }
         write(
             &session,
             &app.renderer,
             pages.as_deref(),
             format,
             &destination,
-        )
+            Some(&revision),
+        )?;
+        Ok(None)
     })
-    .await??;
-    Ok(None)
+    .await??)
 }
 
 #[derive(Deserialize, JsonSchema)]
@@ -364,6 +387,7 @@ impl Tool for Export {
                 pages.as_deref(),
                 format,
                 &destination,
+                None,
             )
             .map_err(|error| failed(format!("{error:#}")))
         })
@@ -387,8 +411,21 @@ fn write(
     pages: Option<&[PageId]>,
     format: ExportFormat,
     destination: &Path,
+    checked: Option<&Revision>,
 ) -> anyhow::Result<Vec<String>> {
-    let project = session.lock().project();
+    // Rendering takes the session one page at a time. Never include a
+    // later edit that wasn't part of the accepted report.
+    let read = || -> anyhow::Result<_> {
+        let session = session.lock();
+        if let Some(revision) = checked {
+            ensure!(
+                &session.revision() == revision,
+                "the project changed after preflight; export again"
+            );
+        }
+        Ok(session)
+    };
+    let project = read()?.project();
     for page in pages.into_iter().flatten() {
         project.page(*page)?;
     }
@@ -406,7 +443,7 @@ fn write(
         .map(|(index, &page)| (format!("{:0digits$}", index + 1), page));
     let passing = renderer.passing();
     let draw = |page| -> anyhow::Result<RgbaImage> {
-        let frame = passing.render(&session.lock(), page)?;
+        let frame = passing.render(&*read()?, page)?;
         Ok(frame.rasterize()?.image)
     };
     let join = |run: &Run| -> anyhow::Result<RgbaImage> {
@@ -460,7 +497,7 @@ fn write(
             let mut taken = HashSet::new();
             for (number, page) in pages {
                 let name = project.page(page)?.name.as_deref();
-                let psd = koharu_psd::export(&session.lock(), renderer, page, &labels);
+                let psd = koharu_psd::export(&*read()?, renderer, page, &labels);
                 file(
                     page_file(&number, name, "psd", &mut taken),
                     psd.map_err(Into::into),
@@ -595,4 +632,40 @@ fn page_file(
         file = format!("{stem}-{copy}.{extension}");
     }
     file
+}
+
+#[test]
+fn a_change_after_preflight_stops_export_before_writing() -> anyhow::Result<()> {
+    let dir = tempfile::tempdir()?;
+    let mut session = Session::create(dir.path().join("test.khr"), koharu_scene::Meta::default())?;
+    let reviewed = session.revision();
+    session.apply(koharu_scene::Edit {
+        label: "add page".into(),
+        ops: serde_json::from_value(serde_json::json!([
+            {"op":"add_page", "index":0, "size":{"width":64,"height":64}}
+        ]))?,
+    })?;
+    let destination = dir.path().join("images");
+    let session = Mutex::new(session);
+    let renderer = Renderer::new();
+    let export = |revision| {
+        write(
+            &session,
+            &renderer,
+            None,
+            ExportFormat::Images(ImageFormat::Png),
+            &destination,
+            Some(revision),
+        )
+    };
+    assert!(export(&reviewed).is_err());
+    assert!(!destination.exists());
+    let revision = session.lock().revision();
+    let files = export(&revision)?;
+    assert_eq!(files.len(), 1);
+    assert_eq!(
+        image::image_dimensions(destination.join(&files[0]))?,
+        (64, 64)
+    );
+    Ok(())
 }

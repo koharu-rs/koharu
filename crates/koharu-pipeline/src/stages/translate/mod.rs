@@ -295,6 +295,12 @@ fn written(project: &Project, translated: Vec<Translated>, config: &TranslatorCo
                     layer: block.into(),
                     patch: json!({"translation": null, "cleanup": {"visible": false}}),
                 });
+                ops.push(Op::SetAttribute {
+                    layer: block.into(),
+                    namespace: "koharu".to_owned(),
+                    key: "unchanged".to_owned(),
+                    value: Some(json!(true)),
+                });
             }
             continue;
         };
@@ -417,6 +423,44 @@ mod tests {
             .map(|(_, block)| block.translation.as_ref().map(|text| text.content.text()))
             .collect();
         assert_eq!(translations, [None, Some("Cat".to_owned())]);
+        Ok(())
+    }
+
+    #[test]
+    fn preflight_recognizes_original_lettering_after_reopening() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let path = dir.path().join("test.khr");
+        let mut session = Session::create(&path, koharu_scene::Meta::default())?;
+        let page = session
+            .apply(Edit {
+                label: "test".into(),
+                ops: serde_json::from_value(json!([
+                    {"op":"add_page", "id":"$p", "index":0, "size":{"width":200,"height":200}},
+                    {"op":"add_layer", "page":"$p", "index":0,
+                     "layer":{"kind":"block", "source":{"content":"!?"}}}
+                ]))?,
+            })?
+            .pages
+            .added[0];
+        let project = session.project();
+        let translated = Translated {
+            block: project.blocks(page)?[0].0,
+            source: langid!("ja"),
+            text: "!?".into(),
+            placed: None,
+        };
+        session.apply(Edit {
+            label: "translate".into(),
+            ops: written(&project, vec![translated], &TranslatorConfig::default()),
+        })?;
+        drop(session);
+        let reopened = Session::open(path, koharu_scene::Meta::default())?;
+        let report = koharu_renderer::Renderer::new().preflight(&reopened.project(), page)?;
+        assert_eq!(report.len(), 1);
+        assert_eq!(
+            report[0].issue,
+            koharu_renderer::PreflightIssue::UnchangedTranslation
+        );
         Ok(())
     }
 

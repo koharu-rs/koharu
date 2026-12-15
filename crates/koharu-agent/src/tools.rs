@@ -14,7 +14,7 @@ use image::{
     imageops::{self, FilterType},
 };
 use koharu_pipeline::{Event, Pipeline, Request, RunId, Stage, Target};
-use koharu_renderer::Renderer;
+use koharu_renderer::{PreflightCache, Renderer};
 use koharu_scene::{Bounds, Change, LayerId, Op, PageId, Query, Session, Transform};
 use kurbo::{BezPath, Shape as _};
 use parking_lot::Mutex;
@@ -45,16 +45,23 @@ pub struct Tools {
     session: Arc<Mutex<Session>>,
     pipeline: Pipeline,
     renderer: Renderer,
+    preflight: Arc<Mutex<PreflightCache>>,
 }
 
 impl Tools {
     /// The tools on `session`, running stages on `pipeline` and drawing pages
     /// with `renderer`.
-    pub fn new(session: Arc<Mutex<Session>>, pipeline: Pipeline, renderer: Renderer) -> Self {
+    pub fn new(
+        session: Arc<Mutex<Session>>,
+        pipeline: Pipeline,
+        renderer: Renderer,
+        preflight: Arc<Mutex<PreflightCache>>,
+    ) -> Self {
         Self {
             session,
             pipeline,
             renderer,
+            preflight,
         }
     }
 
@@ -64,6 +71,7 @@ impl Tools {
         tools.add_tool(GetProject);
         tools.add_tool(GetPage);
         tools.add_tool(GetLayer);
+        tools.add_tool(Preflight);
         tools.add_tool(Edit);
         tools.add_tool(Run);
         tools.add_tool(Wait);
@@ -141,13 +149,10 @@ struct WaitArgs {
 struct ViewArgs {
     /// The page.
     page: PageId,
-    /// Look at the page's scan alone, as it was imported, without its layers:
-    /// what a block's source says, whether or not it's been cleaned up.
+    /// Imported scan only, before translation and clean-up.
     #[serde(default)]
     original: bool,
-    /// The part of the page to look at, in page pixels, such as a block's
-    /// source bounds with some room around them; the whole page when left
-    /// out.
+    /// Crop in page pixels. Omit for the whole page.
     region: Option<Bounds>,
 }
 
@@ -181,6 +186,66 @@ impl Tool for GetProject {
 
     async fn call(&self, context: &mut ToolContext, _: NoArgs) -> Result<Value, Self::Error> {
         query(context, Query::GetProject, outline).await
+    }
+}
+
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+struct PreflightArgs {
+    /// Omit for the entire project.
+    page: Option<PageId>,
+    /// Skip this many findings from the same revision.
+    #[serde(default)]
+    offset: usize,
+}
+
+struct Preflight;
+
+impl Tool for Preflight {
+    const NAME: &'static str = "preflight";
+    type Args = PreflightArgs;
+    type Output = Value;
+    type Error = ToolExecutionError;
+
+    fn description(&self) -> String {
+        "Read up to 50 translation, font and layout warnings. Recheck after requested fixes."
+            .to_owned()
+    }
+
+    fn parameters(&self) -> Value {
+        schema::<PreflightArgs>()
+    }
+
+    fn annotations(&self) -> ToolAnnotations {
+        ToolAnnotations::default().with_read_only(true)
+    }
+
+    async fn call(
+        &self,
+        context: &mut ToolContext,
+        args: PreflightArgs,
+    ) -> Result<Value, Self::Error> {
+        let tools = project(context)?;
+        tokio::task::spawn_blocking(move || {
+            let mut cache = tools.preflight.lock();
+            let (project, revision) = {
+                let session = tools.session.lock();
+                (session.project(), session.revision())
+            };
+            let report = cache
+                .scan(
+                    &tools.renderer,
+                    project,
+                    args.page.as_ref().map(std::slice::from_ref),
+                )
+                .map_err(failed)?;
+            let total = report.len();
+            let findings =
+                &report[args.offset.min(total)..args.offset.saturating_add(50).min(total)];
+            Ok(json!({"revision": revision, "total": total, "findings": findings}))
+        })
+        .await
+        .map_err(failed)?
     }
 }
 
@@ -360,11 +425,7 @@ impl Tool for Wait {
     type Error = ToolExecutionError;
 
     fn description(&self) -> String {
-        "Wait up to 30 seconds for a run to end, then answer what it told so far, in order: how \
-         many page stages it does, each page's stages as they started and finished, or failed \
-         on that page alone, and last, once it ended, how: done, failed with its reason, or \
-         stopped."
-            .to_owned()
+        "Wait up to 30 seconds. Returns all stage events so far in order, including per-page failures, and the final outcome if finished.".to_owned()
     }
 
     fn parameters(&self) -> Value {
@@ -534,13 +595,15 @@ pub(crate) fn refusal(schema: &Value, arguments: &Value) -> Option<String> {
 /// schema that refers to definitions. It names no meta-schema, which a model
 /// has no use for and every tool would repeat.
 pub fn schema<T: JsonSchema>() -> Value {
-    let schema = SchemaSettings::draft2020_12()
+    let mut schema = SchemaSettings::draft2020_12()
         .with(|settings| {
             settings.inline_subschemas = true;
             settings.meta_schema = None;
         })
         .into_generator()
         .into_root_schema_for::<T>();
+    // The Rust argument type name repeats the tool name on every turn.
+    schema.remove("title");
     serde_json::to_value(schema).unwrap_or_default()
 }
 
@@ -583,6 +646,7 @@ mod tests {
             Arc::new(Mutex::new(session)),
             Pipeline::new(PipelineConfig::default()),
             Renderer::new(),
+            Arc::default(),
         );
         (dir, tools)
     }
@@ -643,6 +707,29 @@ mod tests {
         for op in ["add_file", "write_pixels", "\"add_page\""] {
             assert!(!schema.contains(op), "{op}");
         }
+    }
+
+    #[tokio::test]
+    async fn preflight_reads_only_the_requested_page_without_making_an_edit() {
+        let (_dir, tools) = open();
+        let page = add_page(&tools, 100, 100);
+        let other = add_page(&tools, 100, 100);
+        let mut context = tools.tool_context();
+        let edit = json!({"label":"test", "ops":[{"op":"add_layer", "page":page, "index":0,
+            "layer":{"kind":"block", "source":{"content":"Hello"}}}]});
+        Edit.call(&mut context, serde_json::from_value(edit).unwrap())
+            .await
+            .unwrap();
+        let revision = tools.session.lock().revision();
+        for (page, count) in [(None, 1), (Some(page), 1), (Some(other), 0)] {
+            let report = Preflight
+                .call(&mut context, PreflightArgs { page, offset: 0 })
+                .await
+                .unwrap();
+            assert_eq!(report["total"], count);
+            assert_eq!(report["revision"], json!(revision));
+        }
+        assert_eq!(tools.session.lock().revision(), revision);
     }
 
     #[tokio::test]

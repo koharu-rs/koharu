@@ -6,7 +6,9 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { TitleBar } from '@/components/app/TitleBar'
 import { WindowControls } from '@/components/app/WindowChrome'
-import { queryClient } from '@/lib/queries'
+import { projectKey, queryClient } from '@/lib/queries'
+import { useKoharuStore } from '@/lib/store'
+import { commands } from '@koharu/ipc/protocol'
 
 const nativeWindow = vi.hoisted(() => ({
   close: vi.fn(async () => undefined),
@@ -105,4 +107,40 @@ describe('window chrome', () => {
     expect(screen.getByText('Mayo Takanashi')).toBeInTheDocument()
     expect(nativeGetVersion).toHaveBeenCalledTimes(1)
   })
+})
+
+it('keeps the selection and destination across replacement and Preflight confirmations', async () => {
+  const user = userEvent.setup()
+  queryClient.setQueryData(projectKey, {
+    name: 'Book',
+    page: 'p1',
+    pages: [{ id: 'p1' }, { id: 'p2' }],
+    history: { steps: [], current: 0 },
+  })
+  useKoharuStore.getState().selectPages(['p2'])
+  const save = vi
+    .spyOn(commands, 'export')
+    .mockResolvedValueOnce({ kind: 'replace', destination: 'out' })
+    .mockResolvedValueOnce({
+      kind: 'review',
+      destination: 'out',
+      revision: 'latest',
+      findings: [{ page: 'p2', layer: 'block', number: 2, issue: 'overflow' }],
+    })
+    .mockResolvedValueOnce(null)
+  render(<TitleBar />)
+  await user.click(screen.getByRole('menuitem', { name: 'File' }))
+  await user.click(await screen.findByRole('menuitem', { name: 'Export Selected Pages' }))
+  fireEvent.click(await screen.findByRole('menuitem', { name: /^PNG/ }))
+  await user.click(await screen.findByRole('button', { name: 'Replace' }))
+  const confirm = await screen.findByRole('button', { name: 'Export anyway' })
+  expect(save).toHaveBeenCalledTimes(2)
+  await user.click(confirm)
+  await waitFor(() =>
+    expect(save.mock.calls).toEqual([
+      [['p2'], { images: 'png' }, null, null],
+      [['p2'], { images: 'png' }, 'out', null],
+      [['p2'], { images: 'png' }, 'out', 'latest'],
+    ]),
+  )
 })

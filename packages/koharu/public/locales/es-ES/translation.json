@@ -400,6 +400,23 @@
     "cleanup": "Limpieza",
     "outline": "Contorno"
   },
+  "preflight": {
+    "anyway": "Exportar de todos modos",
+    "clean": "No se encontraron problemas.",
+    "failed": "Error de comprobación",
+    "fontFallback": "Se ha usado una fuente alternativa",
+    "layoutFailed": "No se pudo comprobar la disposición del texto",
+    "minimumSize": "Texto reducido al tamaño mínimo",
+    "missingGlyphs": "Faltan glifos",
+    "missingTranslation": "Falta la traducción",
+    "outsidePage": "Texto fuera de la página",
+    "overflow": "El texto desborda el marco",
+    "review": "Revisar ahora",
+    "scanning": "Comprobando…",
+    "title": "Comprobación",
+    "unchangedTranslation": "Traducción idéntica al original",
+    "warning": "Problemas por revisar: {{total}}"
+  },
   "reader": {
     "coverAlone": "Portada sola",
     "edit": "Editar",

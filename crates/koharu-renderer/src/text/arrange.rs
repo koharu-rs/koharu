@@ -34,6 +34,7 @@ pub(crate) struct TextLayout {
     /// Where each line's characters lie, for typing into it.
     pub lines: Vec<LineMap>,
     pub resolved: ResolvedText,
+    pub minimum_size: bool,
     /// What the text covers, its strokes included, in its own coordinates.
     pub bounds: Rect,
 }
@@ -195,6 +196,7 @@ pub(super) fn arrange(
     Ok(TextLayout {
         runs,
         lines,
+        minimum_size: super::fit::at_minimum(&styled.frame, scale),
         resolved: ResolvedText {
             runs: text_runs,
             ruby: ruby_text_runs,

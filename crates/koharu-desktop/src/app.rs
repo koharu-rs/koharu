@@ -14,7 +14,7 @@ use futures::StreamExt as _;
 use koharu_agent::{Agent, McpServer, Tools};
 use koharu_canvas::{Canvas, Effect, Facing, Side, Snapshot};
 use koharu_pipeline::{Area, Pipeline, PipelineConfig, Request, RunId, Stage, Target};
-use koharu_renderer::Renderer;
+use koharu_renderer::{PreflightCache, Renderer};
 use koharu_scene::{Change, EXTENSION, Edit, PageId, Session};
 use parking_lot::Mutex;
 use serde::{Deserialize, Serialize};
@@ -67,6 +67,7 @@ type Shown = (Arc<Mutex<Session>>, Option<PageId>, Option<FacingPage>);
 pub struct Project {
     pub name: String,
     pub session: Arc<Mutex<Session>>,
+    pub(crate) preflight: Arc<Mutex<PreflightCache>>,
     /// The page the canvas shows; `None` when the project has none.
     pub page: Option<PageId>,
     /// The page facing it, while the reader shows a two-page spread.
@@ -250,6 +251,7 @@ impl App {
                 conversation: None,
                 run: None,
                 loading: None,
+                preflight: Arc::default(),
                 _relay: relay,
             });
             if let Some(server) = self.mcp.get() {
@@ -295,6 +297,7 @@ impl App {
             Arc::clone(&project.session),
             self.pipeline.clone(),
             self.renderer.clone(),
+            Arc::clone(&project.preflight),
         )
     }
 

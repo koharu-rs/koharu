@@ -400,6 +400,23 @@
     "cleanup": "清理",
     "outline": "轮廓"
   },
+  "preflight": {
+    "anyway": "仍然导出",
+    "clean": "未发现问题。",
+    "failed": "检查失败",
+    "fontFallback": "使用了替代字体",
+    "layoutFailed": "无法检查文字排版",
+    "minimumSize": "文字已缩至最小",
+    "missingGlyphs": "缺少字形",
+    "missingTranslation": "缺少译文",
+    "outsidePage": "文字超出页面",
+    "overflow": "文字超出文本框",
+    "review": "立即查看",
+    "scanning": "正在检查…",
+    "title": "预检",
+    "unchangedTranslation": "译文与原文相同",
+    "warning": "待检查的问题：{{total}}"
+  },
   "reader": {
     "coverAlone": "封面单独",
     "edit": "编辑",

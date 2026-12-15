@@ -148,7 +148,7 @@ pub(crate) fn chain(
     let language = (*language != LanguageIdentifier::UNKNOWN)
         .then(|| Language::parse(&language.to_string()).ok())
         .flatten();
-    library::with(|library| {
+    let mut fonts = library::with(|library| {
         library.chain(Request {
             families: &families,
             symbols: SYMBOL_FAMILIES,
@@ -156,7 +156,14 @@ pub(crate) fn chain(
             text,
             language,
         })
-    })
+    })?;
+    if let Some(asked) = asked {
+        let asked = normalize(asked);
+        for font in &mut fonts {
+            font.fallback = normalize(&font.family_name) != asked;
+        }
+    }
+    Ok(fonts)
 }
 
 /// Lists the installed families and loads the bundled catalog, which the

@@ -400,6 +400,23 @@
     "cleanup": "Nền đã xóa chữ",
     "outline": "Đường viền"
   },
+  "preflight": {
+    "anyway": "Vẫn xuất",
+    "clean": "Không tìm thấy vấn đề.",
+    "failed": "Kiểm tra thất bại",
+    "fontFallback": "Đã dùng phông chữ thay thế",
+    "layoutFailed": "Không thể kiểm tra bố cục văn bản",
+    "minimumSize": "Văn bản đã thu nhỏ tối đa",
+    "missingGlyphs": "Thiếu ký tự",
+    "missingTranslation": "Thiếu bản dịch",
+    "outsidePage": "Văn bản nằm ngoài trang",
+    "overflow": "Văn bản tràn khung",
+    "review": "Xem lại ngay",
+    "scanning": "Đang kiểm tra…",
+    "title": "Kiểm tra trước",
+    "unchangedTranslation": "Bản dịch trùng với bản gốc",
+    "warning": "Số vấn đề cần xem lại: {{total}}"
+  },
   "reader": {
     "coverAlone": "Hiện riêng trang bìa",
     "edit": "Chỉnh sửa",

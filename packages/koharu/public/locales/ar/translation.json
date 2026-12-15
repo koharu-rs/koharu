@@ -400,6 +400,23 @@
     "cleanup": "تنظيف",
     "outline": "المخطط"
   },
+  "preflight": {
+    "anyway": "التصدير على أي حال",
+    "clean": "لم يتم العثور على مشاكل.",
+    "failed": "فشل الفحص",
+    "fontFallback": "تم استخدام خط بديل",
+    "layoutFailed": "تعذر التحقق من تخطيط النص",
+    "minimumSize": "تم تصغير النص إلى الحد الأدنى",
+    "missingGlyphs": "محارف مفقودة",
+    "missingTranslation": "الترجمة مفقودة",
+    "outsidePage": "النص خارج الصفحة",
+    "overflow": "النص يتجاوز الإطار",
+    "review": "مراجعة الآن",
+    "scanning": "جارٍ الفحص…",
+    "title": "الفحص المسبق",
+    "unchangedTranslation": "الترجمة مطابقة للأصل",
+    "warning": "مشاكل تتطلب المراجعة: {{total}}"
+  },
   "reader": {
     "coverAlone": "الغلاف وحده",
     "edit": "تحرير",
