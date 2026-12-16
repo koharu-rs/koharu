@@ -11,7 +11,6 @@ use std::{
 };
 
 use anyhow::{Context as _, anyhow, ensure};
-use fs_err::File;
 use image::{
     ColorType, DynamicImage, Rgba, RgbaImage,
     codecs::{
@@ -24,14 +23,14 @@ use image::{
 use jxl_codec::{Channels, EncodeOptions, Quality, Samples};
 use koharu_agent::{failed, schema};
 use koharu_psd::Labels;
-use koharu_renderer::Renderer;
-use koharu_scene::{Background, PageId, Project, Session};
+use koharu_renderer::{Finding, PreflightSeverity, Renderer};
+use koharu_scene::{Background, PageId, Project, Revision, Session};
 use krilla::{Document, geom::Size, image::Image, page::PageSettings};
 use parking_lot::Mutex;
 use rayon::prelude::*;
 use rig_core::tool::{Tool, ToolContext, ToolExecutionError};
 use schemars::JsonSchema;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use specta::Type;
 use tauri::{State, Window};
@@ -216,11 +215,47 @@ fn opaque(image: RgbaImage) -> DynamicImage {
     }
 }
 
-/// Picks where the open project's pages go, and writes them there: `pages`
-/// alone, or every page when it's `None`, in the project's order. A picked
-/// folder already holding files of the kind the export writes is answered,
-/// with nothing written, as Lightroom's export asks before replacing one;
-/// given back as `destination`, the export writes into it.
+/// Nothing has been written while either confirmation is outstanding.
+#[derive(Serialize, Type)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum ExportPrompt {
+    Replace {
+        opened: Revision,
+        destination: PathBuf,
+    },
+    Review {
+        opened: Revision,
+        destination: PathBuf,
+        revision: Revision,
+        findings: Vec<Finding>,
+    },
+}
+
+#[derive(Deserialize, Type)]
+pub struct ExportConfirmation {
+    opened: Revision,
+    destination: PathBuf,
+    reviewed: Option<Revision>,
+}
+
+impl ExportConfirmation {
+    fn validate(&self, opened: &Revision) -> anyhow::Result<()> {
+        ensure!(
+            &self.opened == opened,
+            "the open project changed; export again"
+        );
+        Ok(())
+    }
+}
+
+// Notes remain visible in the panel, but never require export confirmation.
+fn export_warnings(mut findings: Vec<Finding>) -> Vec<Finding> {
+    findings.retain(|finding| finding.severity == PreflightSeverity::Warning);
+    findings
+}
+
+/// Pick the destination once. Confirm replacement independently of the
+/// findings, which can change while either dialog is up.
 #[tauri::command]
 #[specta::specta]
 pub async fn export(
@@ -228,14 +263,24 @@ pub async fn export(
     window: Window<CefRuntime>,
     pages: Option<Vec<PageId>>,
     format: ExportFormat,
-    destination: Option<PathBuf>,
-) -> Result<Option<PathBuf>> {
-    let name = app
-        .project
-        .lock()
-        .as_ref()
-        .map(|project| project.name.clone())
-        .context("no project is open")?;
+    confirmation: Option<ExportConfirmation>,
+) -> Result<Option<ExportPrompt>> {
+    let (name, opened, tools) = {
+        let project = app.project.lock();
+        let project = project.as_ref().context("no project is open")?;
+        if let Some(confirmation) = &confirmation {
+            confirmation.validate(&project.opened)?;
+        }
+        (
+            project.name.clone(),
+            project.opened.clone(),
+            app.tools(project),
+        )
+    };
+    let (destination, reviewed) = match confirmation {
+        Some(c) => (Some(c.destination), c.reviewed),
+        None => (None, None),
+    };
     let dialog = rfd::AsyncFileDialog::new().set_parent(&window);
     // Given back once the user agreed to export into it.
     let agreed = destination.is_some();
@@ -274,23 +319,40 @@ pub async fn export(
                 .is_some_and(|its| its.eq_ignore_ascii_case(kind))
         })
     {
-        return Ok(Some(destination));
+        return Ok(Some(ExportPrompt::Replace {
+            opened,
+            destination,
+        }));
     }
     // What's being typed is exported too.
     app.screen.finish_typing(Arc::clone(&app)).await;
     let app = Arc::clone(&app);
-    tokio::task::spawn_blocking(move || {
-        let session = app.session()?;
+    Ok(tokio::task::spawn_blocking(move || -> anyhow::Result<_> {
+        let (revision, findings) = tools.check_texts(pages.as_deref())?;
+        let findings = export_warnings(findings);
+        ensure!(
+            Arc::ptr_eq(tools.session(), &app.session()?),
+            "the open project changed"
+        );
+        if !findings.is_empty() && reviewed.as_ref() != Some(&revision) {
+            return Ok(Some(ExportPrompt::Review {
+                opened,
+                destination,
+                revision,
+                findings,
+            }));
+        }
         write(
-            &session,
-            &app.renderer,
+            tools.session(),
+            tools.renderer(),
             pages.as_deref(),
             format,
             &destination,
-        )
+            &revision,
+        )?;
+        Ok(None)
     })
-    .await??;
-    Ok(None)
+    .await??)
 }
 
 #[derive(Deserialize, JsonSchema)]
@@ -305,6 +367,8 @@ pub(crate) struct ExportArgs {
     pages: Option<Vec<PageId>>,
     /// What the pages go out as.
     format: ExportFormat,
+    /// Only after the user explicitly accepts the warnings for this revision.
+    reviewed: Option<Revision>,
 }
 
 /// The agent's `export`: the menu's, to where it's told.
@@ -339,6 +403,7 @@ impl Tool for Export {
             destination,
             pages,
             format,
+            reviewed,
         } = args;
         // On a blocking thread, an export already writing finishes even when
         // the call is dropped.
@@ -358,12 +423,18 @@ impl Tool for Export {
             if pages.as_ref().map_or_else(all, Vec::len) == 0 {
                 return Err(failed("there are no pages to export"));
             }
+            let (revision, report) = tools.check_texts(pages.as_deref()).map_err(failed)?;
+            let warnings = export_warnings(report);
+            if !warnings.is_empty() && reviewed.as_ref() != Some(&revision) {
+                return Err(failed(format!("{} preflight warnings. Nothing written. Review with preflight and ask the user before retrying with reviewed={}", warnings.len(), serde_json::to_string(&revision).map_err(failed)?)));
+            }
             write(
                 tools.session(),
                 tools.renderer(),
                 pages.as_deref(),
                 format,
                 &destination,
+                &revision,
             )
             .map_err(|error| failed(format!("{error:#}")))
         })
@@ -376,6 +447,20 @@ impl Tool for Export {
 /// so two never write the same file, and none starts after its caller left.
 static EXPORTING: Mutex<()> = Mutex::new(());
 
+/// Keep the previous archive or document until every page has succeeded.
+fn publish(
+    destination: &Path,
+    encode: impl FnOnce(&mut std::fs::File) -> anyhow::Result<()>,
+) -> anyhow::Result<()> {
+    let mut temporary =
+        tempfile::NamedTempFile::new_in(destination.parent().context("missing export folder")?)?;
+    encode(temporary.as_file_mut())?;
+    temporary
+        .persist(destination)
+        .with_context(|| format!("could not save {}", destination.display()))?;
+    Ok(())
+}
+
 /// Writes the project's pages to `destination`, a folder for images and PSDs,
 /// made if it isn't there, or the file itself for a CBZ or a PDF: `pages`
 /// alone, or every page when it's `None`, in the project's order. A page the
@@ -387,8 +472,19 @@ fn write(
     pages: Option<&[PageId]>,
     format: ExportFormat,
     destination: &Path,
+    checked: &Revision,
 ) -> anyhow::Result<Vec<String>> {
-    let project = session.lock().project();
+    // Rendering takes the session one page at a time. Never include a
+    // later edit that wasn't part of the accepted report.
+    let read = || -> anyhow::Result<_> {
+        let session = session.lock();
+        ensure!(
+            &session.revision() == checked,
+            "the project changed after preflight; export again"
+        );
+        Ok(session)
+    };
+    let project = read()?.project();
     for page in pages.into_iter().flatten() {
         project.page(*page)?;
     }
@@ -406,7 +502,7 @@ fn write(
         .map(|(index, &page)| (format!("{:0digits$}", index + 1), page));
     let passing = renderer.passing();
     let draw = |page| -> anyhow::Result<RgbaImage> {
-        let frame = passing.render(&session.lock(), page)?;
+        let frame = passing.render(&*read()?, page)?;
         Ok(frame.rasterize()?.image)
     };
     let join = |run: &Run| -> anyhow::Result<RgbaImage> {
@@ -460,7 +556,7 @@ fn write(
             let mut taken = HashSet::new();
             for (number, page) in pages {
                 let name = project.page(page)?.name.as_deref();
-                let psd = koharu_psd::export(&session.lock(), renderer, page, &labels);
+                let psd = koharu_psd::export(&*read()?, renderer, page, &labels);
                 file(
                     page_file(&number, name, "psd", &mut taken),
                     psd.map_err(Into::into),
@@ -469,22 +565,27 @@ fn write(
         }
         ExportFormat::Cbz(format) => {
             let runs = runs(&project, pages, format)?;
-            let mut archive = ::zip::ZipWriter::new(File::create(destination)?);
-            // Already-compressed images gain nothing from deflate.
-            let options = ::zip::write::SimpleFileOptions::default()
-                .compression_method(::zip::CompressionMethod::Stored);
-            for batch in runs.chunks(rayon::current_num_threads()) {
-                let drawn: Vec<_> = batch.iter().map(&join).collect();
-                let encoded: Vec<_> = (drawn.into_par_iter())
-                    .map(|image| image.and_then(|image| format.encode(image)))
-                    .collect();
-                for (run, image) in batch.iter().zip(encoded) {
-                    archive
-                        .start_file(format!("{}.{}", run.number, format.extension()), options)?;
-                    archive.write_all(&image?)?;
+            publish(destination, |file| {
+                let mut archive = ::zip::ZipWriter::new(file);
+                // Already-compressed images gain nothing from deflate.
+                let options = ::zip::write::SimpleFileOptions::default()
+                    .compression_method(::zip::CompressionMethod::Stored);
+                for batch in runs.chunks(rayon::current_num_threads()) {
+                    let drawn: Vec<_> = batch.iter().map(&join).collect();
+                    let encoded: Vec<_> = (drawn.into_par_iter())
+                        .map(|image| image.and_then(|image| format.encode(image)))
+                        .collect();
+                    for (run, image) in batch.iter().zip(encoded) {
+                        archive.start_file(
+                            format!("{}.{}", run.number, format.extension()),
+                            options,
+                        )?;
+                        archive.write_all(&image?)?;
+                    }
                 }
-            }
-            archive.finish()?;
+                archive.finish()?;
+                Ok(())
+            })?;
             written.extend(file_name(destination));
         }
         ExportFormat::Pdf => {
@@ -500,7 +601,8 @@ fn write(
                     .surface()
                     .draw_image(Image::from_rgba8(image.into_raw(), width, height), size);
             }
-            fs_err::write(destination, document.finish()?)?;
+            let bytes = document.finish()?;
+            publish(destination, |file| Ok(file.write_all(&bytes)?))?;
             written.extend(file_name(destination));
         }
     }
@@ -595,4 +697,163 @@ fn page_file(
         file = format!("{stem}-{copy}.{extension}");
     }
     file
+}
+
+#[test]
+fn a_change_after_preflight_stops_export_before_writing() -> anyhow::Result<()> {
+    let dir = tempfile::tempdir()?;
+    let mut session = Session::create(dir.path().join("test.khr"), koharu_scene::Meta::default())?;
+    let reviewed = session.revision();
+    session.apply(koharu_scene::Edit {
+        label: "add page".into(),
+        ops: serde_json::from_value(serde_json::json!([
+            {"op":"add_page", "index":0, "size":{"width":64,"height":64}}
+        ]))?,
+    })?;
+    let destination = dir.path().join("images");
+    let session = Mutex::new(session);
+    let renderer = Renderer::new();
+    let export = |revision| {
+        write(
+            &session,
+            &renderer,
+            None,
+            ExportFormat::Images(ImageFormat::Png),
+            &destination,
+            revision,
+        )
+    };
+    assert!(export(&reviewed).is_err());
+    assert!(!destination.exists());
+    let revision = session.lock().revision();
+    let files = export(&revision)?;
+    assert_eq!(files.len(), 1);
+    assert_eq!(
+        image::image_dimensions(destination.join(&files[0]))?,
+        (64, 64)
+    );
+    // Exercise both single-file formats under the same export lock test.
+    let cbz = dir.path().join("book.cbz");
+    fs_err::write(&cbz, b"previous archive")?;
+    write(
+        &session,
+        &renderer,
+        None,
+        ExportFormat::Cbz(ImageFormat::Png),
+        &cbz,
+        &revision,
+    )?;
+    let mut archive = ::zip::ZipArchive::new(std::fs::File::open(cbz)?)?;
+    assert_eq!(archive.len(), 1);
+    assert_eq!(archive.by_index(0)?.name()?, "001.png");
+    let pdf = dir.path().join("book.pdf");
+    write(
+        &session,
+        &renderer,
+        None,
+        ExportFormat::Pdf,
+        &pdf,
+        &revision,
+    )?;
+    assert!(fs_err::read(pdf)?.starts_with(b"%PDF-"));
+    Ok(())
+}
+
+#[test]
+fn notes_alone_do_not_prompt_before_export() -> anyhow::Result<()> {
+    use koharu_renderer::PreflightIssue;
+    let dir = tempfile::tempdir()?;
+    let mut session = Session::create(dir.path().join("test.khr"), koharu_scene::Meta::default())?;
+    let change = session.apply(koharu_scene::Edit {
+        label: "add texts".into(),
+        ops: serde_json::from_value(serde_json::json!([
+            {"op":"add_page", "id":"$page", "index":0, "size":{"width":64,"height":64}},
+            {"op":"add_layer", "page":"$page", "id":"$mark", "index":0,
+             "layer":{"kind":"block", "source":{"content":"..."}}},
+            {"op":"set_attribute", "layer":"$mark", "namespace":"koharu", "key":"unchanged", "value":true},
+            {"op":"add_layer", "page":"$page", "index":1,
+             "layer":{"kind":"block", "source":{"content":"Hello"}}}
+        ]))?,
+    })?;
+    let report = Renderer::new().preflight(&session.project(), change.pages.added[0])?;
+    assert_eq!(report.len(), 2);
+    assert!(export_warnings(vec![report[0]]).is_empty());
+    let warnings = export_warnings(report);
+    assert_eq!(warnings.len(), 1);
+    assert_eq!(warnings[0].issue, PreflightIssue::MissingTranslation);
+    Ok(())
+}
+
+#[test]
+fn a_confirmation_expires_even_when_reopening_the_same_file() -> anyhow::Result<()> {
+    let dir = tempfile::tempdir()?;
+    let path = dir.path().join("project.khr");
+    let session = Session::create(&path, koharu_scene::Meta::default())?;
+    let mut confirmation = ExportConfirmation {
+        opened: session.revision(),
+        destination: dir.path().join("book.cbz"),
+        reviewed: None,
+    };
+    confirmation.validate(&session.revision())?;
+    drop(session);
+    let reopened = Session::open(path, koharu_scene::Meta::default())?;
+    assert!(confirmation.validate(&reopened.revision()).is_err());
+    confirmation.reviewed = Some(confirmation.opened.clone());
+    assert!(confirmation.validate(&reopened.revision()).is_err());
+    Ok(())
+}
+
+#[test]
+fn an_interrupted_archive_keeps_the_previous_file() -> anyhow::Result<()> {
+    let dir = tempfile::tempdir()?;
+    let destination = dir.path().join("book.cbz");
+    fs_err::write(&destination, b"original")?;
+    let result = publish(&destination, |file| {
+        file.write_all(b"partial")?;
+        anyhow::bail!("a later page failed")
+    });
+    assert!(result.is_err());
+    assert_eq!(fs_err::read(&destination)?, b"original");
+    assert_eq!(fs_err::read_dir(dir.path())?.count(), 1);
+    publish(&destination, |file| Ok(file.write_all(b"complete")?))?;
+    assert_eq!(fs_err::read(&destination)?, b"complete");
+    Ok(())
+}
+
+#[tokio::test]
+async fn the_agent_cannot_skip_preflight_on_a_changed_page() -> anyhow::Result<()> {
+    let dir = tempfile::tempdir()?;
+    let mut session = Session::create(dir.path().join("test.khr"), koharu_scene::Meta::default())?;
+    let old = session.revision();
+    let pages = session.apply(koharu_scene::Edit {
+        label: "add pages".into(),
+        ops: serde_json::from_value(serde_json::json!([
+            {"op":"add_page", "id":"$p", "index":0, "size":{"width":64,"height":64}},
+            {"op":"add_layer", "page":"$p", "index":0,"layer":{"kind":"block", "source":{"content":"Hello"}}},
+            {"op":"add_page", "index":1, "size":{"width":64,"height":64}}
+        ]))?,
+    })?.pages.added;
+    let tools = koharu_agent::Tools::new(
+        Arc::new(Mutex::new(session)),
+        koharu_pipeline::Pipeline::new(Default::default()),
+        Renderer::new(),
+        Arc::default(),
+    );
+    let destination = dir.path().join("book.cbz");
+    let mut cx = tools.tool_context();
+    let args = |reviewed| ExportArgs {
+        destination: destination.clone(),
+        pages: None,
+        format: ExportFormat::Cbz(ImageFormat::Png),
+        reviewed,
+    };
+    for reviewed in [None, Some(old)] {
+        let error = Export.call(&mut cx, args(reviewed)).await.unwrap_err();
+        assert!(error.to_string().contains("1 preflight"), "{error}");
+        assert!(!destination.exists());
+    }
+    let (revision, clean) = tools.check_texts(Some(&pages[1..]))?;
+    assert!(clean.is_empty());
+    assert_eq!(tools.session().lock().revision(), revision);
+    Ok(())
 }

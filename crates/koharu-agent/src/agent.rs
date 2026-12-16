@@ -43,6 +43,9 @@ const PROMPT: &str = indoc! {"
     The project's state when the request began is the JSON file with id project; tool results report changes since.
     Use the provided tools whenever the user asks to inspect or change the project. Never claim a change succeeded unless its tool result says it succeeded.
     All project changes are revisioned and reversible. Do not ask for permission. Continue using tools until the request is complete or cannot be completed.
+    Never pass reviewed to export unless the user explicitly chooses to export despite the reported warnings.
+    For preflight corrections, fix only what was requested. Recheck affected pages and report remaining or new warnings. Stop if no progress is made.
+    For requested page-wide translation fixes use proofread once per page, not edit. Only use adaptive when asked to proofread and adjust typography (fit, margins, vertical sound effects). Report adaptive suggestions for review; never apply them yourself. Other modes preserve layout settings. Leave rejected changes for review. Do not run detect on edited pages unless asked to replace layers. Use sfx=true when asked to detect sound effects.
     Do not invent identifiers. Preserve artwork and existing authored content unless the user asks to change them."};
 
 /// `[agent]`: the agent's model and how much it reasons.
@@ -100,10 +103,11 @@ impl Agent {
     /// `toolset`: the agent's own and the app's.
     pub fn new(
         tools: Tools,
-        toolset: ToolSet,
+        mut toolset: ToolSet,
         model: DynModel<Completion>,
         context: Context,
     ) -> Self {
+        toolset.add_tool(crate::proofread::Proofread(model.clone()));
         Self {
             tools,
             toolset,
@@ -403,6 +407,7 @@ mod tests {
             Arc::new(parking_lot::Mutex::new(session)),
             koharu_pipeline::Pipeline::new(koharu_pipeline::PipelineConfig::default()),
             koharu_renderer::Renderer::new(),
+            Arc::default(),
         );
         (dir, tools, id)
     }
@@ -474,6 +479,57 @@ mod tests {
         );
         // The conversation lives on.
         assert!(agent.context().messages().len() >= 4);
+    }
+
+    #[tokio::test]
+    async fn proofreading_skips_sfx_locked_and_untranslated_blocks() -> anyhow::Result<()> {
+        let (_dir, tools, page) = project();
+        let layers = [
+            json!({"kind":"block","role":"sfx","source":{"content":"RING"},"translation":{"content":"DRING","language":"de"}}),
+            json!({"kind":"block","locked":true,"source":{"content":"One"},"translation":{"content":"Uno","language":"es"}}),
+            json!({"kind":"block","source":{"content":"Two"}}),
+        ];
+        let ops = layers
+            .into_iter()
+            .enumerate()
+            .map(|(index, layer)| {
+                serde_json::from_value(
+                    json!({"op":"add_layer","page":page,"index":index,"layer":layer}),
+                )
+            })
+            .collect::<Result<_, _>>()?;
+        let rev = tools
+            .session()
+            .lock()
+            .apply(koharu_scene::Edit {
+                label: "test".into(),
+                ops,
+            })?
+            .revision;
+        let mock = model(vec![
+            call("1", "proofread", json!({"page":page,"mode":"both"})),
+            reply("Skipped."),
+        ]);
+        let mut agent = Agent::new(
+            tools.clone(),
+            Tools::toolset(),
+            mock.clone().erase(),
+            Context::default(),
+        );
+        let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+        agent
+            .run("Correct the page.", move |event| {
+                let _ = tx.send(event);
+            })
+            .await?;
+        assert!(matches!(rx.try_recv(), Ok(Event::ToolStarted{tool,..}) if tool=="proofread"));
+        assert!(matches!(
+            rx.try_recv(),
+            Ok(Event::ToolFinished { error: None, .. })
+        ));
+        assert_eq!(mock.request_count(), 2);
+        assert_eq!(tools.session().lock().revision(), rev);
+        Ok(())
     }
 
     /// A model with no grammar holding it to the schema can write arguments

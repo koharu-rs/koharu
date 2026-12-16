@@ -34,8 +34,52 @@ pub(crate) struct TextLayout {
     /// Where each line's characters lie, for typing into it.
     pub lines: Vec<LineMap>,
     pub resolved: ResolvedText,
+    pub minimum_size: bool,
     /// What the text covers, its strokes included, in its own coordinates.
     pub bounds: Rect,
+}
+
+impl TextLayout {
+    /// Check individual ink boxes, not the advance or the bounding rectangle of
+    /// the paragraph: the corners of that rectangle often cross a balloon.
+    pub(crate) fn clears_frame(&self, frame: &koharu_scene::Frame, margin: bool) -> bool {
+        use super::room::Room;
+        let room = Room::new(frame, false);
+        let resolved = &self.resolved;
+        let runs = resolved
+            .runs
+            .iter()
+            .chain(&resolved.ruby)
+            .chain(&resolved.emphasis);
+        let mut visible = false;
+        for (glyphs, run) in self.runs.iter().zip(runs) {
+            let grow = glyphs.font.growth(run.size) + run.stroke.map_or(0.0, |(_, width)| width);
+            let air = if margin {
+                (0.15 * f64::from(run.size)).max(3.)
+            } else {
+                0.
+            };
+            for rect in glyphs.ink(run.size) {
+                visible = true;
+                let ink = rect.inflate(f64::from(grow), f64::from(grow));
+                let inside = match &room {
+                    Room::Point => true,
+                    Room::Box { bounds, .. } => bounds.contains_rect(ink.inflate(air, air)),
+                    Room::Path { outline, .. } => {
+                        outline.bounds.contains_rect(ink.inflate(air, air))
+                            && outline
+                                .padded(ink.y0, ink.y1, air)
+                                .iter()
+                                .any(|&(left, right)| left <= ink.x0 && ink.x1 <= right)
+                    }
+                };
+                if !inside {
+                    return false;
+                }
+            }
+        }
+        visible
+    }
 }
 
 /// The font and positioned glyphs of one of a layout's runs.
@@ -195,6 +239,7 @@ pub(super) fn arrange(
     Ok(TextLayout {
         runs,
         lines,
+        minimum_size: super::fit::at_minimum(&styled.frame, scale),
         resolved: ResolvedText {
             runs: text_runs,
             ruby: ruby_text_runs,

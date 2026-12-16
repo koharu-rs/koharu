@@ -14,6 +14,7 @@ import { checkForUpdates } from '@/components/app/Updater'
 import { useMacOS, WindowControls } from '@/components/app/WindowChrome'
 import { Choice } from '@/components/controls/Choice'
 import { zoomStep } from '@/components/editor/CanvasWorkspace'
+import { Findings, useReviewFinding } from '@/components/editor/PreflightPanel'
 import { allLayers, removableLayers } from '@/lib/document'
 import {
   send,
@@ -28,7 +29,13 @@ import {
 import { applyDefaultStyles, deleteSelection } from '@/lib/scene'
 import { useKeyboard, type Shortcut } from '@/lib/shortcuts'
 import { useKoharuStore } from '@/lib/store'
-import { commands, type ExportFormat, type ImageFormat, type PageId } from '@koharu/ipc/protocol'
+import {
+  commands,
+  type ExportFormat,
+  type ExportPrompt,
+  type ImageFormat,
+  type PageId,
+} from '@koharu/ipc/protocol'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -74,11 +81,11 @@ export function TitleBar() {
     setExportOptions(options)
     setExportOpen(true)
   }
-  const [replacing, setReplacing] = useState<Replacing>()
-  const [replaceOpen, setReplaceOpen] = useState(false)
-  const askReplace = (replacing: Replacing) => {
-    setReplacing(replacing)
-    setReplaceOpen(true)
+  const [pendingExport, setPendingExport] = useState<PendingExport>()
+  const [promptOpen, setPromptOpen] = useState(false)
+  const askConfirmation = (pendingExport: PendingExport) => {
+    setPendingExport(pendingExport)
+    setPromptOpen(true)
   }
   const macOS = useMacOS()
   const project = useProject().data
@@ -217,14 +224,14 @@ export function TitleBar() {
                 pages={null}
                 disabled={pages.length === 0}
                 onOptions={askExportOptions}
-                onReplacing={askReplace}
+                onPendingExport={askConfirmation}
               />
               <ExportMenu
                 label='menu.exportSelected'
                 pages={exportable}
                 disabled={exportable.length === 0}
                 onOptions={askExportOptions}
-                onReplacing={askReplace}
+                onPendingExport={askConfirmation}
               />
               <MenubarSeparator />
               {/* Google Docs' Use my default styles and Save as my default styles: a project keeps
@@ -461,11 +468,16 @@ export function TitleBar() {
           options={exportOptions}
           open={exportOpen}
           onOpenChange={setExportOpen}
-          onReplacing={askReplace}
+          onPendingExport={askConfirmation}
         />
       )}
-      {replacing && (
-        <ReplaceDialog replacing={replacing} open={replaceOpen} onOpenChange={setReplaceOpen} />
+      {pendingExport && (
+        <ExportPromptDialog
+          onPendingExport={askConfirmation}
+          pendingExport={pendingExport}
+          open={promptOpen}
+          onOpenChange={setPromptOpen}
+        />
       )}
     </>
   )
@@ -482,21 +494,30 @@ type ExportOptions = {
 
 const imageNames = { png: 'PNG', jpeg: 'JPEG', webp: 'WebP', avif: 'AVIF', jxl: 'JPEG XL' } as const
 
-/** An export a folder holding its files stopped, to run again into `destination`, replacing them. */
-type Replacing = {
+/** Preserve the options and destination across replacement and Preflight prompts. */
+type PendingExport = {
   label: ExportLabel
   pages: PageId[] | null
   format: ExportFormat
-  destination: string
+  prompt: ExportPrompt
 }
 
-/** Runs an export under `label`, handing `onReplacing` one a folder holding its files stopped. */
-function useExport(label: ExportLabel, onReplacing: (replacing: Replacing) => void) {
+function useExport(label: ExportLabel, onPendingExport: (pending: PendingExport) => void) {
   return useCommand(
     ['export', label],
-    async (pages: PageId[] | null, format: ExportFormat) => {
-      const destination = await commands.export(pages, format, null)
-      if (destination !== null) onReplacing({ label, pages, format, destination })
+    async (pages: PageId[] | null, format: ExportFormat, accepted?: ExportPrompt) => {
+      const prompt = await commands.export(
+        pages,
+        format,
+        accepted
+          ? {
+              destination: accepted.destination,
+              opened: accepted.opened,
+              reviewed: accepted.kind === 'review' ? accepted.revision : null,
+            }
+          : null,
+      )
+      if (prompt) onPendingExport({ label, pages, format, prompt })
     },
     label,
   )
@@ -509,16 +530,16 @@ function ExportMenu({
   pages,
   disabled,
   onOptions,
-  onReplacing,
+  onPendingExport,
 }: {
   label: ExportLabel
   pages: PageId[] | null
   disabled: boolean
   onOptions: (options: ExportOptions) => void
-  onReplacing: (replacing: Replacing) => void
+  onPendingExport: (pendingExport: PendingExport) => void
 }) {
   const { t } = useTranslation()
-  const { run, busy } = useExport(label, onReplacing)
+  const { run, busy } = useExport(label, onPendingExport)
   const exporting = useIsMutating({ mutationKey: ['export'] }) > 0
   const formats = [
     ['PNG', () => run(pages, { images: 'png' })],
@@ -565,15 +586,15 @@ function ExportDialog({
   options,
   open,
   onOpenChange,
-  onReplacing,
+  onPendingExport,
 }: {
   options: ExportOptions
   open: boolean
   onOpenChange: (open: boolean) => void
-  onReplacing: (replacing: Replacing) => void
+  onPendingExport: (pendingExport: PendingExport) => void
 }) {
   const { t } = useTranslation()
-  const { run } = useExport(options.label, onReplacing)
+  const { run } = useExport(options.label, onPendingExport)
   const [cbz, setCbz] = useState<keyof typeof imageNames>('png')
   const [quality, setQuality] = useState(90)
   const image = options.format === 'cbz' ? cbz : options.format
@@ -645,38 +666,59 @@ function ExportDialog({
   )
 }
 
-/** Asks before an export replaces the files a folder holds, as Lightroom's export asks what to do
- * with existing files. */
-function ReplaceDialog({
-  replacing,
+function ExportPromptDialog({
+  pendingExport: { label, pages, format, prompt },
+  onPendingExport,
   open,
   onOpenChange,
 }: {
-  replacing: Replacing
+  pendingExport: PendingExport
+  onPendingExport: (pending: PendingExport) => void
   open: boolean
   onOpenChange: (open: boolean) => void
 }) {
   const { t } = useTranslation()
-  const { run } = useCommand(['export', replacing.label], commands.export, replacing.label)
-
+  const { run } = useExport(label, onPendingExport)
+  const review = useReviewFinding()
+  const findings = prompt.kind === 'review' ? prompt.findings : null
+  const first = findings?.[0]
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>{t('export.replaceTitle')}</AlertDialogTitle>
+          <AlertDialogTitle>
+            {t(findings ? 'preflight.title' : 'export.replaceTitle')}
+          </AlertDialogTitle>
           <AlertDialogDescription className='wrap-anywhere'>
-            {t('export.replaceDescription', { folder: replacing.destination })}
+            {findings
+              ? t('preflight.warning', { total: findings.length })
+              : t('export.replaceDescription', { folder: prompt.destination })}
           </AlertDialogDescription>
         </AlertDialogHeader>
-        <AlertDialogFooter>
+        {findings && (
+          <div className='max-h-[45vh] overflow-y-auto'>
+            <Findings findings={findings} />
+          </div>
+        )}
+        <AlertDialogFooter className='flex-wrap'>
           <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
+          {first && (
+            <AlertDialogAction
+              onClick={() => {
+                onOpenChange(false)
+                review(first)
+              }}
+            >
+              {t('preflight.review')}
+            </AlertDialogAction>
+          )}
           <AlertDialogAction
             onClick={() => {
               onOpenChange(false)
-              run(replacing.pages, replacing.format, replacing.destination)
+              run(pages, format, prompt)
             }}
           >
-            {t('export.replace')}
+            {t(findings ? 'preflight.anyway' : 'export.replace')}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

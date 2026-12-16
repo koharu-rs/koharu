@@ -340,6 +340,19 @@ impl Run<'_, '_> {
             .get_mut(&place.page)
             .expect("an op's page exists")
             .at_mut(&place.path);
+        // The model kept this source in its own lettering. A different
+        // source or a replacement translation supersedes that decision.
+        if let (Content::Block(before), Content::Block(after)) = (&stored.content, &layer.content)
+            && let Some(attributes) = layer.attributes.get_mut("koharu")
+            && (before.source.content != after.source.content
+                || before.translation.as_ref().map(|t| &t.content)
+                    != after.translation.as_ref().map(|t| &t.content))
+        {
+            attributes.remove("unchanged");
+            if attributes.is_empty() {
+                layer.attributes.remove("koharu");
+            }
+        }
         layer.children = std::mem::take(&mut stored.children);
         *stored = layer;
         Ok(())

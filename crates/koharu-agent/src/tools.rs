@@ -14,8 +14,8 @@ use image::{
     imageops::{self, FilterType},
 };
 use koharu_pipeline::{Event, Pipeline, Request, RunId, Stage, Target};
-use koharu_renderer::Renderer;
-use koharu_scene::{Bounds, Change, LayerId, Op, PageId, Query, Session, Transform};
+use koharu_renderer::{Finding, PreflightCache, PreflightSeverity, Renderer};
+use koharu_scene::{Bounds, Change, LayerId, Op, PageId, Query, Revision, Session, Transform};
 use kurbo::{BezPath, Shape as _};
 use parking_lot::Mutex;
 use rig_agent::tool::ToolSet;
@@ -45,16 +45,23 @@ pub struct Tools {
     session: Arc<Mutex<Session>>,
     pipeline: Pipeline,
     renderer: Renderer,
+    preflight: Arc<Mutex<PreflightCache>>,
 }
 
 impl Tools {
     /// The tools on `session`, running stages on `pipeline` and drawing pages
     /// with `renderer`.
-    pub fn new(session: Arc<Mutex<Session>>, pipeline: Pipeline, renderer: Renderer) -> Self {
+    pub fn new(
+        session: Arc<Mutex<Session>>,
+        pipeline: Pipeline,
+        renderer: Renderer,
+        preflight: Arc<Mutex<PreflightCache>>,
+    ) -> Self {
         Self {
             session,
             pipeline,
             renderer,
+            preflight,
         }
     }
 
@@ -64,6 +71,7 @@ impl Tools {
         tools.add_tool(GetProject);
         tools.add_tool(GetPage);
         tools.add_tool(GetLayer);
+        tools.add_tool(Preflight);
         tools.add_tool(Edit);
         tools.add_tool(Run);
         tools.add_tool(Wait);
@@ -79,6 +87,19 @@ impl Tools {
 
     pub fn renderer(&self) -> &Renderer {
         &self.renderer
+    }
+
+    /// Scan a consistent snapshot without holding the document during layout.
+    pub fn check_texts(
+        &self,
+        pages: Option<&[PageId]>,
+    ) -> anyhow::Result<(Revision, Vec<Finding>)> {
+        let mut cache = self.preflight.lock();
+        let (project, revision) = {
+            let session = self.session.lock();
+            (session.project(), session.revision())
+        };
+        Ok((revision, cache.scan(&self.renderer, project, pages)?))
     }
 
     /// The context a call on this project runs with.
@@ -127,6 +148,8 @@ struct RunArgs {
     /// The stages to run; each page's run in the order detect, recognize,
     /// inpaint, translate.
     stages: BTreeSet<Stage>,
+    /// Detect sound effects on unmarked scans for this run only.
+    sfx: Option<bool>,
 }
 
 #[derive(Deserialize, JsonSchema)]
@@ -141,13 +164,10 @@ struct WaitArgs {
 struct ViewArgs {
     /// The page.
     page: PageId,
-    /// Look at the page's scan alone, as it was imported, without its layers:
-    /// what a block's source says, whether or not it's been cleaned up.
+    /// Imported scan only, before translation and clean-up.
     #[serde(default)]
     original: bool,
-    /// The part of the page to look at, in page pixels, such as a block's
-    /// source bounds with some room around them; the whole page when left
-    /// out.
+    /// Crop in page pixels. Omit for the whole page.
     region: Option<Bounds>,
 }
 
@@ -184,6 +204,55 @@ impl Tool for GetProject {
     }
 }
 
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+struct PreflightArgs {
+    /// Omit for the entire project.
+    page: Option<PageId>,
+    /// Skip this many findings from the same revision.
+    #[serde(default)]
+    offset: usize,
+}
+
+struct Preflight;
+
+impl Tool for Preflight {
+    const NAME: &'static str = "preflight";
+    type Args = PreflightArgs;
+    type Output = Value;
+    type Error = ToolExecutionError;
+
+    fn description(&self) -> String {
+        "Read up to 50 findings. Info needs no fix. Recheck after requested fixes.".to_owned()
+    }
+
+    fn parameters(&self) -> Value {
+        schema::<PreflightArgs>()
+    }
+
+    fn annotations(&self) -> ToolAnnotations {
+        ToolAnnotations::default().with_read_only(true)
+    }
+
+    async fn call(
+        &self,
+        context: &mut ToolContext,
+        args: PreflightArgs,
+    ) -> Result<Value, Self::Error> {
+        let tools = project(context)?;
+        tokio::task::spawn_blocking(move || {
+            let (revision, report) = tools.check_texts(args.page.as_ref().map(std::slice::from_ref)).map_err(failed)?;
+            let total = report.len();
+            let warnings = report.iter().filter(|f| f.severity == PreflightSeverity::Warning).count();
+            let findings =
+                &report[args.offset.min(total)..args.offset.saturating_add(50).min(total)];
+            Ok(json!({"revision": revision, "total": total, "warnings": warnings, "findings": findings}))
+        })
+        .await
+        .map_err(failed)?
+    }
+}
+
 struct GetPage;
 
 impl Tool for GetPage {
@@ -193,9 +262,7 @@ impl Tool for GetPage {
     type Error = ToolExecutionError;
 
     fn description(&self) -> String {
-        "A page with its size, its scan, and its layers nested in reading order: panels, \
-         balloons, and blocks, each block with its source and translation. A path is shown by \
-         its bounds; get_layer has it, with a layer's attributes, its mask, and its clean-up."
+        "Size, scan and nested layers in reading order with source and translation. Paths show bounds; get_layer gives details."
             .to_owned()
     }
 
@@ -248,9 +315,7 @@ impl Tool for Edit {
     type Error = ToolExecutionError;
 
     fn description(&self) -> String {
-        "Change the project with the scene's ops, all of them as one undo step, or none if one \
-         fails. Answers what changed."
-            .to_owned()
+        "Apply all ops as one undoable edit or none. Returns changes.".to_owned()
     }
 
     fn parameters(&self) -> Value {
@@ -271,6 +336,42 @@ impl Tool for Edit {
     }
 }
 
+impl RunArgs {
+    fn request(self, tools: &Tools) -> Result<Request, ToolExecutionError> {
+        let config = if let Some(enabled) = self.sfx {
+            if !self.stages.contains(&Stage::Detect) {
+                return Err(failed("sfx requires detect"));
+            }
+            // Detect replaces the page's panels, balloons and blocks. Asking to
+            // include sound effects isn't permission to discard existing work.
+            let project = tools.session.lock().project();
+            let used = match &self.target {
+                Target::Project => project.pages().any(|page| !page.layers.is_empty()),
+                Target::Pages(ids) => ids
+                    .iter()
+                    .any(|&id| project.page(id).is_ok_and(|page| !page.layers.is_empty())),
+                _ => return Err(failed("sfx needs pages")),
+            };
+            if used {
+                return Err(failed(
+                    "SFX detection replaces layers. Select unmarked scans only; do not retry detect.",
+                ));
+            }
+            let mut config = tools.pipeline.config();
+            config.detector.onomatopoeia = enabled;
+            config.detector.unmarked_only = true;
+            Some(config)
+        } else {
+            None
+        };
+        Ok(Request {
+            target: self.target,
+            stages: self.stages,
+            config,
+        })
+    }
+}
+
 struct Run;
 
 impl Tool for Run {
@@ -280,9 +381,7 @@ impl Tool for Run {
     type Error = ToolExecutionError;
 
     fn description(&self) -> String {
-        "Run the pipeline's stages on the project, some pages, some blocks, or a painted area, \
-         replacing what they wrote before. Answers the run's id at once; the run goes on in the \
-         background, and wait follows it."
+        "Run stages in background; wait follows the returned id. Detect replaces existing layers."
             .to_owned()
     }
 
@@ -292,11 +391,7 @@ impl Tool for Run {
 
     async fn call(&self, context: &mut ToolContext, args: RunArgs) -> Result<String, Self::Error> {
         let tools = project(context)?;
-        let request = Request {
-            target: args.target,
-            stages: args.stages,
-            config: None,
-        };
+        let request = args.request(&tools)?;
         let run = tools
             .pipeline
             .run(Arc::clone(&tools.session), request)
@@ -336,9 +431,7 @@ impl Tool for Unload {
     type Error = ToolExecutionError;
 
     fn description(&self) -> String {
-        "Unload every model the pipeline loaded, as Edit → Unload Models does, once the GPU's \
-         current work ends, to give its memory back. A later run loads what it needs again."
-            .to_owned()
+        "Unload pipeline models after current GPU work. They reload on demand.".to_owned()
     }
 
     fn parameters(&self) -> Value {
@@ -360,11 +453,7 @@ impl Tool for Wait {
     type Error = ToolExecutionError;
 
     fn description(&self) -> String {
-        "Wait up to 30 seconds for a run to end, then answer what it told so far, in order: how \
-         many page stages it does, each page's stages as they started and finished, or failed \
-         on that page alone, and last, once it ended, how: done, failed with its reason, or \
-         stopped."
-            .to_owned()
+        "Wait up to 30 seconds. Returns all stage events so far in order, including per-page failures, and the final outcome if finished.".to_owned()
     }
 
     fn parameters(&self) -> Value {
@@ -394,10 +483,7 @@ impl Tool for View {
     type Error = ToolExecutionError;
 
     fn description(&self) -> String {
-        "Look at a page as the editor draws it, its translations and clean-ups included, or at its \
-         scan alone, 1,280 pixels on its longer side. A region fills those, so look at one to read \
-         small text."
-            .to_owned()
+        "See a page or crop at 1280px. Use original for the scan before edits.".to_owned()
     }
 
     fn parameters(&self) -> Value {
@@ -534,13 +620,15 @@ pub(crate) fn refusal(schema: &Value, arguments: &Value) -> Option<String> {
 /// schema that refers to definitions. It names no meta-schema, which a model
 /// has no use for and every tool would repeat.
 pub fn schema<T: JsonSchema>() -> Value {
-    let schema = SchemaSettings::draft2020_12()
+    let mut schema = SchemaSettings::draft2020_12()
         .with(|settings| {
             settings.inline_subschemas = true;
             settings.meta_schema = None;
         })
         .into_generator()
         .into_root_schema_for::<T>();
+    // The Rust argument type name repeats the tool name on every turn.
+    schema.remove("title");
     serde_json::to_value(schema).unwrap_or_default()
 }
 
@@ -583,6 +671,7 @@ mod tests {
             Arc::new(Mutex::new(session)),
             Pipeline::new(PipelineConfig::default()),
             Renderer::new(),
+            Arc::default(),
         );
         (dir, tools)
     }
@@ -616,11 +705,243 @@ mod tests {
         }
     }
 
+    #[tokio::test]
+    async fn sfx_is_per_run_and_cannot_replace_existing_layers() -> anyhow::Result<()> {
+        let (_dir, tools) = open();
+        let page = add_page(&tools, 500, 500);
+        let args = |target| RunArgs {
+            target,
+            stages: BTreeSet::from([Stage::Detect]),
+            sfx: Some(true),
+        };
+        let before = tools.pipeline.config();
+        let run = args(Target::Project).request(&tools)?.config.unwrap();
+        assert!(run.detector.onomatopoeia && run.detector.unmarked_only);
+        assert_eq!(tools.pipeline.config(), before);
+        let mut cx = tools.tool_context();
+        let layer = json!({"kind":"block","source":{"content":"existing"}});
+        let op = json!({"op":"add_layer","page":page,"index":0,"layer":layer});
+        let args_edit = serde_json::from_value(json!({"label":"test","ops":[op]}))?;
+        Edit.call(&mut cx, args_edit).await?;
+        assert!(args(Target::Project).request(&tools).is_err());
+        assert!(args(Target::Pages(vec![page])).request(&tools).is_err());
+        let blank = add_page(&tools, 500, 500);
+        assert!(args(Target::Pages(vec![blank])).request(&tools).is_ok());
+        assert!(
+            RunArgs {
+                stages: BTreeSet::from([Stage::Recognize]),
+                ..args(Target::Project)
+            }
+            .request(&tools)
+            .is_err()
+        );
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn proofreading_only_applies_approved_changes_that_fit_as_one_step() -> anyhow::Result<()>
+    {
+        use rig_core::test_utils::{MockCompletionModel, MockTurn};
+        let (_dir, tools) = open();
+        let page = add_page(&tools, 500, 500);
+        let mut cx = tools.tool_context();
+        let ops: Vec<_> = [
+            ("El gato", "The dog", 350),
+            ("Hola amigo", "Here is a very long greeting that cannot possibly fit", 100),
+            ("12 gatos", "12 dogs", 300),
+            ("El gato", "The dog", 350),
+            ("El gato", "The dog", 110),
+            ("Un gato", "One dog", 300),
+            ("Mi gato", "My dog", 300),
+        ].into_iter().enumerate().map(|(index, (source, translation, width))| {
+            json!({"op":"add_layer", "page":page, "index":index, "layer":{
+                "kind":"block", "source":{"content":source},
+                "translation":{
+                    "content":translation, "language":"en", "style":{"chars":{"size":18.0}},
+                    "frame":{"box":{"bounds":{"x":30.0,"y":30.0,"width":width,"height":38.0},"fit":"none"}}
+                }
+            }})
+        }).collect();
+        Edit.call(
+            &mut cx,
+            serde_json::from_value(json!({"label":"test","ops":ops}))?,
+        )
+        .await?;
+        let old = tools.session.lock().revision();
+        let mock = MockCompletionModel::from_turns([
+            MockTurn::text(
+                json!({"changes":[
+                    {"number":1,"replace":"dog","with":"cat"},
+                    {"number":2,"replace":"","with":"Hello"},
+                    {"number":3,"replace":"12 dogs","with":"13 cats"},
+                    {"number":4,"replace":"dog","with":"cat"},
+                    {"number":5,"replace":"dog","with":"supercalifragilisticexpialidociouscat"},
+                    {"number":6,"replace":"missing phrase","with":"cat"},
+                    {"number":7,"replace":"dog","with":"cat"},
+                    {"number":7,"replace":"dog","with":"fish"}
+                ]})
+                .to_string(),
+            ),
+            // Even approval cannot override the checks on 3, 5, 6 and 7.
+            MockTurn::text(json!({"approved":[1,1,2,3,5,6,7]}).to_string()),
+        ]);
+        let review = crate::proofread::Proofread(mock.clone().erase());
+        let result = review
+            .call(
+                &mut cx,
+                serde_json::from_value(json!({"page":page,"mode":"both"}))?,
+            )
+            .await?;
+        assert_eq!(mock.requests().len(), 2);
+        assert_eq!(result["rejected"], json!([3, 4, 5, 6, 7]));
+        assert_eq!(result["applied"].as_array().unwrap().len(), 2, "{result}");
+        let project = tools.session.lock().project();
+        let texts = project
+            .story(page)?
+            .into_iter()
+            .map(|id| match &project.layer(id).unwrap().content {
+                koharu_scene::Content::Block(b) => b.translation.as_ref().unwrap().content.text(),
+                _ => unreachable!(),
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(
+            texts,
+            [
+                "The cat", "Hello", "12 dogs", "The dog", "The dog", "One dog", "My dog"
+            ]
+        );
+        assert!(tools.renderer.preflight(&project, page)?.is_empty());
+        tools.session.lock().undo()?;
+        assert_eq!(tools.session.lock().revision(), old);
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn proofreading_adaptive_keeps_sound_effects_editable_and_reversible()
+    -> anyhow::Result<()> {
+        use rig_core::test_utils::{MockCompletionModel, MockTurn};
+        let (_dir, tools) = open();
+        let page = add_page(&tools, 500, 500);
+        let mut cx = tools.tool_context();
+        let ops: Vec<_> = [(false, 54), (true, 54), (false, 5)].into_iter().enumerate().map(|(index,(locked,width))| {
+            json!({"op":"add_layer", "page":page, "index":index, "layer":{
+                "kind":"block", "locked":locked,"role":"sfx", "source":{"content":"RING"},
+                "translation":{"content":"RINGING","language":"en","style":{"chars":{"size":26},"align":"center"},
+                    "frame":{"box":{"bounds":{"x":30.0,"y":30.0,"width":width,"height":255},"anchor":"center","fit":"none"}}}
+            }})
+        }).collect();
+        Edit.call(
+            &mut cx,
+            serde_json::from_value(json!({"label":"test","ops":ops}))?,
+        )
+        .await?;
+        let before = tools.session.lock().project();
+        let mock = MockCompletionModel::from_turns([MockTurn::text("{}")]);
+        let tool = crate::proofread::Proofread(mock.clone().erase());
+        let args = || serde_json::from_value(json!({"page":page,"mode":"adaptive"}));
+        let result = tool.call(&mut cx, args()?).await?;
+        assert_eq!(result["applied"].as_array().unwrap().len(), 1, "{result}");
+        let after = tools.session.lock().project();
+        let ids = after.story(page)?;
+        let koharu_scene::Content::Block(b) = &after.layer(ids[0])?.content else {
+            unreachable!()
+        };
+        let text = b.translation.as_ref().unwrap();
+        assert_eq!(text.direction, koharu_scene::Direction::Vertical);
+        assert_eq!(text.content.text(), "RINGING");
+        assert!(tools.renderer.ink_fits(&after, ids[0], text, true)?);
+        for &id in &ids[1..] {
+            assert_eq!(before.layer(id)?, after.layer(id)?);
+        }
+        assert_eq!(tool.call(&mut cx, args()?).await?["applied"], json!([]));
+        assert!(mock.requests().is_empty());
+        tools.session.lock().undo()?;
+        assert_eq!(
+            tools.session.lock().project().page(page)?,
+            before.page(page)?
+        );
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn proofreading_adaptive_reports_a_verified_meaning_change_without_writing_it()
+    -> anyhow::Result<()> {
+        use rig_core::test_utils::{MockCompletionModel, MockTurn};
+        let (_dir, tools) = open();
+        let page = add_page(&tools, 500, 500);
+        let mut cx = tools.tool_context();
+        // Leave room for the negative left bearing of `T` in some system fonts.
+        let block = json!({
+            "kind":"block", "source":{"content":"La ventana"},
+            "translation":{"content":"The door", "language":"en", "style":{"chars":{"size":18}, "align":"center"},
+                "frame":{"box":{"bounds":{"x":30,"y":30,"width":240,"height":100},"anchor":"center"}}}
+        });
+        Edit.call(
+            &mut cx,
+            serde_json::from_value(json!({"label":"test", "ops":[
+                {"op":"add_layer", "page":page, "index":0, "layer":block}
+            ]}))?,
+        )
+        .await?;
+        let before = tools.session.lock().revision();
+        let mock = MockCompletionModel::from_turns([
+            MockTurn::text(
+                json!({"changes":[{"number":1,"replace":"door","with":"window"}]}).to_string(),
+            ),
+            MockTurn::text(json!({"approved":[1]}).to_string()),
+        ]);
+        let result = crate::proofread::Proofread(mock.erase())
+            .call(
+                &mut cx,
+                serde_json::from_value(json!({"page":page,"mode":"adaptive"}))?,
+            )
+            .await?;
+        assert_eq!(result["suggestions"][0]["new"], "The window", "{result}");
+        assert_eq!(result["applied"], json!([]));
+        assert_eq!(result["rejected"], json!([]));
+        assert_eq!(tools.session.lock().revision(), before);
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn proofreading_approval_is_specific_to_one_fitting_alternative() -> anyhow::Result<()> {
+        use rig_core::test_utils::{MockCompletionModel, MockTurn};
+        let (_dir, tools) = open();
+        let page = add_page(&tools, 500, 500);
+        let mut cx = tools.tool_context();
+        Edit.call(&mut cx,serde_json::from_value(json!({"label":"test","ops":[{"op":"add_layer","page":page,"index":0,"layer":{
+            "kind":"block","source":{"content":"Hola amigo"},
+            "translation":{"content":"A very long greeting that definitely cannot fit inside a single short line of text", "language":"en", "style":{"chars":{"size":18},"align":"center"},
+                "frame":{"box":{"bounds":{"x":30.0,"y":30.0,"width":110,"height":39},"fit":"none","anchor":"center"}}}
+        }}]}))?).await?;
+        let mock=MockCompletionModel::from_turns([
+            MockTurn::text(json!({"changes":[{"number":1,"replace":"","with":"Bye"},{"number":1,"replace":"","with":"Hello"},{"number":1,"replace":"","with":"Hello 99"}]}).to_string()),
+            MockTurn::text(json!({"approved":[2,2,3]}).to_string()),
+        ]);
+        let tool = crate::proofread::Proofread(mock.clone().erase());
+        let result = tool
+            .call(
+                &mut cx,
+                serde_json::from_value(json!({"page":page,"mode":"adaptive"}))?,
+            )
+            .await?;
+        assert_eq!(result["applied"][0]["new"], "Hello", "{result}");
+        assert_eq!(mock.requests().len(), 2);
+        Ok(())
+    }
+
     /// They go with every request, and with a layer's types inlined they took
     /// more than a local model's whole context.
     #[test]
     fn the_tools_leave_a_small_context_room() {
-        let definitions = Tools::toolset().tool_definitions();
+        let mut set = Tools::toolset();
+        set.add_tool(crate::proofread::Proofread(
+            rig_core::test_utils::MockCompletionModel::from_turns([
+                rig_core::test_utils::MockTurn::text("{}"),
+            ])
+            .erase(),
+        ));
+        let definitions = set.tool_definitions();
         let taken: usize = definitions
             .iter()
             .map(|tool| tool.description.len() + tool.parameters.to_string().len())
@@ -643,6 +964,33 @@ mod tests {
         for op in ["add_file", "write_pixels", "\"add_page\""] {
             assert!(!schema.contains(op), "{op}");
         }
+    }
+
+    #[tokio::test]
+    async fn preflight_reads_only_the_requested_page_without_making_an_edit() {
+        let (_dir, tools) = open();
+        let page = add_page(&tools, 100, 100);
+        let other = add_page(&tools, 100, 100);
+        let mut context = tools.tool_context();
+        let edit = json!({"label":"test", "ops":[{"op":"add_layer", "page":page, "index":0,
+            "layer":{"kind":"block", "source":{"content":"Hello"}}},
+            {"op":"add_layer", "page":page, "id":"$mark", "index":1,
+            "layer":{"kind":"block", "source":{"content":"..."}}},
+            {"op":"set_attribute", "layer":"$mark", "namespace":"koharu", "key":"unchanged", "value":true}]});
+        Edit.call(&mut context, serde_json::from_value(edit).unwrap())
+            .await
+            .unwrap();
+        let revision = tools.session.lock().revision();
+        for (page, count) in [(None, 2), (Some(page), 2), (Some(other), 0)] {
+            let report = Preflight
+                .call(&mut context, PreflightArgs { page, offset: 0 })
+                .await
+                .unwrap();
+            assert_eq!(report["total"], count);
+            assert_eq!(report["warnings"], if count == 0 { 0 } else { 1 });
+            assert_eq!(report["revision"], json!(revision));
+        }
+        assert_eq!(tools.session.lock().revision(), revision);
     }
 
     #[tokio::test]

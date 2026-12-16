@@ -135,7 +135,7 @@ export function StoryPanel() {
 
 /** Shows a page on the canvas as clicking it in the page rail does: it alone selected among the
  * pages, and no layer. */
-function useShowPage() {
+export function useShowPage() {
   return useMutation({
     mutationFn: (page: PageId) => {
       const { selectPages, selectLayers } = useKoharuStore.getState()

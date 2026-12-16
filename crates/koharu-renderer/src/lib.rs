@@ -14,5 +14,5 @@ pub use config::RendererConfig;
 pub use frame::{Drawn, Frame, Raster};
 pub use gpu::{Drawing, Gpu};
 pub use pixels::image_reader;
-pub use renderer::Renderer;
+pub use renderer::{Finding, PreflightCache, PreflightIssue, PreflightSeverity, Renderer};
 pub use text::{Label, Lettering, ResolvedText, TextRun};

@@ -1,10 +1,11 @@
 'use client'
 
-import { BookOpenText, Bot, Layers3 } from 'lucide-react'
+import { BookOpenText, Bot, ClipboardCheck, Layers3 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { AgentPanel } from '@/components/editor/AgentPanel'
 import { LayersPanel } from '@/components/editor/LayersPanel'
+import { PreflightPanel } from '@/components/editor/PreflightPanel'
 import { StoryPanel } from '@/components/editor/StoryPanel'
 import { useKeyboard, useShortcut } from '@/lib/shortcuts'
 import { useKoharuStore, type Panel } from '@/lib/store'
@@ -14,10 +15,11 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@koharu/ui/components/t
 const tabs = [
   ['layers', Layers3],
   ['story', BookOpenText],
+  ['preflight', ClipboardCheck],
   ['agent', Bot],
 ] as const satisfies ReadonlyArray<readonly [Panel, typeof Layers3]>
 
-/** The right pane: Layers, Story, and Agent as tabs, each its full height, as Photoshop groups its
+/** The right pane: Layers, Story, Preflight, and Agent as tabs, each its full height, as Photoshop groups its
  * panels. The agent's tab stays mounted, so a switch leaves its transcript where it was. */
 export function RightSidebar() {
   const { t } = useTranslation()
@@ -30,7 +32,7 @@ export function RightSidebar() {
   const keyboard = useKeyboard()
   // The shown tab in the accent colour, hovered or not, its underline too.
   const tab =
-    'h-7 flex-none gap-1 px-1.5 text-[10px] font-semibold after:bg-primary data-active:text-primary data-active:hover:text-primary [&_svg]:size-3'
+    'h-7 min-w-0 shrink gap-1 px-1.5 text-[10px] font-semibold after:bg-primary data-active:text-primary data-active:hover:text-primary [&_svg]:size-3'
   return (
     <aside className='flex h-full min-h-0 flex-col bg-[var(--surface-panel)]'>
       <Tabs
@@ -43,13 +45,16 @@ export function RightSidebar() {
           className='h-10 w-full shrink-0 justify-start rounded-none border-b border-border/80 px-1'
         >
           {tabs.map(([value, Icon]) => (
-            <Tooltip key={value} disabled={value !== next}>
+            <Tooltip key={value}>
               <TooltipTrigger render={<TabsTrigger value={value} className={tab} />}>
-                <Icon /> {t(`${value}.title`)}
+                <Icon />
+                <span className='truncate'>{t(`${value}.title`)}</span>
               </TooltipTrigger>
               <TooltipContent side='bottom'>
                 {t(`${value}.title`)}
-                <span className='ml-2 opacity-60'>{keyboard.label('layers')}</span>
+                {value === next && (
+                  <span className='ml-2 opacity-60'>{keyboard.label('layers')}</span>
+                )}
               </TooltipContent>
             </Tooltip>
           ))}
@@ -59,6 +64,9 @@ export function RightSidebar() {
         </TabsContent>
         <TabsContent value='story' className='flex min-h-0 flex-col'>
           <StoryPanel />
+        </TabsContent>
+        <TabsContent value='preflight' className='flex min-h-0 flex-col'>
+          <PreflightPanel />
         </TabsContent>
         <TabsContent value='agent' keepMounted className='flex min-h-0 flex-col'>
           <AgentPanel />

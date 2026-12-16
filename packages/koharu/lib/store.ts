@@ -6,6 +6,7 @@ import { persist } from 'zustand/middleware'
 import type { Keys } from '@/lib/shortcuts'
 import type {
   Bounds,
+  Finding,
   Grid,
   LayerId,
   Loading,
@@ -50,7 +51,7 @@ export interface Camera {
 }
 
 /** The right pane's tabs. */
-export type Panel = 'layers' | 'story' | 'agent'
+export type Panel = 'layers' | 'story' | 'preflight' | 'agent'
 export type PipelineScope = 'selected-pages' | 'project'
 export const pipelineStages: readonly Stage[] = ['detect', 'recognize', 'inpaint', 'translate']
 
@@ -97,6 +98,7 @@ interface KoharuStore {
   stamp: Stamp
   /** The right pane's tab, which the canvas numbers the texts for while it's Story. */
   panel: Panel
+  preflight: { filter: string; issue?: Finding['issue'] }
   /** The text whose Story entry the pointer is over, outlined on the canvas. */
   storyHover: LayerId | null
   processingScope: PipelineScope
@@ -168,6 +170,7 @@ export const useKoharuStore = create<KoharuStore>()(
       wand: { tolerance: 32, contiguous: true, antialias: true },
       stamp: { aligned: true },
       panel: 'layers',
+      preflight: { filter: 'all' },
       storyHover: null,
       processingScope: 'project',
       processingStages: [...pipelineStages],

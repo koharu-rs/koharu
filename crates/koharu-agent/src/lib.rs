@@ -6,6 +6,7 @@
 
 mod agent;
 mod mcp;
+mod proofread;
 mod tools;
 
 pub use agent::{Agent, AgentConfig, Event};

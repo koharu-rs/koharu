@@ -14,8 +14,8 @@ use futures::StreamExt as _;
 use koharu_agent::{Agent, McpServer, Tools};
 use koharu_canvas::{Canvas, Effect, Facing, Side, Snapshot};
 use koharu_pipeline::{Area, Pipeline, PipelineConfig, Request, RunId, Stage, Target};
-use koharu_renderer::Renderer;
-use koharu_scene::{Change, EXTENSION, Edit, PageId, Session};
+use koharu_renderer::{PreflightCache, Renderer};
+use koharu_scene::{Change, EXTENSION, Edit, PageId, Revision, Session};
 use parking_lot::Mutex;
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager as _};
@@ -65,8 +65,11 @@ type Shown = (Arc<Mutex<Session>>, Option<PageId>, Option<FacingPage>);
 
 /// The open project, and what runs on it, which go when it closes.
 pub struct Project {
+    /// A fresh revision at each open, even when reopening the same file.
+    pub(crate) opened: Revision,
     pub name: String,
     pub session: Arc<Mutex<Session>>,
+    pub(crate) preflight: Arc<Mutex<PreflightCache>>,
     /// The page the canvas shows; `None` when the project has none.
     pub page: Option<PageId>,
     /// The page facing it, while the reader shows a two-page spread.
@@ -234,6 +237,7 @@ impl App {
     pub fn open(self: &Arc<Self>, name: String, session: Session) -> Result<()> {
         self.close();
         let page = session.project().pages().next().map(|page| page.id);
+        let opened_at = session.revision();
         let relay = self.relay(session.subscribe());
         let session = Arc::new(Mutex::new(session));
         self.screen.set_canvas(Some(Canvas::new(
@@ -243,6 +247,7 @@ impl App {
         {
             let mut project = self.project.lock();
             let opened = project.insert(Project {
+                opened: opened_at,
                 name: name.clone(),
                 session,
                 page,
@@ -250,6 +255,7 @@ impl App {
                 conversation: None,
                 run: None,
                 loading: None,
+                preflight: Arc::default(),
                 _relay: relay,
             });
             if let Some(server) = self.mcp.get() {
@@ -295,6 +301,7 @@ impl App {
             Arc::clone(&project.session),
             self.pipeline.clone(),
             self.renderer.clone(),
+            Arc::clone(&project.preflight),
         )
     }
 

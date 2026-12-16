@@ -9,6 +9,7 @@ import i18n from './i18n'
 import {
   pageKey,
   pagesKey,
+  preflightKey,
   projectKey,
   queryClient,
   refresh,
@@ -59,7 +60,15 @@ export function hear(active: () => boolean): Promise<void> {
     listen(events.notice, (notice) =>
       toast.add({ type: 'info', title: i18n.t(`canvas.notice.${notice}`, { alt: altLabel }) }),
     ),
-    listen(events.pipeline, receivePipeline),
+    listen(events.pipeline, (event) => {
+      receivePipeline(event)
+      // A stopped or failed batch can still have committed pages. Finish with
+      // a fresh snapshot even if a change was coalesced or a read is in flight.
+      if (event.kind === 'ended') {
+        void queryClient.cancelQueries({ queryKey: preflightKey })
+        void refresh(preflightKey).catch(() => undefined)
+      }
+    }),
     listen(events.download, receiveDownload),
     listen(events.chapter, receiveChapter),
   ])
@@ -83,6 +92,7 @@ function receiveProject(name: string | null): void {
   const previous = queryClient.getQueryData<ProjectView | null>(projectKey)
   const store = useKoharuStore.getState()
   store.selectPages([])
+  useKoharuStore.setState({ preflight: { filter: 'all' } })
   if (previous?.name !== name) {
     store.selectLayers([])
     useConversation.setState(useConversation.getInitialState())
@@ -90,11 +100,12 @@ function receiveProject(name: string | null): void {
     useKoharuStore.setState({ loading: null })
     queryClient.removeQueries({ queryKey: thumbnailKey })
   }
+  queryClient.removeQueries({ queryKey: preflightKey })
   if (name === null) {
     queryClient.setQueryData(projectKey, null)
     queryClient.setQueryData(pageKey, null)
   } else {
-    void refresh(projectKey, pageKey, pagesKey, thumbnailKey).catch(() => undefined)
+    void refresh(projectKey, pageKey, pagesKey, thumbnailKey, preflightKey).catch(() => undefined)
   }
 }
 
@@ -141,5 +152,6 @@ function receiveChange(change: Change): void {
   // join it rather than start again, so it's dropped first.
   const stories = named.map((page) => [...pagesKey, page])
   for (const queryKey of stories) void queryClient.cancelQueries({ queryKey, exact: true })
-  void refresh(projectKey, pageKey, ...stories).catch(() => undefined)
+  void queryClient.cancelQueries({ queryKey: preflightKey })
+  void refresh(projectKey, pageKey, preflightKey, ...stories).catch(() => undefined)
 }

@@ -148,7 +148,15 @@ impl Renderer {
             language,
             transform: _,
         } = &*layer;
-        let key = canonical(&(content, style, frame, direction, language, &families))?;
+        let key = canonical(&(
+            content,
+            style,
+            frame,
+            direction,
+            language,
+            &families,
+            fonts::generation(),
+        ))?;
         self.retain(key, || {
             let layout = laid(id, &layer, &families)?;
             Ok(layout.map(|layout| Content::Text(Arc::new(layout))))

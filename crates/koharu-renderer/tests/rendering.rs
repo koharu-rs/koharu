@@ -721,3 +721,235 @@ fn a_kernel_style_sets_what_a_text_leaves_out_and_redefining_it_changes_its_text
     let redefined = json!({"weight": 700, "italic": false});
     assert_eq!(face(rounded, Some(redefined)), (true, false, true));
 }
+
+#[test]
+fn preflight_tracks_visible_blocks_and_the_rendered_ink() {
+    use koharu_renderer::PreflightIssue::*;
+    let (_dir, mut session, page, change) = page(
+        400,
+        400,
+        vec![
+            json!({"op":"add_layer", "id":"$source", "page":"$page", "index":0,
+            "layer":{"kind":"block", "source":{"content":"Hello"}}}),
+            json!({"op":"add_layer", "id":"$hidden", "page":"$page", "index":1,
+            "layer":{"kind":"block", "visible":false, "source":{"content":"Hidden"}}}),
+            json!({"op":"add_layer", "id":"$text", "page":"$page", "index":2,
+            "layer":{"kind":"text", "content":"A narration far too long for its small box",
+            "style":{"chars":{"family":"Nonexistent Preflight Test Family", "size":20.0}},
+            "frame":{"box":{"bounds":{"x":500.0,"y":0.0,"width":120.0,"height":40.0},"fit":"none"}}}}),
+        ],
+    );
+    let renderer = renderer();
+    let source = layer(&change, "source");
+    let text_id = layer(&change, "text");
+    let issues = |session: &Session| {
+        renderer
+            .preflight(&session.project(), page)
+            .unwrap()
+            .into_iter()
+            .map(|f| (f.layer, f.issue))
+            .collect::<Vec<_>>()
+    };
+    let findings = issues(&session);
+    assert!(findings.contains(&(source, MissingTranslation)));
+    assert!(
+        !findings
+            .iter()
+            .any(|(id, _)| *id == layer(&change, "hidden"))
+    );
+    assert!(findings.contains(&(text_id, OutsidePage)));
+    assert!(findings.contains(&(text_id, FontFallback)));
+    assert_eq!(
+        findings.contains(&(text_id, Overflow)),
+        text(&renderer.render(&session, page).unwrap(), &change, "text").overflowed
+    );
+    apply(
+        &mut session,
+        vec![
+            json!({"op":"set_attribute","layer":source,"namespace":"koharu","key":"unchanged","value":true}),
+        ],
+    );
+    assert!(issues(&session).contains(&(source, UnchangedTranslation)));
+    apply(
+        &mut session,
+        vec![json!({"op":"set_text","layer":source,"text":"Bonjour"})],
+    );
+    apply(
+        &mut session,
+        vec![json!({"op":"set_text","layer":source,"text":""})],
+    );
+    assert!(issues(&session).contains(&(source, MissingTranslation)));
+    session.undo().unwrap();
+    session.undo().unwrap();
+    assert!(issues(&session).contains(&(source, UnchangedTranslation)));
+}
+
+#[test]
+fn preflight_only_downgrades_marks_left_unchanged_by_the_translator() {
+    use koharu_renderer::{PreflightIssue::*, PreflightSeverity::*};
+    let (_dir, mut session, sheet, change) = page(
+        400,
+        400,
+        ["…?!", "※", "誠同病院", "42", "..."]
+            .iter()
+            .enumerate()
+            .map(|(index, source)| {
+                json!({
+                    "op":"add_layer", "id":format!("$b{index}"), "page":"$page", "index":index,
+                    "layer":{"kind":"block", "source":{"content":source}}
+                })
+            })
+            .collect(),
+    );
+    apply(
+        &mut session,
+        (0..4)
+            .map(|i| {
+                json!({
+                    "op":"set_attribute", "layer":layer(&change, &format!("b{i}")),
+                    "namespace":"koharu", "key":"unchanged", "value":true
+                })
+            })
+            .collect(),
+    );
+    let report = renderer().preflight(&session.project(), sheet).unwrap();
+    assert_eq!(
+        report
+            .iter()
+            .map(|f| (f.issue, f.severity))
+            .collect::<Vec<_>>(),
+        [
+            (UnchangedTranslation, Info),
+            (UnchangedTranslation, Info),
+            (UnchangedTranslation, Warning),
+            (UnchangedTranslation, Warning),
+            (MissingTranslation, Warning),
+        ]
+    );
+}
+
+#[test]
+fn preflight_keeps_the_sound_effect_role_and_actual_fitted_size() {
+    use koharu_renderer::{PreflightIssue, PreflightSeverity};
+    let (_dir, session, sheet, change) = page(
+        400,
+        400,
+        vec![json!({
+            "op":"add_layer", "id":"$sound", "page":"$page", "index":0,
+            "layer":{"kind":"block", "role":"sfx", "source":{"content":"RING"},
+                "translation":{"content":"BRRRING", "style":{"chars":{"size":50.0}},
+                "frame":{"box":{"bounds":{"x":30.0,"y":30.0,"width":12.0,"height":12.0},"fit":"shrink"}}}}
+        })],
+    );
+    let renderer = renderer();
+    let report = renderer.preflight(&session.project(), sheet).unwrap();
+    let overflow = report
+        .iter()
+        .find(|f| f.issue == PreflightIssue::Overflow)
+        .unwrap();
+    let frame = renderer.render(&session, sheet).unwrap();
+    let scale = frame
+        .translation(layer(&change, "sound"))
+        .unwrap()
+        .text()
+        .unwrap()
+        .scale;
+    assert!(scale < 1.0);
+    assert_eq!(overflow.scale, Some(scale));
+    assert_eq!(overflow.role, Some(koharu_scene::Role::Sfx));
+    assert_eq!(overflow.severity, PreflightSeverity::Warning);
+}
+
+#[test]
+fn a_partial_preflight_does_not_keep_stale_findings_for_unselected_pages() {
+    let (_dir, mut session, first, change) = page(
+        100,
+        100,
+        vec![json!({
+            "op":"add_layer", "id":"$block", "page":"$page", "index":0,
+            "layer":{"kind":"block", "source":{"content":"Hello"}}
+        })],
+    );
+    let second = apply(
+        &mut session,
+        vec![json!({
+            "op":"add_page", "index":1, "size":{"width":100,"height":100}
+        })],
+    )
+    .pages
+    .added[0];
+    let renderer = renderer();
+    let mut cache = koharu_renderer::PreflightCache::default();
+    let initial = cache.scan(&renderer, session.project(), None).unwrap();
+    assert_eq!(initial.len(), 1);
+    assert_eq!(initial[0].page, first);
+    apply(
+        &mut session,
+        vec![
+            json!({"op":"update_layer", "layer":layer(&change,"block"), "patch":{"visible":false}}),
+        ],
+    );
+    assert!(
+        cache
+            .scan(&renderer, session.project(), Some(&[second]))
+            .unwrap()
+            .is_empty()
+    );
+    assert!(
+        cache
+            .scan(&renderer, session.project(), None)
+            .unwrap()
+            .is_empty()
+    );
+    session.undo().unwrap();
+    assert_eq!(
+        cache.scan(&renderer, session.project(), None).unwrap(),
+        initial
+    );
+}
+
+#[test]
+fn preflight_tracks_batch_edits_undo_and_redo_across_pages() {
+    let (_dir, mut session, first, change) = page(
+        300,
+        300,
+        vec![
+            json!({"op":"add_layer", "id":"$a", "page":"$page", "index":0,"layer":{"kind":"block","source":{"content":"A"}}}),
+        ],
+    );
+    let a = layer(&change, "a");
+    let next = apply(
+        &mut session,
+        vec![
+            json!({"op":"add_page","id":"$other","index":1,"size":{"width":300,"height":300}}),
+            json!({"op":"add_layer","id":"$b","page":"$other","index":0,"layer":{"kind":"block","source":{"content":"B"}}}),
+        ],
+    );
+    let b = layer(&next, "b");
+    let second = next.pages.added[0];
+    let renderer = renderer();
+    let mut cache = koharu_renderer::PreflightCache::default();
+    let mut check = |session: &Session, expected: &[LayerId]| {
+        let project = session.project();
+        let report = cache.scan(&renderer, project.clone(), None).unwrap();
+        let fresh = [first, second]
+            .into_iter()
+            .flat_map(|id| renderer.preflight(&project, id).unwrap())
+            .collect::<Vec<_>>();
+        assert_eq!(report, fresh);
+        assert_eq!(report.iter().map(|f| f.layer).collect::<Vec<_>>(), expected);
+    };
+    check(&session, &[a, b]);
+    apply(
+        &mut session,
+        vec![
+            json!({"op":"set_text","layer":a,"text":"One"}),
+            json!({"op":"set_text","layer":b,"text":"Two"}),
+        ],
+    );
+    check(&session, &[]);
+    session.undo().unwrap().unwrap();
+    check(&session, &[a, b]);
+    session.redo().unwrap().unwrap();
+    check(&session, &[]);
+}
