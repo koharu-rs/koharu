@@ -1,12 +1,15 @@
 'use client'
 
-import { Info, TriangleAlert } from 'lucide-react'
+import { ChevronDown, ChevronUp, Info, TriangleAlert } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { Choice } from '@/components/controls/Choice'
 import { useShowPage } from '@/components/editor/StoryPanel'
 import { usePreflight, useProject } from '@/lib/queries'
 import { useKoharuStore } from '@/lib/store'
 import type { Finding } from '@koharu/ipc/protocol'
+import { Button } from '@koharu/ui/components/button'
 import { ScrollArea } from '@koharu/ui/components/scroll-area'
 
 export function useReviewFinding() {
@@ -24,7 +27,9 @@ export function useReviewFinding() {
 export function Findings({
   findings,
   review,
+  current,
 }: {
+  current?: Finding
   findings: Finding[]
   review?: (finding: Finding) => void
 }) {
@@ -35,7 +40,10 @@ export function Findings({
   })
   const pages = useProject().data?.pages ?? []
   const groups = Map.groupBy(findings, (finding) => finding.page)
-  const selected = useKoharuStore((state) => state.selectedLayers)
+  const active = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    active.current?.scrollIntoView({ block: 'nearest' })
+  }, [current])
   return pages.map(({ id }, index) => {
     const items = groups.get(id)
     if (!items) return null
@@ -80,7 +88,8 @@ export function Findings({
               type='button'
               key={key}
               className='block w-full px-2 py-1 text-start hover:bg-accent aria-pressed:bg-primary/10 aria-pressed:text-primary'
-              aria-pressed={selected.includes(item.layer)}
+              ref={current === item ? active : undefined}
+              aria-pressed={current === item}
               onClick={() => review(item)}
             >
               {label}
@@ -100,15 +109,73 @@ export function PreflightPanel() {
   const { t } = useTranslation()
   const { data, isFetching, isError } = usePreflight()
   const review = useReviewFinding()
+  const selected = useKoharuStore((state) => state.selectedLayers[0])
+  const [issue, setIssue] = useState<Finding['issue']>()
+  const [filter, setFilter] = useState('all')
   if (isError || isFetching || !data?.length)
     return (
       <p className='p-3 text-xs text-muted-foreground'>
         {t(isError ? 'preflight.failed' : isFetching ? 'preflight.scanning' : 'preflight.clean')}
       </p>
     )
+  const choices: Record<string, string> = { all: `${t('preflight.all')} · ${data.length}` }
+  for (const severity of ['warning', 'info'] as const) {
+    const count = data.filter((item) => item.severity === severity).length
+    if (count)
+      choices[severity] =
+        `${t(severity === 'warning' ? 'preflight.warningLabel' : 'preflight.info')} · ${count}`
+  }
+  for (const [kind, items] of Map.groupBy(data, (item) => item.issue)) {
+    choices[kind] = `${t(`preflight.${kind}`)} · ${items.length}`
+  }
+  const value = filter in choices ? filter : 'all'
+  const visible =
+    value === 'all' ? data : data.filter((item) => item.issue === value || item.severity === value)
+  // One layer can have several findings. Keep the specific one selected.
+  const exact = visible.findIndex((item) => item.layer === selected && item.issue === issue)
+  const index = exact >= 0 ? exact : visible.findIndex((item) => item.layer === selected)
+  const visit = (item: Finding) => {
+    setIssue(item.issue)
+    review(item)
+  }
+  const step = (delta: number) => {
+    const start = index < 0 && delta < 0 ? 0 : index
+    visit(visible[(start + delta + visible.length) % visible.length]!)
+  }
   return (
-    <ScrollArea className='min-h-0 flex-1'>
-      <Findings findings={data} review={review} />
-    </ScrollArea>
+    <>
+      <div className='flex items-center gap-1 border-b p-1.5'>
+        <Choice
+          value={value}
+          choices={choices}
+          label={t('preflight.filter')}
+          size='sm'
+          className='min-w-0 flex-1 text-xs'
+          onChange={setFilter}
+        />
+        <span aria-live='polite' className='text-xs text-muted-foreground tabular-nums'>
+          {index + 1}/{visible.length}
+        </span>
+        <Button
+          size='icon-xs'
+          variant='ghost'
+          aria-label={t('preflight.previous')}
+          onClick={() => step(-1)}
+        >
+          <ChevronUp />
+        </Button>
+        <Button
+          size='icon-xs'
+          variant='ghost'
+          aria-label={t('preflight.next')}
+          onClick={() => step(1)}
+        >
+          <ChevronDown />
+        </Button>
+      </div>
+      <ScrollArea className='min-h-0 flex-1'>
+        <Findings findings={visible} current={visible[index]} review={visit} />
+      </ScrollArea>
+    </>
   )
 }

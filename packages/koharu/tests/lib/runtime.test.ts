@@ -3,7 +3,7 @@ import { createElement, StrictMode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import Providers from '@/app/providers'
-import { usePageStory, useProject } from '@/lib/queries'
+import { usePageStory, usePreflight, useProject } from '@/lib/queries'
 import { useKoharuStore } from '@/lib/store'
 import { commands, events, type Change, type Page, type Preferences } from '@koharu/ipc/protocol'
 
@@ -157,4 +157,56 @@ describe('Tauri runtime', () => {
     expect(reads).toBe(2)
     view.unmount()
   })
+})
+
+it.each([
+  { kind: 'done' },
+  { kind: 'stopped' },
+  { kind: 'failed', page: 'p2', stage: 'translate', reason: 'failed' },
+])('refreshes Preflight after a $kind batch and ignores an older response', async (outcome) => {
+  desktop(() => 'Book')
+  const stale = Promise.withResolvers<Awaited<ReturnType<typeof commands.preflight>>>()
+  const report = vi
+    .spyOn(commands, 'preflight')
+    .mockImplementationOnce(() => stale.promise)
+    .mockResolvedValueOnce([
+      {
+        page: 'p1',
+        layer: 'a',
+        number: 1,
+        role: 'text',
+        issue: 'overflow',
+        scale: 1,
+        severity: 'warning',
+      },
+    ])
+    .mockResolvedValue([])
+  function Probe() {
+    return createElement('span', null, usePreflight().data?.length ?? 'Loading')
+  }
+  const view = render(createElement(Providers, null, createElement(Probe)))
+  await waitFor(() => expect(report).toHaveBeenCalledTimes(1))
+  const change = (revision: string) =>
+    tell('change', {
+      revision,
+      created: [],
+      layers: [],
+      history: { current: 0, steps: [] },
+      pages: { added: [], changed: ['p1'], removed: [], reordered: false },
+    } satisfies Change)
+  act(() => {
+    tell('pipeline', { kind: 'queued', run: 1, steps: 2 })
+    if (outcome.kind === 'done') {
+      change('1')
+      change('2')
+    }
+    tell('pipeline', { kind: 'ended', run: 1, outcome })
+  })
+  expect(await screen.findByText('1')).toBeVisible()
+  await act(async () => stale.resolve([]))
+  expect(screen.getByText('1')).toBeVisible()
+  act(() => change('3'))
+  expect(await screen.findByText('0')).toBeVisible()
+  expect(report).toHaveBeenCalledTimes(3)
+  view.unmount()
 })

@@ -1,5 +1,6 @@
 import { QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { expect, it, vi } from 'vitest'
 
 import { PreflightPanel } from '@/components/editor/PreflightPanel'
@@ -46,7 +47,8 @@ it('only navigates on request and waits for the page before selecting its text',
     </QueryClientProvider>,
   )
   expect(show).not.toHaveBeenCalled()
-  const [note, overflow] = screen.getAllByRole('button')
+  const note = screen.getByRole('button', { name: /Translation unchanged/ })
+  const overflow = screen.getByRole('button', { name: /Text overflows/ })
   expect(note).toHaveAccessibleName(expect.stringContaining(preflight.info))
   expect(note).not.toHaveTextContent('%')
   expect(overflow).toHaveAccessibleName(expect.stringContaining(preflight.warningLabel))
@@ -87,4 +89,44 @@ it('counts only warnings but keeps notes accessible in the status bar', async ()
   expect(useKoharuStore.getState().panel).toBe('preflight')
   queryClient.setQueryData(key, [])
   await waitFor(() => expect(screen.queryByRole('button')).toBeNull())
+})
+
+it('filters findings and steps through distinct issues on one layer in both directions', async () => {
+  const user = userEvent.setup()
+  queryClient.setQueryData(projectKey, { name: 'Book', page: 'p1', pages: [{ id: 'p1' }] })
+  const key = [...preflightKey, 'Book']
+  const item = {
+    page: 'p1',
+    layer: 'a',
+    number: 1,
+    issue: 'overflow',
+    severity: 'warning',
+    scale: 1,
+    role: 'text',
+  }
+  queryClient.setQueryData(key, [
+    item,
+    { ...item, issue: 'outsidePage' },
+    { ...item, number: 2, layer: 'b', issue: 'unchangedTranslation', severity: 'info' },
+  ])
+  render(
+    <QueryClientProvider client={queryClient}>
+      <PreflightPanel />
+    </QueryClientProvider>,
+  )
+  const next = screen.getByRole('button', { name: preflight.next })
+  await user.click(next)
+  expect(screen.getByText('1/3')).toBeVisible()
+  await user.click(next)
+  expect(screen.getByText('2/3')).toBeVisible()
+  expect(screen.getByRole('button', { pressed: true })).toHaveTextContent(preflight.outsidePage)
+  await user.click(screen.getByRole('combobox', { name: preflight.filter }))
+  await user.click(await screen.findByRole('option', { name: /^Warning/ }))
+  expect(screen.queryByRole('button', { name: /Translation unchanged/ })).toBeNull()
+  expect(screen.getByText('2/2')).toBeVisible()
+  await user.click(next)
+  expect(screen.getByText('1/2')).toBeVisible()
+  await user.click(screen.getByRole('button', { name: preflight.previous }))
+  expect(screen.getByText('2/2')).toBeVisible()
+  expect(useKoharuStore.getState().selectedLayers).toEqual(['a'])
 })

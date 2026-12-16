@@ -60,7 +60,15 @@ export function hear(active: () => boolean): Promise<void> {
     listen(events.notice, (notice) =>
       toast.add({ type: 'info', title: i18n.t(`canvas.notice.${notice}`, { alt: altLabel }) }),
     ),
-    listen(events.pipeline, receivePipeline),
+    listen(events.pipeline, (event) => {
+      receivePipeline(event)
+      // A stopped or failed batch can still have committed pages. Finish with
+      // a fresh snapshot even if a change was coalesced or a read is in flight.
+      if (event.kind === 'ended') {
+        void queryClient.cancelQueries({ queryKey: preflightKey })
+        void refresh(preflightKey).catch(() => undefined)
+      }
+    }),
     listen(events.download, receiveDownload),
     listen(events.chapter, receiveChapter),
   ])
