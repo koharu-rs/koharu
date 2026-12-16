@@ -17,10 +17,10 @@ import { zoomStep } from '@/components/editor/CanvasWorkspace'
 import { allLayers, removableLayers } from '@/lib/document'
 import {
   send,
+  useClipboard,
   useCommand,
   useImportPages,
   usePage,
-  usePaste,
   usePreferences,
   useProject,
   useSavePreferences,
@@ -104,12 +104,11 @@ export function TitleBar() {
   const settingsOpen = useKoharuStore((state) => state.settingsOpen)
   const reading = useKoharuStore((state) => state.reading)
   const setReading = useKoharuStore((state) => state.setReading)
-  // Undo, Redo, Select All Layers and Delete act on the editor's page, Paste shows the page it
-  // adds there, and the View menu changes how the editor shows it, so, as their shortcuts, only
-  // while it shows. The reader draws its pages on the same canvas, fit and as they are.
+  // Edit and View act only while the editor shows, as their shortcuts do. The reader draws
+  // its pages on the same canvas, fit and as they are.
   const editing = !settingsOpen && !reading
   const { importPages, importing } = useImportPages()
-  const paste = usePaste()
+  const { copy, paste } = useClipboard(page, selectedLayers)
   const updateCheck = useMutation({ mutationFn: () => checkForUpdates(true) })
   const exportable = pages.map(({ id }) => id).filter((id) => selectedPages.includes(id))
 
@@ -277,7 +276,11 @@ export function TitleBar() {
                 <KeyShortcut shortcut='redo' />
               </MenubarItem>
               <MenubarSeparator />
-              <MenubarItem disabled={!editing || !project || importing} onClick={() => paste.run()}>
+              <MenubarItem disabled={!editing || !copy} onClick={copy}>
+                {t('common.copy')}
+                <KeyShortcut shortcut='copy' />
+              </MenubarItem>
+              <MenubarItem disabled={!editing || !project || importing || !paste} onClick={paste}>
                 {t('menu.paste')}
                 <KeyShortcut shortcut='paste' />
               </MenubarItem>
