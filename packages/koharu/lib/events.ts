@@ -92,6 +92,7 @@ function receiveProject(name: string | null): void {
   const previous = queryClient.getQueryData<ProjectView | null>(projectKey)
   const store = useKoharuStore.getState()
   store.selectPages([])
+  useKoharuStore.setState({ preflight: { filter: 'all' } })
   if (previous?.name !== name) {
     store.selectLayers([])
     useConversation.setState(useConversation.getInitialState())

@@ -1,7 +1,7 @@
 'use client'
 
 import { ChevronDown, ChevronUp, Info, TriangleAlert } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Choice } from '@/components/controls/Choice'
@@ -15,8 +15,10 @@ import { ScrollArea } from '@koharu/ui/components/scroll-area'
 export function useReviewFinding() {
   const shown = useProject().data?.page
   const show = useShowPage()
-  return ({ page, layer }: Finding) => {
+  return ({ page, layer, issue }: Finding, filter = 'all') => {
     const { selectLayers, showPanel } = useKoharuStore.getState()
+    // Review now must reveal the requested issue even if a different filter is active.
+    useKoharuStore.setState({ preflight: { filter, issue } })
     showPanel('preflight')
     if (shown === page) selectLayers([layer])
     else show.mutate(page, { onSuccess: () => selectLayers([layer]) })
@@ -110,8 +112,7 @@ export function PreflightPanel() {
   const { data, isFetching, isError } = usePreflight()
   const review = useReviewFinding()
   const selected = useKoharuStore((state) => state.selectedLayers[0])
-  const [issue, setIssue] = useState<Finding['issue']>()
-  const [filter, setFilter] = useState('all')
+  const { issue, filter } = useKoharuStore((state) => state.preflight)
   if (isError || isFetching || !data?.length)
     return (
       <p className='p-3 text-xs text-muted-foreground'>
@@ -134,10 +135,7 @@ export function PreflightPanel() {
   // One layer can have several findings. Keep the specific one selected.
   const exact = visible.findIndex((item) => item.layer === selected && item.issue === issue)
   const index = exact >= 0 ? exact : visible.findIndex((item) => item.layer === selected)
-  const visit = (item: Finding) => {
-    setIssue(item.issue)
-    review(item)
-  }
+  const visit = (item: Finding) => review(item, value)
   const step = (delta: number) => {
     const start = index < 0 && delta < 0 ? 0 : index
     visit(visible[(start + delta + visible.length) % visible.length]!)
@@ -151,7 +149,7 @@ export function PreflightPanel() {
           label={t('preflight.filter')}
           size='sm'
           className='min-w-0 flex-1 text-xs'
-          onChange={setFilter}
+          onChange={(filter) => useKoharuStore.setState({ preflight: { filter, issue } })}
         />
         <span aria-live='polite' className='text-xs text-muted-foreground tabular-nums'>
           {index + 1}/{visible.length}

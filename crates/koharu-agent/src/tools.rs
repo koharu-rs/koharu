@@ -870,9 +870,10 @@ mod tests {
         let (_dir, tools) = open();
         let page = add_page(&tools, 500, 500);
         let mut cx = tools.tool_context();
+        // Leave room for the negative left bearing of `T` in some system fonts.
         let block = json!({
-            "kind":"block", "source":{"content":"La puerta"},
-            "translation":{"content":"The door", "language":"en", "style":{"chars":{"size":18}},
+            "kind":"block", "source":{"content":"La ventana"},
+            "translation":{"content":"The door", "language":"en", "style":{"chars":{"size":18}, "align":"center"},
                 "frame":{"box":{"bounds":{"x":30,"y":30,"width":240,"height":100},"anchor":"center"}}}
         });
         Edit.call(

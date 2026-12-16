@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, it, vi } from 'vitest'
 
-import { PreflightPanel } from '@/components/editor/PreflightPanel'
+import { PreflightPanel, useReviewFinding } from '@/components/editor/PreflightPanel'
 import { StatusBar } from '@/components/editor/StatusBar'
 import { pageKey, preflightKey, projectKey, queryClient } from '@/lib/queries'
 import { useKoharuStore } from '@/lib/store'
@@ -129,4 +129,35 @@ it('filters findings and steps through distinct issues on one layer in both dire
   await user.click(screen.getByRole('button', { name: preflight.previous }))
   expect(screen.getByText('2/2')).toBeVisible()
   expect(useKoharuStore.getState().selectedLayers).toEqual(['a'])
+})
+
+it('reveals the requested issue when export returns to an already open filtered panel', async () => {
+  const user = userEvent.setup()
+  const first = {
+    page: 'p1',
+    layer: 'a',
+    number: 1,
+    issue: 'overflow',
+    severity: 'warning',
+    scale: 1,
+    role: 'text',
+  } as const
+  queryClient.setQueryData(projectKey, { name: 'Book', page: 'p1', pages: [{ id: 'p1' }] })
+  queryClient.setQueryData([...preflightKey, 'Book'], [first, { ...first, issue: 'outsidePage' }])
+  function Review() {
+    const review = useReviewFinding()
+    return <button onClick={() => review(first)}>Review</button>
+  }
+  render(
+    <QueryClientProvider client={queryClient}>
+      <Review />
+      <PreflightPanel />
+    </QueryClientProvider>,
+  )
+  await user.click(screen.getByRole('combobox'))
+  await user.click(await screen.findByRole('option', { name: /outside page/ }))
+  await user.click(screen.getByRole('button', { name: /outside page/ }))
+  await user.click(screen.getByRole('button', { name: 'Review' }))
+  expect(screen.getByRole('button', { pressed: true })).toHaveTextContent(preflight.overflow)
+  expect(screen.getByText('1/2')).toBeVisible()
 })
