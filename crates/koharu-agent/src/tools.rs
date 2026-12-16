@@ -814,6 +814,119 @@ mod tests {
         Ok(())
     }
 
+    #[tokio::test]
+    async fn proofreading_adaptive_keeps_sound_effects_editable_and_reversible()
+    -> anyhow::Result<()> {
+        use rig_core::test_utils::{MockCompletionModel, MockTurn};
+        let (_dir, tools) = open();
+        let page = add_page(&tools, 500, 500);
+        let mut cx = tools.tool_context();
+        let ops: Vec<_> = [(false, 54), (true, 54), (false, 5)].into_iter().enumerate().map(|(index,(locked,width))| {
+            json!({"op":"add_layer", "page":page, "index":index, "layer":{
+                "kind":"block", "locked":locked,"role":"sfx", "source":{"content":"RING"},
+                "translation":{"content":"RINGING","language":"en","style":{"chars":{"size":26},"align":"center"},
+                    "frame":{"box":{"bounds":{"x":30.0,"y":30.0,"width":width,"height":255},"anchor":"center","fit":"none"}}}
+            }})
+        }).collect();
+        Edit.call(
+            &mut cx,
+            serde_json::from_value(json!({"label":"test","ops":ops}))?,
+        )
+        .await?;
+        let before = tools.session.lock().project();
+        let mock = MockCompletionModel::from_turns([MockTurn::text("{}")]);
+        let tool = crate::proofread::Proofread(mock.clone().erase());
+        let args = || serde_json::from_value(json!({"page":page,"mode":"adaptive"}));
+        let result = tool.call(&mut cx, args()?).await?;
+        assert_eq!(result["applied"].as_array().unwrap().len(), 1, "{result}");
+        let after = tools.session.lock().project();
+        let ids = after.story(page)?;
+        let koharu_scene::Content::Block(b) = &after.layer(ids[0])?.content else {
+            unreachable!()
+        };
+        let text = b.translation.as_ref().unwrap();
+        assert_eq!(text.direction, koharu_scene::Direction::Vertical);
+        assert_eq!(text.content.text(), "RINGING");
+        assert!(tools.renderer.ink_fits(&after, ids[0], text, true)?);
+        for &id in &ids[1..] {
+            assert_eq!(before.layer(id)?, after.layer(id)?);
+        }
+        assert_eq!(tool.call(&mut cx, args()?).await?["applied"], json!([]));
+        assert!(mock.requests().is_empty());
+        tools.session.lock().undo()?;
+        assert_eq!(
+            tools.session.lock().project().page(page)?,
+            before.page(page)?
+        );
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn proofreading_adaptive_reports_a_verified_meaning_change_without_writing_it()
+    -> anyhow::Result<()> {
+        use rig_core::test_utils::{MockCompletionModel, MockTurn};
+        let (_dir, tools) = open();
+        let page = add_page(&tools, 500, 500);
+        let mut cx = tools.tool_context();
+        let block = json!({
+            "kind":"block", "source":{"content":"La puerta"},
+            "translation":{"content":"The door", "language":"en", "style":{"chars":{"size":18}},
+                "frame":{"box":{"bounds":{"x":30,"y":30,"width":240,"height":100},"anchor":"center"}}}
+        });
+        Edit.call(
+            &mut cx,
+            serde_json::from_value(json!({"label":"test", "ops":[
+                {"op":"add_layer", "page":page, "index":0, "layer":block}
+            ]}))?,
+        )
+        .await?;
+        let before = tools.session.lock().revision();
+        let mock = MockCompletionModel::from_turns([
+            MockTurn::text(
+                json!({"changes":[{"number":1,"replace":"door","with":"window"}]}).to_string(),
+            ),
+            MockTurn::text(json!({"approved":[1]}).to_string()),
+        ]);
+        let result = crate::proofread::Proofread(mock.erase())
+            .call(
+                &mut cx,
+                serde_json::from_value(json!({"page":page,"mode":"adaptive"}))?,
+            )
+            .await?;
+        assert_eq!(result["suggestions"][0]["new"], "The window", "{result}");
+        assert_eq!(result["applied"], json!([]));
+        assert_eq!(result["rejected"], json!([]));
+        assert_eq!(tools.session.lock().revision(), before);
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn proofreading_approval_is_specific_to_one_fitting_alternative() -> anyhow::Result<()> {
+        use rig_core::test_utils::{MockCompletionModel, MockTurn};
+        let (_dir, tools) = open();
+        let page = add_page(&tools, 500, 500);
+        let mut cx = tools.tool_context();
+        Edit.call(&mut cx,serde_json::from_value(json!({"label":"test","ops":[{"op":"add_layer","page":page,"index":0,"layer":{
+            "kind":"block","source":{"content":"Hola amigo"},
+            "translation":{"content":"A very long greeting that definitely cannot fit inside a single short line of text", "language":"en", "style":{"chars":{"size":18},"align":"center"},
+                "frame":{"box":{"bounds":{"x":30.0,"y":30.0,"width":110,"height":39},"fit":"none","anchor":"center"}}}
+        }}]}))?).await?;
+        let mock=MockCompletionModel::from_turns([
+            MockTurn::text(json!({"changes":[{"number":1,"replace":"","with":"Bye"},{"number":1,"replace":"","with":"Hello"},{"number":1,"replace":"","with":"Hello 99"}]}).to_string()),
+            MockTurn::text(json!({"approved":[2,2,3]}).to_string()),
+        ]);
+        let tool = crate::proofread::Proofread(mock.clone().erase());
+        let result = tool
+            .call(
+                &mut cx,
+                serde_json::from_value(json!({"page":page,"mode":"adaptive"}))?,
+            )
+            .await?;
+        assert_eq!(result["applied"][0]["new"], "Hello", "{result}");
+        assert_eq!(mock.requests().len(), 2);
+        Ok(())
+    }
+
     /// They go with every request, and with a layer's types inlined they took
     /// more than a local model's whole context.
     #[test]

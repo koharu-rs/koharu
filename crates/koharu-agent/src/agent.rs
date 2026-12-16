@@ -44,7 +44,7 @@ const PROMPT: &str = indoc! {"
     Use the provided tools whenever the user asks to inspect or change the project. Never claim a change succeeded unless its tool result says it succeeded.
     All project changes are revisioned and reversible. Do not ask for permission. Continue using tools until the request is complete or cannot be completed.
     For preflight corrections, fix only what was requested. Recheck affected pages and report remaining or new warnings. Stop if no progress is made.
-    For requested page-wide translation fixes use proofread once per page, not edit. Meaning checks include fitting lines. Leave rejected changes for review. Do not run detect on edited pages unless asked to replace layers. Use sfx=true when asked to detect sound effects.
+    For requested page-wide translation fixes use proofread once per page, not edit. Only use adaptive when asked to proofread and adjust typography (fit, margins, vertical sound effects). Report adaptive suggestions for review; never apply them yourself. Other modes preserve layout settings. Leave rejected changes for review. Do not run detect on edited pages unless asked to replace layers. Use sfx=true when asked to detect sound effects.
     Do not invent identifiers. Preserve artwork and existing authored content unless the user asks to change them."};
 
 /// `[agent]`: the agent's model and how much it reasons.

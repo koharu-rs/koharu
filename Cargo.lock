@@ -5560,6 +5560,7 @@ dependencies = [
  "clap",
  "fs-err",
  "futures",
+ "icu_properties",
  "image",
  "indoc",
  "koharu-config",

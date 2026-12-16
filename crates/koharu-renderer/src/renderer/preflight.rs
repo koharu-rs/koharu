@@ -171,6 +171,20 @@ impl Renderer {
         Ok(findings)
     }
 
+    /// Conservative local glyph bounds, including strokes. For a replacement
+    /// reserve some breathing room; the existing text only has to stay inside.
+    pub fn ink_fits(
+        &self,
+        project: &Project,
+        id: LayerId,
+        text: &Text,
+        margin: bool,
+    ) -> Result<bool> {
+        Ok(
+            matches!(self.text(project, id, text)?, Some(Content::Text(layout)) if layout.clears_frame(&text.frame, margin)),
+        )
+    }
+
     /// Check a proposed text in its layer's place, before committing an edit.
     pub fn check_text(
         &self,
