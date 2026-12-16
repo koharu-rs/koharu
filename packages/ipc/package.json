@@ -11,7 +11,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@tauri-apps/api": "3.0.0-alpha.3"
+    "@tauri-apps/api": "3.0.0-alpha.4"
   },
   "devDependencies": {
     "typescript": "^7.0.2"
