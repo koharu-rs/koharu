@@ -907,3 +907,49 @@ fn a_partial_preflight_does_not_keep_stale_findings_for_unselected_pages() {
         initial
     );
 }
+
+#[test]
+fn preflight_tracks_batch_edits_undo_and_redo_across_pages() {
+    let (_dir, mut session, first, change) = page(
+        300,
+        300,
+        vec![
+            json!({"op":"add_layer", "id":"$a", "page":"$page", "index":0,"layer":{"kind":"block","source":{"content":"A"}}}),
+        ],
+    );
+    let a = layer(&change, "a");
+    let next = apply(
+        &mut session,
+        vec![
+            json!({"op":"add_page","id":"$other","index":1,"size":{"width":300,"height":300}}),
+            json!({"op":"add_layer","id":"$b","page":"$other","index":0,"layer":{"kind":"block","source":{"content":"B"}}}),
+        ],
+    );
+    let b = layer(&next, "b");
+    let second = next.pages.added[0];
+    let renderer = renderer();
+    let mut cache = koharu_renderer::PreflightCache::default();
+    let mut check = |session: &Session, expected: &[LayerId]| {
+        let project = session.project();
+        let report = cache.scan(&renderer, project.clone(), None).unwrap();
+        let fresh = [first, second]
+            .into_iter()
+            .flat_map(|id| renderer.preflight(&project, id).unwrap())
+            .collect::<Vec<_>>();
+        assert_eq!(report, fresh);
+        assert_eq!(report.iter().map(|f| f.layer).collect::<Vec<_>>(), expected);
+    };
+    check(&session, &[a, b]);
+    apply(
+        &mut session,
+        vec![
+            json!({"op":"set_text","layer":a,"text":"One"}),
+            json!({"op":"set_text","layer":b,"text":"Two"}),
+        ],
+    );
+    check(&session, &[]);
+    session.undo().unwrap().unwrap();
+    check(&session, &[a, b]);
+    session.redo().unwrap().unwrap();
+    check(&session, &[]);
+}

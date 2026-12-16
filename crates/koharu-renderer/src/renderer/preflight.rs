@@ -49,6 +49,7 @@ pub struct Finding {
 #[derive(Default)]
 pub struct PreflightCache {
     previous: Option<Project>,
+    fonts: usize,
     pages: HashMap<PageId, Vec<Finding>>,
 }
 
@@ -64,8 +65,9 @@ impl PreflightCache {
         }
         // A snapshot shares untouched pages. Comparing by value as well
         // covers shared tree nodes copied on write, undo and missed events.
+        let fonts = crate::fonts::generation();
         if let Some(old) = &self.previous {
-            if old.id() != project.id() || old.meta() != project.meta() {
+            if self.fonts != fonts || old.id() != project.id() || old.meta() != project.meta() {
                 self.pages.clear();
             } else {
                 self.pages.retain(|id, findings| {
@@ -79,6 +81,7 @@ impl PreflightCache {
                 });
             }
         }
+        self.fonts = fonts;
         let renderer = renderer.passing();
         let mut report = Vec::new();
         let project = self.previous.insert(project);
