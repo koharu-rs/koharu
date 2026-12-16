@@ -120,9 +120,10 @@ it('keeps the selection and destination across replacement and Preflight confirm
   useKoharuStore.getState().selectPages(['p2'])
   const save = vi
     .spyOn(commands, 'export')
-    .mockResolvedValueOnce({ kind: 'replace', destination: 'out' })
+    .mockResolvedValueOnce({ kind: 'replace', opened: 'session', destination: 'out' })
     .mockResolvedValueOnce({
       kind: 'review',
+      opened: 'session',
       destination: 'out',
       revision: 'latest',
       findings: [
@@ -148,9 +149,45 @@ it('keeps the selection and destination across replacement and Preflight confirm
   await user.click(confirm)
   await waitFor(() =>
     expect(save.mock.calls).toEqual([
-      [['p2'], { images: 'png' }, null, null],
-      [['p2'], { images: 'png' }, 'out', null],
-      [['p2'], { images: 'png' }, 'out', 'latest'],
+      [['p2'], { images: 'png' }, null],
+      [['p2'], { images: 'png' }, { destination: 'out', opened: 'session', reviewed: null }],
+      [['p2'], { images: 'png' }, { destination: 'out', opened: 'session', reviewed: 'latest' }],
     ]),
   )
+})
+
+it.each(['Cancel', 'Review now'])('%s does not resume a pending export', async (action) => {
+  const user = userEvent.setup()
+  queryClient.setQueryData(projectKey, {
+    name: 'Book',
+    page: 'p1',
+    pages: [{ id: 'p1' }],
+    history: { steps: [], current: 0 },
+  })
+  useKoharuStore.getState().selectPages(['p1'])
+  const save = vi.spyOn(commands, 'export').mockResolvedValueOnce({
+    kind: 'review',
+    opened: 'session',
+    destination: 'out',
+    revision: 'current',
+    findings: [
+      {
+        page: 'p1',
+        layer: 'first',
+        number: 1,
+        issue: 'overflow',
+        severity: 'warning',
+        role: 'text',
+        scale: 1,
+      },
+    ],
+  })
+  render(<TitleBar />)
+  await user.click(screen.getByRole('menuitem', { name: 'File' }))
+  await user.click(await screen.findByRole('menuitem', { name: 'Export Selected Pages' }))
+  fireEvent.click(await screen.findByRole('menuitem', { name: /^PNG/ }))
+  await user.click(await screen.findByRole('button', { name: action }))
+  expect(save).toHaveBeenCalledTimes(1)
+  expect(useKoharuStore.getState().selectedLayers).toEqual(action === 'Review now' ? ['first'] : [])
+  if (action === 'Review now') expect(useKoharuStore.getState().panel).toBe('preflight')
 })

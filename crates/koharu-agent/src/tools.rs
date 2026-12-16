@@ -14,8 +14,8 @@ use image::{
     imageops::{self, FilterType},
 };
 use koharu_pipeline::{Event, Pipeline, Request, RunId, Stage, Target};
-use koharu_renderer::{PreflightCache, PreflightSeverity, Renderer};
-use koharu_scene::{Bounds, Change, LayerId, Op, PageId, Query, Session, Transform};
+use koharu_renderer::{Finding, PreflightCache, PreflightSeverity, Renderer};
+use koharu_scene::{Bounds, Change, LayerId, Op, PageId, Query, Revision, Session, Transform};
 use kurbo::{BezPath, Shape as _};
 use parking_lot::Mutex;
 use rig_agent::tool::ToolSet;
@@ -87,6 +87,19 @@ impl Tools {
 
     pub fn renderer(&self) -> &Renderer {
         &self.renderer
+    }
+
+    /// Scan a consistent snapshot without holding the document during layout.
+    pub fn check_texts(
+        &self,
+        pages: Option<&[PageId]>,
+    ) -> anyhow::Result<(Revision, Vec<Finding>)> {
+        let mut cache = self.preflight.lock();
+        let (project, revision) = {
+            let session = self.session.lock();
+            (session.project(), session.revision())
+        };
+        Ok((revision, cache.scan(&self.renderer, project, pages)?))
     }
 
     /// The context a call on this project runs with.
@@ -228,18 +241,7 @@ impl Tool for Preflight {
     ) -> Result<Value, Self::Error> {
         let tools = project(context)?;
         tokio::task::spawn_blocking(move || {
-            let mut cache = tools.preflight.lock();
-            let (project, revision) = {
-                let session = tools.session.lock();
-                (session.project(), session.revision())
-            };
-            let report = cache
-                .scan(
-                    &tools.renderer,
-                    project,
-                    args.page.as_ref().map(std::slice::from_ref),
-                )
-                .map_err(failed)?;
+            let (revision, report) = tools.check_texts(args.page.as_ref().map(std::slice::from_ref)).map_err(failed)?;
             let total = report.len();
             let warnings = report.iter().filter(|f| f.severity == PreflightSeverity::Warning).count();
             let findings =

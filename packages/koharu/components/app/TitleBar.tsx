@@ -509,8 +509,13 @@ function useExport(label: ExportLabel, onPendingExport: (pending: PendingExport)
       const prompt = await commands.export(
         pages,
         format,
-        accepted?.destination ?? null,
-        accepted?.kind === 'review' ? accepted.revision : null,
+        accepted
+          ? {
+              destination: accepted.destination,
+              opened: accepted.opened,
+              reviewed: accepted.kind === 'review' ? accepted.revision : null,
+            }
+          : null,
       )
       if (prompt) onPendingExport({ label, pages, format, prompt })
     },
