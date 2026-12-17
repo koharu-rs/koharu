@@ -1,3 +1,10 @@
+## [0.123.1](https://github.com/koharu-rs/koharu/compare/0.123.0..0.123.1) - 2026-12-17
+
+### 🐛 Bug Fixes
+
+- *(canvas)* Make the drawn box the text block again, without running detection in it (reverts 8234d3a4 and be2aa3b3) - ([6e7ed43](https://github.com/koharu-rs/koharu/commit/6e7ed43ab5bccae93780a34dd159eb1c5f497695))
+- *(desktop)* Show the window once the interface is drawn on it, so it no longer opens black, and keep one starting screen until the open project is read - ([de38f89](https://github.com/koharu-rs/koharu/commit/de38f893436365deb36bce61c729b79d489fb49e))
+
 ## [0.123.0](https://github.com/koharu-rs/koharu/compare/0.122.5..0.123.0) - 2026-12-15
 
 ### ⛰️  Features
