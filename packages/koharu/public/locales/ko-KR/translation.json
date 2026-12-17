@@ -622,7 +622,6 @@
   },
   "startup": {
     "description": "로컬 AI 런타임을 불러오고 작업 공간을 준비하고 있습니다. 처음 실행할 때는 잠시 걸릴 수 있습니다.",
-    "opening": "Koharu 여는 중…",
     "status": "로컬 런타임 초기화 중",
     "title": "Koharu 준비 중"
   },

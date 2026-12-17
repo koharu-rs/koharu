@@ -247,6 +247,7 @@ wrap_render_handler! {
                     &mut main.painted.view
                 };
                 update(slot, buffer, width, height, dirty);
+                main.reveal();
             });
             self.view.request_redraw();
         }

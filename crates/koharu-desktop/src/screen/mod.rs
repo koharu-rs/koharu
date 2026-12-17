@@ -47,6 +47,7 @@ use tauri_runtime_cef::{
     },
 };
 use tokio::sync::oneshot::{self, error::TryRecvError};
+use wgpu::rwh::{HasWindowHandle as _, RawWindowHandle};
 use winit::{
     cursor::CursorIcon,
     dpi::{LogicalSize, PhysicalPosition, PhysicalSize},
@@ -441,6 +442,8 @@ struct Main {
     gpu: Arc<Gpu>,
     /// Tells the interface where the page shows.
     handle: AppHandle<CefRuntime>,
+    /// Whether the window has been shown, which `reveal` does.
+    revealed: bool,
     /// The webview's layout, which the runtime keeps current; set when CEF
     /// creates the browser.
     view: Option<OffscreenView>,
@@ -704,7 +707,30 @@ impl Main {
                 view,
             );
         }
+        self.reveal();
         Ok(())
+    }
+
+    /// Shows the window once the interface is drawn on it: a window shown
+    /// before that is black.
+    fn reveal(&mut self) {
+        if self.revealed {
+            return;
+        }
+        let Some(window) = self.window() else {
+            return;
+        };
+        self.present(&window);
+        // CEF's frames are transparent until the interface paints.
+        if self.painted.alpha(0, 0) == 0 {
+            return;
+        }
+        self.revealed = true;
+        let handle = self.handle.clone();
+        // Off CEF's callback, which mustn't wait on the window's operations.
+        tauri::async_runtime::spawn(async move {
+            handle.state::<Arc<App>>().bring_forward();
+        });
     }
 
     /// Follows the window to the monitor it's on now, rendering at that
@@ -735,6 +761,14 @@ impl Main {
     /// Composites the canvas and CEF's paint on the window, and answers the
     /// waiting captures with the same frame.
     fn present(&mut self, window: &Arc<dyn Window>) {
+        // Wayland ends an app that draws on a window before it shows.
+        let wayland = matches!(
+            window.window_handle().map(|handle| handle.as_raw()),
+            Ok(RawWindowHandle::Wayland(_))
+        );
+        if wayland && window.is_visible() == Some(false) {
+            return;
+        }
         let size = window.surface_size();
         // A minimized window has no surface to draw on; the restore's
         // resize draws again.
@@ -956,7 +990,8 @@ fn blink(handle: AppHandle<CefRuntime>) -> tauri::async_runtime::JoinHandle<()> 
 
 /// Opens the main window from its configuration, with one webview covering
 /// it that renders off-screen into it, as GPU textures when `shared`, and
-/// makes `screen` reach it. Runs on the main thread, in the app's setup.
+/// makes `screen` reach it; `Main::reveal` shows it. Runs on the main thread,
+/// in the app's setup.
 pub fn open(
     handle: &AppHandle<CefRuntime>,
     screen: &Screen,
@@ -967,6 +1002,7 @@ pub fn open(
     WINDOW.set(Some(Main {
         gpu,
         handle: handle.clone(),
+        revealed: false,
         view: None,
         painted: Painted::default(),
         captures: Vec::new(),
@@ -1006,8 +1042,6 @@ pub fn open(
     add_webview(&window, config.url.clone(), shared)?;
     #[cfg(target_os = "macos")]
     keys::take_edit_chords();
-    window.show()?;
-    window.set_focus()?;
     Ok(())
 }
 

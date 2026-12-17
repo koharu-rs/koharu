@@ -622,7 +622,6 @@
   },
   "startup": {
     "description": "Koharu đang tải các thành phần AI trên máy và mở không gian làm việc. Lần đầu có thể mất một lúc.",
-    "opening": "Đang mở Koharu…",
     "status": "Đang khởi động các thành phần AI",
     "title": "Đang chuẩn bị Koharu"
   },

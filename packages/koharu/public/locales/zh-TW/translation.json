@@ -622,7 +622,6 @@
   },
   "startup": {
     "description": "正在載入本機 AI 執行環境並準備工作區。首次啟動可能需要一些時間。",
-    "opening": "正在開啟 Koharu…",
     "status": "正在初始化本機執行環境",
     "title": "正在準備 Koharu"
   },

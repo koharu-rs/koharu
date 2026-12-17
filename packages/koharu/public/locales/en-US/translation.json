@@ -622,7 +622,6 @@
   },
   "startup": {
     "description": "Loading local AI runtimes and preparing the workspace. First launch can take a moment.",
-    "opening": "Opening Koharu…",
     "status": "Initializing local runtimes",
     "title": "Preparing Koharu"
   },

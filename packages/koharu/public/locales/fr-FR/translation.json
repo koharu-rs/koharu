@@ -622,7 +622,6 @@
   },
   "startup": {
     "description": "Chargement des environnements d’IA locaux et préparation de l’espace de travail. Le premier lancement peut prendre un moment.",
-    "opening": "Ouverture de Koharu…",
     "status": "Initialisation des environnements locaux",
     "title": "Préparation de Koharu"
   },
