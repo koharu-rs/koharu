@@ -362,7 +362,6 @@ impl Scheduler {
         let inputs = Inputs {
             config: Arc::clone(&run.config),
             area: run.area.clone(),
-            region: run.region,
             conversation: (first.stage == Stage::Translate).then(|| {
                 self.conversations
                     .lock(run.project)

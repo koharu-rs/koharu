@@ -1,23 +1,20 @@
 //! Detection: the page's panels, balloons, and blocks in reading order, in
-//! place of the ones there, whoever made them, or in a box, blocks for what
-//! it holds. A block gets its source's frame, tilt, and direction, and its
-//! mask.
+//! place of the ones there, whoever made them. A block gets its source's
+//! frame, tilt, and direction, and its mask.
 
 mod layers;
 mod model;
-mod region;
 mod tree;
 
 use std::collections::BTreeMap;
 
-use koharu_ml::koharu_layout_highres::{Options, Typography};
+use koharu_ml::koharu_layout_highres::{Layout, Options, Typography};
 use koharu_ml::yuzumarker_font_detection::Kernel;
 use koharu_scene::{Content, Layer, Op, PageId, Project, locked_inside};
 use kurbo::Rect;
 use rayon::prelude::*;
 use serde::{Deserialize, Deserializer, Serialize, de::Error as _};
 
-use self::layers::Measured;
 pub use self::model::Detector;
 use super::{Task, key};
 use crate::{PipelineConfig, Stage};
@@ -75,11 +72,7 @@ pub(crate) struct Detection {
     pub(crate) stroke: Option<f64>,
 }
 
-pub(crate) async fn detect(
-    task: &Task,
-    config: &PipelineConfig,
-    region: Option<koharu_scene::Rect>,
-) -> anyhow::Result<()> {
+pub(crate) async fn detect(task: &Task, config: &PipelineConfig) -> anyhow::Result<()> {
     let member = &task.members[0];
     let read = member.clone();
     let scan = tokio::task::spawn_blocking(move || {
@@ -93,17 +86,14 @@ pub(crate) async fn detect(
     };
     let key = key(Stage::Detect, config).expect("a detector is Koharu's");
     let config = config.detector;
-    let options = match region {
-        Some(_) => region::OPTIONS,
-        None => Options {
-            text: config.thresholds.text,
-            // The model keeps scores above a threshold, and none is above 1.
-            onomatopoeia: match config.onomatopoeia {
-                true => config.thresholds.onomatopoeia,
-                false => Some(1.0),
-            },
-            ..Options::default()
+    let options = Options {
+        text: config.thresholds.text,
+        // The model keeps scores above a threshold, and none is above 1.
+        onomatopoeia: match config.onomatopoeia {
+            true => config.thresholds.onomatopoeia,
+            false => Some(1.0),
         },
+        ..Options::default()
     };
     let loading = key.clone();
     let (scan, detected) = task
@@ -121,11 +111,7 @@ pub(crate) async fn detect(
         let pixels = scan.to_rgb8();
         let layout = {
             let _span = tracing::info_span!("layout").entered();
-            let mut layout = detected.layout(&pixels);
-            if let Some(drawn) = region {
-                region::keep(drawn, &mut layout);
-            }
-            layout
+            detected.layout(&pixels)
         };
         let _span = tracing::info_span!("typography").entered();
         let typography: Vec<Option<Typography>> = layout
@@ -172,19 +158,10 @@ pub(crate) async fn detect(
             .await?
         }
     };
-    let measured = Measured {
-        layout,
-        typography,
-        kernels,
-        masks,
-    };
     member
         .apply(Stage::Detect, move |session| {
             let project = session.project();
-            match region {
-                Some(drawn) => region::ops(drawn, &project, page, measured, &name),
-                None => ops(&project, page, measured, &name),
-            }
+            ops(&project, page, &layout, &typography, &kernels, masks, &name)
         })
         .await
 }
@@ -194,16 +171,21 @@ pub(crate) async fn detect(
 fn ops(
     project: &Project,
     page: PageId,
-    measured: Measured,
+    layout: &Layout,
+    typography: &[Option<Typography>],
+    kernels: &[Option<layers::Kernels>],
+    masks: Vec<Option<layers::Grown>>,
     model: &str,
 ) -> anyhow::Result<Vec<Op>> {
-    let Ok(shown) = project.page(page) else {
+    let Ok(found) = project.page(page) else {
         return Ok(Vec::new());
     };
     let mut ops = Vec::new();
-    removals(&shown.layers, &mut ops);
+    removals(&found.layers, &mut ops);
     let kept = kept(project, page);
-    ops.extend(layers::additions(measured, &kept, page, model)?);
+    ops.extend(layers::additions(
+        layout, typography, kernels, masks, &kept, page, model,
+    )?);
     Ok(ops)
 }
 
@@ -241,7 +223,7 @@ fn removals(layers: &[Layer], ops: &mut Vec<Op>) {
 #[cfg(test)]
 mod tests {
     use anyhow::{Context as _, Result, bail};
-    use koharu_ml::koharu_layout_highres::{Kind, Layout, Lettering, Mask};
+    use koharu_ml::koharu_layout_highres::{Kind, Lettering, Mask};
     use koharu_scene::{Edit, LayerId, Session};
     use serde_json::json;
 
@@ -304,13 +286,16 @@ mod tests {
             bubbles: Vec::new(),
             panels: Vec::new(),
         };
-        let measured = Measured {
-            masks: layers::masks(&layout, &[None, None], None),
-            typography: vec![None, None],
-            kernels: vec![None, None],
-            layout,
-        };
-        let ops = ops(&project, page, measured, "test")?;
+        let masks = layers::masks(&layout, &[None, None], None);
+        let ops = ops(
+            &project,
+            page,
+            &layout,
+            &[None, None],
+            &[None, None],
+            masks,
+            "test",
+        )?;
         session.apply(Edit {
             label: "detect".to_owned(),
             ops,

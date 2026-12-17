@@ -41,13 +41,6 @@ pub enum Target {
         prompt: Option<String>,
         layer: Option<LayerId>,
     },
-    /// Detection only, in the box the text block tool drew on a page. Only
-    /// the canvas draws one, so the agent's tools leave it out.
-    #[schemars(skip)]
-    Region {
-        page: PageId,
-        rect: Rect,
-    },
 }
 
 /// A stage, in the order a page's stages run.

@@ -10,7 +10,7 @@ use std::{
 };
 
 use koharu_runtime::{Awake, keep_awake};
-use koharu_scene::{Content, LayerId, PageId, Project, ProjectId, Rect, Session};
+use koharu_scene::{Content, LayerId, PageId, Project, ProjectId, Session};
 use parking_lot::Mutex;
 use petgraph::stable_graph::{NodeIndex, StableDiGraph};
 use tokio_util::sync::CancellationToken;
@@ -25,7 +25,6 @@ pub(crate) struct Run {
     pub(super) project: ProjectId,
     pub(super) config: Arc<PipelineConfig>,
     pub(super) area: Option<Arc<AreaWork>>,
-    pub(super) region: Option<Rect>,
     pub(super) graph: StableDiGraph<Job, ()>,
     pub(super) cancel: CancellationToken,
     _awake: Awake,
@@ -46,7 +45,6 @@ pub(crate) struct Plan {
     mode: Mode,
     pages: Vec<(PageId, Option<Arc<[LayerId]>>)>,
     area: Option<Arc<AreaWork>>,
-    region: Option<Rect>,
 }
 
 impl Plan {
@@ -68,7 +66,6 @@ impl Plan {
             mode: Mode::Batch,
             pages: pages.into_iter().map(|page| (page, None)).collect(),
             area: None,
-            region: None,
         };
         Ok(match target {
             Target::Project => pages(project.pages().map(|page| page.id).collect()),
@@ -103,7 +100,6 @@ impl Plan {
                         .filter_map(|page| Some((page.id, Some(held.remove(&page.id)?.into()))))
                         .collect(),
                     area: None,
-                    region: None,
                 }
             }
             Target::Area {
@@ -136,19 +132,6 @@ impl Plan {
                         prompt: prompt.map(str::to_owned),
                         layer: *layer,
                     })),
-                    region: None,
-                }
-            }
-            Target::Region { page, rect } => {
-                if stages.iter().ne([Stage::Detect].iter()) {
-                    return Err(Error::invalid("a box takes detection only"));
-                }
-                project.page(*page)?;
-                Self {
-                    mode: Mode::Interactive,
-                    pages: vec![(*page, None)],
-                    area: None,
-                    region: Some(*rect),
                 }
             }
         })
@@ -201,7 +184,6 @@ impl Run {
             project,
             config: Arc::new(config),
             area: plan.area,
-            region: plan.region,
             graph,
             cancel: CancellationToken::new(),
             _awake: keep_awake(),
@@ -278,17 +260,6 @@ mod tests {
         };
         assert!(Plan::new(&project, &area, &stages(&[Stage::Translate])).is_err());
         assert!(Plan::new(&project, &area, &stages(&[Stage::Inpaint])).is_ok());
-
-        let rect = Rect {
-            x: 0,
-            y: 0,
-            width: 2,
-            height: 1,
-        };
-        let region = Target::Region { page, rect };
-        let plan = |chosen: &[Stage]| Plan::new(&project, &region, &stages(chosen));
-        assert!(plan(&[Stage::Detect, Stage::Translate]).is_err());
-        assert_eq!(plan(&[Stage::Detect])?.pages.len(), 1);
         Ok(())
     }
 

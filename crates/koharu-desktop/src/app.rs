@@ -522,13 +522,6 @@ impl App {
                         None,
                     )
                     .map(drop),
-                Effect::Detect { page, rect } => self
-                    .process(
-                        Target::Region { page, rect },
-                        BTreeSet::from([Stage::Detect]),
-                        None,
-                    )
-                    .map(drop),
             };
             if let Err(error) = result {
                 tracing::error!("failed to carry out a canvas gesture: {error:#}");

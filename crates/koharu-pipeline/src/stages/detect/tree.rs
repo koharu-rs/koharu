@@ -1,6 +1,6 @@
 //! The layout as a layer tree in reading order.
 
-use koharu_ml::koharu_layout_highres::Layout;
+use koharu_ml::koharu_layout_highres::{Layout, Lettering};
 use kurbo::Rect;
 
 /// A lettering with more than this share of its box in a kept block's is
@@ -44,7 +44,7 @@ impl<'l> Tree<'l> {
             bubbles: vec![None; layout.bubbles.len()],
         };
         for (at, lettering) in layout.lettering.iter().enumerate() {
-            if held(lettering.bbox, kept) {
+            if held(lettering, kept) {
                 continue;
             }
             let node = Node {
@@ -111,9 +111,9 @@ impl<'l> Tree<'l> {
     }
 }
 
-/// Whether one of the `kept` boxes holds the lettering in `bbox`.
-pub(super) fn held(bbox: [f32; 4], kept: &[Rect]) -> bool {
-    let [x0, y0, x1, y1] = bbox.map(f64::from);
+/// Whether one of the `kept` boxes holds `lettering`.
+fn held(lettering: &Lettering, kept: &[Rect]) -> bool {
+    let [x0, y0, x1, y1] = lettering.bbox.map(f64::from);
     let own = Rect::new(x0, y0, x1, y1);
     kept.iter()
         .any(|kept| own.intersect(*kept).area() > HELD * own.area())

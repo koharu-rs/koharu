@@ -62,12 +62,12 @@ OCR reads only text blocks that exist: a text detection missed can't be recovere
 
 ## When something is missed
 
-| You see                        | Do                                                                                                                                                                                                                 |
-| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| A text with no block           | Draw a box around it with **Text block** (`K`): detection runs again inside the box, down to a lower score, and where it finds nothing, the box becomes a block. Then run **OCR** on it from its menu in **Story** |
-| Texts in the wrong order       | Drag them in **Layers**                                                                                                                                                                                            |
-| Too many or too few detections | Change a threshold on several representative pages, then run detection on them again                                                                                                                               |
-| A wrong reading                | Correct **Source text** in **Story**, then translate that text again                                                                                                                                               |
-| A mask over art                | Select the block's mask in **Layers** and erase it there; its clean-up hides at once                                                                                                                               |
+| You see                        | Do                                                                                    |
+| ------------------------------ | ------------------------------------------------------------------------------------- |
+| A text with no block           | Draw one with **Text block** (`K`), then run **OCR** on it from its menu in **Story** |
+| Texts in the wrong order       | Drag them in **Layers**                                                               |
+| Too many or too few detections | Change a threshold on several representative pages, then run detection on them again  |
+| A wrong reading                | Correct **Source text** in **Story**, then translate that text again                  |
+| A mask over art                | Select the block's mask in **Layers** and erase it there; its clean-up hides at once  |
 
 Design and sources: the [`koharu-ml` README](https://github.com/koharu-rs/koharu/blob/main/crates/koharu-ml/README.md) and the [`koharu-pipeline` README](https://github.com/koharu-rs/koharu/blob/main/crates/koharu-pipeline/README.md#2-stages).

@@ -30,12 +30,6 @@ pub enum Effect {
         rect: koharu_scene::Rect,
         mask: Vec<u8>,
     },
-    /// The box the text block tool drew, in page pixels, for the host to run
-    /// detection in.
-    Detect {
-        page: PageId,
-        rect: koharu_scene::Rect,
-    },
     /// The brush diameter Alt and the wheel ask for, in page pixels; the
     /// host owns the brush, and sets it with `Canvas::set_brush`.
     BrushDiameter(f64),

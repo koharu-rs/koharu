@@ -218,11 +218,10 @@ impl Task {
 }
 
 /// What a stage needs besides its pages: the run's settings, its painted
-/// area or drawn box, and for a translation, its project's conversation.
+/// area, and for a translation, its project's conversation.
 pub(crate) struct Inputs {
     pub(crate) config: Arc<PipelineConfig>,
     pub(crate) area: Option<Arc<inpaint::AreaWork>>,
-    pub(crate) region: Option<Rect>,
     pub(crate) conversation: Option<OwnedMutexGuard<translate::Conversation>>,
 }
 
@@ -230,7 +229,7 @@ pub(crate) struct Inputs {
 pub(crate) async fn run(task: Task, inputs: Inputs) -> anyhow::Result<()> {
     let config = &inputs.config;
     let result = match task.stage {
-        Stage::Detect => detect::detect(&task, config, inputs.region).await,
+        Stage::Detect => detect::detect(&task, config).await,
         Stage::Recognize => recognize::recognize(&task, config).await,
         Stage::Inpaint => inpaint::inpaint(&task, config, inputs.area).await,
         Stage::Translate => {
