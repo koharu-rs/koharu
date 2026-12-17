@@ -9292,9 +9292,9 @@ dependencies = [
 
 [[package]]
 name = "rig-core"
-version = "0.48.0-rc.1"
+version = "0.48.0-rc.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a5f7e3edb351e7c9a1a9d90dad81aa79344fedc77a0002dba2457e241a85ba19"
+checksum = "6942220d763060259c4fc26d35b7e84f77283a66675c168d61b7c0735912eec5"
 dependencies = [
  "async-stream",
  "base64 0.23.1",
