@@ -13,7 +13,7 @@ import { commands, type Tool } from '@koharu/ipc/protocol'
 export const commandKeys = {
   undo: 'mod+z',
   redo: 'mod+shift+z',
-  /** The clipboard's image, as a new page. */
+  copy: 'mod+c',
   paste: 'mod+v',
   selectAll: 'mod+a',
   /** Of the area the marquee, the lasso, and the magic wand marked. */

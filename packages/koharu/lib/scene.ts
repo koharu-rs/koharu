@@ -2,13 +2,16 @@
 
 import {
   commands,
+  type Bounds,
   type Change,
   type CharStyle,
   type Face,
   type Kernel,
   type Layer,
   type LayerId,
+  type NewLayer,
   type Op,
+  type Page,
   type PageId,
   type PathFit,
   type TextStyle,
@@ -19,9 +22,12 @@ import {
   isBlockLayer,
   isTextLayer,
   letteringOf,
+  plainText,
   removableLayers,
+  type BlockLayer,
   type Move,
   type Part,
+  type TextLayer,
 } from './document'
 import type { Faces } from './styles'
 
@@ -76,6 +82,85 @@ export function deleteLayers(layers: LayerId[]): Promise<Change> {
 export async function deleteSelection(selected: LayerId[], layers: Layer[]): Promise<void> {
   const removable = removableLayers(layers, selected)
   if (removable.length) await deleteLayers(removable)
+}
+
+// Keep the snapshot here, not in untrusted clipboard data. The custom format distinguishes
+// this copy from another app subsequently copying exactly the same plain text.
+const boxFormat = 'web application/x-koharu-text-boxes'
+let copied:
+  | {
+      token: string
+      boxes: NewLayer[]
+      bounds: Bounds | null
+      steps: Map<PageId, number>
+    }
+  | undefined
+
+export async function copyTextBoxes(
+  page: PageId,
+  layers: (TextLayer | BlockLayer)[],
+  bounds: Bounds | null,
+) {
+  const token = crypto.randomUUID()
+  const text = layers
+    .map((layer) => plainText(isBlockLayer(layer) ? (layer.translation ?? layer.source) : layer))
+    .join('\n')
+  await navigator.clipboard.write([
+    new ClipboardItem({
+      [boxFormat]: token,
+      'text/plain': text,
+    }),
+  ])
+  const boxes = layers.map(({ id: _id, children: _children, ...box }) => {
+    // A block's mask and clean-up belong to the scan, not its lettering.
+    if (box.kind === 'block') {
+      delete box.mask
+      delete box.cleanup
+    }
+    return { ...box, locked: false }
+  })
+  copied = { token, boxes, bounds, steps: new Map([[page, 1]]) }
+}
+
+/** Paste in drawing order. The scene composes the move with each text's transform, including
+ * perspective, just as it does for an Alt-drag on the canvas. */
+export async function pasteTextBoxes(page: Page): Promise<LayerId[] | null> {
+  if (!copied) return null
+  const { token, boxes, bounds, steps } = copied
+  const [item] = await navigator.clipboard.read()
+  if (!item?.types.includes(boxFormat)) return null
+  const marker = await item.getType(boxFormat)
+  if ((await marker.text()) !== token) return null
+
+  // Keep the first paste on another page in place. Stagger repeats towards the page centre
+  // and bring a selection outside a smaller page back into view.
+  const step = steps.get(page.id) ?? 0
+  const shift = (at: number, length: number, size: number) => {
+    const center = (size - length) / 2 - at
+    const start = at + length <= 0 || at >= size ? center : 0
+    return start + (center < 0 ? -1 : 1) * step * 16
+  }
+  const x = bounds ? shift(bounds.x, bounds.width, page.size.width) : step * 16
+  const y = bounds ? shift(bounds.y, bounds.height, page.size.height) : step * 16
+  const ids: LayerId[] = []
+  const ops: Op[] = []
+  for (const [i, layer] of boxes.entries()) {
+    const id = crypto.randomUUID()
+    ids.push(id)
+    ops.push({ op: 'add_layer', id, page: page.id, index: page.layers.length + i, layer })
+    if (x || y)
+      ops.push({
+        op: 'transform_layer',
+        layer: id,
+        transform: [
+          [1, 0, x],
+          [0, 1, y],
+        ],
+      })
+  }
+  await edit('duplicate_layers', ops)
+  steps.set(page.id, step + 1)
+  return ids
 }
 
 /** Moves layers in one undo step, each under its parent, or to the page's top level, at its

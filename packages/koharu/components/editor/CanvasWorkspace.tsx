@@ -13,7 +13,7 @@ import { ToolBar } from '@/components/editor/ToolBar'
 import { TypeBar } from '@/components/editor/TypeBar'
 import { toRgba } from '@/lib/color'
 import { allLayers } from '@/lib/document'
-import { send, usePage, usePaste, useProject } from '@/lib/queries'
+import { send, useClipboard, usePage, useProject } from '@/lib/queries'
 import { deleteSelection } from '@/lib/scene'
 import { pressesSpace, toolKeys, useShortcut } from '@/lib/shortcuts'
 import { useKoharuStore, type CanvasTool } from '@/lib/store'
@@ -193,10 +193,11 @@ export function CanvasWorkspace() {
   // Photoshop's shortcuts, which leave a focused field's or control's keys to it.
   const selectedLayers = useKoharuStore((state) => state.selectedLayers)
   const { selectLayers, setOriginal, setRulers, setGrid, setTool } = useKoharuStore.getState()
-  const paste = usePaste()
+  const { copy, paste } = useClipboard(page, selectedLayers)
   useShortcut('undo', () => send(commands.undo), command)
   useShortcut('redo', () => send(commands.redo), command)
-  useShortcut('paste', () => paste.run(), command)
+  useShortcut('copy', () => copy?.(), { ...command, enabled: !!copy })
+  useShortcut('paste', () => paste?.(), { ...command, enabled: !!paste })
   useShortcut('selectAll', () => page && selectLayers(allLayers(page.layers)), command)
   useShortcut('deselect', () => send(commands.deselect), command)
   useShortcut('fit', () => send(commands.fit), command)

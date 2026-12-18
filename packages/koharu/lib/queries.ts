@@ -12,6 +12,7 @@ import {
   useQuery,
 } from '@tanstack/react-query'
 import type { ParseKeys } from 'i18next'
+import { useMemo } from 'react'
 import { useDebouncedCallback } from 'use-debounce'
 
 import {
@@ -27,7 +28,9 @@ import {
 } from '@koharu/ipc/protocol'
 import { toast } from '@koharu/ui/components/toast'
 
+import { isBlockLayer, isTextLayer, walkLayers } from './document'
 import i18n from './i18n'
+import { copyTextBoxes, pasteTextBoxes } from './scene'
 import { useKoharuStore } from './store'
 
 export const projectKey = ['project'] as const
@@ -304,9 +307,17 @@ export function useImportPages() {
   return { importPages: run, importing: busy }
 }
 
-/** Adds the clipboard's image as a page and shows it, as Photoshop shows what it pastes. */
-export function usePaste() {
-  return useCommand(
+/** Copy the selected text boxes, or paste them in preference to importing an image as a page. */
+export function useClipboard(page: Page | null | undefined, selected: LayerId[]) {
+  const typing = useKoharuStore((state) => state.typing !== null)
+  const boxes = useMemo(() => {
+    if (!page || !selected.length || typing) return []
+    const ids = new Set(selected)
+    return walkLayers(page.layers).flatMap(({ layer }) =>
+      ids.has(layer.id) && (isTextLayer(layer) || isBlockLayer(layer)) ? [layer] : [],
+    )
+  }, [page, selected, typing])
+  const image = useCommand(
     ['import-pages'],
     async () => {
       const page = await commands.import('clipboard')
@@ -318,6 +329,17 @@ export function usePaste() {
     },
     'navigator.importing',
   )
+  const copy =
+    page && boxes.length
+      ? () => send(copyTextBoxes, page.id, boxes, useKoharuStore.getState().selectionBounds)
+      : undefined
+  const paste = () =>
+    send(async () => {
+      const ids = page && (await pasteTextBoxes(page))
+      if (ids) useKoharuStore.getState().selectLayers(ids)
+      else image.run()
+    })
+  return { copy, paste: typing ? undefined : paste }
 }
 
 /** Resolves once the shown page has been read since the call: a read already under way, as a
