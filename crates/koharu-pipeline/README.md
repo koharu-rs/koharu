@@ -293,6 +293,7 @@ changing the model or the instructions, loses nothing.
   plus the largest working set, and running out never depends on timing. A
   local language model decodes on its own thread beside it, taking turns on the
   GPU with stable-diffusion.cpp's models on CUDA, and with every model on ROCm.
+  So does PaddleOCR-VL, which llama.cpp runs too.
 - **Pages in flight.** Up to three: one reading its input, one on the model,
   and one writing its result.
 - **Order.** A run is a graph of its pages' stages: detection before a page's
@@ -300,7 +301,8 @@ changing the model or the instructions, loses nothing.
   before the next page's. Runs on blocks or an area go first, then runs on
   pages in the order they came, so an interactive run goes ahead at its next
   model call. Recognition takes up to eight pages waiting for the same model at
-  once.
+  once; PaddleOCR-VL, which takes longest, reads them one by one and writes each
+  as it's read.
 - **Failure.** A page the translation model blocks, can't fit, or answers with
   nothing it can take, fails alone: it's named with the reason, and the run goes
   on. Any other
@@ -321,7 +323,7 @@ doesn't name in English.
 | `detector.style` | `false`, which loads no font model and letters every text in antique |
 | `detector.dilation` | 3 pixels |
 | `detector.thresholds.text`, `onomatopoeia` | the model's own; balloons and panels always take the model's |
-| `recognizer.model` | `hayai-ocr`, or `manga-ocr-ar` or `baberu-ocr` |
+| `recognizer.model` | `hayai-ocr`, or `manga-ocr-ar`, `baberu-ocr` or `paddle-ocr-vl` |
 | `inpainter.model` | `lama`, or `flux3-klein`, `qwen-image`, `qwen-image-uncensored` or `ideogram-4.6` |
 | `inpainter.fill` | `flux3-klein`, or another inpainter, the one Generative Fill's bar picks and keeps, as Photoshop's Generative Fill keeps its own model [Photoshop Generative Fill] |
 | `inpainter.prompt` | asks the model to remove all text and keep everything else, for a run that brings none |

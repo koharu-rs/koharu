@@ -34,7 +34,7 @@ use engine::{Files, Job, Step};
 use markup::{Item, Markup, Parser};
 use wire::{Gguf, Part, Prompt};
 
-use crate::KOHARU;
+use crate::{KOHARU, OCR};
 
 /// How many requests a loaded model decodes together, the most tokens each
 /// may hold, prompt and answer together, and whether it reads images. The KV
@@ -177,10 +177,15 @@ pub fn local(spec: &ModelSpec) -> Option<Local> {
     })
 }
 
-/// Every model of Koharu's catalog, as rig describes a model; how much
-/// context one gets is known once it loads.
+/// Every model of Koharu's catalog that the translator or the agent can use,
+/// so none that only reads the text in an image, as rig describes a model; how
+/// much context one gets is known once it loads.
 pub(crate) fn specs() -> Vec<ModelSpec> {
-    catalog::MODELS.iter().map(catalog::Entry::spec).collect()
+    catalog::MODELS
+        .iter()
+        .filter(|entry| entry.kind != Some(OCR))
+        .map(catalog::Entry::spec)
+        .collect()
 }
 
 /// What rig and a conversation's context know of one of Koharu's models. A

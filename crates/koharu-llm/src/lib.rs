@@ -27,6 +27,9 @@ pub const KOHARU: &str = "koharu";
 /// `image` and `embedding`.
 pub const TRANSLATION: &str = "translation";
 
+/// The `details.kind` of a model trained only to read the text in an image.
+const OCR: &str = "ocr";
+
 /// The model `reference` names, `vendor/model` as rig's `ModelSpec::reference`
 /// writes it, its files fetched first for one of Koharu's own. One of those
 /// may name a quantization after a colon, as Ollama's tags do

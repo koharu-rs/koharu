@@ -59,8 +59,9 @@ its provider filtered.
 |---|---|---|
 | catalog | each model pinned to a Hugging Face commit, with its quantizations, its vision projector if it reads images, how its template writes reasoning and tool calls, its sampling defaults, and the languages it translates into | |
 | translation models | only translate, and say so: they take no tools, whatever their template writes | |
+| OCR models | only read the text in an image, for koharu-pipeline's recognition, so they aren't among the models a user translates or chats with | |
 | loading | llama.cpp's fit measures free memory and shrinks the context, down to 4,096 tokens a sequence, then moves layers to system memory, leaving 1 GiB and the projector free; a projector loads only when images are asked for | llama.cpp's own fit [llama.cpp fit] |
-| prompts | the model's own chat template from its GGUF, rendered as llama.cpp renders it with its Jinja engine | |
+| prompts | the model's own chat template from its GGUF, rendered as llama.cpp renders it with its Jinja engine; a template that reads a message only as typed parts, which would leave out a plain text with no error, gets it as one | |
 | decoding | one thread owns the model, and its sequences decode together | llama.cpp's parallel decoding [llama.cpp parallel] |
 | drafting | a model whose file holds multi-token-prediction layers drafts with them, three tokens at a time, when it decodes one sequence; its own picks verify the draft in one batch, keeping the drafted tokens they agree with, so the reply is the one decoding a token at a time picks, give or take how batched logits round | llama-server's MTP drafting [llama.cpp MTP] |
 | repetition | a reply that ends in one pattern over and over, for 128 tokens and four times, is cut off as at its token limit | vLLM's repetition detection, whose sizes the caller sets [vLLM repetition] |

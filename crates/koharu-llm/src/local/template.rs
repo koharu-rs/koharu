@@ -1,6 +1,8 @@
 //! A GGUF's chat template, rendered with minijinja as llama.cpp renders it
 //! with its own Jinja engine.
 
+use std::borrow::Cow;
+
 use anyhow::{Context, Result};
 use koharu_llama::model::LlamaModel;
 use minijinja::{
@@ -8,7 +10,7 @@ use minijinja::{
     syntax::SyntaxConfig,
     value::{Serde, Value as Jinja},
 };
-use serde_json::Value;
+use serde_json::{Value, json};
 
 const NAME: &str = "chat";
 
@@ -19,6 +21,8 @@ pub(super) struct Template {
     eos: String,
     /// Whether tokenizing the prompt adds the BOS token itself.
     adds_bos: bool,
+    /// Whether it reads a message's content only as a list of typed parts.
+    typed: bool,
 }
 
 /// What a prompt is rendered from.
@@ -46,16 +50,42 @@ impl Template {
             bos: text(vocab.bos()).context("the BOS token isn't UTF-8")?,
             eos: text(vocab.eos()).context("the EOS token isn't UTF-8")?,
             adds_bos: vocab.should_add_bos(),
-        })
+            typed: false,
+        }
+        .probed())
+    }
+
+    /// Finds whether the template is `typed`, as llama.cpp does, by rendering
+    /// a message each way (`caps_get`, common/jinja/caps.cpp at b13171): a
+    /// text given as a string can be missing from the prompt with no error.
+    fn probed(mut self) -> Self {
+        const TEXT: &str = "CONTENT";
+        let message = json!({"role": "user", "content": TEXT});
+        let shows = |message: Value| {
+            self.render(&Rendering {
+                messages: &[message],
+                tools: &[],
+                thinking: false,
+                effort: None,
+                target: None,
+            })
+            .is_ok_and(|prompt| prompt.contains(TEXT))
+        };
+        self.typed = !shows(message.clone()) && shows(parts(&message));
+        self
     }
 
     /// The prompt, ready for the model's answer.
     pub(super) fn render(&self, rendering: &Rendering) -> Result<String> {
+        let messages = match self.typed {
+            true => Cow::Owned(rendering.messages.iter().map(parts).collect()),
+            false => Cow::Borrowed(rendering.messages),
+        };
         let prompt = self
             .environment
             .get_template(NAME)?
             .render(context! {
-                messages => Jinja::from(Serde(rendering.messages)),
+                messages => Jinja::from(Serde(&*messages)),
                 tools => Jinja::from(Serde(rendering.tools)),
                 bos_token => self.bos.as_str(),
                 eos_token => self.eos.as_str(),
@@ -82,8 +112,21 @@ impl Template {
             bos: "<bos>".to_owned(),
             eos: "<eos>".to_owned(),
             adds_bos: true,
+            typed: false,
         }
+        .probed()
     }
+}
+
+/// `message` with a content that's a string as one typed part, as llama.cpp
+/// gives it to a template that reads only those (`messages_inp_normalizer`,
+/// common/chat.cpp at b13171).
+fn parts(message: &Value) -> Value {
+    let mut message = message.clone();
+    if let Some(text) = message["content"].as_str() {
+        message["content"] = json!([{"type": "text", "text": text}]);
+    }
+    message
 }
 
 fn environment(source: String) -> Result<Environment<'static>> {
@@ -118,8 +161,6 @@ fn environment(source: String) -> Result<Environment<'static>> {
 
 #[cfg(test)]
 mod tests {
-    use serde_json::json;
-
     use super::*;
 
     #[test]
@@ -169,6 +210,25 @@ mod tests {
             })
             .expect("the template renders");
         assert_eq!(prompt, "Hi\n");
+    }
+
+    /// PaddleOCR-VL 1.8's template reads only typed parts, and without an
+    /// error writes nothing of a string, the marker of its image included.
+    #[test]
+    fn a_template_of_typed_parts_gets_them() {
+        let template = Template::from_source(
+            "{%- for message in messages -%}{%- for part in message.content -%}{%- if part.type == 'text' -%}{{ part.text }}{%- endif -%}{%- endfor -%}{%- endfor -%}",
+        );
+        let prompt = template
+            .render(&Rendering {
+                messages: &[json!({"role": "user", "content": "<image>OCR:"})],
+                tools: &[],
+                thinking: false,
+                effort: None,
+                target: None,
+            })
+            .unwrap();
+        assert_eq!(prompt, "<image>OCR:");
     }
 
     #[test]

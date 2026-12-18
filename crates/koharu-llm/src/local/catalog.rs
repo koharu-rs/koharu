@@ -8,7 +8,7 @@ use super::{
     Sampling,
     markup::{self, Markup},
 };
-use crate::TRANSLATION;
+use crate::{OCR, TRANSLATION};
 
 pub(crate) struct Entry {
     pub(crate) id: &'static str,
@@ -1394,6 +1394,29 @@ pub(crate) static MODELS: &[Entry] = &[
         markup: None,
         kind: Some(TRANSLATION),
         sampling: GREEDY,
+        languages: None,
+    },
+    Entry {
+        id: "paddleocr-vl-1.8",
+        name: "PaddleOCR-VL 1.8",
+        repository: Repository::model(
+            "PaddlePaddle/PaddleOCR-VL-1.8-GGUF",
+            "160d75aebaf1c56c6bd3b8b195e14d2a2b9b52a2",
+        ),
+        quantizations: &[Quantization::new(
+            "BF16",
+            "BF16",
+            "PaddleOCR-VL-1.8-GGUF.gguf",
+        )],
+        projector: Some("PaddleOCR-VL-1.8-GGUF-mmproj.gguf"),
+        markup: None,
+        kind: Some(OCR),
+        // PaddleX's, greedy with room for a long text
+        // (https://github.com/PaddlePaddle/PaddleX/blob/42321d9c436de6ed7f4df34ae84c472eba54da00/paddlex/inference/pipelines/paddleocr_vl/pipeline.py#L650-L651).
+        sampling: Sampling {
+            max_tokens: Some(4096),
+            ..GREEDY
+        },
         languages: None,
     },
 ];

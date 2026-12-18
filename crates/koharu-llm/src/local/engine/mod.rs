@@ -309,6 +309,10 @@ impl<'m> Engine<'m> {
             .map_or((job.prompt.as_str(), ""), |at| job.prompt.split_at(at));
         let head = self.model.vocab().tokenize(head.as_bytes(), true, true);
         let (chunks, _bitmaps) = if tail.is_empty() {
+            ensure!(
+                job.images.is_empty(),
+                "the model's chat template left out the request's image"
+            );
             (None, Vec::new())
         } else {
             let mtmd = self.mtmd.as_ref().context("this model reads no images")?;
