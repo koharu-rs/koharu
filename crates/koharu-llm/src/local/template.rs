@@ -26,6 +26,7 @@ pub(super) struct Template {
 }
 
 /// What a prompt is rendered from.
+#[derive(Default)]
 pub(super) struct Rendering<'a> {
     pub(super) messages: &'a [Value],
     pub(super) tools: &'a [Value],
@@ -45,34 +46,38 @@ impl Template {
             .context("the GGUF's chat template isn't UTF-8")?;
         let vocab = model.vocab();
         let text = |token| String::from_utf8(vocab.token_to_piece(token, true, None));
-        Ok(Self {
-            environment: environment(source)?,
-            bos: text(vocab.bos()).context("the BOS token isn't UTF-8")?,
-            eos: text(vocab.eos()).context("the EOS token isn't UTF-8")?,
-            adds_bos: vocab.should_add_bos(),
-            typed: false,
-        }
-        .probed())
+        Self::compile(
+            source,
+            text(vocab.bos()).context("the BOS token isn't UTF-8")?,
+            text(vocab.eos()).context("the EOS token isn't UTF-8")?,
+            vocab.should_add_bos(),
+        )
     }
 
-    /// Finds whether the template is `typed`, as llama.cpp does, by rendering
-    /// a message each way (`caps_get`, common/jinja/caps.cpp at b13171): a
-    /// text given as a string can be missing from the prompt with no error.
-    fn probed(mut self) -> Self {
+    /// `source` compiled, and whether it's `typed`, found as llama.cpp finds
+    /// it, by rendering a message each way (`caps_get`,
+    /// common/jinja/caps.cpp at b13171): a text given as a string can be
+    /// missing from the prompt with no error.
+    fn compile(source: String, bos: String, eos: String, adds_bos: bool) -> Result<Self> {
         const TEXT: &str = "CONTENT";
+        let mut template = Self {
+            environment: environment(source)?,
+            bos,
+            eos,
+            adds_bos,
+            typed: false,
+        };
         let message = json!({"role": "user", "content": TEXT});
         let shows = |message: Value| {
-            self.render(&Rendering {
-                messages: &[message],
-                tools: &[],
-                thinking: false,
-                effort: None,
-                target: None,
-            })
-            .is_ok_and(|prompt| prompt.contains(TEXT))
+            template
+                .render(&Rendering {
+                    messages: &[message],
+                    ..Rendering::default()
+                })
+                .is_ok_and(|prompt| prompt.contains(TEXT))
         };
-        self.typed = !shows(message.clone()) && shows(parts(&message));
-        self
+        template.typed = !shows(message.clone()) && shows(parts(&message));
+        Ok(template)
     }
 
     /// The prompt, ready for the model's answer.
@@ -107,14 +112,13 @@ impl Template {
 #[cfg(test)]
 impl Template {
     pub(super) fn from_source(source: &str) -> Self {
-        Self {
-            environment: environment(source.to_owned()).expect("a test's template compiles"),
-            bos: "<bos>".to_owned(),
-            eos: "<eos>".to_owned(),
-            adds_bos: true,
-            typed: false,
-        }
-        .probed()
+        Self::compile(
+            source.to_owned(),
+            "<bos>".to_owned(),
+            "<eos>".to_owned(),
+            true,
+        )
+        .expect("a test's template compiles")
     }
 }
 
@@ -171,10 +175,7 @@ mod tests {
         let prompt = template
             .render(&Rendering {
                 messages: &[json!({"role": "assistant", "content": "kept"})],
-                tools: &[],
-                thinking: false,
-                effort: None,
-                target: None,
+                ..Rendering::default()
             })
             .unwrap();
         assert_eq!(prompt, "kept");
@@ -186,11 +187,9 @@ mod tests {
     fn an_unset_effort_is_undefined() {
         let template = Template::from_source("{{ reasoning_effort | default('xhigh') }}");
         let rendering = |effort| Rendering {
-            messages: &[],
-            tools: &[],
             thinking: true,
             effort,
-            target: None,
+            ..Rendering::default()
         };
         assert_eq!(template.render(&rendering(None)).unwrap(), "xhigh");
         assert_eq!(template.render(&rendering(Some("low"))).unwrap(), "low");
@@ -201,13 +200,7 @@ mod tests {
     fn blocks_strip_as_llama_cpp_strips_them() {
         let template = Template::from_source("  {% if true %}\nHi\n{% endif %}");
         let prompt = template
-            .render(&Rendering {
-                messages: &[],
-                tools: &[],
-                thinking: false,
-                effort: None,
-                target: None,
-            })
+            .render(&Rendering::default())
             .expect("the template renders");
         assert_eq!(prompt, "Hi\n");
     }
@@ -222,10 +215,7 @@ mod tests {
         let prompt = template
             .render(&Rendering {
                 messages: &[json!({"role": "user", "content": "<image>OCR:"})],
-                tools: &[],
-                thinking: false,
-                effort: None,
-                target: None,
+                ..Rendering::default()
             })
             .unwrap();
         assert_eq!(prompt, "<image>OCR:");
@@ -234,15 +224,7 @@ mod tests {
     #[test]
     fn a_templates_own_bos_is_dropped() {
         let template = Template::from_source("{{ bos_token }}Hi");
-        let prompt = template
-            .render(&Rendering {
-                messages: &[],
-                tools: &[],
-                thinking: false,
-                effort: None,
-                target: None,
-            })
-            .unwrap();
+        let prompt = template.render(&Rendering::default()).unwrap();
         assert_eq!(prompt, "Hi");
     }
 }

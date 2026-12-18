@@ -24,6 +24,17 @@ pub enum Recognizer {
     PaddleOcrVl,
 }
 
+impl Recognizer {
+    /// The language it reads, as a BCP 47 tag: `und` for one that reads
+    /// several and doesn't say which.
+    pub(super) fn language(self) -> &'static str {
+        match self {
+            Self::MangaOcrAr | Self::BaberuOcr => "ja",
+            Self::HayaiOcr | Self::PaddleOcrVl => "und",
+        }
+    }
+}
+
 /// A recognizer, loaded.
 pub(super) enum Model {
     /// One on libtorch, which reads on the GPU thread.
@@ -35,19 +46,11 @@ pub(super) enum Model {
 pub(super) trait Recognize {
     /// Each image's text, in order.
     fn inference(&self, images: &[DynamicImage]) -> anyhow::Result<Vec<String>>;
-
-    /// The language it reads, as a BCP 47 tag: `und` for one that reads
-    /// several and doesn't say which.
-    fn language(&self) -> &'static str;
 }
 
 impl Recognize for MangaOcrAr {
     fn inference(&self, images: &[DynamicImage]) -> anyhow::Result<Vec<String>> {
         MangaOcrAr::inference(self, images)
-    }
-
-    fn language(&self) -> &'static str {
-        "ja"
     }
 }
 
@@ -55,19 +58,11 @@ impl Recognize for BaberuOcr {
     fn inference(&self, images: &[DynamicImage]) -> anyhow::Result<Vec<String>> {
         BaberuOcr::inference(self, images)
     }
-
-    fn language(&self) -> &'static str {
-        "ja"
-    }
 }
 
 impl Recognize for HayaiOcr {
     fn inference(&self, images: &[DynamicImage]) -> anyhow::Result<Vec<String>> {
         HayaiOcr::inference(self, images)
-    }
-
-    fn language(&self) -> &'static str {
-        "und"
     }
 }
 

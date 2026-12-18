@@ -17,6 +17,10 @@ use koharu_llm::{
     },
 };
 
+use super::{Crops, Texts};
+
+const MODEL: &str = "koharu/paddleocr-vl-1.8";
+
 /// One crop at a time: most of a crop's time is the vision encoder's, which
 /// llama.cpp runs on one image at a time, so on 1.6, whose architecture 1.8
 /// keeps, eight crops decoded together took no less time than one by one. The
@@ -37,12 +41,19 @@ pub(super) struct PaddleOcrVl(DynModel<Completion>);
 
 impl PaddleOcrVl {
     pub(super) async fn load() -> Result<Self> {
-        let reference = format!("{}/paddleocr-vl-1.8", koharu_llm::KOHARU);
-        Ok(Self(koharu_llm::connect(&reference, SIZE).await?))
+        Ok(Self(koharu_llm::connect(MODEL, SIZE).await?))
     }
 
-    /// The text of `crop`.
-    pub(super) async fn read(&self, crop: DynamicImage) -> Result<String> {
+    /// The text of each of a page's `crops`.
+    pub(super) async fn read(&self, crops: Crops) -> Result<Texts> {
+        let mut texts = Vec::with_capacity(crops.len());
+        for (block, crop) in crops {
+            texts.push((block, self.text(crop).await?));
+        }
+        Ok(texts)
+    }
+
+    async fn text(&self, crop: DynamicImage) -> Result<String> {
         let png = tokio::task::spawn_blocking(move || {
             let mut png = Vec::new();
             crop.write_to(&mut Cursor::new(&mut png), ImageFormat::Png)?;

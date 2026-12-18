@@ -8,7 +8,7 @@ mod model;
 mod paddle_ocr_vl;
 
 use image::{DynamicImage, GrayImage, Luma, Rgb, RgbImage};
-use koharu_scene::{LayerId, Rect};
+use koharu_scene::{LayerId, Op, Rect};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use tracing::{Instrument as _, info_span};
@@ -25,15 +25,17 @@ pub struct RecognizerConfig {
     pub model: Recognizer,
 }
 
-/// Each page's blocks and the scan inside their frames.
-type Crops = Vec<Vec<(LayerId, DynamicImage)>>;
+/// A page's blocks, each with the scan inside its frame.
+type Crops = Vec<(LayerId, DynamicImage)>;
 
-/// What the GPU thread gives for the pages' crops.
+/// A page's blocks, each with its text.
+type Texts = Vec<(LayerId, String)>;
+
+/// What the GPU thread makes of the pages' crops.
 enum Reading {
-    /// Each page's blocks and their texts, and the texts' language.
-    Read(Vec<Vec<(LayerId, String)>>, &'static str),
-    /// The model that reads them off that thread.
-    Left(PaddleOcrVl, Crops),
+    Done(Vec<Texts>),
+    /// Still to do, by a model that reads off that thread.
+    ToDo(PaddleOcrVl, Vec<Crops>),
 }
 
 pub(crate) async fn recognize(task: &Task, config: &PipelineConfig) -> anyhow::Result<()> {
@@ -53,14 +55,14 @@ pub(crate) async fn recognize(task: &Task, config: &PipelineConfig) -> anyhow::R
     if read.is_empty() {
         return Ok(());
     }
-    let (members, crops): (Vec<Member>, Crops) = read.into_iter().unzip();
+    let (members, crops): (Vec<Member>, Vec<Crops>) = read.into_iter().unzip();
     let key = key(Stage::Recognize, config).expect("a recognizer is Koharu's");
     let model = config.recognizer.model;
     let reading = task
         .inference(&members.iter().collect::<Vec<_>>(), move |models| {
             let recognizer = match models.get(&key, |device| model::load(model, device))? {
                 Model::Torch(recognizer) => recognizer,
-                Model::PaddleOcrVl(ocr) => return Ok(Reading::Left(ocr.clone(), crops)),
+                Model::PaddleOcrVl(ocr) => return Ok(Reading::ToDo(ocr.clone(), crops)),
             };
             let counts: Vec<usize> = crops.iter().map(Vec::len).collect();
             let (blocks, images): (Vec<LayerId>, Vec<DynamicImage>) =
@@ -74,37 +76,30 @@ pub(crate) async fn recognize(task: &Task, config: &PipelineConfig) -> anyhow::R
                 images.len()
             );
             let mut read = blocks.into_iter().zip(texts);
-            let texts: Vec<Vec<(LayerId, String)>> = counts
+            let texts: Vec<Texts> = counts
                 .into_iter()
                 .map(|count| read.by_ref().take(count).collect())
                 .collect();
-            Ok(Reading::Read(texts, recognizer.language()))
+            Ok(Reading::Done(texts))
         })
         .await?;
     match reading {
-        Reading::Read(texts, language) => {
+        Reading::Done(texts) => {
             for (member, texts) in members.iter().zip(texts) {
-                write(member, model, language, texts).await?;
+                write(member, model, texts).await?;
             }
         }
         // It takes so long over a page that each is written as it's read, and
         // the other stages go on meanwhile, as they do beside a local
         // translation.
-        Reading::Left(ocr, crops) => {
+        Reading::ToDo(ocr, crops) => {
             for (member, crops) in members.iter().zip(crops) {
                 let span = info_span!("ocr", crops = crops.len());
-                let page = async {
-                    let mut texts = Vec::with_capacity(crops.len());
-                    for (block, crop) in crops {
-                        texts.push((block, ocr.read(crop).await?));
-                    }
-                    anyhow::Ok(texts)
-                };
                 let texts = tokio::select! {
-                    texts = page.instrument(span) => texts?,
+                    texts = ocr.read(crops).instrument(span) => texts?,
                     () = member.cancel.cancelled() => continue,
                 };
-                write(member, model, "und", texts).await?;
+                write(member, model, texts).await?;
             }
         }
     }
@@ -112,12 +107,7 @@ pub(crate) async fn recognize(task: &Task, config: &PipelineConfig) -> anyhow::R
 }
 
 /// Writes the `texts` `model` read on `member`'s page to their blocks.
-async fn write(
-    member: &Member,
-    model: Recognizer,
-    language: &'static str,
-    texts: Vec<(LayerId, String)>,
-) -> anyhow::Result<()> {
+async fn write(member: &Member, model: Recognizer, texts: Texts) -> anyhow::Result<()> {
     member
         .apply(Stage::Recognize, move |session| {
             let project = session.project();
@@ -127,11 +117,11 @@ async fn write(
                 if writable(&project, block).is_none() {
                     continue;
                 }
-                ops.push(koharu_scene::Op::UpdateLayer {
+                ops.push(Op::UpdateLayer {
                     layer: block.into(),
-                    patch: json!({"source": {"content": text, "language": language}}),
+                    patch: json!({"source": {"content": text, "language": model.language()}}),
                 });
-                ops.push(koharu_scene::Op::SetAttribute {
+                ops.push(Op::SetAttribute {
                     layer: block.into(),
                     namespace: "c2pa".to_owned(),
                     key: "ocr".to_owned(),
@@ -145,7 +135,7 @@ async fn write(
 
 /// Each of the page's blocks the task works on, and the scan inside its
 /// source's frame; `None` when there's none.
-fn crops(member: &Member) -> anyhow::Result<Option<Vec<(LayerId, DynamicImage)>>> {
+fn crops(member: &Member) -> anyhow::Result<Option<Crops>> {
     let Some((project, scan)) = member.scan()? else {
         return Ok(None);
     };
@@ -163,7 +153,7 @@ fn crops(member: &Member) -> anyhow::Result<Option<Vec<(LayerId, DynamicImage)>>
             })
             .collect()
     };
-    let crops: Vec<(LayerId, DynamicImage)> = member
+    let crops: Crops = member
         .blocks(&project)
         .into_iter()
         .filter_map(|(id, block)| {
