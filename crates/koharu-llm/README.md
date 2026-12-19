@@ -62,14 +62,15 @@ its provider filtered.
 | translation models | only translate, and say so: they take no tools, whatever their template writes | |
 | OCR models | only read the text in an image, for koharu-pipeline's recognition, so they aren't among the models a user translates or chats with | |
 | loading | llama.cpp's fit measures free memory and shrinks the context, down to 4,096 tokens a sequence, then moves layers to system memory, leaving 1 GiB and the projector free; a projector loads only when images are asked for | llama.cpp's own fit [llama.cpp fit] |
-| prompts | the model's own chat template from its GGUF, rendered as llama.cpp renders it with its Jinja engine; a template that reads a message only as typed parts, which would leave out a plain text with no error, gets it as one | |
+| prompts | the model's own chat template from its GGUF, rendered as llama.cpp renders it with its Jinja engine; a template that reads a message only as typed parts, which would leave out a plain text with no error, gets it as one; a model whose GGUF keeps its base model's template, which can't write the prompt it was trained on, gets one written from its card | |
 | decoding | one thread owns the model, and its sequences decode together | llama.cpp's parallel decoding [llama.cpp parallel] |
 | drafting | a model whose file holds multi-token-prediction layers drafts with them, three tokens at a time, when it decodes one sequence; its own picks verify the draft in one batch, keeping the drafted tokens they agree with, so the reply is the one decoding a token at a time picks, give or take how batched logits round | llama-server's MTP drafting [llama.cpp MTP] |
 | repetition | a reply that ends in one pattern over and over, for 128 tokens and four times, is cut off as at its token limit | vLLM's repetition detection, whose sizes the caller sets [vLLM repetition] |
 | sliding windows | a layer that attends to a sliding window keeps that window, not the whole context | llama.cpp's own tools, where its library keeps the whole context by default [llama.cpp SWA] |
 | reuse | a request reuses the longest prefix any sequence holds, at least 64 tokens; a recurrent model keeps a checkpoint of its state short of each prompt's end to go back to, with the same answer as decoding the whole prompt again, and one with a sliding window keeps the window there, for a prompt the window has moved past | llama-server's context checkpoints [llama.cpp checkpoints] |
 | reasoning and tool calls | read from the reply as it streams, by markers its template writes; a reply held to a schema may reason first, where its prompt left reasoning open or by opening it at its start, and the grammar holds the rest, so markers in the answer are text; a call the token limit cut off never runs | llama.cpp's Gemma 4 grammar: an optional thought, then the schema [llama.cpp Gemma 4] |
-| addressed replies | a template can have the model write its reply as messages, each headed by whom it's to: itself to reason, the user, or a tool; the model heads them, but for a reply held to a schema or one with no reasoning and no tools, whose prompt already says whom it's to | llama.cpp's Muse Glimmer parser [llama.cpp Muse Glimmer] |
+| addressed replies | a template can have the model write its reply as messages, each headed by whom it's to: itself to reason, the user, or a tool; the model heads them, but for a reply held to a schema or one with no reasoning and no tools, whose prompt already says whom it's to | llama.cpp's Muse Glimmer and Inkling parsers [llama.cpp Muse Glimmer] [llama.cpp Inkling] |
+| reasoning effort | each template names its own levels, so a request's effort goes in under the template's name for it, and no reasoning as the level that says so, where there is one | |
 
 ## 4. Context
 
@@ -100,7 +101,7 @@ Read in November 2026.
 - xAI's sign-in: [Hermes xAI], [OpenClaw xAI]
 - Antigravity, in December 2026: [Antigravity ACP], [rig bridge]
 - Context: [pi compaction]
-- llama.cpp: [llama.cpp fit], [llama.cpp parallel], [llama.cpp MTP], [llama.cpp SWA], [llama.cpp checkpoints], [llama.cpp Gemma 4]; in December 2026: [llama.cpp Muse Glimmer]
+- llama.cpp: [llama.cpp fit], [llama.cpp parallel], [llama.cpp MTP], [llama.cpp SWA], [llama.cpp checkpoints], [llama.cpp Gemma 4]; in December 2026: [llama.cpp Muse Glimmer], [llama.cpp Inkling]
 - Repetition: [vLLM repetition]
 
 [rig]: https://github.com/0xPlaygrounds/rig
@@ -128,3 +129,4 @@ Read in November 2026.
 [vLLM repetition]: https://github.com/vllm-project/vllm/blob/85a084c38c2c714c6fbdf0bdcd195b7f0301dece/vllm/v1/core/sched/utils.py#L28-L62
 [llama.cpp Gemma 4]: https://github.com/ggml-org/llama.cpp/blob/d7d1b632da766f1247456b4f42406a96a0609d93/common/parsers/gemma4.cpp#L344-L351
 [llama.cpp Muse Glimmer]: https://github.com/ggml-org/llama.cpp/blob/b13494/common/parsers/muse-glimmer.cpp
+[llama.cpp Inkling]: https://github.com/ggml-org/llama.cpp/blob/b13494/common/parsers/inkling.cpp

@@ -105,8 +105,11 @@ Translation can use a local language model or a remote API.
 #### Translation Models
 
 - [Index-Translate](https://huggingface.co/collections/IndexTeam/index-translate): 2B, 9B, 35B-A3B preview
+- [Index-Nailong](https://huggingface.co/IndexTeam/Index-Nailong-9B-GGUF): 9B
 - [Hy-MT3](https://huggingface.co/collections/tencent/hy-mt3): 1.8B, 7B, 30B-A3B
 - [PLaMo 3 Translate](https://huggingface.co/collections/pfnet/plamo-3-translate): 0.8B, 2B, 8B, 31B
+- [Qingqiu-MT](https://huggingface.co/WPS-Qingqiu/Qingqiu-MT-9B): 9B
+- [Sakura](https://huggingface.co/SakuraLLM/Sakura-14B-Qwen3-v2.0beta1-GGUF): 14B v2.0 beta, Japanese to Simplified Chinese only, for non-commercial use
 
 #### General-Purpose Local Models
 
@@ -117,6 +120,8 @@ Translation can use a local language model or a remote API.
 - [Qwen 3.8](https://huggingface.co/collections/unsloth/qwen38): 27B
 - [Qwen 4](https://huggingface.co/collections/unsloth/qwen4): 35B-A3B
 - [Muse Glimmer 1.5](https://huggingface.co/unsloth/Muse-Glimmer-1.5-30B-GGUF): 30B
+- [Inkling 2 Mini](https://huggingface.co/unsloth/Inkling-2-Mini-GGUF): 26B-A5B
+- [Ternary Bonsai 2.5](https://huggingface.co/prism-ml/Ternary-Bonsai-2.5-27B-GGUF): 27B
 
 #### Uncensored Local Models
 

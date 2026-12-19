@@ -4,11 +4,11 @@
 use std::borrow::Cow;
 
 use anyhow::{Context, Result};
-use koharu_llama::model::LlamaModel;
+use koharu_llama::{model::LlamaModel, token::LlamaToken};
 use minijinja::{
-    Environment, Error, ErrorKind, context,
+    Environment, Error, ErrorKind, context, filters,
     syntax::SyntaxConfig,
-    value::{Serde, Value as Jinja},
+    value::{Kwargs, Serde, Value as Jinja},
 };
 use serde_json::{Value, json};
 
@@ -35,17 +35,30 @@ pub(super) struct Rendering<'a> {
     pub(super) effort: Option<&'a str>,
     /// What the template gets as `target_lang`, which only some read.
     pub(super) target: Option<&'a str>,
+    /// For a template that writes an image as a message of its own: what marks
+    /// one in the messages, and what it writes for one, which the mark replaces
+    /// in the prompt.
+    pub(super) image: Option<(&'a str, &'a str)>,
 }
 
 impl Template {
-    pub(super) fn new(model: &LlamaModel) -> Result<Self> {
-        let source = model
-            .chat_template(None)
-            .context("the GGUF has no chat template")?
-            .to_string()
-            .context("the GGUF's chat template isn't UTF-8")?;
+    /// The model's chat template, or `source` in its place.
+    pub(super) fn new(model: &LlamaModel, source: Option<&str>) -> Result<Self> {
+        let source = match source {
+            Some(source) => source.to_owned(),
+            None => model
+                .chat_template(None)
+                .context("the GGUF has no chat template")?
+                .to_string()
+                .context("the GGUF's chat template isn't UTF-8")?,
+        };
         let vocab = model.vocab();
-        let text = |token| String::from_utf8(vocab.token_to_piece(token, true, None));
+        // A token the vocabulary doesn't have is -1, which llama.cpp aborts on
+        // when it's asked for its text.
+        let text = |token: LlamaToken| match token.0 {
+            ..0 => Ok(String::new()),
+            _ => String::from_utf8(vocab.token_to_piece(token, true, None)),
+        };
         Self::compile(
             source,
             text(vocab.bos()).context("the BOS token isn't UTF-8")?,
@@ -78,18 +91,22 @@ impl Template {
         };
         template.typed = match shows(message.clone()) {
             true => false,
-            false => shows(parts(&message)),
+            false => shows(parts(&message, None)),
         };
         Ok(template)
     }
 
     /// The prompt, ready for the model's answer.
     pub(super) fn render(&self, rendering: &Rendering) -> Result<String> {
-        let messages = match self.typed {
-            true => Cow::Owned(rendering.messages.iter().map(parts).collect()),
+        let mark = rendering.image.map(|(mark, _)| mark);
+        let messages = match self.typed || mark.is_some() {
+            true => {
+                let typed = rendering.messages.iter();
+                Cow::Owned(typed.map(|message| parts(message, mark)).collect())
+            }
             false => Cow::Borrowed(rendering.messages),
         };
-        let prompt = self
+        let mut prompt = self
             .environment
             .get_template(NAME)?
             .render(context! {
@@ -103,6 +120,9 @@ impl Template {
                 target_lang => rendering.target.map_or(Jinja::UNDEFINED, Jinja::from),
             })
             .context("couldn't render the GGUF's chat template")?;
+        if let Some((mark, written)) = rendering.image {
+            prompt = prompt.replace(written, mark);
+        }
         // Tokenizing adds the BOS token, so a template's own is dropped, as
         // llama.cpp's common_chat_templates_apply drops it.
         Ok(match prompt.strip_prefix(self.bos.as_str()) {
@@ -125,13 +145,23 @@ impl Template {
     }
 }
 
-/// `message` with a content that's a string as one typed part, as llama.cpp
-/// gives it to a template that reads only those (`messages_inp_normalizer`,
-/// common/chat.cpp at b13171).
-fn parts(message: &Value) -> Value {
+/// `message` with a content that's a string as typed parts: one text, as
+/// llama.cpp gives it to a template that reads only those
+/// (`messages_inp_normalizer`, common/chat.cpp at b13171), or the texts around
+/// each `mark` and an image in its place.
+fn parts(message: &Value, mark: Option<&str>) -> Value {
     let mut message = message.clone();
-    if let Some(text) = message["content"].as_str() {
-        message["content"] = json!([{"type": "text", "text": text}]);
+    if let Some(content) = message["content"].as_str() {
+        let texts = match mark {
+            Some(mark) => content.split(mark).collect(),
+            None => vec![content],
+        };
+        let parts = texts.iter().enumerate().flat_map(|(index, text)| {
+            let image = (index > 0).then(|| json!({"type": "image"}));
+            let text = (!text.is_empty()).then(|| json!({"type": "text", "text": text}));
+            image.into_iter().chain(text)
+        });
+        message["content"] = parts.collect();
     }
     message
 }
@@ -155,6 +185,7 @@ fn environment(source: String) -> Result<Environment<'static>> {
     );
     minijinja_contrib::add_to_environment(&mut environment);
     environment.set_unknown_method_callback(minijinja_contrib::pycompat::unknown_method_callback);
+    environment.add_filter("tojson", tojson);
     environment.add_function(
         "raise_exception",
         |message: String| -> Result<String, Error> {
@@ -165,6 +196,25 @@ fn environment(source: String) -> Result<Environment<'static>> {
         .add_template_owned(NAME, source)
         .context("couldn't compile the GGUF's chat template")?;
     Ok(environment)
+}
+
+/// minijinja's `tojson`, which refuses the arguments of Python's `json.dumps`
+/// that Transformers' takes: Inkling 2's template asks for compact JSON with
+/// them, its keys sorted or as they are.
+fn tojson(value: &Jinja, indent: Option<Jinja>, arguments: Kwargs) -> Result<Jinja, Error> {
+    let refuse = |why: String| Error::new(ErrorKind::InvalidOperation, why);
+    let sorted: Option<bool> = arguments.get("sort_keys")?;
+    let separators: Option<Vec<String>> = arguments.get("separators")?;
+    let json = match (sorted, separators) {
+        (None, None) => return filters::tojson(value, indent, arguments),
+        (Some(true), Some(each)) if each == [",", ":"] => {
+            serde_json_canonicalizer::to_string(value)
+        }
+        (None, Some(each)) if each == [",", ":"] => serde_json::to_string(value),
+        _ => return Err(refuse("tojson takes only compact separators".to_owned())),
+    };
+    json.map(Jinja::from_safe_string)
+        .map_err(|error| refuse(error.to_string()))
 }
 
 #[cfg(test)]
@@ -199,6 +249,21 @@ mod tests {
         };
         assert_eq!(template.render(&rendering(None)).unwrap(), "xhigh");
         assert_eq!(template.render(&rendering(Some("low"))).unwrap(), "low");
+    }
+
+    /// The arguments Inkling 2's template gives `tojson`.
+    #[test]
+    fn tojson_writes_compact_json() {
+        let template = Template::from_source(
+            "{{ tools | tojson(sort_keys=true, separators=(',', ':')) }}{{ tools | tojson(separators=(',', ':')) }}",
+        );
+        let prompt = template
+            .render(&Rendering {
+                tools: &[json!({"b": "<a>", "a": [1, true]})],
+                ..Rendering::default()
+            })
+            .unwrap();
+        assert!(prompt.starts_with(r#"[{"a":[1,true],"b":"<a>"}][{"#));
     }
 
     /// llama.cpp strips blocks in chat templates.

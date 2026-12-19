@@ -15,7 +15,7 @@ use serde_json::Map;
 use super::{
     Gguf, Queue,
     engine::{Job, Step},
-    markup::Markup,
+    markup::{Markup, PLAIN},
     spec,
     template::Template,
 };
@@ -81,7 +81,7 @@ pub(crate) fn scripted_kind(
         marker: "<image>".to_owned(),
         vision: false,
         defaults: Map::new(),
-        markup,
+        markup: markup.unwrap_or(&PLAIN),
         facts: ModelFacts::new(spec("scripted", markup, kind).with_context_window(window)),
     };
     Scripted {

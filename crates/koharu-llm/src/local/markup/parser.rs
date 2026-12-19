@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use rig_core::completion::ToolDefinition;
 
-use super::{Call, CallMarkup, Markers, Markup, Messages, opened, opens};
+use super::{Call, CallMarkup, Markers, Markup, opened, opens};
 
 /// One piece of a reply.
 #[derive(Clone, Debug, PartialEq)]
@@ -26,7 +26,7 @@ enum State {
     /// Reasoning, up to the marker that closes it.
     Reasoning(&'static str),
     /// A message's heading, up to its content.
-    Heading(Messages),
+    Heading,
     Call(&'static CallMarkup),
 }
 
@@ -37,7 +37,8 @@ pub(crate) struct Parser {
     state: State,
     /// The markers answer text can stop at, and what each opens.
     markers: Vec<(&'static str, State)>,
-    messages: Option<Messages>,
+    /// What can end a message's heading, and what each says the message is.
+    headings: Vec<(&'static str, State)>,
     tools: Vec<Arc<ToolDefinition>>,
     held: String,
     /// Whitespace right after a marker, or before an answer, belongs to no
@@ -58,34 +59,31 @@ impl Parser {
         tools: Vec<Arc<ToolDefinition>>,
         prompt: &str,
     ) -> Self {
-        let starts = |marker, state| match opened(marker, prompt) {
-            true => state,
-            false => State::Text,
+        // What opens a part of the reply that isn't text, the prompt's end as
+        // well as the reply, which in a run of messages is a heading.
+        let (start, section) = match (markup.messages, markup.reasoning) {
+            (Some(messages), _) => (messages.start, Some((messages.next, State::Heading))),
+            (None, Some(Markers { open, close })) => (open, Some((open, State::Reasoning(close)))),
+            (None, None) => ("", None),
         };
-        let (state, section) = match (markup.messages, markup.reasoning) {
-            // Its heading says whether a message is reasoning.
-            (Some(messages), _) => {
-                let heading = State::Heading(messages);
-                (
-                    starts(messages.start, heading),
-                    Some((messages.next, heading)),
-                )
-            }
-            (None, Some(Markers { open, close })) => {
-                let reasoning = State::Reasoning(close);
-                (starts(open, reasoning), Some((open, reasoning)))
-            }
-            (None, None) => (State::Text, None),
-        };
+        let state = section
+            .filter(|_| opened(start, prompt))
+            .map_or(State::Text, |(_, state)| state);
         let call = markup
             .call
             .as_ref()
             .filter(|_| !tools.is_empty())
             .map(|call| (call.markers.open, State::Call(call)));
+        let headings = markup.messages.map(|messages| {
+            [
+                (messages.to_self, State::Reasoning(messages.next)),
+                (messages.content, State::Text),
+            ]
+        });
         Self {
             state,
             markers: section.into_iter().chain(call).collect(),
-            messages: markup.messages,
+            headings: headings.into_iter().flatten().chain(call).collect(),
             tools,
             skip_space: matches!(state, State::Reasoning(_)),
             ..Self::default()
@@ -129,21 +127,16 @@ impl Parser {
             State::Text => self.read_text(),
             State::Start(reasoning) => self.read_start(reasoning),
             State::Reasoning(close) => self.read_reasoning(close),
-            State::Heading(messages) => self.read_heading(messages),
+            State::Heading => self.read_heading(),
             State::Call(call) => self.read_call(call),
         }
     }
 
     fn read_text(&mut self) -> bool {
-        let next = self
-            .markers
-            .iter()
-            .filter_map(|&(marker, state)| Some((self.held.find(marker)?, marker, state)))
-            .min_by_key(|&(at, ..)| at);
-        match next {
-            Some((at, marker, state)) => {
+        match first(&self.held, &self.markers) {
+            Some((at, length, state)) => {
                 self.send(at, Item::Text);
-                self.enter(state, marker.len())
+                self.enter(state, length)
             }
             None => {
                 let markers = self.markers.iter().map(|&(marker, _)| marker);
@@ -171,8 +164,7 @@ impl Parser {
         match self.held.find(close) {
             Some(at) => {
                 self.send(at, Item::Reasoning);
-                let next = self.messages.map_or(State::Text, State::Heading);
-                self.enter(next, close.len())
+                self.enter(self.after(close), close.len())
             }
             None => {
                 self.send(self.settled([close].into_iter()), Item::Reasoning);
@@ -181,16 +173,9 @@ impl Parser {
         }
     }
 
-    fn read_heading(&mut self, messages: Messages) -> bool {
-        match self.held.find(messages.content) {
-            Some(at) => {
-                let end = at + messages.content.len();
-                let state = match self.held[..end] == *messages.to_self {
-                    true => State::Reasoning(messages.next),
-                    false => State::Text,
-                };
-                self.enter(state, end)
-            }
+    fn read_heading(&mut self) -> bool {
+        match first(&self.held, &self.headings) {
+            Some((at, length, state)) => self.enter(state, at + length),
             None => {
                 let held = self.held.trim();
                 if self.ended && !held.is_empty() {
@@ -207,7 +192,8 @@ impl Parser {
             Some(at) => {
                 let read = call.parse(&self.held[..at], &self.tools);
                 self.items.push(read.map(Item::Call));
-                self.enter(State::Text, at + call.markers.close.len())
+                let close = call.markers.close;
+                self.enter(self.after(close), at + close.len())
             }
             None => {
                 if self.ended && !self.held.trim().is_empty() {
@@ -217,6 +203,15 @@ impl Parser {
                 false
             }
         }
+    }
+
+    /// What `close` leads to: text, unless it opens something too, as what ends
+    /// a message opens the next one's heading.
+    fn after(&self, close: &str) -> State {
+        self.markers
+            .iter()
+            .find(|(marker, _)| *marker == close)
+            .map_or(State::Text, |&(_, state)| state)
     }
 
     /// Goes on in `state`, past the next `length` bytes, which belong to no
@@ -257,6 +252,15 @@ impl Parser {
     }
 }
 
+/// The first of `markers` in `text`: where it is, its length, and what it
+/// leads to.
+fn first(text: &str, markers: &[(&'static str, State)]) -> Option<(usize, usize, State)> {
+    markers
+        .iter()
+        .filter_map(|&(marker, state)| Some((text.find(marker)?, marker.len(), state)))
+        .min_by_key(|&(at, ..)| at)
+}
+
 #[cfg(test)]
 mod tests {
     use indoc::indoc;
@@ -264,7 +268,7 @@ mod tests {
     use serde_json::{Value, json};
 
     use super::*;
-    use crate::local::markup::{FUNCTION_TAGS, GEMMA4, MUSE};
+    use crate::local::markup::{FUNCTION_TAGS, GEMMA4, INKLING, MUSE};
 
     fn tools() -> Vec<Arc<ToolDefinition>> {
         vec![Arc::new(ToolDefinition::new(
@@ -478,6 +482,30 @@ mod tests {
     }
 
     #[test]
+    fn inkling() {
+        let reply = "<|message_model|><|content_thinking|>I should read both.<|end_message|><|message_model|><|content_text|>Reading.<|end_message|><|message_model|>get_page<|content_invoke_tool_json|>{\"name\":\"get_page\",\"args\":{\"page\":3,\"title\":\"{a}\"}}<|end_message|><|message_model|>get_page<|content_invoke_tool_json|>{\"name\":\"get_page\",\"args\":{}}<|end_message|>";
+        let prompt = "Thinking effort level: 0.9<|end_message|>";
+        let items = all(&mut Parser::new(&INKLING, tools(), prompt), &[reply]);
+        assert_eq!(
+            items[..2],
+            [
+                Item::Reasoning("I should read both.".to_owned()),
+                Item::Text("Reading.".to_owned()),
+            ]
+        );
+        assert_eq!(arguments(&items[2]), json!({"page": 3, "title": "{a}"}));
+        assert_eq!(items[3], call("get_page", json!({})));
+        parses(&INKLING, prompt, reply, &items);
+        // One the prompt heads, as without reasoning, ends as any other.
+        parses(
+            &INKLING,
+            "<|end_message|><|message_model|><|content_text|>",
+            "The answer.<|end_message|>",
+            &[Item::Text("The answer.".to_owned())],
+        );
+    }
+
+    #[test]
     fn function_tags_start_in_reasoning_when_the_prompt_opens_it() {
         for prompt in ["assistant\n<think>\n", "assistant\n<think>"] {
             parses(
@@ -551,6 +579,9 @@ mod tests {
         let reply = "Reading it.\n<|eom|><|start|>assistant to=user<|message|>{\"01\": \"<think>a</think>\"}";
         let prompt = "<|start|>assistant to=self<|message|>";
         reads(|| answering(&MUSE, prompt), reply, &expected);
+        let reply = "Reading it.\n<|end_message|><|message_model|><|content_text|>{\"01\": \"<think>a</think>\"}";
+        let prompt = "<|message_model|><|content_thinking|>";
+        reads(|| answering(&INKLING, prompt), reply, &expected);
         // With reasoning off the reply is all answer.
         let closed = "<|im_start|>assistant\n<think>\n\n</think>\n\n";
         assert_eq!(

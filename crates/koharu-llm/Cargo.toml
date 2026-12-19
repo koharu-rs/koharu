@@ -40,6 +40,7 @@ secrecy = { workspace = true }
 serde = { workspace = true }
 specta = { workspace = true }
 serde_json = { workspace = true }
+serde_json_canonicalizer = { workspace = true }
 tempfile = { workspace = true }
 tokio = { workspace = true }
 tracing = { workspace = true }

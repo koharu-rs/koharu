@@ -43,6 +43,8 @@ pub(super) struct Files {
     pub(super) model: PathBuf,
     pub(super) projector: Option<PathBuf>,
     pub(super) device: &'static Device,
+    /// The chat template to use in place of the model's own.
+    pub(super) template: Option<&'static str>,
 }
 
 /// One request: its prompt as the chat template rendered it, with a media
@@ -105,7 +107,7 @@ pub(super) fn serve(
         Ok(loaded) => loaded,
         Err(error) => return drop(ready.send(Err(error))),
     };
-    let started = Template::new(&model)
+    let started = Template::new(&model, files.template)
         .and_then(|template| Ok((template, Engine::new(&model, &files, size)?)));
     let (template, engine) = match started {
         Ok(started) => started,

@@ -2,7 +2,7 @@
 //! Ported from `koharu-translator`'s catalog.
 
 use koharu_runtime::Repository;
-use rig_core::{catalog::ModelSpec, completion::Effort};
+use rig_core::catalog::ModelSpec;
 
 use super::{
     Sampling,
@@ -98,13 +98,6 @@ const GREEDY: Sampling = Sampling {
     presence_penalty: None,
     enable_thinking: None,
     reasoning_effort: None,
-};
-
-/// Muse Glimmer's. Its template can't turn reasoning off and asks for the most
-/// when it's given no effort, so a request that sets none asks for the least.
-const MUSE_SAMPLING: Sampling = Sampling {
-    reasoning_effort: Some(Effort::Low),
-    ..sampling(0.2, 64, 0.95)
 };
 
 impl Entry {
@@ -809,7 +802,59 @@ pub(crate) static MODELS: &[Entry] = &[
         projector: Some("mmproj-Muse-Glimmer-1.5-30B-BF16.gguf"),
         markup: Some(&markup::MUSE),
         kind: None,
-        sampling: MUSE_SAMPLING,
+        sampling: sampling(0.2, 64, 0.95),
+        languages: None,
+    },
+    Entry {
+        id: "ternary-bonsai-2.5-27b",
+        name: "Ternary Bonsai 2.5 27B",
+        repository: Repository::model(
+            "prism-ml/Ternary-Bonsai-2.5-27B-GGUF",
+            "28a7093cc25bc151cc2b284c5570f12ce343fdcf",
+        ),
+        // The repository's other files need its own llama.cpp.
+        quantizations: &[
+            Quantization::new(
+                "Q2_0-MTP",
+                "Q2_0 MTP",
+                "Ternary-Bonsai-2.5-27B-Q2_0-mtp.gguf",
+            ),
+            Quantization::new("Q2_0", "Q2_0", "Ternary-Bonsai-2.5-27B-Q2_0.gguf"),
+        ],
+        projector: Some("Ternary-Bonsai-2.5-27B-mmproj-Q8_0.gguf"),
+        markup: Some(&markup::BONSAI),
+        kind: None,
+        sampling: sampling(0.2, 20, 0.8),
+        languages: None,
+    },
+    Entry {
+        id: "inkling-2-mini",
+        name: "Inkling 2 Mini",
+        repository: Repository::model(
+            "unsloth/Inkling-2-Mini-GGUF",
+            "8078d149286eec7193795413b9e0643da6d11fa1",
+        ),
+        quantizations: &[
+            Quantization::new("Q4_K_XL", "Q4_K XL", "Inkling-2-Mini-UD-Q4_K_XL.gguf"),
+            Quantization::new("IQ1_M", "IQ1 M", "Inkling-2-Mini-UD-IQ1_M.gguf"),
+            Quantization::new("IQ1_S", "IQ1 S", "Inkling-2-Mini-UD-IQ1_S.gguf"),
+            Quantization::new("IQ2_XXS", "IQ2 XXS", "Inkling-2-Mini-UD-IQ2_XXS.gguf"),
+            Quantization::new("IQ3_XXS", "IQ3 XXS", "Inkling-2-Mini-UD-IQ3_XXS.gguf"),
+            Quantization::new("IQ4_XS", "IQ4 XS", "Inkling-2-Mini-UD-IQ4_XS.gguf"),
+            Quantization::new("Q2_K_XL", "Q2_K XL", "Inkling-2-Mini-UD-Q2_K_XL.gguf"),
+            Quantization::new("Q3_K_XL", "Q3_K XL", "Inkling-2-Mini-UD-Q3_K_XL.gguf"),
+            Quantization::new("Q4_K_M", "Q4_K M", "Inkling-2-Mini-UD-Q4_K_M.gguf"),
+            Quantization::new("Q8_K_XL", "Q8_K XL", "Inkling-2-Mini-UD-Q8_K_XL.gguf"),
+        ],
+        projector: Some("mmproj-F16.gguf"),
+        markup: Some(&markup::INKLING),
+        kind: None,
+        // Its GGUF names no top-k and no top-p.
+        sampling: Sampling {
+            temperature: Some(0.2),
+            min_p: Some(0.05),
+            ..GREEDY
+        },
         languages: None,
     },
     Entry {
@@ -1237,7 +1282,7 @@ pub(crate) static MODELS: &[Entry] = &[
         projector: Some("mmproj-Muse-Glimmer-1.5-30B-Uncensored-F16.gguf"),
         markup: Some(&markup::MUSE),
         kind: None,
-        sampling: MUSE_SAMPLING,
+        sampling: sampling(0.2, 64, 0.95),
         languages: None,
     },
     Entry {
@@ -1350,6 +1395,34 @@ pub(crate) static MODELS: &[Entry] = &[
         ],
         // The Q8_0 projector, which the card recommends for local use.
         projector: Some("Index-Translate-35B-A3B-preview.mmproj-Q8_0.gguf"),
+        markup: Some(&markup::FUNCTION_TAGS),
+        kind: Some(TRANSLATION),
+        sampling: GREEDY,
+        languages: None,
+    },
+    // Index-Translate 9B merged with the family's long-document model.
+    Entry {
+        id: "index-nailong-9b",
+        name: "Index-Nailong 9B",
+        repository: Repository::model(
+            "IndexTeam/Index-Nailong-9B-GGUF",
+            "6a495efa273b70f41ac94ce649b1bdb2465dc520",
+        ),
+        quantizations: &[
+            Quantization::new("Q4_K_M", "Q4_K_M", "Index-Nailong-9B.Q4_K_M.gguf"),
+            Quantization::new("Q2_K", "Q2_K", "Index-Nailong-9B.Q2_K.gguf"),
+            Quantization::new("Q3_K_S", "Q3_K_S", "Index-Nailong-9B.Q3_K_S.gguf"),
+            Quantization::new("Q3_K_M", "Q3_K_M", "Index-Nailong-9B.Q3_K_M.gguf"),
+            Quantization::new("Q3_K_L", "Q3_K_L", "Index-Nailong-9B.Q3_K_L.gguf"),
+            Quantization::new("IQ4_XS", "IQ4_XS", "Index-Nailong-9B.IQ4_XS.gguf"),
+            Quantization::new("Q4_K_S", "Q4_K_S", "Index-Nailong-9B.Q4_K_S.gguf"),
+            Quantization::new("Q5_K_S", "Q5_K_S", "Index-Nailong-9B.Q5_K_S.gguf"),
+            Quantization::new("Q5_K_M", "Q5_K_M", "Index-Nailong-9B.Q5_K_M.gguf"),
+            Quantization::new("Q6_K", "Q6_K", "Index-Nailong-9B.Q6_K.gguf"),
+            Quantization::new("Q8_0", "Q8_0", "Index-Nailong-9B.Q8_0.gguf"),
+            Quantization::new("F16", "F16", "Index-Nailong-9B.f16.gguf"),
+        ],
+        projector: None,
         markup: Some(&markup::FUNCTION_TAGS),
         kind: Some(TRANSLATION),
         sampling: GREEDY,
@@ -1499,6 +1572,63 @@ pub(crate) static MODELS: &[Entry] = &[
         markup: None,
         kind: Some(TRANSLATION),
         sampling: GREEDY,
+        languages: None,
+    },
+    Entry {
+        id: "sakura-14b-v2.0-beta1",
+        name: "Sakura 14B v2.0 Beta 1",
+        repository: Repository::model(
+            "SakuraLLM/Sakura-14B-Qwen3-v2.0beta1-GGUF",
+            "9f7a7de1a1d6a7cba69c8cbc9b8c781b3fe49a7b",
+        ),
+        quantizations: &[
+            Quantization::new("Q4_K_M", "Q4_K_M", "sakura-14b-qwen3-v2.0beta1-q4km.gguf"),
+            Quantization::new("IQ4_XS", "IQ4_XS", "sakura-14b-qwen3-v2.0beta1-iq4xs.gguf"),
+            Quantization::new("Q6_K", "Q6_K", "sakura-14b-qwen3-v2.0beta1-q6k.gguf"),
+        ],
+        projector: None,
+        markup: Some(&markup::SAKURA),
+        kind: Some(TRANSLATION),
+        // SakuraLLM's settings for its models.
+        sampling: Sampling {
+            temperature: Some(0.1),
+            top_p: Some(0.3),
+            ..GREEDY
+        },
+        languages: Some(&["zh-CN"]),
+    },
+    Entry {
+        id: "qingqiu-mt-9b",
+        name: "Qingqiu-MT 9B",
+        repository: Repository::model(
+            "mradermacher/Qingqiu-MT-9B-GGUF",
+            "f0912f7c759e0da84a5ee0a8e588899b4314ee7d",
+        ),
+        quantizations: &[
+            Quantization::new("Q4_K_M", "Q4_K_M", "Qingqiu-MT-9B.Q4_K_M.gguf"),
+            Quantization::new("Q2_K", "Q2_K", "Qingqiu-MT-9B.Q2_K.gguf"),
+            Quantization::new("Q3_K_S", "Q3_K_S", "Qingqiu-MT-9B.Q3_K_S.gguf"),
+            Quantization::new("Q3_K_M", "Q3_K_M", "Qingqiu-MT-9B.Q3_K_M.gguf"),
+            Quantization::new("Q3_K_L", "Q3_K_L", "Qingqiu-MT-9B.Q3_K_L.gguf"),
+            Quantization::new("IQ4_XS", "IQ4_XS", "Qingqiu-MT-9B.IQ4_XS.gguf"),
+            Quantization::new("Q4_K_S", "Q4_K_S", "Qingqiu-MT-9B.Q4_K_S.gguf"),
+            Quantization::new("Q5_K_S", "Q5_K_S", "Qingqiu-MT-9B.Q5_K_S.gguf"),
+            Quantization::new("Q5_K_M", "Q5_K_M", "Qingqiu-MT-9B.Q5_K_M.gguf"),
+            Quantization::new("Q6_K", "Q6_K", "Qingqiu-MT-9B.Q6_K.gguf"),
+            Quantization::new("Q8_0", "Q8_0", "Qingqiu-MT-9B.Q8_0.gguf"),
+            Quantization::new("F16", "F16", "Qingqiu-MT-9B.f16.gguf"),
+        ],
+        projector: None,
+        markup: Some(&markup::FUNCTION_TAGS),
+        kind: Some(TRANSLATION),
+        // The card's settings.
+        sampling: Sampling {
+            temperature: Some(0.3),
+            top_p: Some(0.9),
+            top_k: Some(20),
+            repeat_penalty: Some(1.05),
+            ..GREEDY
+        },
         languages: None,
     },
     // sorryhyun's manga fine-tune, whose source its card names.

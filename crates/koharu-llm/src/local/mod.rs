@@ -272,12 +272,14 @@ pub(crate) async fn load(loading: Loading, size: Size) -> Result<DynModel<Comple
             mut defaults,
             markup,
         } = loading;
+        let markup = markup.unwrap_or(&markup::PLAIN);
         let (jobs, queue) = mpsc::channel();
         let (ready, loaded) = mpsc::sync_channel(1);
         let files = Files {
             model,
             projector,
             device,
+            template: markup.template,
         };
         std::thread::Builder::new()
             .name(format!("llm {}", spec.id))
