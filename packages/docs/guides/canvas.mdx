@@ -58,16 +58,17 @@ As with Photoshop's Free Transform, hold `Ctrl` or `Command` and drag a side of 
   <Tab title='Text block'>
     Drag with **Text block** over text that detection missed. It adds a text block with the box as
     its frame and its mask, in the balloon or panel under it. Then read it with **OCR** from its
-    menu in **Story**. Paint its mask smaller to keep the art around the text.
+    menu in **Story**. Erase its mask to keep the art around the text.
   </Tab>
   <Tab title='Brush and Eraser'>
     **Brush** paints with the chosen color and size on the selected raster layer, or creates a new
-    raster layer at the top of the page when none is selected. **Eraser** needs a selected raster
-    layer. Both also paint a text block's clean-up or mask selected in **Layers**; on a mask,
-    **Brush** shows more of the clean-up and **Eraser** hides it. Both skip hidden or locked layers.
-    Hold `Alt` and scroll to change the size. With a pen, each point of the stroke is as wide as the
-    pen presses, up to the brush size. A pen's eraser end erases whatever tool is chosen, as
-    **Eraser** does.
+    raster layer at the top of the page when none is selected, so art painted there can hide a text.
+    **Eraser** erases the selected raster layer; with none selected, it brings the scan back, taking
+    the clean-ups and repairs under the stroke away. Both also paint a text block's clean-up or mask
+    selected in **Layers**; on a mask, **Brush** shows more of the clean-up and **Eraser** hides it.
+    Both skip hidden or locked layers. Hold `Alt` and scroll to change the size. With a pen, each
+    point of the stroke is as wide as the pen presses, up to the brush size. A pen's eraser end
+    erases whatever tool is chosen, as **Eraser** does.
   </Tab>
   <Tab title='Color picker'>
     Click with **Color picker** to sample the page's own pixel under the pointer. The sampled color
@@ -76,18 +77,18 @@ As with Photoshop's Free Transform, hold `Ctrl` or `Command` and drag a side of 
   </Tab>
   <Tab title='Remove'>
     Paint over source marks with **Remove**. Releasing the stroke inpaints that area right away. The
-    result goes onto the raster layer, or the text block's clean-up, selected in **Layers**, or onto
-    a new raster layer that stays selected for the next strokes. A pen's stroke is as wide as it
-    presses, as with **Brush**. See [cleanup](/guides/cleanup).
+    result goes onto the raster layer, or the text block's clean-up, selected in **Layers**. With
+    neither selected, it repairs what the stroke passed over and stays under the translations. A
+    pen's stroke is as wide as it presses, as with **Brush**. See [cleanup](/guides/cleanup).
   </Tab>
   <Tab title='Clone Stamp'>
     `Alt`-click a clean spot with **Clone Stamp**, `Option`-click on macOS, then paint: the stroke
     copies the page from the same distance from that spot, as in Photoshop. A cross marks the point
     being copied. With **Aligned** on, the button under the brush size, every stroke keeps the first
     stroke's distance; off, each stroke starts again from the spot. It copies the page as drawn
-    without lettering, and paints only the selected raster layer or clean-up. A selected text block
-    counts as its clean-up, so select a text to repair what lies under its translation. It takes the
-    brush's size, and a pen's pressure.
+    without lettering, and paints the selected raster layer or clean-up, a selected text block
+    counting as its clean-up. With none selected, it repairs what the stroke passed over, as
+    **Remove** does. It takes the brush's size, and a pen's pressure.
   </Tab>
 </Tabs>
 

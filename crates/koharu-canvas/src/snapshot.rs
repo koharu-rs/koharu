@@ -90,12 +90,19 @@ impl Snapshot {
         &self.controls
     }
 
-    /// The topmost control a click at `page` picks.
+    /// The topmost control a click at `page` picks: a raster's only where it
+    /// has a pixel, as Photoshop's Auto-Select picks one, so the repairs on a
+    /// page's bottom raster don't take a click on the art between them.
     pub(crate) fn hit(&self, page: Point) -> Option<&Control> {
-        self.controls
-            .iter()
-            .rev()
-            .find(|control| control.picks && !control.locked && control.contains(page))
+        let painted = |layer| match self.layer(layer).map(|layer| &layer.content) {
+            Some(Content::Raster(_)) => {
+                (self.frame.layer(layer)).is_some_and(|drawn| drawn.paints(page))
+            }
+            _ => true,
+        };
+        self.controls.iter().rev().find(|control| {
+            control.picks && !control.locked && control.contains(page) && painted(control.layer)
+        })
     }
 
     /// The topmost control of `layer`.

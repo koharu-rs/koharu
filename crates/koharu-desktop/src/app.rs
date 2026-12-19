@@ -13,7 +13,7 @@ use anyhow::{Context as _, Result};
 use futures::StreamExt as _;
 use koharu_agent::{Agent, McpServer, Tools};
 use koharu_canvas::{Canvas, Effect, Facing, Side, Snapshot};
-use koharu_pipeline::{Area, Pipeline, PipelineConfig, Request, RunId, Stage, Target};
+use koharu_pipeline::{Area, Onto, Pipeline, PipelineConfig, Request, RunId, Stage, Target};
 use koharu_renderer::Renderer;
 use koharu_scene::{Change, EXTENSION, Edit, PageId, Session};
 use parking_lot::Mutex;
@@ -536,7 +536,7 @@ impl App {
                             page,
                             area: Area { rect, pixels: mask },
                             prompt: None,
-                            layer: Some(layer),
+                            onto: layer.map_or(Onto::Shown, Onto::Layer),
                         },
                         BTreeSet::from([Stage::Inpaint]),
                         None,

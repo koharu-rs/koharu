@@ -46,7 +46,6 @@
     "empty": "Başlamak için bir sayfa seçin.",
     "moveBar": "Çubuğu taşı",
     "notice": {
-      "clone_needs_layer": "Klonlamak için bir metin bloğu, temizleme veya raster katman seçin.",
       "clone_needs_source": "Kopyalanacak temiz bir yere {{alt}} ile tıklayın.",
       "eraser_needs_raster": "Silmek için bir raster katman seçin."
     },

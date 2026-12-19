@@ -6,7 +6,7 @@ use std::{fmt, sync::Arc};
 use anyhow::Result;
 use image::RgbaImage;
 use koharu_scene::{Blend, LayerId, MaskMode, Offset, PageId, Projection, Revision};
-use kurbo::{Affine, Rect, Shape as _};
+use kurbo::{Affine, Point, Rect, Shape as _};
 use vello_gpu::ResetOptions;
 
 use crate::{Drawing, Gpu, pixels::check_size, text::ResolvedText};
@@ -72,6 +72,19 @@ impl<'a> Drawn<'a> {
         self.node.bounds
     }
 
+    /// Whether a raster, an image, or a clean-up has a pixel at `at`, in page
+    /// pixels, its masks aside.
+    #[must_use]
+    pub fn paints(&self, at: Point) -> bool {
+        match &self.node.content {
+            Some((Content::Pixels(pixels), map)) => map
+                .inverse()
+                .and_then(|inverse| inverse.map(at))
+                .is_some_and(|own| pixels.paints(own)),
+            _ => false,
+        }
+    }
+
     /// For a text layer or a translation, the laid-out runs.
     #[must_use]
     pub fn text(&self) -> Option<&'a ResolvedText> {
@@ -97,14 +110,14 @@ impl<'a> Drawn<'a> {
         let node = self.node;
         self.frame.with(
             node.bounds.map_or(Rect::ZERO, Rect::expand),
-            Node {
+            vec![Node {
                 visible: true,
                 opacity: 1.0,
                 blend: Blend::Normal,
                 strokes,
                 masks: Vec::new(),
                 ..node.clone()
-            },
+            }],
         )
     }
 
@@ -132,7 +145,7 @@ impl<'a> Drawn<'a> {
         };
         Some(self.frame.with(
             area,
-            Node {
+            vec![Node {
                 masks: node.masks.clone(),
                 bounds: Some(area),
                 ..Node::new(
@@ -143,7 +156,7 @@ impl<'a> Drawn<'a> {
                         Affine::IDENTITY.into(),
                     )),
                 )
-            },
+            }],
         ))
     }
 }
@@ -258,12 +271,7 @@ impl Frame {
                 })
                 .collect()
         }
-        Self(Arc::new(FrameData {
-            page: self.0.page,
-            revision: self.0.revision.clone(),
-            area: self.0.area,
-            nodes: keep(&self.0.nodes, layers),
-        }))
+        self.with(self.0.area, keep(&self.0.nodes, layers))
     }
 
     /// The same frame without its lettering: each text layer and each block's
@@ -272,22 +280,72 @@ impl Frame {
     /// a tool, doesn't bake in lettering that changes after.
     #[must_use]
     pub fn unlettered(&self) -> Frame {
-        fn keep(nodes: &[Node]) -> Vec<Node> {
+        self.drawing(|node| node.text().is_none())
+    }
+
+    /// The same frame with only its lettering.
+    #[must_use]
+    pub fn lettering(&self) -> Frame {
+        self.drawing(|node| node.content.is_none() || node.text().is_some())
+    }
+
+    /// The same frame with the nodes `kept` keeps, a node going with the one
+    /// that holds it.
+    fn drawing(&self, kept: impl Fn(&Node) -> bool) -> Frame {
+        fn keep(nodes: &[Node], kept: &impl Fn(&Node) -> bool) -> Vec<Node> {
             nodes
                 .iter()
-                .filter(|node| node.text().is_none())
+                .filter(|node| kept(node))
                 .map(|node| Node {
-                    children: keep(&node.children),
+                    children: keep(&node.children, kept),
                     ..node.clone()
                 })
                 .collect()
         }
-        Self(Arc::new(FrameData {
-            page: self.0.page,
-            revision: self.0.revision.clone(),
-            area: self.0.area,
-            nodes: keep(&self.0.nodes),
-        }))
+        self.with(self.0.area, keep(&self.0.nodes, &kept))
+    }
+
+    /// Who takes a stroke that covers the page pixels `rect` as `coverage`
+    /// says, for it to show under the lettering: each layer drawing there,
+    /// topmost first, a block's clean-up among them, with its part of the
+    /// coverage, and last `bottom`, the page's bottom raster if it has one,
+    /// with the part only the scan shows at. A layer takes the stroke
+    /// wherever it draws, and where it isn't opaque what's under it takes it
+    /// too, so a soft edge or a half-open mask leaves no seam.
+    pub fn shares(
+        &self,
+        rect: koharu_scene::Rect,
+        coverage: &[u8],
+        bottom: Option<LayerId>,
+    ) -> Result<Vec<(Option<LayerId>, Vec<u8>)>> {
+        let area = Rect::from(rect);
+        let pictures: Vec<LayerId> = self
+            .layers()
+            .filter(|drawn| drawn.visible() && drawn.text().is_none())
+            .filter(|drawn| drawn.node.content.is_some())
+            .filter(|drawn| drawn.bounds().is_some_and(|bounds| bounds.overlaps(area)))
+            .filter_map(|drawn| drawn.layer())
+            .filter(|&layer| Some(layer) != bottom)
+            .collect();
+        let mut left = coverage.to_vec();
+        let mut shares = Vec::new();
+        for &layer in pictures.iter().rev() {
+            let alone = self
+                .drawing(|node| node.content.is_none() || node.layer == Some(layer))
+                .rasterize_rect(area)?;
+            let mut share = left.clone();
+            for ((share, left), pixel) in share.iter_mut().zip(&mut left).zip(alone.pixels()) {
+                match pixel.0[3] {
+                    0 => *share = 0,
+                    u8::MAX => *left = 0,
+                    _ => {}
+                }
+            }
+            shares.push((Some(layer), share));
+        }
+        shares.push((bottom, left));
+        shares.retain(|(_, share)| share.iter().any(|&covered| covered > 0));
+        Ok(shares)
     }
 
     /// The same frame with only what draws over `layer`: what follows it in
@@ -317,12 +375,7 @@ impl Frame {
             }
             kept
         }
-        Self(Arc::new(FrameData {
-            page: self.0.page,
-            revision: self.0.revision.clone(),
-            area: self.0.area,
-            nodes: keep(&self.0.nodes, layer, &mut false),
-        }))
+        self.with(self.0.area, keep(&self.0.nodes, layer, &mut false))
     }
 
     /// The same frame with what each node draws carried along `by`, a map
@@ -359,21 +412,16 @@ impl Frame {
         let area = (nodes.iter().filter_map(|node| node.bounds))
             .reduce(|a, b| a.union(b))
             .map_or(Rect::ZERO, Rect::expand);
+        self.with(area, nodes)
+    }
+
+    /// A frame of this page drawing `nodes` over `area`.
+    fn with(&self, area: Rect, nodes: Vec<Node>) -> Self {
         Self(Arc::new(FrameData {
             page: self.0.page,
             revision: self.0.revision.clone(),
             area,
             nodes,
-        }))
-    }
-
-    /// A frame of this page drawing only `node` over `area`.
-    fn with(&self, area: Rect, node: Node) -> Self {
-        Self(Arc::new(FrameData {
-            page: self.0.page,
-            revision: self.0.revision.clone(),
-            area,
-            nodes: vec![node],
         }))
     }
 

@@ -30,17 +30,29 @@ pub enum Target {
     Pages(Vec<PageId>),
     /// Recognition, inpainting, or translation on blocks.
     Blocks(Vec<LayerId>),
-    /// Inpainting only, onto `layer`, a raster or a block's clean-up, whose
-    /// mask opens there, or a new raster layer limited by a layer mask to the
-    /// area, as Photoshop's Generative Fill and Content-Aware Fill write one.
-    /// Its prompt goes ahead of the inpainter section's; LaMa, which takes
-    /// none, ignores it.
+    /// Inpainting only. Its prompt goes ahead of the inpainter section's;
+    /// LaMa, which takes none, ignores it.
     Area {
         page: PageId,
         area: Area,
         prompt: Option<String>,
-        layer: Option<LayerId>,
+        onto: Onto,
     },
+}
+
+/// Where a painted area's result goes.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, JsonSchema, specta::Type)]
+#[serde(rename_all = "snake_case")]
+pub enum Onto {
+    /// A new raster on top of the page, limited by a layer mask to the area,
+    /// as Photoshop's Generative Fill and Content-Aware Fill write one.
+    New,
+    /// A raster, or a block's clean-up, whose mask opens there.
+    Layer(LayerId),
+    /// Each part onto the raster or clean-up that shows there, under the
+    /// lettering, and where only the scan does, onto the page's bottom
+    /// raster.
+    Shown,
 }
 
 /// A stage, in the order a page's stages run.

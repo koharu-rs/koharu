@@ -167,7 +167,9 @@ pub(crate) async fn detect(task: &Task, config: &PipelineConfig) -> anyhow::Resu
 }
 
 /// The ops putting the layout's parts in place of the page's, but the blocks
-/// kept, whose lettering takes no second one.
+/// kept, whose lettering takes no second one. They go where the page's first
+/// part is, over what lay under its texts, or on a page with none, over its
+/// bottom raster, which repairs to the scan are painted on.
 fn ops(
     project: &Project,
     page: PageId,
@@ -183,8 +185,16 @@ fn ops(
     let mut ops = Vec::new();
     removals(&found.layers, &mut ops);
     let kept = kept(project, page);
+    let at = (found.layers.iter().position(is_part))
+        .unwrap_or_else(|| usize::from(found.bottom_raster().is_some()));
     ops.extend(layers::additions(
-        layout, typography, kernels, masks, &kept, page, model,
+        layout,
+        typography,
+        kernels,
+        masks,
+        &kept,
+        (page, at),
+        model,
     )?);
     Ok(ops)
 }
@@ -207,17 +217,22 @@ fn kept(project: &Project, page: PageId) -> Vec<Rect> {
 /// balloons, and blocks in it go.
 fn removals(layers: &[Layer], ops: &mut Vec<Op>) {
     for layer in layers.iter().filter(|layer| !layer.locked) {
-        match layer.content {
-            Content::Panel(_) | Content::Balloon(_) | Content::Block(_)
-                if locked_inside(layer).is_none() =>
-            {
-                ops.push(Op::RemoveLayer {
-                    layer: layer.id.into(),
-                })
-            }
-            _ => removals(&layer.children, ops),
+        if is_part(layer) && locked_inside(layer).is_none() {
+            ops.push(Op::RemoveLayer {
+                layer: layer.id.into(),
+            });
+        } else {
+            removals(&layer.children, ops);
         }
     }
+}
+
+/// Whether `layer` is a part of the page as detection finds them.
+fn is_part(layer: &Layer) -> bool {
+    matches!(
+        layer.content,
+        Content::Panel(_) | Content::Balloon(_) | Content::Block(_)
+    )
 }
 
 #[cfg(test)]
@@ -229,6 +244,7 @@ mod tests {
 
     use super::*;
 
+    /// The new parts go over the bottom raster, where the old ones were.
     #[test]
     fn detecting_again_keeps_a_locked_block_and_adds_no_second() -> Result<()> {
         let dir = tempfile::tempdir()?;
@@ -244,7 +260,8 @@ mod tests {
             label: "test".to_owned(),
             ops: serde_json::from_value(json!([
                 {"op": "add_page", "id": "$p", "index": 0, "size": {"width": 400, "height": 400}},
-                {"op": "add_layer", "id": "$panel", "page": "$p", "index": 0,
+                {"op": "add_layer", "page": "$p", "index": 0, "layer": {"kind": "raster"}},
+                {"op": "add_layer", "id": "$panel", "page": "$p", "index": 1,
                     "layer": {"kind": "panel", "outline": outline}},
                 {"op": "add_layer", "id": "$balloon", "page": "$p", "parent": "$panel", "index": 0,
                     "layer": {"kind": "balloon", "outline": outline}},
@@ -303,6 +320,7 @@ mod tests {
         let found = blocks(&session.project(), page)?;
         assert_eq!(found.len(), 2);
         assert!(found.contains(&kept) && !found.contains(&beside));
+        assert!(session.project().page(page)?.bottom_raster().is_some());
         Ok(())
     }
 }

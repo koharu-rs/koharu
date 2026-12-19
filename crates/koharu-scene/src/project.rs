@@ -12,8 +12,8 @@ use serde::{Deserialize, Serialize};
 use specta::Type;
 
 use crate::{
-    Block, Content, Error, Face, Hash, Kernel, Layer, LayerId, LayerKind, Offset, PageId,
-    PixelFormat, ProjectId, Rect, Result, Script, Size,
+    Blend, Block, Content, Error, Face, Hash, Kernel, Layer, LayerId, LayerKind, Offset, Opacity,
+    PageId, PixelFormat, ProjectId, Rect, Result, Script, Size,
 };
 
 /// A picture's stored tiles: tile position, then the hash of its compressed
@@ -169,6 +169,22 @@ pub fn locked_inside(layer: &Layer) -> Option<LayerId> {
 /// page's top level. Paths come from `position` and are used before the
 /// tree changes, so a bad one is a bug.
 impl Page {
+    /// The raster under every other layer, where a repair to the scan itself
+    /// goes; `None` when what's painted on the bottom layer wouldn't show as
+    /// painted: it's no raster, or is hidden, locked, faded, blended, or
+    /// masked.
+    #[must_use]
+    pub fn bottom_raster(&self) -> Option<LayerId> {
+        let layer = self.layers.first()?;
+        let plain = matches!(layer.content, Content::Raster(_))
+            && layer.visible
+            && !layer.locked
+            && layer.opacity == Opacity::OPAQUE
+            && layer.blend == Blend::Normal
+            && layer.children.is_empty();
+        plain.then_some(layer.id)
+    }
+
     /// The path to `id`, if this page's tree holds it.
     pub(crate) fn position(&self, id: LayerId) -> Option<Vec<usize>> {
         fn search(layers: &[Layer], id: LayerId, path: &mut Vec<usize>) -> bool {

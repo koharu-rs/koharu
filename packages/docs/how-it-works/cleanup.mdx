@@ -46,7 +46,15 @@ Each lettering is redrawn in one window only, and the model sees every lettering
 
 A **Remove** stroke is a run of its own: inpainting on the painted area, with the inpainting model in **Settings → Pipeline**. All of the area goes to the model, with no fill tiers. It reads the page as it's drawn, earlier clean-ups, paint, and fills included, but without lettering, as Photoshop's Remove tool samples all layers. Another stroke over a result builds on it, and translated text is never baked into the fill.
 
-The result goes onto the raster layer or clean-up selected in **Layers**, and a selected clean-up's mask opens where you painted. With nothing selected, it goes onto a new raster layer limited to the area, which stays selected for the next strokes.
+The result goes onto the raster layer or clean-up selected in **Layers**, and a selected clean-up's mask opens where you painted. With neither selected, each part of it goes to the topmost layer that shows there:
+
+| Under the stroke               | Takes the result                                                                       |
+| ------------------------------ | -------------------------------------------------------------------------------------- |
+| Paint or a fill                | Its raster layer                                                                       |
+| The inside of a text's mask    | The text's clean-up, under its translation                                             |
+| The scan, with nothing over it | One raster layer at the bottom of the page, added the first time and used from then on |
+
+So the result shows everywhere you painted and never covers a translation. Where a layer is only partly opaque, the one under it takes the result too, and no seam shows. Locked layers keep their pixels. **Clone Stamp** paints by the same rule, and **Eraser** undoes it: with no layer selected, it takes the stroke out of the clean-ups' masks and the bottom raster layer, so the scan shows again. A mask erased that way stays so when inpainting runs again.
 
 **Generative Fill** draws what its prompt asks into an area marked with **Rectangular Marquee**, **Lasso**, or **Magic Wand**. It has its own model, FLUX.3 Klein unless you pick another, kept for the next fill as Photoshop's Generative Fill keeps its own. A fill model the settings don't use stays loaded for five minutes after the last fill, so filling again doesn't load it again.
 
@@ -55,8 +63,8 @@ The result goes onto the raster layer or clean-up selected in **Layers**, and a 
 | You see                              | Do                                                                                             |
 | ------------------------------------ | ---------------------------------------------------------------------------------------------- |
 | Fragments of a glyph left            | Paint over them with **Remove**, or run **Inpainting** on that text from its menu in **Story** |
-| Smeared screentone or a pattern      | Select the text, `Alt`-click a clean spot with **Clone Stamp**, and paint over the smear       |
-| A clean-up over line art or a border | Select the block's mask in **Layers** and erase it there; no rerun needed                      |
+| Smeared screentone or a pattern      | `Alt`-click a clean spot with **Clone Stamp**, and paint over the smear                        |
+| A clean-up over line art or a border | Erase there with no layer selected, or with the block's mask selected; no rerun needed         |
 | A good result replaced               | A rerun replaces clean-ups: undo, then lock the texts you want kept                            |
 
 Design and sources: the [`koharu-pipeline` README](https://github.com/koharu-rs/koharu/blob/main/crates/koharu-pipeline/README.md#3-inpainting).

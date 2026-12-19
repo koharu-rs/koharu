@@ -46,7 +46,6 @@
     "empty": "시작할 페이지를 선택하세요.",
     "moveBar": "막대 이동",
     "notice": {
-      "clone_needs_layer": "복제할 텍스트 블록, 정리 또는 래스터 레이어를 선택하세요.",
       "clone_needs_source": "{{alt}}+클릭으로 복제할 깨끗한 곳을 지정하세요.",
       "eraser_needs_raster": "지우려면 래스터 레이어를 선택하세요."
     },

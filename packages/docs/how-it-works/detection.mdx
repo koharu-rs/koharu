@@ -46,7 +46,7 @@ A mask never reaches into a neighbour's box because the block's clean-up shows t
 
 ## Detecting again
 
-Detection replaces the page's panels, balloons, and text blocks, whoever made them, except locked ones. A locked layer stays where it is, with the panels and balloons that hold it, and detection adds no second block over a block it keeps. Lock the texts you've finished before running detection again, for example with new thresholds.
+Detection replaces the page's panels, balloons, and text blocks, whoever made them, except locked ones. A locked layer stays where it is, with the panels and balloons that hold it, and detection adds no second block over a block it keeps. What you repaired on the scan stays under the new texts. Lock the texts you've finished before running detection again, for example with new thresholds.
 
 ## OCR
 
@@ -69,6 +69,6 @@ OCR reads only text blocks that exist: a text detection missed can't be recovere
 | Texts in the wrong order       | Drag them in **Layers**                                                               |
 | Too many or too few detections | Change a threshold on several representative pages, then run detection on them again  |
 | A wrong reading                | Correct **Source text** in **Story**, then translate that text again                  |
-| A mask over art                | Select the block's mask in **Layers** and erase it there; its clean-up hides at once  |
+| A mask over art                | Erase there with no layer selected, or with the block's mask selected in **Layers**   |
 
 Design and sources: the [`koharu-ml` README](https://github.com/koharu-rs/koharu/blob/main/crates/koharu-ml/README.md) and the [`koharu-pipeline` README](https://github.com/koharu-rs/koharu/blob/main/crates/koharu-pipeline/README.md#2-stages).

@@ -6,11 +6,11 @@ use std::f64::consts::TAU;
 
 use image::{RgbaImage, imageops};
 use koharu_renderer::Frame;
-use koharu_scene::{Content, Edit, Layer, LayerId, Op, PixelFormat, Raster, Ref, Rgba};
+use koharu_scene::{Content, Edit, Layer, LayerId, Op, Page, PixelFormat, Raster, Rect, Ref, Rgba};
 use kurbo::{Affine, Arc, BezPath, Circle, Point, Shape as _, Size, Vec2};
 use vello_cpu::{Pixmap, RenderContext, Resources, color::palette::css::WHITE};
 
-use super::added;
+use super::added_at;
 use crate::{
     Effect, Notice, Stamp, Tool,
     draw::overlay::Overlay,
@@ -54,11 +54,12 @@ impl Source {
     }
 }
 
-/// A brush tool's press starts a stroke: the draw tool's and the remove
-/// tool's onto the one selected raster or a new one, the eraser's and the
-/// clone stamp's onto the one selected. The clone stamp paints only the
-/// selected layer, as Photoshop's does, a selected block meaning its
-/// clean-up, the one picture a block holds.
+/// A brush tool's press starts a stroke onto the one selected raster,
+/// clean-up, or mask, as Photoshop's paint the active layer; for the clone
+/// stamp, a selected block means its clean-up, the one picture a block holds.
+/// With none selected, the draw tool's goes onto a new raster, the remove
+/// tool's and the clone stamp's repair the layers that show under it, and the
+/// eraser's brings the scan back.
 pub(crate) fn press(cx: &Context, tool: Tool, sample: Sample) -> Press {
     let selected = cx
         .selection
@@ -78,23 +79,16 @@ pub(crate) fn press(cx: &Context, tool: Tool, sample: Sample) -> Press {
             .writable(layer)
             .is_some_and(|(_, format)| !colored || format == PixelFormat::Rgba8)
     });
-    let notice = |notice| Press::answers(vec![Effect::Notice(notice)]);
-    if tool == Tool::Eraser && target.is_none() {
-        return notice(Notice::EraserNeedsRaster);
-    }
     let cloning = match tool {
         Tool::CloneStamp => {
             let Some(source) = cx.source else {
-                return notice(Notice::CloneNeedsSource);
-            };
-            let Some(target) = target else {
-                return notice(Notice::CloneNeedsLayer);
+                return Press::answers(vec![Effect::Notice(Notice::CloneNeedsSource)]);
             };
             let frame = cx.snapshot.frame();
             Some(Cloning {
                 page: frame.unlettered(),
                 offset: source.offset(sample.page, cx.stamp),
-                over: frame.above(target),
+                over: target.map_or_else(|| frame.lettering(), |target| frame.above(target)),
             })
         }
         _ => None,
@@ -109,8 +103,8 @@ pub(crate) fn press(cx: &Context, tool: Tool, sample: Sample) -> Press {
     }))
 }
 
-/// A brush stroke through the pointer's samples, onto `target` or, for the
-/// draw tool and the remove tool with none, a new raster.
+/// A brush stroke through the pointer's samples, onto `target` or, with none,
+/// where its tool paints then.
 pub(crate) struct Stroke {
     tool: Tool,
     /// One a page point: a sample where the last one was adds none.
@@ -127,8 +121,9 @@ struct Cloning {
     page: Frame,
     /// From a point the stroke paints to the point it copies.
     offset: Vec2,
-    /// What draws over the stroke's target, which the preview draws over the
-    /// copy, as it will be once the copy lands under it.
+    /// What draws over the stroke's target, or with none, the lettering, which
+    /// the preview draws over the copy, as it will be once the copy lands
+    /// under it.
     over: Frame,
 }
 
@@ -150,34 +145,20 @@ impl Stroke {
         Vec::new()
     }
 
-    /// The remove tool's inpaint request, with the raster it adds when it has
-    /// none, or the draw tool's, the eraser's, or the clone stamp's edit.
+    /// The remove tool's inpaint request, or the draw tool's, the eraser's, or
+    /// the clone stamp's edit.
     pub fn finish(self, cx: &Context) -> anyhow::Result<Vec<Effect>> {
         let page = cx.snapshot.page().id;
         let Some((rect, coverage)) = coverage(&self.outline, cx.snapshot.size()) else {
             return Ok(Vec::new());
         };
         if self.tool == Tool::Remove {
-            let mut effects = Vec::new();
-            let layer = self.target.unwrap_or_else(|| {
-                // Added at once, so a stroke made while this one is redrawn
-                // goes onto it too.
-                let raster = Content::Raster(Raster::default());
-                let (id, add) = added(cx.snapshot.page(), None, raster);
-                let edit = Edit {
-                    label: "add_layer".to_owned(),
-                    ops: vec![add],
-                };
-                effects = vec![Effect::Edit(edit), Effect::Selection(vec![id])];
-                id
-            });
-            effects.push(Effect::Inpaint {
+            return Ok(vec![Effect::Inpaint {
                 page,
-                layer,
+                layer: self.target,
                 rect,
                 mask: coverage,
-            });
-            return Ok(effects);
+            }]);
         }
         self.stroked(cx, rect, &coverage)
     }
@@ -215,66 +196,33 @@ impl Stroke {
     }
 
     /// A paint, copy, or erase stroke's coverage over the page pixels `rect`
-    /// as one write to its raster, clean-up, or mask, read and composited in
-    /// its own coordinates; painting with no target adds a raster at the top
-    /// of the page, selected. A mask takes coverage on an alpha scale, as
-    /// Clip Studio Paint's does: a stroke of any colour uncovers the
-    /// clean-up, and the eraser hides it.
-    fn stroked(
-        &self,
-        cx: &Context,
-        rect: koharu_scene::Rect,
-        coverage: &[u8],
-    ) -> anyhow::Result<Vec<Effect>> {
+    /// as one edit. Painting with no target adds a raster at the top of the
+    /// page, selected.
+    fn stroked(&self, cx: &Context, rect: Rect, coverage: &[u8]) -> anyhow::Result<Vec<Effect>> {
         let label = match self.tool {
             Tool::Draw => "paint",
             Tool::CloneStamp => "clone_stamp",
             _ => "erase",
         };
-        let target = self
-            .target
-            .and_then(|layer| Some((layer, cx.snapshot.writable(layer)?)));
-        let (ops, created) = match target {
-            Some((layer, (offset, format))) => {
-                let own = koharu_scene::Rect {
-                    x: rect.x - offset.x,
-                    y: rect.y - offset.y,
-                    ..rect
-                };
-                let mut pixels = cx.session.lock().pixels(layer, own)?;
-                match (self.tool, format) {
-                    (Tool::Draw, PixelFormat::Rgba8) => {
-                        pixels = over(pixels, own, &paint(rect, coverage, cx.brush.color))?;
-                    }
-                    (Tool::Draw, PixelFormat::Gray8) => {
-                        uncovered(&mut pixels, coverage, cx.brush.color.0[3]);
-                    }
-                    (Tool::CloneStamp, _) => {
-                        pixels = over(pixels, own, &self.copied(rect, coverage)?)?
-                    }
-                    (_, PixelFormat::Rgba8) => erased(&mut pixels, coverage, 4),
-                    (_, PixelFormat::Gray8) => erased(&mut pixels, coverage, 1),
-                }
-                let write = Op::WritePixels {
-                    layer: Ref::from(layer),
-                    rect: own,
-                    pixels,
-                };
-                (vec![write], None)
+        let mut created = None;
+        let ops = match (self.target, self.tool) {
+            (Some(layer), _) => Vec::from_iter(self.written(cx, layer, rect, coverage)?),
+            (None, Tool::Draw) => {
+                let page = cx.snapshot.page();
+                let pixels = paint(rect, coverage, cx.brush.color);
+                let (id, ops) = raster(page, page.layers.len(), rect, pixels);
+                created = Some(id);
+                ops.into()
             }
-            None if self.tool == Tool::Draw => {
-                let pixels = paint(rect, coverage, cx.brush.color).into_raw();
-                let raster = Content::Raster(Raster::default());
-                let (id, add) = added(cx.snapshot.page(), None, raster);
-                let write = Op::WritePixels {
-                    layer: Ref::from(id),
-                    rect,
-                    pixels,
-                };
-                (vec![add, write], Some(id))
-            }
-            None => return Ok(Vec::new()),
+            (None, Tool::CloneStamp) => self.repaired(cx, rect, coverage)?,
+            (None, _) => self.uncleaned(cx, rect, coverage)?,
         };
+        if ops.is_empty() {
+            return Ok(match self.tool {
+                Tool::Eraser => vec![Effect::Notice(Notice::EraserNeedsRaster)],
+                _ => Vec::new(),
+            });
+        }
         let edit = Effect::Edit(Edit {
             label: label.to_owned(),
             ops,
@@ -284,15 +232,93 @@ impl Stroke {
             .collect())
     }
 
+    /// The stroke on `layer`, a raster, a clean-up, or a mask, read and
+    /// composited in its own coordinates; none on one no brush can write to.
+    /// A mask takes coverage on an alpha scale, as Clip Studio Paint's does:
+    /// a stroke of any colour uncovers the clean-up, and the eraser hides it.
+    fn written(
+        &self,
+        cx: &Context,
+        layer: LayerId,
+        rect: Rect,
+        coverage: &[u8],
+    ) -> anyhow::Result<Option<Op>> {
+        let Some((offset, format)) = cx.snapshot.writable(layer) else {
+            return Ok(None);
+        };
+        let own = rect.within(offset);
+        let mut pixels = cx.session.lock().pixels(layer, own)?;
+        match (self.tool, format) {
+            (Tool::Draw, PixelFormat::Rgba8) => {
+                pixels = over(pixels, own, &paint(rect, coverage, cx.brush.color))?;
+            }
+            (Tool::Draw, PixelFormat::Gray8) => {
+                uncovered(&mut pixels, coverage, cx.brush.color.0[3]);
+            }
+            (Tool::CloneStamp, _) => pixels = over(pixels, own, &self.copied(rect, coverage)?)?,
+            _ => erased(&mut pixels, coverage, format),
+        }
+        Ok(Some(Op::WritePixels {
+            layer: Ref::from(layer),
+            rect: own,
+            pixels,
+        }))
+    }
+
+    /// The clone stamp's copy on the layers that show under the stroke, each
+    /// where it does, as the remove tool's result goes: it shows under the
+    /// lettering and covers none. Where only the scan shows, it goes on the
+    /// page's bottom raster, or a new one.
+    fn repaired(&self, cx: &Context, rect: Rect, coverage: &[u8]) -> anyhow::Result<Vec<Op>> {
+        let page = cx.snapshot.page();
+        let frame = cx.snapshot.frame();
+        let mut ops = Vec::new();
+        for (layer, share) in frame.shares(rect, coverage, page.bottom_raster())? {
+            match layer {
+                Some(layer) => ops.extend(self.written(cx, layer, rect, &share)?),
+                None => ops.extend(raster(page, 0, rect, self.copied(rect, &share)?).1),
+            }
+        }
+        Ok(ops)
+    }
+
+    /// The eraser's stroke taken out of what cleans the scan under it: the
+    /// masks of the clean-ups that show, which stay so when inpainting runs
+    /// again, and the page's bottom raster; none where neither holds any.
+    fn uncleaned(&self, cx: &Context, rect: Rect, coverage: &[u8]) -> anyhow::Result<Vec<Op>> {
+        let page = cx.snapshot.page();
+        let blocks = cx.snapshot.project().blocks(page.id)?;
+        let masks = blocks
+            .iter()
+            .filter(|(_, block)| cx.snapshot.writable(block.cleanup.id).is_some())
+            .map(|(_, block)| block.mask.id);
+        let mut ops = Vec::new();
+        for layer in masks.chain(page.bottom_raster()) {
+            let Some((offset, format)) = cx.snapshot.writable(layer) else {
+                continue;
+            };
+            let own = rect.within(offset);
+            let held = cx.session.lock().pixels(layer, own)?;
+            let mut pixels = held.clone();
+            erased(&mut pixels, coverage, format);
+            if pixels != held {
+                ops.push(Op::WritePixels {
+                    layer: Ref::from(layer),
+                    rect: own,
+                    pixels,
+                });
+            }
+        }
+        Ok(ops)
+    }
+
     /// The clone stamp's copy for the page pixels `rect`: what lies its
     /// offset away, as opaque as `coverage` says of it, and nothing from off
     /// the page.
-    fn copied(&self, rect: koharu_scene::Rect, coverage: &[u8]) -> anyhow::Result<RgbaImage> {
+    fn copied(&self, rect: Rect, coverage: &[u8]) -> anyhow::Result<RgbaImage> {
         let cloning = (self.cloning.as_ref())
             .ok_or_else(|| anyhow::anyhow!("a clone stamp stroke copies a page"))?;
-        let corner = Point::new(f64::from(rect.x), f64::from(rect.y)) + cloning.offset;
-        let size = (f64::from(rect.width), f64::from(rect.height));
-        let from = kurbo::Rect::from_origin_size(corner, size);
+        let from = kurbo::Rect::from(rect) + cloning.offset;
         let mut copy = cloning.page.rasterize_rect(from)?;
         for (pixel, &covered) in copy.pixels_mut().zip(coverage) {
             let alpha = u16::from(pixel.0[3]) * u16::from(covered);
@@ -300,6 +326,18 @@ impl Stroke {
         }
         Ok(copy)
     }
+}
+
+/// A new raster at `index` of `page`, holding `pixels` over `rect`: its id,
+/// and the ops adding it.
+fn raster(page: &Page, index: usize, rect: Rect, pixels: RgbaImage) -> (LayerId, [Op; 2]) {
+    let (id, add) = added_at(page, None, index, Content::Raster(Raster::default()));
+    let write = Op::WritePixels {
+        layer: Ref::from(id),
+        rect,
+        pixels: pixels.into_raw(),
+    };
+    (id, [add, write])
 }
 
 /// A round stroke through `points`, each as wide as its pressure's share of
@@ -350,8 +388,8 @@ fn hull(path: &mut BezPath, from: Circle, to: Circle) {
 }
 
 /// `outline`'s antialiased 8-bit coverage over the page pixels it touches.
-pub(crate) fn coverage(outline: &BezPath, page: Size) -> Option<(koharu_scene::Rect, Vec<u8>)> {
-    let rect = koharu_scene::Rect::covering(
+pub(crate) fn coverage(outline: &BezPath, page: Size) -> Option<(Rect, Vec<u8>)> {
+    let rect = Rect::covering(
         outline.bounding_box(),
         page.width as u32,
         page.height as u32,
@@ -371,7 +409,7 @@ pub(crate) fn coverage(outline: &BezPath, page: Size) -> Option<(koharu_scene::R
 }
 
 /// The brush's `color` over `rect`, as opaque as `coverage` says of it.
-fn paint(rect: koharu_scene::Rect, coverage: &[u8], Rgba([r, g, b, a]): Rgba) -> RgbaImage {
+fn paint(rect: Rect, coverage: &[u8], Rgba([r, g, b, a]): Rgba) -> RgbaImage {
     let [r, g, b] = [r, g, b].map(|channel| (channel * 255.0).round() as u8);
     let pixels = coverage
         .iter()
@@ -382,16 +420,20 @@ fn paint(rect: koharu_scene::Rect, coverage: &[u8], Rgba([r, g, b, a]): Rgba) ->
 
 /// A raster's RGBA `pixels` over `own`, in its own coordinates, with `top`
 /// composited over them.
-fn over(pixels: Vec<u8>, own: koharu_scene::Rect, top: &RgbaImage) -> anyhow::Result<Vec<u8>> {
+fn over(pixels: Vec<u8>, own: Rect, top: &RgbaImage) -> anyhow::Result<Vec<u8>> {
     let mut under = RgbaImage::from_raw(own.width, own.height, pixels)
         .ok_or_else(|| anyhow::anyhow!("a raster's pixels are RGBA"))?;
     imageops::overlay(&mut under, top, 0, 0);
     Ok(under.into_raw())
 }
 
-/// `pixels`, `bytes` to a pixel, with their last channel, a raster's alpha
-/// or a mask's grey, taken away where `coverage` says.
-fn erased(pixels: &mut [u8], coverage: &[u8], bytes: usize) {
+/// `pixels` with their last channel, a raster's alpha or a mask's grey, taken
+/// away where `coverage` says.
+fn erased(pixels: &mut [u8], coverage: &[u8], format: PixelFormat) {
+    let bytes = match format {
+        PixelFormat::Rgba8 => 4,
+        PixelFormat::Gray8 => 1,
+    };
     for (pixel, &covered) in pixels.chunks_exact_mut(bytes).zip(coverage) {
         let kept = 1.0 - f32::from(covered) / 255.0;
         pixel[bytes - 1] = (f32::from(pixel[bytes - 1]) * kept).round() as u8;

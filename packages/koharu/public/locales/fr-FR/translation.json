@@ -46,7 +46,6 @@
     "empty": "Sélectionnez une page pour commencer.",
     "moveBar": "Déplacer la barre",
     "notice": {
-      "clone_needs_layer": "Sélectionnez un bloc de texte, un nettoyage ou un calque matriciel où dupliquer.",
       "clone_needs_source": "Cliquez avec {{alt}} sur une zone propre à copier.",
       "eraser_needs_raster": "Sélectionnez un calque matriciel pour effacer."
     },

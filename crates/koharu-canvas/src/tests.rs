@@ -1009,7 +1009,7 @@ fn erasing_lowers_alpha_under_the_stroke_only() {
     let raster = layers(&fixture)[0];
     fixture.canvas.set_tool(Tool::Eraser);
     fixture.canvas.set_brush(brush(6.0, [0.0, 0.0, 0.0, 1.0]));
-    let effects = gesture(&mut fixture.canvas, (50.0, 50.0), (50.0, 50.0));
+    let effects = gesture(&mut fixture.canvas, (20.0, 20.0), (20.0, 20.0));
     assert!(matches!(
         effects[..],
         [Effect::Notice(Notice::EraserNeedsRaster)]
@@ -1106,13 +1106,9 @@ fn a_remove_stroke_asks_to_inpaint_what_it_covered() {
     let at = ((20 - rect.y) * rect.width as i32 + (30 - rect.x)) as usize;
     assert_eq!(mask[at], 255);
 
-    // Onto a raster it adds and selects, which the next stroke goes onto.
-    let layer = *layer;
-    assert_eq!(apply(&mut fixture, effects), ["add_layer"]);
-    assert_eq!(layers(&fixture), [layer]);
-    assert_eq!(fixture.canvas.selection(), [layer]);
-    let effects = gesture(&mut fixture.canvas, (60.0, 60.0), (70.0, 60.0));
-    assert!(matches!(effects[..], [Effect::Inpaint { layer: next, .. }] if next == layer));
+    // Onto what shows there, and it adds and selects nothing itself.
+    assert_eq!(*layer, None);
+    assert_eq!(effects.len(), 1);
 }
 
 /// The remove tool paints a selected clean-up, and no mask.
@@ -1127,17 +1123,10 @@ fn a_remove_stroke_goes_onto_the_selected_cleanup() {
     fixture.canvas.set_brush(brush(8.0, [0.0, 0.0, 0.0, 1.0]));
     fixture.canvas.select(vec![cleanup]);
     let effects = gesture(&mut fixture.canvas, (40.0, 40.0), (60.0, 40.0));
-    assert!(matches!(effects[..], [Effect::Inpaint { layer, .. }] if layer == cleanup));
+    assert!(matches!(effects[..], [Effect::Inpaint { layer, .. }] if layer == Some(cleanup)));
     fixture.canvas.select(vec![mask]);
     let effects = gesture(&mut fixture.canvas, (40.0, 40.0), (60.0, 40.0));
-    assert!(matches!(
-        effects[..],
-        [
-            Effect::Edit(_),
-            Effect::Selection(_),
-            Effect::Inpaint { .. }
-        ]
-    ));
+    assert!(matches!(effects[..], [Effect::Inpaint { layer: None, .. }]));
 }
 
 /// A box drawn with the text block tool adds a block in the balloon under it,
@@ -1347,10 +1336,9 @@ fn the_magic_wand_marks_a_colour_through_its_lettering() {
     assert_eq!(mask[(50 * rect.width + 50) as usize], 0);
 }
 
-/// The clone stamp needs a source and a selected layer; it paints a selected
-/// block's clean-up with the page from its source, never the lettering, and
-/// Aligned keeps the first stroke's offset where off each stroke starts again
-/// from the source.
+/// The clone stamp needs a source; it paints a selected block's clean-up with
+/// the page from its source, never the lettering, and Aligned keeps the first
+/// stroke's offset where off each stroke starts again from the source.
 #[test]
 fn the_clone_stamp_copies_the_page_from_its_source_onto_the_cleanup() {
     let Some((mut fixture, block, cleanup)) = painted_cleanup() else {
@@ -1384,8 +1372,6 @@ fn the_clone_stamp_copies_the_page_from_its_source_onto_the_cleanup() {
         canvas.input(up(1, at)).expect("input");
     };
     alt_click(canvas, (105.0, 105.0));
-    let effects = gesture(canvas, (20.0, 20.0), (20.0, 20.0));
-    assert_eq!(notices(&effects), [Notice::CloneNeedsLayer]);
 
     // The block selected, its clean-up takes the copy: the red square, then,
     // Aligned, what lies past it, which is nothing.
@@ -1412,6 +1398,94 @@ fn the_clone_stamp_copies_the_page_from_its_source_onto_the_cleanup() {
     apply(&mut fixture, effects);
     let after: Vec<_> = (5..35).map(|x| pixel(&fixture, cleanup, (x, 20))).collect();
     assert_eq!(before, after);
+}
+
+/// With no layer selected, each part of a clone stamp stroke goes onto the
+/// topmost picture showing there, a raster or a clean-up, and where only the
+/// scan does, onto a raster added under the whole page, which the next stroke
+/// finds. The eraser then brings the scan back through both, and leaves the
+/// raster on top.
+#[test]
+fn strokes_with_no_layer_selected_repair_what_shows_and_bring_it_back() {
+    let Some((mut fixture, block, cleanup)) = painted_cleanup() else {
+        return;
+    };
+    let page = fixture.page;
+    other_writer(
+        &mut fixture,
+        vec![
+            json!({"op": "add_layer", "page": page, "index": 0, "layer": {
+                "kind": "shape", "path": "M100 100 h100 v20 h-100 Z", "fill": [1.0, 0.0, 0.0, 1.0],
+            }}),
+            json!({"op": "add_layer", "id": "$top", "page": page, "index": 2,
+                "layer": {"kind": "raster"}}),
+            json!({"op": "write_pixels", "layer": "$top",
+                "rect": {"x": 40, "y": 10, "width": 10, "height": 20},
+                "pixels": ([0u8, 255, 0, 255].repeat(10 * 20))}),
+        ],
+    );
+    let [_, _, top] = layers(&fixture)[..] else {
+        panic!("three layers");
+    };
+    let canvas = &mut fixture.canvas;
+    canvas.set_tool(Tool::CloneStamp);
+    canvas.set_brush(brush(6.0, [0.0, 0.0, 0.0, 1.0]));
+    canvas
+        .input(down((105.0, 110.0), Modifiers::ALT))
+        .expect("input");
+    canvas.input(up(1, (105.0, 110.0))).expect("input");
+    let effects = gesture(canvas, (15.0, 20.0), (60.0, 20.0));
+    assert!(selections(&effects).is_empty());
+    assert_eq!(apply(&mut fixture, effects), ["clone_stamp"]);
+    let [bottom, _, _, _] = layers(&fixture)[..] else {
+        panic!("one raster added, at the bottom");
+    };
+    let red = [255, 0, 0, 255];
+    for (x, layer) in [(20, cleanup), (35, bottom), (45, top), (55, bottom)] {
+        for each in [cleanup, bottom, top] {
+            let found = pixel(&fixture, each, (x, 20));
+            assert_eq!(found == red, each == layer, "at {x}: {found:?}");
+            assert_eq!(found[3] > 0, each == layer, "at {x}: {found:?}");
+        }
+    }
+    let effects = gesture(&mut fixture.canvas, (35.0, 40.0), (35.0, 40.0));
+    apply(&mut fixture, effects);
+    assert_eq!(layers(&fixture).len(), 4);
+
+    let mask: LayerId =
+        serde_json::from_value(layer(&fixture, block)["mask"]["id"].clone()).expect("a mask");
+    fixture.canvas.set_tool(Tool::Eraser);
+    let effects = gesture(&mut fixture.canvas, (20.0, 20.0), (60.0, 20.0));
+    assert_eq!(apply(&mut fixture, effects), ["erase"]);
+    assert_eq!(grey(&fixture, mask, (22, 20)), 0);
+    assert_eq!(grey(&fixture, mask, (12, 12)), 255);
+    assert_eq!(pixel(&fixture, bottom, (35, 20))[3], 0);
+    assert_eq!(pixel(&fixture, top, (45, 20)), red);
+}
+
+/// A click picks a raster where it has a pixel, not between its pixels.
+#[test]
+fn a_click_picks_a_raster_by_its_pixels() {
+    let patch = |x: i32| {
+        json!({"op": "write_pixels", "layer": "$raster",
+            "rect": {"x": x, "y": 10, "width": 10, "height": 10}, "pixels": vec![255u8; 400]})
+    };
+    let Some(mut fixture) = unscaled_of(
+        (100, 100),
+        vec![
+            json!({"op": "add_layer", "id": "$raster", "page": "$page", "index": 0,
+                "layer": {"kind": "raster", "offset": {"x": 5, "y": 5}}}),
+            patch(0),
+            patch(70),
+        ],
+    ) else {
+        return;
+    };
+    let raster = layers(&fixture)[0];
+    gesture(&mut fixture.canvas, (40.0, 20.0), (40.0, 20.0));
+    assert!(fixture.canvas.selection().is_empty());
+    gesture(&mut fixture.canvas, (80.0, 20.0), (80.0, 20.0));
+    assert_eq!(fixture.canvas.selection(), [raster]);
 }
 
 /// A clone stamp stroke previews its copy under what draws over its target,

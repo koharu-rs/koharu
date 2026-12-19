@@ -24,12 +24,23 @@ pub(crate) const TURN: f64 = PI / 12.0;
 /// the canvas picks, so it can select the layer with the edit that makes it, as
 /// Photoshop and Clip Studio Paint select a layer they make.
 pub(crate) fn added(page: &Page, holder: Option<&Layer>, content: Content) -> (LayerId, Op) {
+    let top = holder.map_or(&page.layers, |holder| &holder.children).len();
+    added_at(page, holder, top, content)
+}
+
+/// `added`, at `index` of `holder`'s layers, or `page`'s.
+pub(crate) fn added_at(
+    page: &Page,
+    holder: Option<&Layer>,
+    index: usize,
+    content: Content,
+) -> (LayerId, Op) {
     let id = LayerId(Uuid::now_v7());
     let op = Op::AddLayer {
         id: Some(Ref::from(id)),
         page: Ref::from(page.id),
         parent: holder.map(|holder| Ref::from(holder.id)),
-        index: holder.map_or(&page.layers, |holder| &holder.children).len(),
+        index,
         layer: Box::new(NewLayer {
             name: String::new(),
             visible: true,

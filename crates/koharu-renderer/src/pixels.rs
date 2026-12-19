@@ -11,7 +11,7 @@ use std::{
 use anyhow::{Result, bail};
 use image::{ImageReader, Limits, RgbaImage};
 use koharu_scene::{Offset, PixelFormat, Tile, Tiles};
-use kurbo::{Affine, Rect, Vec2};
+use kurbo::{Affine, Point, Rect, Vec2};
 use rayon::prelude::*;
 use vello_gpu::{PixelMetadata, Pixmap, peniko::ImageAlphaType};
 
@@ -95,6 +95,21 @@ impl Pixels {
             origin,
             origin + Vec2::new(f64::from(self.width), f64::from(self.height)),
         ))
+    }
+
+    /// Whether the pixel at `at`, in the layer's own pixel space, has any
+    /// alpha.
+    pub fn paints(&self, at: Point) -> bool {
+        let (x, y) = (
+            at.x.floor() - f64::from(self.origin.x),
+            at.y.floor() - f64::from(self.origin.y),
+        );
+        if !(0.0..f64::from(self.width)).contains(&x) || !(0.0..f64::from(self.height)).contains(&y)
+        {
+            return false;
+        }
+        let index = y as usize * self.width as usize + x as usize;
+        self.nth(0).data_as_u8_slice()[index * 4 + 3] > 0
     }
 
     /// What the full-size pixels and their levels take, for the cache.

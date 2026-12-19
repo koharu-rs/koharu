@@ -46,7 +46,6 @@
     "empty": "请选择页面以开始。",
     "moveBar": "移动工具条",
     "notice": {
-      "clone_needs_layer": "请先选择文本块、清理或栅格图层再仿制。",
       "clone_needs_source": "请按住 {{alt}} 单击一处干净的地方，作为仿制源。",
       "eraser_needs_raster": "请先选择栅格图层再擦除。"
     },

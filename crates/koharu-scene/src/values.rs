@@ -54,6 +54,25 @@ impl Rect {
             height: y1 - y0,
         })
     }
+
+    /// Page pixels in the own coordinates of a layer at `offset`.
+    #[must_use]
+    pub fn within(self, offset: Offset) -> Self {
+        Self {
+            x: self.x - offset.x,
+            y: self.y - offset.y,
+            ..self
+        }
+    }
+}
+
+impl From<Rect> for kurbo::Rect {
+    fn from(rect: Rect) -> Self {
+        Self::from_origin_size(
+            (f64::from(rect.x), f64::from(rect.y)),
+            (f64::from(rect.width), f64::from(rect.height)),
+        )
+    }
 }
 
 /// A rectangle in page pixels, for text frames.

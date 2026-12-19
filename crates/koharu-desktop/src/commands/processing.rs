@@ -2,7 +2,7 @@
 
 use std::{collections::BTreeSet, sync::Arc};
 
-use koharu_pipeline::{Area, Event, Inpainter, PipelineConfig, RunId, Stage, Target};
+use koharu_pipeline::{Area, Event, Inpainter, Onto, PipelineConfig, RunId, Stage, Target};
 use tauri::State;
 
 use super::Result;
@@ -36,7 +36,7 @@ pub async fn fill(
         page,
         area: Area { rect, pixels },
         prompt,
-        layer: None,
+        onto: Onto::New,
     };
     Ok(Some(app.process(
         target,

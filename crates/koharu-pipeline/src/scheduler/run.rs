@@ -106,7 +106,7 @@ impl Plan {
                 page,
                 area,
                 prompt,
-                layer,
+                onto,
             } => {
                 if stages.iter().ne([Stage::Inpaint].iter()) {
                     return Err(Error::invalid("an area takes inpainting only"));
@@ -130,7 +130,7 @@ impl Plan {
                     area: Some(Arc::new(AreaWork {
                         area: area.clone(),
                         prompt: prompt.map(str::to_owned),
-                        layer: *layer,
+                        onto: *onto,
                     })),
                 }
             }
@@ -198,7 +198,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::Area;
+    use crate::{Area, Onto};
 
     /// A project of two pages, the second holding one block, in a folder
     /// removed with it.
@@ -256,7 +256,7 @@ mod tests {
                 pixels: vec![255, 0],
             },
             prompt: None,
-            layer: None,
+            onto: Onto::New,
         };
         assert!(Plan::new(&project, &area, &stages(&[Stage::Translate])).is_err());
         assert!(Plan::new(&project, &area, &stages(&[Stage::Inpaint])).is_ok());

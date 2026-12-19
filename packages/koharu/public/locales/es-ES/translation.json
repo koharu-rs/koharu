@@ -46,7 +46,6 @@
     "empty": "Selecciona una página para empezar.",
     "moveBar": "Mover la barra",
     "notice": {
-      "clone_needs_layer": "Selecciona un bloque de texto, una limpieza o una capa ráster donde clonar.",
       "clone_needs_source": "Haz clic con {{alt}} en una zona limpia para copiarla.",
       "eraser_needs_raster": "Selecciona una capa ráster para borrar."
     },

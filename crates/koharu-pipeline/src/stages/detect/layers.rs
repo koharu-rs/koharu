@@ -92,16 +92,16 @@ pub(super) fn masks(
         .collect()
 }
 
-/// The ops adding the layout's parts at the top of the page, before the
-/// layers left there, with each block's mask; no block for a lettering one of
-/// the `kept` boxes holds.
+/// The ops adding the layout's parts to `page`'s own layers from index `at`
+/// on, with each block's mask; no block for a lettering one of the `kept`
+/// boxes holds.
 pub(super) fn additions(
     layout: &Layout,
     typography: &[Option<Typography>],
     kernels: &[Option<Kernels>],
     masks: Vec<Option<Grown>>,
     kept: &[kurbo::Rect],
-    page: PageId,
+    (page, at): (PageId, usize),
     model: &str,
 ) -> Result<Vec<Op>> {
     let tree = Tree::new(layout, kept);
@@ -115,7 +115,7 @@ pub(super) fn additions(
         ops: Vec::new(),
         labels: 0,
     };
-    adding.add(&tree.top, None)?;
+    adding.add(&tree.top, None, at)?;
     Ok(adding.ops)
 }
 
@@ -131,8 +131,9 @@ struct Adding<'a> {
 }
 
 impl Adding<'_> {
-    fn add(&mut self, nodes: &[Node], parent: Option<&str>) -> Result<()> {
-        for (index, node) in nodes.iter().enumerate() {
+    /// Adds `nodes` inside `parent`, or to the page, from index `first` on.
+    fn add(&mut self, nodes: &[Node], parent: Option<&str>, first: usize) -> Result<()> {
+        for (index, node) in (first..).zip(nodes) {
             let label = format!("d{}", self.labels);
             self.labels += 1;
             let scored = |score| Detection {
@@ -193,7 +194,7 @@ impl Adding<'_> {
                     pixels,
                 });
             }
-            self.add(&node.children, Some(&label))?;
+            self.add(&node.children, Some(&label), 0)?;
         }
         Ok(())
     }
