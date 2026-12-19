@@ -2,7 +2,7 @@
 
 import { create } from 'zustand'
 
-import { commands, type PlainText } from '@koharu/ipc/protocol'
+import { commands, type LayerId, type PlainText } from '@koharu/ipc/protocol'
 
 import { send } from './queries'
 import { useKoharuStore } from './store'
@@ -11,6 +11,7 @@ import { useKoharuStore } from './store'
  * search. */
 interface Search {
   find: string
+  replacement: string
   /** A block's original, what texts draw, or both. */
   within: 'both' | 'source' | 'lettering'
   /** The whole project, not only the page shown. */
@@ -23,6 +24,7 @@ export const useFind = create<Search & { opened: number }>()(() => ({
   /** Not shown at 0, and counts on each time it's asked for, for its field to take the focus. */
   opened: 0,
   find: '',
+  replacement: '',
   within: 'both',
   everywhere: true,
   matchCase: false,
@@ -58,16 +60,36 @@ export function pattern({ find, matchCase, wholeWord }: Search): RegExp | null {
   )
 }
 
+/** The parts of a text each choice of `within` looks in. */
+const parts = {
+  both: ['source', 'lettering'],
+  source: ['source'],
+  lettering: ['lettering'],
+} as const
+
 /** Where in `texts` the ones `search` finds are, in order, `page` being the page shown. */
 export function matches(texts: PlainText[], search: Search, page: string | null): number[] {
   const looked = pattern(search)
   if (!looked) return []
-  const found = (part: 'source' | 'lettering', text: PlainText) =>
-    search.within !== (part === 'source' ? 'lettering' : 'source') &&
-    (text[part] ?? '').search(looked) >= 0
   return texts.flatMap((text, index) =>
-    (search.everywhere || text.page === page) && (found('source', text) || found('lettering', text))
+    (search.everywhere || text.page === page) &&
+    parts[search.within].some((part) => (text[part] ?? '').search(looked) >= 0)
       ? [index]
       : [],
   )
+}
+
+/** The parts of `text` that `search` finds something in, with its replacement there as it's
+ * written, a `$` in it too. */
+export function reworded(
+  text: PlainText,
+  search: Search,
+): { layer: LayerId; source?: string; lettering?: string } {
+  const looked = pattern(search)
+  const changed = parts[search.within].flatMap((part) => {
+    const old = text[part] ?? ''
+    const next = looked ? old.replace(looked, () => search.replacement) : old
+    return next === old ? [] : [[part, next]]
+  })
+  return { layer: text.layer, ...Object.fromEntries(changed) }
 }

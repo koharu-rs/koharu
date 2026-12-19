@@ -94,9 +94,24 @@ export function setText(layer: LayerId, text: string): Promise<Change> {
 
 /** A block's source text, as OCR would have read it. */
 export function setSourceText(layer: LayerId, text: string): Promise<Change> {
-  return edit('set_source_text', [
-    { op: 'update_layer', layer, patch: { source: { content: text } } },
-  ])
+  return edit('set_source_text', [sourced(layer, text)])
+}
+
+function sourced(layer: LayerId, text: string): Op {
+  return { op: 'update_layer', layer, patch: { source: { content: text } } }
+}
+
+/** Rewords texts in one step, on whatever pages: a block's source, what a text draws, or both. */
+export function replaceText(
+  texts: { layer: LayerId; source?: string; lettering?: string }[],
+): Promise<Change> {
+  return edit(
+    'replace_text',
+    texts.flatMap(({ layer, source, lettering }): Op[] => [
+      ...(source === undefined ? [] : [sourced(layer, source)]),
+      ...(lettering === undefined ? [] : [{ op: 'set_text' as const, layer, text: lettering }]),
+    ]),
+  )
 }
 
 /** The ops merging `style`, a `TextStyle` patch, into each layer's lettering: a text's own style,

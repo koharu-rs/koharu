@@ -1,30 +1,42 @@
 'use client'
 
 import { useMutation } from '@tanstack/react-query'
-import { CaseSensitive, ChevronDown, ChevronUp, WholeWord, X } from 'lucide-react'
+import {
+  CaseSensitive,
+  ChevronDown,
+  ChevronUp,
+  Replace,
+  ReplaceAll,
+  WholeWord,
+  X,
+} from 'lucide-react'
 import { useEffect, useMemo, useRef, type ComponentProps, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Choice } from '@/components/controls/Choice'
-import { matches, useFind } from '@/lib/find'
-import { useProject, useTexts } from '@/lib/queries'
+import { matches, reworded, useFind } from '@/lib/find'
+import { queryClient, textsKey, useProject, useTexts } from '@/lib/queries'
+import { replaceText } from '@/lib/scene'
 import { useKoharuStore } from '@/lib/store'
 import { commands, type PlainText } from '@koharu/ipc/protocol'
 import { Button } from '@koharu/ui/components/button'
 import { Textarea } from '@koharu/ui/components/textarea'
+import { toast } from '@koharu/ui/components/toast'
 import { Toggle } from '@koharu/ui/components/toggle'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@koharu/ui/components/tooltip'
 import { cn } from '@koharu/ui/lib/utils'
 
-/** Find over every page's texts, above Story's list, as Clip Studio Paint's Story Editor searches a
+/** Find and Replace over every page's texts, above Story's list, as Clip Studio Paint's Story Editor searches a
  * work: Enter goes to the next text found and Shift+Enter to the one before, in reading order and
  * around the end, from the text selected or the page shown. Going to one shows its page, selects
  * it, and brings it into view. It counts texts, not each time one says it, since the canvas shows
- * which text it is and not which of its words. Escape closes it, leaving that text selected. */
+ * which text it is and not which of its words. Replace rewords the text it's at and goes to the
+ * next, and Replace All every one found in one undo step, leaving the locked ones, since the scene
+ * refuses a whole edit that changes one. Escape closes it, leaving that text selected. */
 export function FindBar() {
   const { t } = useTranslation()
   const search = useFind()
-  const { opened, find, within, everywhere, matchCase, wholeWord } = search
+  const { opened, find, replacement, within, everywhere, matchCase, wholeWord } = search
   const texts = useTexts().data
   const shown = useProject().data?.page ?? null
   const selected = useKoharuStore((state) => state.selectedLayers)
@@ -53,15 +65,46 @@ export function FindBar() {
   )
   const current = found.indexOf(at)
 
-  const step = (back: boolean) => {
-    if (!texts) return
+  const beside = (back: boolean) => {
+    if (!texts) return undefined
     const from = at >= 0 ? at : texts.findIndex(({ page }) => page === shown) - 0.5
     const next = back
       ? (found.findLast((index) => index < from) ?? found.at(-1))
       : (found.find((index) => index > from) ?? found[0])
-    const text = next === undefined ? undefined : texts[next]
+    return next === undefined ? undefined : texts[next]
+  }
+  const step = (back: boolean) => {
+    const text = beside(back)
     if (text) go.mutate(text)
   }
+
+  const replace = useMutation({
+    mutationFn: (texts: PlainText[]) => replaceText(texts.map((text) => reworded(text, search))),
+    // What it found is read again before it can replace again.
+    onSettled: () => queryClient.refetchQueries({ queryKey: textsKey }),
+  })
+  const here = current < 0 ? undefined : texts?.[at]
+  const replaceOne = () => {
+    const next = beside(false)
+    if (!here || here.locked) return step(false)
+    if (!replace.isPending) replace.mutate([here], { onSuccess: () => next && go.mutate(next) })
+  }
+  const open = found.flatMap((index) => {
+    const text = texts?.[index]
+    return text && !text.locked ? [text] : []
+  })
+  const replaceAll = () =>
+    replace.mutate(open, {
+      onSuccess: () =>
+        toast.add({
+          type: 'success',
+          title: t('find.replaced', { count: open.length }),
+          description:
+            found.length > open.length
+              ? t('find.locked', { count: found.length - open.length })
+              : undefined,
+        }),
+    })
 
   return (
     <search
@@ -99,6 +142,28 @@ export function FindBar() {
           <X />
         </Action>
       </div>
+      <div className='flex items-start gap-1'>
+        <Field
+          label={t('find.replaceWith')}
+          value={replacement}
+          onChange={(next) => useFind.setState({ replacement: next })}
+          onEnter={replaceOne}
+        />
+        <Action
+          label={t('find.replace')}
+          disabled={!here || here.locked || replace.isPending}
+          onClick={replaceOne}
+        >
+          <Replace />
+        </Action>
+        <Action
+          label={t('find.replaceAll')}
+          disabled={open.length === 0 || replace.isPending}
+          onClick={replaceAll}
+        >
+          <ReplaceAll />
+        </Action>
+      </div>
       <div className='flex gap-1'>
         <Option
           label={t('find.matchCase')}
@@ -124,7 +189,7 @@ export function FindBar() {
             lettering: t('inspector.translation'),
           }}
           label={t('find.within')}
-          className='min-w-0 flex-[2]'
+          className='min-w-0 flex-[5]'
           onChange={(next) => useFind.setState({ within: next })}
         />
         <Choice
@@ -133,7 +198,7 @@ export function FindBar() {
           value={everywhere ? 'all' : 'shown'}
           choices={{ all: t('find.allPages'), shown: t('find.thisPage') }}
           label={t('find.pages')}
-          className='min-w-0 flex-1'
+          className='min-w-0 flex-[3]'
           onChange={(next) => useFind.setState({ everywhere: next === 'all' })}
         />
       </div>
