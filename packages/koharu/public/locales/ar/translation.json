@@ -44,11 +44,13 @@
   },
   "canvas": {
     "empty": "اختر صفحة للبدء.",
+    "moveBar": "نقل الشريط",
     "notice": {
       "clone_needs_layer": "حدد كتلة نص أو تنظيفًا أو طبقة نقطية للنسخ عليها.",
       "clone_needs_source": "انقر مع {{alt}} على موضع نظيف للنسخ منه.",
       "eraser_needs_raster": "حدد طبقة نقطية للمسح."
-    }
+    },
+    "unpinBar": "إلغاء تثبيت الشريط"
   },
   "colorPicker": {
     "brushColor": "لون الفرشاة",

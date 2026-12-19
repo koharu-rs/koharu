@@ -44,11 +44,13 @@
   },
   "canvas": {
     "empty": "Selecione uma página para começar.",
+    "moveBar": "Mover a barra",
     "notice": {
       "clone_needs_layer": "Selecione um bloco de texto, uma limpeza ou uma camada raster para clonar.",
       "clone_needs_source": "Clique com {{alt}} em uma área limpa para copiá-la.",
       "eraser_needs_raster": "Selecione uma camada raster para apagar."
-    }
+    },
+    "unpinBar": "Desafixar a barra"
   },
   "colorPicker": {
     "brushColor": "Cor do pincel",

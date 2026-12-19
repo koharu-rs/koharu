@@ -44,11 +44,13 @@
   },
   "canvas": {
     "empty": "先选一页，就好开始。",
+    "moveBar": "移动工具条",
     "notice": {
       "clone_needs_layer": "先选一个文本块、清理或者栅格图层，再好仿制。",
       "clone_needs_source": "先揿牢 {{alt}} 点一记清爽个地方，当仿制源。",
       "eraser_needs_raster": "先选一个栅格图层，再好擦。"
-    }
+    },
+    "unpinBar": "取消固定工具条"
   },
   "colorPicker": {
     "brushColor": "笔刷颜色",

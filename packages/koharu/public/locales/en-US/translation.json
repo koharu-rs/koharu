@@ -44,11 +44,13 @@
   },
   "canvas": {
     "empty": "Select a page to begin.",
+    "moveBar": "Move bar",
     "notice": {
       "clone_needs_layer": "Select a text block, a cleanup, or a raster layer to clone onto.",
       "clone_needs_source": "{{alt}}-click a clean spot to copy from.",
       "eraser_needs_raster": "Select a raster layer to erase."
-    }
+    },
+    "unpinBar": "Unpin bar"
   },
   "colorPicker": {
     "brushColor": "Brush color",

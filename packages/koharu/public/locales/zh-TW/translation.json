@@ -44,11 +44,13 @@
   },
   "canvas": {
     "empty": "請選擇頁面以開始。",
+    "moveBar": "移動工具列",
     "notice": {
       "clone_needs_layer": "請先選擇文字區塊、清理或點陣圖層再仿製。",
       "clone_needs_source": "請按住 {{alt}} 點按一處乾淨的地方，作為仿製來源。",
       "eraser_needs_raster": "請先選擇點陣圖層再擦除。"
-    }
+    },
+    "unpinBar": "取消固定工具列"
   },
   "colorPicker": {
     "brushColor": "筆刷顏色",

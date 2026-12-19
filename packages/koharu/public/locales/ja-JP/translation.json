@@ -44,11 +44,13 @@
   },
   "canvas": {
     "empty": "ページを選択して開始します。",
+    "moveBar": "バーを移動",
     "notice": {
       "clone_needs_layer": "コピーを描くテキストブロック、クリーンアップ、またはラスターレイヤーを選択してください。",
       "clone_needs_source": "{{alt}}+クリックでコピー元のきれいな場所を指定してください。",
       "eraser_needs_raster": "消去するにはラスターレイヤーを選択してください。"
-    }
+    },
+    "unpinBar": "バーの固定を解除"
   },
   "colorPicker": {
     "brushColor": "ブラシカラー",

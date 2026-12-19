@@ -115,6 +115,9 @@ interface KoharuStore {
   customCanvasColor: string
   /** The keys the user gave commands and tools, as Settings → Keyboard sets them. */
   shortcuts: Keys
+  /** Where the bars beside a selection are pinned, in CSS pixels from the canvas element's corner;
+   * none while they follow it. */
+  barPlace: { x: number; y: number } | null
   /** Whether the History window shows over the canvas. */
   historyOpen: boolean
   /** Whether the start view shows the gallery, not the projects. */
@@ -135,6 +138,7 @@ interface KoharuStore {
   setCanvasColor: (color: CanvasColor) => void
   setCustomCanvasColor: (color: string) => void
   setShortcuts: (shortcuts: Keys) => void
+  setBarPlace: (place: { x: number; y: number } | null) => void
   setHistoryOpen: (open: boolean) => void
   setGalleryOpen: (open: boolean) => void
   setReading: (reading: boolean) => void
@@ -179,6 +183,7 @@ export const useKoharuStore = create<KoharuStore>()(
       canvasColor: 'default',
       customCanvasColor: '#808080',
       shortcuts: {},
+      barPlace: null,
       historyOpen: false,
       galleryOpen: false,
       reading: false,
@@ -196,6 +201,7 @@ export const useKoharuStore = create<KoharuStore>()(
       setCanvasColor: (canvasColor) => set({ canvasColor }),
       setCustomCanvasColor: (customCanvasColor) => set({ customCanvasColor }),
       setShortcuts: (shortcuts) => set({ shortcuts }),
+      setBarPlace: (barPlace) => set({ barPlace }),
       setHistoryOpen: (historyOpen) => set({ historyOpen }),
       setGalleryOpen: (galleryOpen) => set({ galleryOpen }),
       setReading: (reading) => set({ reading }),
@@ -220,8 +226,8 @@ export const useKoharuStore = create<KoharuStore>()(
     {
       name: 'koharu.workspace',
       // The choices a user makes once and expects again next time, as Photoshop keeps its tool,
-      // brush, tool options, rulers, grid, canvas color, and keys; what's selected, running, or
-      // open starts afresh.
+      // brush, tool options, rulers, grid, canvas color, keys, and where a bar is pinned; what's
+      // selected, running, or open starts afresh.
       partialize: ({
         tool,
         brush,
@@ -232,6 +238,7 @@ export const useKoharuStore = create<KoharuStore>()(
         canvasColor,
         customCanvasColor,
         shortcuts,
+        barPlace,
         processingScope,
         processingStages,
         galleryOpen,
@@ -245,6 +252,7 @@ export const useKoharuStore = create<KoharuStore>()(
         canvasColor,
         customCanvasColor,
         shortcuts,
+        barPlace,
         processingScope,
         processingStages,
         galleryOpen,

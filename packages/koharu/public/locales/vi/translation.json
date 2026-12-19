@@ -44,11 +44,13 @@
   },
   "canvas": {
     "empty": "Chọn một trang để bắt đầu.",
+    "moveBar": "Di chuyển thanh",
     "notice": {
       "clone_needs_layer": "Chọn một khối chữ, nền đã xóa chữ hoặc lớp điểm ảnh để nhân bản lên.",
       "clone_needs_source": "Nhấn {{alt}} và bấm vào một chỗ sạch để lấy mẫu.",
       "eraser_needs_raster": "Chọn một lớp điểm ảnh để dùng tẩy."
-    }
+    },
+    "unpinBar": "Bỏ ghim thanh"
   },
   "colorPicker": {
     "brushColor": "Màu cọ",
