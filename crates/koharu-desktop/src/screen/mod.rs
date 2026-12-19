@@ -368,6 +368,15 @@ impl Screen {
         });
     }
 
+    /// Brings `layer` into view.
+    pub fn reveal(&self, layer: LayerId) {
+        self.change(move |main| {
+            if let Some(canvas) = &mut main.canvas {
+                canvas.reveal(layer);
+            }
+        });
+    }
+
     /// An arrow key's move of the selection.
     pub fn nudge(&self, app: Arc<App>, by: Vec2) {
         self.answer(app, move |main| {

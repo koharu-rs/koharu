@@ -22,6 +22,7 @@ import {
   type Page,
   type PageId,
   type PageSummary,
+  type PlainText,
   type Preferences,
   type ProjectAnswer,
 } from '@koharu/ipc/protocol'
@@ -34,6 +35,8 @@ export const projectKey = ['project'] as const
 export const pageKey = ['page'] as const
 /** Each page Story lists, by its id, whether or not the canvas shows it. */
 export const pagesKey = ['pages'] as const
+/** Every page's texts as Find searches them. */
+export const textsKey = ['texts'] as const
 /** Each page's thumbnails, by its id and what they show. */
 export const thumbnailKey = ['thumbnail'] as const
 export const projectsKey = ['projects'] as const
@@ -189,6 +192,14 @@ export function usePageStory(page: PageId, enabled = true) {
       return { page: layers as Page, story: story as LayerId[] }
     },
     enabled,
+  })
+}
+
+/** Every text a reader sees in the project, in page and reading order, as plain text. */
+export function useTexts() {
+  return useQuery({
+    queryKey: textsKey,
+    queryFn: async () => (await commands.query({ query: 'get_texts' })) as PlainText[],
   })
 }
 

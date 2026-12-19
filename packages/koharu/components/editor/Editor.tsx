@@ -9,6 +9,7 @@ import { CanvasWorkspace } from '@/components/editor/CanvasWorkspace'
 import { PageRail } from '@/components/editor/PageRail'
 import { Reader } from '@/components/editor/Reader'
 import { RightSidebar } from '@/components/editor/RightSidebar'
+import { useFind } from '@/lib/find'
 import { useImportPages } from '@/lib/queries'
 import { useKoharuStore } from '@/lib/store'
 import {
@@ -16,6 +17,7 @@ import {
   ResizablePanel,
   ResizablePanelGroup,
   useDefaultLayout,
+  usePanelRef,
 } from '@koharu/ui/components/resizable'
 
 /** The editor: the page list and the right pane keep their widths in pixels, as Photoshop's and
@@ -33,6 +35,12 @@ export function Editor() {
     })
     return () => void unlisten.then((stop) => stop())
   }, [])
+  // Find shows in the right pane, which may be collapsed.
+  const inspector = usePanelRef()
+  const finding = useFind((state) => state.opened)
+  useEffect(() => {
+    if (finding) inspector.current?.expand()
+  }, [finding, inspector])
   const layout = useDefaultLayout({
     id: 'editor',
     storage: typeof window === 'undefined' ? undefined : window.localStorage,
@@ -75,6 +83,7 @@ export function Editor() {
             <ResizableHandle className='w-0 bg-transparent' />
             <ResizablePanel
               id='inspector'
+              panelRef={inspector}
               defaultSize='340px'
               minSize='280px'
               maxSize='480px'

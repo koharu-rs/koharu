@@ -108,6 +108,19 @@
     "prompt": "描述要加入的內容（選填）",
     "title": "生成填色"
   },
+  "find": {
+    "allPages": "所有頁面",
+    "both": "原文和譯文",
+    "close": "關閉尋找",
+    "matchCase": "區分大小寫",
+    "next": "下一個",
+    "none": "沒有結果",
+    "pages": "要尋找的頁面",
+    "previous": "上一個",
+    "thisPage": "目前頁面",
+    "wholeWord": "全字拼寫須相符",
+    "within": "要尋找的文字"
+  },
   "fontPicker": {
     "addFavorite": "將 {{name}} 加入我的最愛",
     "choose": "選擇字型",
@@ -321,6 +334,7 @@
     "exportSelected": "匯出選取的頁面",
     "feedback": "傳送意見回饋",
     "file": "檔案",
+    "find": "尋找",
     "fit": "適應視窗",
     "github": "GitHub",
     "grid": "格點",

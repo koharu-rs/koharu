@@ -7,6 +7,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { CommitTextarea } from '@/components/controls/CommitTextarea'
+import { FindBar } from '@/components/editor/FindBar'
 import {
   findLayer,
   isBlockLayer,
@@ -16,6 +17,7 @@ import {
   type BlockLayer,
   type TextLayer,
 } from '@/lib/document'
+import { useFind } from '@/lib/find'
 import { send, usePageStory, useProject } from '@/lib/queries'
 import { deleteLayers, setSourceText, setText } from '@/lib/scene'
 import { useKoharuStore } from '@/lib/store'
@@ -37,12 +39,14 @@ import { cn } from '@koharu/ui/lib/utils'
  * A page's texts load as the list reaches them. Editing a field edits its layer; focusing it
  * selects the layer, showing its page first when the canvas shows another, as the page rail does.
  * Scrolling only browses: the list scrolls to the page the canvas shows when that changes, unless
- * the change came from the list itself, and to a text the canvas or Layers selects. */
+ * the change came from the list itself, and to a text the canvas, Layers, or Find selects. Find
+ * shows above it when it's asked for. */
 export function StoryPanel() {
   const { t } = useTranslation()
   const project = useProject().data
   const pages = project?.pages ?? []
   const shown = project?.page ?? null
+  const finding = useFind((state) => state.opened > 0)
   const list = useRef<HTMLDivElement>(null)
   // The page holding the focused field, kept mounted while it scrolls away, so an edit in
   // progress, or a composition, isn't lost with its field.
@@ -94,42 +98,45 @@ export function StoryPanel() {
     )
   }
   return (
-    <ScrollArea
-      className='min-h-0 flex-1'
-      viewportClassName='p-1'
-      viewportRef={list}
-      onWheel={() => {
-        following.current = false
-      }}
-      onPointerDown={() => {
-        following.current = false
-      }}
-    >
-      <div className='relative w-full' style={{ height: virtualizer.getTotalSize() }}>
-        {virtualizer.getVirtualItems().map((item) => {
-          const page = pages[item.index]
-          if (!page) return null
-          return (
-            <div
-              key={item.key}
-              className='absolute top-0 left-0 w-full'
-              style={{ transform: `translateY(${item.start}px)` }}
-              onFocus={() => setFocused(page.id)}
-              onBlur={(event) => {
-                if (!event.currentTarget.contains(event.relatedTarget)) setFocused(null)
-              }}
-            >
-              <StoryPage
-                page={page.id}
-                number={item.index + 1}
-                shown={page.id === shown}
-                measure={virtualizer.measureElement}
-              />
-            </div>
-          )
-        })}
-      </div>
-    </ScrollArea>
+    <>
+      {finding && <FindBar />}
+      <ScrollArea
+        className='min-h-0 flex-1'
+        viewportClassName='p-1'
+        viewportRef={list}
+        onWheel={() => {
+          following.current = false
+        }}
+        onPointerDown={() => {
+          following.current = false
+        }}
+      >
+        <div className='relative w-full' style={{ height: virtualizer.getTotalSize() }}>
+          {virtualizer.getVirtualItems().map((item) => {
+            const page = pages[item.index]
+            if (!page) return null
+            return (
+              <div
+                key={item.key}
+                className='absolute top-0 left-0 w-full'
+                style={{ transform: `translateY(${item.start}px)` }}
+                onFocus={() => setFocused(page.id)}
+                onBlur={(event) => {
+                  if (!event.currentTarget.contains(event.relatedTarget)) setFocused(null)
+                }}
+              >
+                <StoryPage
+                  page={page.id}
+                  number={item.index + 1}
+                  shown={page.id === shown}
+                  measure={virtualizer.measureElement}
+                />
+              </div>
+            )
+          })}
+        </div>
+      </ScrollArea>
+    </>
   )
 }
 

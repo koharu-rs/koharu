@@ -108,6 +108,19 @@
     "prompt": "描述要添加的内容（可选）",
     "title": "创成式填充"
   },
+  "find": {
+    "allPages": "所有页面",
+    "both": "原文和译文",
+    "close": "关闭查找",
+    "matchCase": "区分大小写",
+    "next": "下一个",
+    "none": "无结果",
+    "pages": "查找的页面",
+    "previous": "上一个",
+    "thisPage": "当前页面",
+    "wholeWord": "全词匹配",
+    "within": "查找的文字"
+  },
   "fontPicker": {
     "addFavorite": "将 {{name}} 添加到收藏",
     "choose": "选择字体",
@@ -321,6 +334,7 @@
     "exportSelected": "导出所选页面",
     "feedback": "发送反馈",
     "file": "文件",
+    "find": "查找",
     "fit": "适应窗口",
     "github": "GitHub",
     "grid": "网格",

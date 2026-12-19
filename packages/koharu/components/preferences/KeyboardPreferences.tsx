@@ -34,6 +34,7 @@ const names: Record<Shortcut, ParseKeys> = {
   redo: 'menu.redo',
   paste: 'menu.paste',
   selectAll: 'menu.selectAllLayers',
+  find: 'menu.find',
   deselect: 'fill.deselect',
   delete: 'menu.delete',
   zoomIn: 'menu.zoomIn',
@@ -63,7 +64,7 @@ const names: Record<Shortcut, ParseKeys> = {
 
 /** The shortcuts as the menus and the bars group them. */
 const groups: [ParseKeys, Shortcut[]][] = [
-  ['menu.edit', ['undo', 'redo', 'paste', 'selectAll', 'deselect', 'delete']],
+  ['menu.edit', ['undo', 'redo', 'paste', 'selectAll', 'find', 'deselect', 'delete']],
   [
     'menu.view',
     ['zoomIn', 'zoomOut', 'fit', 'actualSize', 'original', 'rulers', 'grid', 'snap', 'layers'],

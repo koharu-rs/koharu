@@ -108,6 +108,19 @@
     "prompt": "追加する内容を入力（任意）",
     "title": "生成塗りつぶし"
   },
+  "find": {
+    "allPages": "すべてのページ",
+    "both": "原文と翻訳",
+    "close": "検索を閉じる",
+    "matchCase": "大文字と小文字を区別",
+    "next": "次へ",
+    "none": "見つかりません",
+    "pages": "検索するページ",
+    "previous": "前へ",
+    "thisPage": "このページ",
+    "wholeWord": "単語単位",
+    "within": "検索するテキスト"
+  },
   "fontPicker": {
     "addFavorite": "{{name}} をお気に入りに追加",
     "choose": "フォントを選択",
@@ -321,6 +334,7 @@
     "exportSelected": "選択したページを書き出す",
     "feedback": "フィードバックを送信",
     "file": "ファイル",
+    "find": "検索",
     "fit": "ウィンドウに合わせる",
     "github": "GitHub",
     "grid": "グリッド",

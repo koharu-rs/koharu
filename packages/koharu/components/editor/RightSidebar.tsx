@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next'
 import { AgentPanel } from '@/components/editor/AgentPanel'
 import { LayersPanel } from '@/components/editor/LayersPanel'
 import { StoryPanel } from '@/components/editor/StoryPanel'
+import { openFind } from '@/lib/find'
 import { useKeyboard, useShortcut } from '@/lib/shortcuts'
 import { useKoharuStore, type Panel } from '@/lib/store'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@koharu/ui/components/tabs'
@@ -27,6 +28,7 @@ export function RightSidebar() {
   // field too, where it types nothing: an input method's own F7 doesn't come as that key.
   const next = panel === 'layers' ? 'story' : 'layers'
   useShortcut('layers', () => showPanel(next), { preventDefault: true, enableOnFormTags: true })
+  useShortcut('find', openFind, { preventDefault: true, enableOnFormTags: true })
   const keyboard = useKeyboard()
   // The shown tab in the accent colour, hovered or not, its underline too.
   const tab =

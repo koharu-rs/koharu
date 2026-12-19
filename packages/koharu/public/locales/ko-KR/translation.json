@@ -108,6 +108,19 @@
     "prompt": "추가할 내용 설명(선택 사항)",
     "title": "생성형 채우기"
   },
+  "find": {
+    "allPages": "모든 페이지",
+    "both": "원문과 번역",
+    "close": "찾기 닫기",
+    "matchCase": "대소문자 구분",
+    "next": "다음",
+    "none": "결과 없음",
+    "pages": "검색할 페이지",
+    "previous": "이전",
+    "thisPage": "이 페이지",
+    "wholeWord": "단어 단위",
+    "within": "검색할 텍스트"
+  },
   "fontPicker": {
     "addFavorite": "{{name}}을(를) 즐겨찾기에 추가",
     "choose": "글꼴 선택",
@@ -321,6 +334,7 @@
     "exportSelected": "선택한 페이지 내보내기",
     "feedback": "피드백 보내기",
     "file": "파일",
+    "find": "찾기",
     "fit": "창에 맞춤",
     "github": "GitHub",
     "grid": "격자",

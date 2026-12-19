@@ -352,6 +352,15 @@ impl Canvas {
         effects
     }
 
+    /// Brings `layer` into view at the zoom it has, when some of it is out
+    /// of it, as a search shows what it finds.
+    pub fn reveal(&mut self, layer: LayerId) {
+        let control = self.snapshot.as_ref().and_then(|shown| shown.control(layer));
+        if let Some(bounds) = control.map(|control| control.outline().bounding_box()) {
+            self.view.reveal(bounds);
+        }
+    }
+
     pub fn selection(&self) -> &[LayerId] {
         self.selection.ids()
     }

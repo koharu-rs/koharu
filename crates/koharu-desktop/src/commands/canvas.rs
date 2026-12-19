@@ -126,6 +126,14 @@ pub fn select(app: State<'_, Arc<App>>, layers: Vec<LayerId>) {
     app.screen.select(Arc::clone(&app), layers);
 }
 
+/// Brings a layer into view at the zoom the canvas has, as Find does with the
+/// text it finds.
+#[tauri::command]
+#[specta::specta]
+pub fn reveal(app: State<'_, Arc<App>>, layer: LayerId) {
+    app.screen.reveal(layer);
+}
+
 /// Moves the selection `dx` and `dy` page pixels with the Move tool, as
 /// Photoshop's arrow keys nudge it.
 #[tauri::command]

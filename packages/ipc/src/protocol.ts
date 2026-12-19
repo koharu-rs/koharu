@@ -55,7 +55,7 @@ export type Align = 'start' | 'center' | 'end' | 'justify'
  */
 export type Anchor = 'start' | 'center' | 'end'
 
-export type Answer = ProjectAnswer | Page | Layer | LayerId[] | History
+export type Answer = ProjectAnswer | Page | Layer | LayerId[] | PlainText[] | History
 
 /**
  *  A painted area of a page: a byte a pixel over `rect`, in page pixels,
@@ -1037,6 +1037,21 @@ export type Place = {
   label: string
 }
 
+/**  A block or text layer as plain text. */
+export type PlainText = {
+  page: PageId
+  layer: LayerId
+  /**  A block's original; none for a text layer. */
+  source: string | null
+  /**
+   *  What it draws: a text layer's text, or a block's translation, if it
+   *  has one.
+   */
+  lettering: string | null
+  /**  Whether it, or a layer it's in, is locked, so no edit changes it. */
+  locked: boolean
+}
+
 export type Preferences = {
   pipeline: PipelineConfig
   renderer: RendererConfig
@@ -1087,6 +1102,11 @@ export type Query =
    *  and text layer that shows.
    */
   | { query: 'get_story'; page: PageId }
+  /**
+   *  Get every text a reader sees, page by page, each page's in reading
+   *  order, as plain text, to search them.
+   */
+  | { query: 'get_texts' }
   /**  Get the undo and redo labels. */
   | { query: 'get_history' }
 
@@ -1697,6 +1717,9 @@ export const commands = {
   /** The selection the Layers panel made. */
   select: (layers: LayerId[]) =>
     runner('select', (options) => invoke<null>('select', { layers }, options)),
+  /** Brings a layer into view at the zoom the canvas has, as Find does with the text it finds. */
+  reveal: (layer: LayerId) =>
+    runner('reveal', (options) => invoke<null>('reveal', { layer }, options)),
   /** Moves the selection `dx` and `dy` page pixels with the Move tool, as Photoshop's arrow keys nudge it. */
   nudge: (dx: number, dy: number) =>
     runner('nudge', (options) => invoke<null>('nudge', { dx, dy }, options)),

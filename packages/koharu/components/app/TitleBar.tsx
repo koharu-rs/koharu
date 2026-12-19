@@ -15,6 +15,7 @@ import { useMacOS, WindowControls } from '@/components/app/WindowChrome'
 import { Choice } from '@/components/controls/Choice'
 import { zoomStep } from '@/components/editor/CanvasWorkspace'
 import { allLayers, removableLayers } from '@/lib/document'
+import { openFind } from '@/lib/find'
 import {
   send,
   useCommand,
@@ -288,6 +289,10 @@ export function TitleBar() {
               >
                 {t('menu.selectAllLayers')}
                 <KeyShortcut shortcut='selectAll' />
+              </MenubarItem>
+              <MenubarItem disabled={covered || !page} onClick={openFind}>
+                {t('menu.find')}
+                <KeyShortcut shortcut='find' />
               </MenubarItem>
               <MenubarItem
                 disabled={

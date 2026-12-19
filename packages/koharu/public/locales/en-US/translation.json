@@ -108,6 +108,19 @@
     "prompt": "Describe what to add (optional)",
     "title": "Generative Fill"
   },
+  "find": {
+    "allPages": "All pages",
+    "both": "Source and translation",
+    "close": "Close find",
+    "matchCase": "Match case",
+    "next": "Next",
+    "none": "No results",
+    "pages": "Pages to search",
+    "previous": "Previous",
+    "thisPage": "This page",
+    "wholeWord": "Whole word",
+    "within": "Text to search"
+  },
   "fontPicker": {
     "addFavorite": "Add {{name}} to favorites",
     "choose": "Choose a font",
@@ -321,6 +334,7 @@
     "exportSelected": "Export Selected Pages",
     "feedback": "Send Feedback",
     "file": "File",
+    "find": "Find",
     "fit": "Fit Window",
     "github": "GitHub",
     "grid": "Grid",

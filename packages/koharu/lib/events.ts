@@ -13,6 +13,7 @@ import {
   queryClient,
   refresh,
   showError,
+  textsKey,
   thumbnailKey,
   type ProjectView,
 } from './queries'
@@ -77,7 +78,7 @@ function receiveChapter(loading: Loading): void {
 
 /** Another project opened, or the open one closed: its selection and its conversation start empty,
  * and no thumbnail is kept, since its pages' revisions aren't. A project told again, after changes
- * the interface missed, is read again, its thumbnails and the pages Story lists too, and its pages'
+ * the interface missed, is read again, its thumbnails and the texts Story and Find list too, and its pages'
  * selection starts again from the page shown, as those changes may have taken selected pages away. */
 function receiveProject(name: string | null): void {
   const previous = queryClient.getQueryData<ProjectView | null>(projectKey)
@@ -94,7 +95,7 @@ function receiveProject(name: string | null): void {
     queryClient.setQueryData(projectKey, null)
     queryClient.setQueryData(pageKey, null)
   } else {
-    void refresh(projectKey, pageKey, pagesKey, thumbnailKey).catch(() => undefined)
+    void refresh(projectKey, pageKey, pagesKey, textsKey, thumbnailKey).catch(() => undefined)
   }
 }
 
@@ -111,7 +112,8 @@ function receivePage(page: PageId | null): void {
 }
 
 /** An edit, undo, or redo, from whichever writer: the pages it took away leave the selection, and
- * the project and its shown page are read again, and so are the pages it names that Story lists.
+ * the project and its shown page are read again, and so are the pages it names that Story lists, and
+ * the texts Find searches.
  * The scene names every page whose layers, pixels, or styles changed. */
 function receiveChange(change: Change): void {
   const { selectedPages, selectPages } = useKoharuStore.getState()
@@ -137,9 +139,9 @@ function receiveChange(change: Change): void {
     type: 'inactive',
     predicate: ({ queryKey }) => named.includes(queryKey[1] as PageId),
   })
-  // A page's first read still under way may answer from before the change, and a refetch would
-  // join it rather than start again, so it's dropped first.
-  const stories = named.map((page) => [...pagesKey, page])
-  for (const queryKey of stories) void queryClient.cancelQueries({ queryKey, exact: true })
-  void refresh(projectKey, pageKey, ...stories).catch(() => undefined)
+  // A first read still under way may answer from before the change, and a refetch would join it
+  // rather than start again, so it's dropped first.
+  const texts = [textsKey, ...named.map((page) => [...pagesKey, page])]
+  for (const queryKey of texts) void queryClient.cancelQueries({ queryKey, exact: true })
+  void refresh(projectKey, pageKey, ...texts).catch(() => undefined)
 }

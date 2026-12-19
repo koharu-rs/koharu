@@ -16,6 +16,8 @@ export const commandKeys = {
   /** The clipboard's image, as a new page. */
   paste: 'mod+v',
   selectAll: 'mod+a',
+  /** Find, over every page's texts, as every editor's. */
+  find: 'mod+f',
   /** Of the area the marquee, the lasso, and the magic wand marked. */
   deselect: 'mod+d',
   delete: 'Delete',

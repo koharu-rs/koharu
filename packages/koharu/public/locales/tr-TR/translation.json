@@ -108,6 +108,19 @@
     "prompt": "Ne ekleneceğini açıklayın (isteğe bağlı)",
     "title": "Üretken Dolgu"
   },
+  "find": {
+    "allPages": "Tüm sayfalar",
+    "both": "Kaynak ve çeviri",
+    "close": "Aramayı kapat",
+    "matchCase": "Büyük/küçük harf eşleştir",
+    "next": "Sonraki",
+    "none": "Sonuç yok",
+    "pages": "Aranacak sayfalar",
+    "previous": "Önceki",
+    "thisPage": "Bu sayfa",
+    "wholeWord": "Tam sözcük",
+    "within": "Aranacak metin"
+  },
   "fontPicker": {
     "addFavorite": "{{name}} yazı tipini favorilere ekle",
     "choose": "Yazı tipi seç",
@@ -321,6 +334,7 @@
     "exportSelected": "Seçili Sayfaları Dışa Aktar",
     "feedback": "Geri bildirim gönder",
     "file": "Dosya",
+    "find": "Bul",
     "fit": "Pencereye Sığdır",
     "github": "GitHub",
     "grid": "Izgara",

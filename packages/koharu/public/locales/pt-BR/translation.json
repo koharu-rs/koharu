@@ -108,6 +108,19 @@
     "prompt": "Descreva o que adicionar (opcional)",
     "title": "Preenchimento generativo"
   },
+  "find": {
+    "allPages": "Todas as páginas",
+    "both": "Original e tradução",
+    "close": "Fechar busca",
+    "matchCase": "Diferenciar maiúsculas de minúsculas",
+    "next": "Próximo",
+    "none": "Sem resultados",
+    "pages": "Páginas a pesquisar",
+    "previous": "Anterior",
+    "thisPage": "Esta página",
+    "wholeWord": "Palavra inteira",
+    "within": "Texto a pesquisar"
+  },
   "fontPicker": {
     "addFavorite": "Adicionar {{name}} aos favoritos",
     "choose": "Escolher uma fonte",
@@ -321,6 +334,7 @@
     "exportSelected": "Exportar páginas selecionadas",
     "feedback": "Enviar feedback",
     "file": "Arquivo",
+    "find": "Localizar",
     "fit": "Ajustar à janela",
     "github": "GitHub",
     "grid": "Grade",

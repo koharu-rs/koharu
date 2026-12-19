@@ -108,6 +108,19 @@
     "prompt": "Décrivez ce qu’il faut ajouter (facultatif)",
     "title": "Remplissage génératif"
   },
+  "find": {
+    "allPages": "Toutes les pages",
+    "both": "Source et traduction",
+    "close": "Fermer la recherche",
+    "matchCase": "Respecter la casse",
+    "next": "Suivant",
+    "none": "Aucun résultat",
+    "pages": "Pages à parcourir",
+    "previous": "Précédent",
+    "thisPage": "Cette page",
+    "wholeWord": "Mot entier",
+    "within": "Texte à parcourir"
+  },
   "fontPicker": {
     "addFavorite": "Ajouter {{name}} aux favoris",
     "choose": "Choisir une police",
@@ -321,6 +334,7 @@
     "exportSelected": "Exporter les pages sélectionnées",
     "feedback": "Envoyer un commentaire",
     "file": "Fichier",
+    "find": "Rechercher",
     "fit": "Ajuster à la fenêtre",
     "github": "GitHub",
     "grid": "Grille",

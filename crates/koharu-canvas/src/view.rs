@@ -168,6 +168,21 @@ impl View {
         self.fitted = false;
     }
 
+    /// Moves the camera so `bounds`, on the page, sit in the middle of what
+    /// shows it, unless all of them show already.
+    pub fn reveal(&mut self, bounds: Rect) {
+        if !self
+            .area()
+            .contains_rect(self.to_screen().transform_rect_bbox(bounds))
+        {
+            let by = self.middle() - self.camera * bounds.center();
+            self.set_camera(TranslateScale::new(
+                self.camera.translation + by,
+                self.camera.scale,
+            ));
+        }
+    }
+
     /// The page contained in what shows it and centred, kept so as the
     /// viewport changes until the camera moves.
     pub fn fit(&mut self) -> TranslateScale {

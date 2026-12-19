@@ -108,6 +108,19 @@
     "prompt": "Mô tả nội dung muốn thêm (tùy chọn)",
     "title": "Tạo nội dung vùng chọn"
   },
+  "find": {
+    "allPages": "Tất cả các trang",
+    "both": "Bản gốc và bản dịch",
+    "close": "Đóng tìm kiếm",
+    "matchCase": "Phân biệt chữ hoa chữ thường",
+    "next": "Tiếp theo",
+    "none": "Không có kết quả",
+    "pages": "Trang cần tìm",
+    "previous": "Trước đó",
+    "thisPage": "Trang này",
+    "wholeWord": "Cả từ",
+    "within": "Văn bản cần tìm"
+  },
   "fontPicker": {
     "addFavorite": "Thêm {{name}} vào mục yêu thích",
     "choose": "Chọn phông chữ",
@@ -321,6 +334,7 @@
     "exportSelected": "Xuất các trang đã chọn",
     "feedback": "Gửi phản hồi",
     "file": "Tệp",
+    "find": "Tìm",
     "fit": "Vừa cửa sổ",
     "github": "GitHub",
     "grid": "Lưới",
