@@ -801,13 +801,14 @@ fn ink(block: &Mask, page: &RgbImage, reach: u32, bbox: Option<[f32; 4]>) -> Opt
         if part == 0 {
             continue;
         }
-        for (dx, dy) in (-1i64..=1).flat_map(|dx| (-1i64..=1).map(move |dy| (dx, dy))) {
-            let (nx, ny) = (i64::from(x) + dx, i64::from(y) + dy);
-            if !(0..i64::from(width)).contains(&nx) || !(0..i64::from(height)).contains(&ny) {
+        for (dx, dy) in (-1..=1).flat_map(|dx| (-1..=1).map(move |dy| (dx, dy))) {
+            let neighbour = (x.checked_add_signed(dx))
+                .zip(y.checked_add_signed(dy))
+                .filter(|&(nx, ny)| nx < width && ny < height);
+            let Some((nx, ny)) = neighbour else {
                 runs_on[part] = true;
                 continue;
-            }
-            let (nx, ny) = (nx as u32, ny as u32);
+            };
             if near.get_pixel(nx, ny).0[0] == 0 {
                 runs_on[part] = true;
             } else if inside(nx, ny) && is_ink(nx, ny) {

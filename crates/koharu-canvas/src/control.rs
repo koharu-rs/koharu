@@ -256,9 +256,15 @@ impl Control {
     /// The corner within reach of the page point `at` of a control that
     /// distorts, for a distort or a perspective; the nearer where two are.
     pub fn corner_at(&self, at: Point, view: &View) -> Option<Handle> {
-        if self.locked || !self.whole || !self.distorts {
+        let Self {
+            locked: false,
+            whole: true,
+            distorts: true,
+            ..
+        } = self
+        else {
             return None;
-        }
+        };
         let reach = view.page_length(REACH);
         CORNERS
             .into_iter()
@@ -272,9 +278,15 @@ impl Control {
     /// The side within reach of the page point `at`, anywhere along it, of
     /// a control that turns, for a skew; where two meet, the nearer.
     pub fn side_at(&self, at: Point, view: &View) -> Option<Handle> {
-        if self.locked || !self.whole || !self.rotates {
+        let Self {
+            locked: false,
+            whole: true,
+            rotates: true,
+            ..
+        } = self
+        else {
             return None;
-        }
+        };
         let reach = view.page_length(REACH);
         let [nw, ne, se, sw] = self.corners();
         [

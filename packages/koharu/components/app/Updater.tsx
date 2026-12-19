@@ -103,11 +103,10 @@ export function Updater() {
     <AlertDialog
       open
       onOpenChange={(open) => {
-        if (!open && !downloading) {
-          // One a failed install already let go of, as `retry` says, has nothing left to free.
-          if (state.kind !== 'latest') void state.update.close().catch(() => {})
-          setState(null)
-        }
+        if (open || downloading) return
+        // One a failed install already let go of, as `retry` says, has nothing left to free.
+        if (state.kind !== 'latest') void state.update.close().catch(() => {})
+        setState(null)
       }}
     >
       {/* Focus starts on the dialog, not on the first link in the release notes. */}

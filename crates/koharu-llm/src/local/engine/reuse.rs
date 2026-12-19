@@ -134,7 +134,8 @@ impl Engine<'_> {
         // Before any image too: a page's turn shows it after the history,
         // which the next turn shares.
         let partial = self.recurrent || self.window > 0;
-        if !(partial && mark > start && mark >= MIN_SHARED) {
+        let worth_saving = partial && mark > start && mark >= MIN_SHARED;
+        if !worth_saving {
             return Ok(Some(start));
         }
         if !self.feed(job, id, head, start..mark, false)? {

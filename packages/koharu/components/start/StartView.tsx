@@ -248,7 +248,8 @@ export function StartView() {
       <AlertDialog
         open={projectToDelete !== null}
         onOpenChange={(open) => {
-          if (!open && !busy) setProjectToDelete(null)
+          if (open || busy) return
+          setProjectToDelete(null)
         }}
       >
         <AlertDialogContent>

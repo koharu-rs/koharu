@@ -347,12 +347,13 @@ impl RichText {
             .into_iter()
             .filter_map(|(base, ruby)| {
                 let inside = changed.as_ref().is_some_and(|(changed, _)| {
+                    // Typed at either end, it's outside.
+                    let beside = changed.is_empty()
+                        && (changed.start == base.start || changed.end == base.end);
                     base.start <= changed.start
                         && changed.end <= base.end
                         && 2 * changed.len() <= base.len()
-                        // Typed at either end, it's outside.
-                        && !(changed.is_empty()
-                            && (changed.start == base.start || changed.end == base.end))
+                        && !beside
                 });
                 if let (true, Some((changed, inserted))) = (inside, &changed) {
                     return Some((base.start..base.end - changed.len() + inserted, ruby));

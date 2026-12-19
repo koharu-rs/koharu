@@ -101,10 +101,11 @@ pub struct Sampling {
 impl Sampling {
     fn check(&self) -> Result<(), String> {
         let between = |value: Option<f64>, name: &str, low: f64, high: f64| match value {
-            Some(value) if !(value.is_finite() && (low..=high).contains(&value)) => Err(format!(
+            None => Ok(()),
+            Some(value) if value.is_finite() && (low..=high).contains(&value) => Ok(()),
+            Some(value) => Err(format!(
                 "{name} must be between {low} and {high}, not {value}"
             )),
-            _ => Ok(()),
         };
         between(self.temperature, "temperature", 0.0, f64::MAX)?;
         between(self.top_p, "top_p", 0.0, 1.0)?;

@@ -267,8 +267,10 @@ export function CanvasWorkspace() {
       keyup: true,
       preventDefault: true,
       // Letting go of a hold puts the tool back wherever the focus went meanwhile.
-      ignoreEventWhen: (event) =>
-        pressesSpace(event) && !(event.type === 'keyup' && held.current !== null),
+      ignoreEventWhen: (event) => {
+        const releases = event.type === 'keyup' && held.current !== null
+        return pressesSpace(event) && !releases
+      },
     },
   )
   // A window that loses the focus mid-hold never hears Space let go.

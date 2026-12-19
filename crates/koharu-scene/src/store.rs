@@ -349,7 +349,8 @@ fn load(conn: &Connection, meta: Meta) -> Result<Project> {
     let mut statement = conn.prepare("SELECT layer, x, y, hash FROM tiles")?;
     for row in from_rows::<TileRow>(statement.query([])?) {
         let row = row?;
-        if !fits(row.x) || !fits(row.y) {
+        let inside = fits(row.x) && fits(row.y);
+        if !inside {
             return Err(Error::corrupt(format!(
                 "a tile of layer {} sits out of range",
                 row.layer

@@ -142,14 +142,17 @@ impl View {
     /// page.
     pub fn placement(&self) -> Option<Camera> {
         let about = self.middle();
-        (!self.viewport.is_zero_area() && !self.page.is_zero_area()).then(|| Camera {
-            zoom: self.camera.scale / self.scale,
-            x: self.camera.translation.x / self.scale,
-            y: self.camera.translation.y / self.scale,
-            turn: self.turn.to_degrees(),
-            about_x: about.x / self.scale,
-            about_y: about.y / self.scale,
-        })
+        match self.viewport.is_zero_area() || self.page.is_zero_area() {
+            true => None,
+            false => Some(Camera {
+                zoom: self.camera.scale / self.scale,
+                x: self.camera.translation.x / self.scale,
+                y: self.camera.translation.y / self.scale,
+                turn: self.turn.to_degrees(),
+                about_x: about.x / self.scale,
+                about_y: about.y / self.scale,
+            }),
+        }
     }
 
     /// Zooms about the centre of what shows the page to `zoom`

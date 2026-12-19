@@ -32,9 +32,8 @@ function NumberFieldInput({ className, onKeyDown, ...props }: NumberFieldPrimiti
       )}
       onKeyDown={(event) => {
         onKeyDown?.(event)
-        if (event.key === 'Enter' && !event.defaultPrevented && !event.nativeEvent.isComposing) {
-          event.currentTarget.blur()
-        }
+        const handled = event.defaultPrevented || event.nativeEvent.isComposing
+        if (event.key === 'Enter' && !handled) event.currentTarget.blur()
       }}
       {...props}
     />

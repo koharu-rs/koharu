@@ -173,7 +173,8 @@ export function isLockedLayer({ layer, ancestors }: Placed): boolean {
  * group holding a locked layer. */
 export function isRemovableLayer(placed: Placed): boolean {
   const inside = walkLayers(placed.layer.children ?? [])
-  return !isLockedLayer(placed) && !inside.some(({ layer }) => layer.locked)
+  const locked = isLockedLayer(placed) || inside.some(({ layer }) => layer.locked)
+  return !locked
 }
 
 /** What deleting `selected` removes: the outermost of those the scene lets go, so a selected

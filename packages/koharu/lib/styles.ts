@@ -21,19 +21,21 @@ export const KERNELS: readonly Kernel[] = GROUPS.flat()
  * ones a new project starts with. */
 export type Faces = Partial<{ [key in Kernel]: { [key in string]: Face } }>
 
+/** The language `content`'s kana or Hangul imply, or Chinese for Han alone, else English. */
+function impliedLanguage(content: string): string {
+  if (/[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(content)) return 'ja'
+  if (/\p{Script=Hangul}/u.test(content)) return 'ko'
+  if (/\p{Script=Han}/u.test(content)) return 'zh'
+  return 'en'
+}
+
 /** The ISO 15924 script of `language`, its likely one as CLDR maximises it, as the renderer picks a
  * text's faces by; for an undetermined language, the one `content`'s kana or Hangul imply, or
  * Chinese for Han alone, else Latin. */
 export function scriptOf(language: string, content = ''): string {
-  const implied = /[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(content)
-    ? 'ja'
-    : /\p{Script=Hangul}/u.test(content)
-      ? 'ko'
-      : /\p{Script=Han}/u.test(content)
-        ? 'zh'
-        : 'en'
+  const known = language === 'und' ? impliedLanguage(content) : language
   try {
-    return new Intl.Locale(language === 'und' ? implied : language).maximize().script ?? 'Latn'
+    return new Intl.Locale(known).maximize().script ?? 'Latn'
   } catch {
     return 'Latn'
   }

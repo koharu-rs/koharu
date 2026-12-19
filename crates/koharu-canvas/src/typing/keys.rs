@@ -6,7 +6,7 @@
 use koharu_scene::Direction;
 use ui_events::keyboard::{Code, Key, KeyState, KeyboardEvent, NamedKey};
 
-use super::Typing;
+use super::{Scope, Typing, Unit, Way};
 use crate::{Effect, tools::command};
 
 /// What a key does to a typing session.
@@ -29,24 +29,28 @@ impl Typing {
             return Ok(Keyed::Pass);
         }
         let modifiers = event.modifiers;
-        let (shift, word) = (modifiers.shift(), command(modifiers));
+        let (shift, ctrl) = (modifiers.shift(), command(modifiers));
+        let (unit, scope) = match ctrl {
+            true => (Unit::Word, Scope::Text),
+            false => (Unit::Grapheme, Scope::Line),
+        };
         // AltGr, which Windows reports as Ctrl and Alt together, types.
-        let chord = (word && !modifiers.alt()) || modifiers.meta();
+        let chord = (ctrl && !modifiers.alt()) || modifiers.meta();
         let vertical = self.base.direction == Direction::Vertical;
         let taken = Keyed::Taken(Vec::new());
         Ok(match &event.key {
             Key::Named(NamedKey::Escape) => Keyed::Cancel,
-            Key::Named(NamedKey::Enter) if word || event.code == Code::NumpadEnter => Keyed::Commit,
+            Key::Named(NamedKey::Enter) if ctrl || event.code == Code::NumpadEnter => Keyed::Commit,
             Key::Named(NamedKey::Enter) => {
                 self.insert("\n")?;
                 taken
             }
             Key::Named(NamedKey::Backspace) => {
-                self.delete(false, word)?;
+                self.delete(Way::Back, unit)?;
                 taken
             }
             Key::Named(NamedKey::Delete) => {
-                self.delete(true, word)?;
+                self.delete(Way::Forward, unit)?;
                 taken
             }
             // Alt and an arrow are the type bar's, as Photoshop's tracking
@@ -59,31 +63,47 @@ impl Typing {
             ) if modifiers.alt() && !chord => Keyed::Pass,
             // Along a column the caret runs down; across, columns run right
             // to left.
-            Key::Named(arrow @ (NamedKey::ArrowLeft | NamedKey::ArrowRight)) => {
-                let right = *arrow == NamedKey::ArrowRight;
+            Key::Named(NamedKey::ArrowLeft) => {
                 match vertical {
-                    true => self.line(!right, shift),
-                    false => self.step(right, word, shift),
+                    true => self.line(Way::Forward, shift),
+                    false => self.step(Way::Back, unit, shift),
                 }
                 taken
             }
-            Key::Named(arrow @ (NamedKey::ArrowUp | NamedKey::ArrowDown)) => {
-                let down = *arrow == NamedKey::ArrowDown;
+            Key::Named(NamedKey::ArrowRight) => {
                 match vertical {
-                    true => self.step(down, word, shift),
-                    false => self.line(down, shift),
+                    true => self.line(Way::Back, shift),
+                    false => self.step(Way::Forward, unit, shift),
                 }
                 taken
             }
-            Key::Named(edge @ (NamedKey::Home | NamedKey::End)) => {
-                self.edge(*edge == NamedKey::End, word, shift);
+            Key::Named(NamedKey::ArrowUp) => {
+                match vertical {
+                    true => self.step(Way::Back, unit, shift),
+                    false => self.line(Way::Back, shift),
+                }
+                taken
+            }
+            Key::Named(NamedKey::ArrowDown) => {
+                match vertical {
+                    true => self.step(Way::Forward, unit, shift),
+                    false => self.line(Way::Forward, shift),
+                }
+                taken
+            }
+            Key::Named(NamedKey::Home) => {
+                self.edge(Way::Back, scope, shift);
+                taken
+            }
+            Key::Named(NamedKey::End) => {
+                self.edge(Way::Forward, scope, shift);
                 taken
             }
             // With Shift, only Redo is typing's, so the type bar's keys, such
             // as Ctrl+Shift+C to centre, reach the host.
             Key::Character(text) if chord && shift => match letter(text, event.code) {
                 Some('z') => {
-                    self.undo(true)?;
+                    self.retrace(Way::Forward)?;
                     taken
                 }
                 _ => Keyed::Pass,
@@ -96,35 +116,31 @@ impl Typing {
                 Some('c') => Keyed::Taken(self.copied()),
                 Some('x') => {
                     let copied = self.copied();
-                    // A caret has nothing to cut; `delete` there would take
-                    // the grapheme before it.
-                    if !copied.is_empty() {
-                        self.delete(false, false)?;
-                    }
+                    self.remove(self.selected())?;
                     Keyed::Taken(copied)
                 }
                 Some('v') => Keyed::Taken(vec![Effect::Paste]),
                 // Undo and Redo take the text typed back and on, not the
                 // project's history, which would change the text under it.
                 Some('z') => {
-                    self.undo(false)?;
+                    self.retrace(Way::Back)?;
                     taken
                 }
                 Some('y') => {
-                    self.undo(true)?;
+                    self.retrace(Way::Forward)?;
                     taken
                 }
                 _ => Keyed::Pass,
             },
-            // Alt alone opens a menu by its letter, except on macOS, where
-            // Option types the layout's other characters, such as … and ç.
-            Key::Character(_) if modifiers.alt() && !word && !cfg!(target_os = "macos") => {
-                Keyed::Pass
-            }
-            Key::Character(text) => {
-                self.insert(text)?;
-                taken
-            }
+            Key::Character(text) => match (modifiers.alt(), ctrl) {
+                // Alt alone opens a menu by its letter, except on macOS, where
+                // Option types the layout's other characters, such as … and ç.
+                (true, false) if cfg!(not(target_os = "macos")) => Keyed::Pass,
+                _ => {
+                    self.insert(text)?;
+                    taken
+                }
+            },
             // Tab types a tab, which goes to the next tab stop, as
             // Photoshop's does.
             Key::Named(NamedKey::Tab) if !chord => {

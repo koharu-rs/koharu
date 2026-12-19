@@ -341,12 +341,14 @@ pub(super) fn clear(
             None => Vec::new(),
         };
         let clear = |lines: &[Rect], sounds: bool| {
-            lines.iter().all(|line| {
-                sheet.contains_rect(*line)
-                    && !others.iter().any(|(other, sound)| {
+            lines.iter().all(|line| match sheet.contains_rect(*line) {
+                true => {
+                    let blocked = others.iter().any(|(other, sound)| {
                         (sounds || !sound) && line.intersect(*other).area() > 0.0
-                    })
-                    && !walls.iter().any(|wall| meets(*line, wall))
+                    }) || walls.iter().any(|wall| meets(*line, wall));
+                    !blocked
+                }
+                false => false,
             })
         };
         if clear(&current[at], true) {

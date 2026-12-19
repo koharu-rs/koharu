@@ -281,7 +281,10 @@ impl Scheduler {
                     let node = &run.graph[job];
                     let held =
                         node.stage == Stage::Translate && self.conversations.busy(run.project);
-                    (!node.running && !held).then_some(Candidate {
+                    if node.running || held {
+                        return None;
+                    }
+                    Some(Candidate {
                         run: at,
                         job,
                         stage: node.stage,

@@ -9,8 +9,8 @@ use crate::{Effect, gesture::Context, view::Sample};
 /// The page's colour under `sample`, as drawn without the canvas's
 /// overlays, over the page's white; nothing off the page.
 pub(crate) fn pick(cx: &Context, sample: Sample) -> anyhow::Result<Vec<Effect>> {
-    let (page, size) = (sample.page, cx.snapshot.size());
-    if !(0.0..size.width).contains(&page.x) || !(0.0..size.height).contains(&page.y) {
+    let page = sample.page;
+    if !cx.snapshot.size().to_rect().contains(page) {
         return Ok(Vec::new());
     }
     let pixel = Rect::from_origin_size((page.x.floor(), page.y.floor()), (1.0, 1.0));

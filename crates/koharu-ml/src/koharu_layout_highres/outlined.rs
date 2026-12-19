@@ -269,9 +269,9 @@ mod tests {
         };
         let reach = if outline.is_some() { 4 } else { 0 };
         let page = RgbImage::from_fn(200, 240, |x, y| {
-            let margin = !(40..160).contains(&x) || !(40..200).contains(&y);
+            let inside = (40..160).contains(&x) && (40..200).contains(&y);
             Rgb(match outline {
-                _ if margin => art(x, y),
+                _ if !inside => art(x, y),
                 _ if cross(x, y) => ink,
                 Some(outline) if near(x, y, 4) => outline,
                 _ => art(x, y),

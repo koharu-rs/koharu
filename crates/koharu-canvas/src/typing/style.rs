@@ -72,10 +72,9 @@ pub(super) fn shared(mut styles: impl Iterator<Item = CharStyle>) -> (CharStyle,
     };
     let mut mixed = Vec::new();
     for style in styles {
-        let mut differs = |key: CharKey, same: bool| {
-            if !same && !mixed.contains(&key) {
-                mixed.push(key);
-            }
+        let mut differs = |key: CharKey, same: bool| match same || mixed.contains(&key) {
+            true => {}
+            false => mixed.push(key),
         };
         differs(CharKey::Family, chars.family == style.family);
         differs(CharKey::Weight, chars.weight == style.weight);

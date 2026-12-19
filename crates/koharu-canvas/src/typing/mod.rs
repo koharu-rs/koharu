@@ -43,6 +43,27 @@ enum Target {
     New,
 }
 
+/// Which way through the text.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Way {
+    Forward,
+    Back,
+}
+
+/// What a step or a deletion takes at once.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Unit {
+    Grapheme,
+    Word,
+}
+
+/// What Home and End go to the ends of.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Scope {
+    Line,
+    Text,
+}
+
 /// What a pointer pressed on the text being typed does until it lifts.
 #[derive(Clone)]
 pub(crate) enum Drag {
@@ -366,13 +387,13 @@ impl Typing {
         }
     }
 
-    /// Takes the text back to before its last change while typing, or on
-    /// to after the last one undone when `redo`.
-    pub fn undo(&mut self, redo: bool) -> anyhow::Result<()> {
+    /// Takes the text back to before its last change while typing, or
+    /// forward to after the last one undone.
+    pub fn retrace(&mut self, way: Way) -> anyhow::Result<()> {
         self.settle();
-        let (from, to) = match redo {
-            false => (&mut self.undone, &mut self.redone),
-            true => (&mut self.redone, &mut self.undone),
+        let (from, to) = match way {
+            Way::Back => (&mut self.undone, &mut self.redone),
+            Way::Forward => (&mut self.redone, &mut self.undone),
         };
         let Some(kept) = from.pop() else {
             return Ok(());
@@ -417,19 +438,19 @@ impl Typing {
         Ok(())
     }
 
-    /// Deletes the selection, or the grapheme or word beside the caret,
-    /// before it unless `forward`.
-    pub fn delete(&mut self, forward: bool, word: bool) -> anyhow::Result<()> {
-        let mut range = self.selected();
-        if range.is_empty() {
-            let plain = self.content.text();
-            range = match (forward, word) {
-                (false, false) => previous_grapheme(&plain, self.caret)..self.caret,
-                (true, false) => self.caret..next_grapheme(&plain, self.caret),
-                (false, true) => previous_word(&plain, self.caret)..self.caret,
-                (true, true) => self.caret..next_word(&plain, self.caret),
-            };
-        }
+    /// Deletes the selection, or with none, the `unit` beside the caret.
+    pub fn delete(&mut self, way: Way, unit: Unit) -> anyhow::Result<()> {
+        let selection = self.selected();
+        let range = match (selection.is_empty(), way) {
+            (false, _) => selection,
+            (true, Way::Forward) => self.caret..self.beside(way, unit),
+            (true, Way::Back) => self.beside(way, unit)..self.caret,
+        };
+        self.remove(range)
+    }
+
+    /// Takes `range` out of the text; an empty one leaves it as it is.
+    fn remove(&mut self, range: Range<usize>) -> anyhow::Result<()> {
         if range.is_empty() {
             return Ok(());
         }
@@ -456,21 +477,26 @@ impl Typing {
         self.touch();
     }
 
-    /// The caret a grapheme, or a word, on through the text, or back.
-    pub fn step(&mut self, forward: bool, word: bool, extend: bool) {
+    /// The offset a `unit` from the caret.
+    fn beside(&self, way: Way, unit: Unit) -> usize {
         let plain = self.content.text();
+        match (way, unit) {
+            (Way::Forward, Unit::Grapheme) => next_grapheme(&plain, self.caret),
+            (Way::Back, Unit::Grapheme) => previous_grapheme(&plain, self.caret),
+            (Way::Forward, Unit::Word) => next_word(&plain, self.caret),
+            (Way::Back, Unit::Word) => previous_word(&plain, self.caret),
+        }
+    }
+
+    /// The caret a `unit` on through the text, or back.
+    pub fn step(&mut self, way: Way, unit: Unit, extend: bool) {
         let selection = self.selected();
-        let to = match (forward, word) {
+        let to = match (extend || selection.is_empty(), way) {
+            (true, _) => self.beside(way, unit),
             // Without Shift, an arrow first collapses a selection to its
             // side.
-            _ if !extend && !selection.is_empty() => match forward {
-                true => selection.end,
-                false => selection.start,
-            },
-            (true, false) => next_grapheme(&plain, self.caret),
-            (false, false) => previous_grapheme(&plain, self.caret),
-            (true, true) => next_word(&plain, self.caret),
-            (false, true) => previous_word(&plain, self.caret),
+            (false, Way::Forward) => selection.end,
+            (false, Way::Back) => selection.start,
         };
         self.goal = None;
         self.place(to, extend);
@@ -478,28 +504,30 @@ impl Typing {
 
     /// The caret a line on, or back, keeping its place along the lines; at
     /// the last line or the first, to the text's end or start.
-    pub fn line(&mut self, forward: bool, extend: bool) {
+    pub fn line(&mut self, way: Way, extend: bool) {
         let along = *self
             .goal
             .get_or_insert_with(|| self.lettering.along(self.caret));
         let line = self.lettering.line(self.caret);
-        let to = match forward {
-            true if line + 1 < self.lettering.lines() => self.lettering.nearest(line + 1, along),
-            true => self.content.text().len(),
-            false if line > 0 => self.lettering.nearest(line - 1, along),
-            false => 0,
+        let to = match way {
+            Way::Forward if line + 1 < self.lettering.lines() => {
+                self.lettering.nearest(line + 1, along)
+            }
+            Way::Forward => self.content.text().len(),
+            Way::Back if line > 0 => self.lettering.nearest(line - 1, along),
+            Way::Back => 0,
         };
         self.place(to, extend);
     }
 
-    /// The caret to its line's end or start, or the text's when `whole`.
-    pub fn edge(&mut self, end: bool, whole: bool, extend: bool) {
+    /// The caret to the end of `scope`, or back to its start.
+    pub fn edge(&mut self, way: Way, scope: Scope, extend: bool) {
         let line = self.lettering.line_text(self.lettering.line(self.caret));
-        let to = match (end, whole) {
-            (true, true) => self.content.text().len(),
-            (false, true) => 0,
-            (true, false) => line.end,
-            (false, false) => line.start,
+        let to = match (way, scope) {
+            (Way::Forward, Scope::Text) => self.content.text().len(),
+            (Way::Back, Scope::Text) => 0,
+            (Way::Forward, Scope::Line) => line.end,
+            (Way::Back, Scope::Line) => line.start,
         };
         self.goal = None;
         self.place(to, extend);
@@ -756,13 +784,17 @@ impl Typing {
     /// The input method's text as it composes, empty when it stops; it
     /// replaces the selection.
     pub fn compose(&mut self, text: &str, selected: Option<Range<usize>>) -> anyhow::Result<()> {
-        if self.composition.is_none() && !self.selected().is_empty() && !text.is_empty() {
-            self.delete(false, false)?;
+        let composition = match text {
+            "" => None,
+            text => Some(Composition {
+                text: text.to_owned(),
+                selected,
+            }),
+        };
+        if composition.is_some() && self.composition.is_none() {
+            self.remove(self.selected())?;
         }
-        self.composition = (!text.is_empty()).then(|| Composition {
-            text: text.to_owned(),
-            selected,
-        });
+        self.composition = composition;
         self.relay()
     }
 

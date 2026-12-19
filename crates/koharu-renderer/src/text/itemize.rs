@@ -257,6 +257,7 @@ fn orientations<'a>(
         let formless =
             || font_at(range.start + pair[0]).is_some_and(|font| !font.has_vertical_form(first));
         let rotated = match orientation.get(first) {
+            _ if is_exclamation(first) || grapheme.contains(['\u{fe0f}', '\u{20e3}']) => false,
             // An ellipsis takes its font's vertical form, as Japanese and
             // Chinese set one, and turns only without it. Turned, the horizontal
             // form a face's `morx` gave it, already vertical, ran across the
@@ -266,12 +267,10 @@ fn orientations<'a>(
             VerticalOrientation::TransformedRotated => formless(),
             _ => false,
         };
-        let turned =
-            match rotated && !is_exclamation(first) && !grapheme.contains(['\u{fe0f}', '\u{20e3}'])
-            {
-                true => Orientation::Sideways,
-                false => Orientation::Upright,
-            };
+        let turned = match rotated {
+            true => Orientation::Sideways,
+            false => Orientation::Upright,
+        };
         let end = range.start + pair[1];
         match parts.last_mut() {
             Some((last, at)) if *at == turned => last.end = end,
@@ -304,10 +303,11 @@ fn upright_groups(text: &str, range: Range<usize>) -> Vec<(Range<usize>, Option<
     let mut start = range.start;
     let mut chars = text[range.clone()].char_indices().peekable();
     while let Some((offset, ch)) = chars.next() {
-        let word = ch.is_ascii_alphanumeric();
-        if !word && !is_exclamation(ch) {
-            continue;
-        }
+        let word = match ch {
+            _ if ch.is_ascii_alphanumeric() => true,
+            _ if is_exclamation(ch) => false,
+            _ => continue,
+        };
         let group_start = range.start + offset;
         let mut group_end = group_start + ch.len_utf8();
         let mut count = 1;
@@ -339,10 +339,13 @@ fn upright_groups(text: &str, range: Range<usize>) -> Vec<(Range<usize>, Option<
                 (count <= 2).then_some(Orientation::TateChuYoko)
             }
             true => {
-                let alone = !latin(text[..word_start].chars().rev().find(|ch| *ch != ' '))
-                    && !latin(text[word_end..].chars().find(|ch| *ch != ' '));
+                let in_phrase = latin(text[..word_start].chars().rev().find(|ch| *ch != ' '))
+                    || latin(text[word_end..].chars().find(|ch| *ch != ' '));
                 let capitals = !whole.bytes().any(|byte| byte.is_ascii_lowercase());
-                (alone && (whole.len() == 1 || capitals)).then_some(Orientation::Upright)
+                match in_phrase {
+                    true => None,
+                    false => (whole.len() == 1 || capitals).then_some(Orientation::Upright),
+                }
             }
             false => (count >= 2).then_some(Orientation::TateChuYoko),
         };

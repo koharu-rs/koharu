@@ -421,7 +421,11 @@ fn outside(
         PathEl::QuadTo(..) | PathEl::CurveTo(..) => false,
     }) && !open;
     if !polygon {
-        if !open && !outline.elements().is_empty() {
+        let closed = match outline.elements() {
+            [] => false,
+            _ => !open,
+        };
+        if closed {
             let mut lines = BezPath::new();
             kurbo::flatten(outline, 0.05, |element| lines.push(element));
             if lines.elements().iter().all(|element| {

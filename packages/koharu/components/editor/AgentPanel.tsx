@@ -121,10 +121,9 @@ export function AgentPanel() {
             className='max-h-40 min-h-10 resize-none border-0 bg-transparent px-1 py-0.5 text-xs leading-5 shadow-none focus-visible:ring-0 dark:bg-transparent'
             onChange={(event) => useConversation.setState({ prompt: event.target.value })}
             onKeyDown={(event) => {
-              if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
-                event.preventDefault()
-                void submit()
-              }
+              if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return
+              event.preventDefault()
+              void submit()
             }}
           />
           <div className='flex min-w-0 items-center gap-0.5 pt-1'>

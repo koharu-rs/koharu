@@ -115,8 +115,9 @@ impl Run<'_, '_> {
                 length > 0 && at.checked_add(length).is_some_and(|end| end <= within)
             })
         };
-        if !(fits(region.x, region.width, file.width) && fits(region.y, region.height, file.height))
-        {
+        let inside =
+            fits(region.x, region.width, file.width) && fits(region.y, region.height, file.height);
+        if !inside {
             return Err(Error::invalid(
                 op,
                 format!(

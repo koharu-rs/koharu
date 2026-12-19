@@ -163,9 +163,9 @@ impl Package for Torch {
 /// ROCm on Windows, since the switch also turns MIOpen on and off and MIOpen
 /// isn't reliable on Windows.
 fn set_cudnn(backend: Backend) -> Result<()> {
-    let cudnn = !(cfg!(windows) && matches!(backend, Backend::Rocm { .. }));
+    let miopen = cfg!(windows) && matches!(backend, Backend::Rocm { .. });
     let error = unsafe {
-        koharu_torch_sys::aten_set_setting(koharu_torch_sys::ATEN_CUDNN_ENABLED, i64::from(cudnn))
+        koharu_torch_sys::aten_set_setting(koharu_torch_sys::ATEN_CUDNN_ENABLED, i64::from(!miopen))
     };
     anyhow::ensure!(error == 0, "libtorch has no cuDNN setting");
     Ok(())

@@ -410,9 +410,10 @@ impl Font {
 /// Whether a character draws: not a control, white space, or a default
 /// ignorable such as a joiner or variation selector.
 fn visible(character: char) -> bool {
-    !character.is_control()
-        && !character.is_whitespace()
-        && !CodePointSetData::new::<DefaultIgnorableCodePoint>().contains(character)
+    match character.is_control() || character.is_whitespace() {
+        true => false,
+        false => !CodePointSetData::new::<DefaultIgnorableCodePoint>().contains(character),
+    }
 }
 
 /// The PostScript name of the face `file` holds, when it has one.

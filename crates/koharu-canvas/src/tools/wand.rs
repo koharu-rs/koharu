@@ -5,7 +5,6 @@
 
 use image::{GrayImage, Luma, Rgba, RgbaImage};
 use imageproc::drawing::flood_fill_mut;
-use kurbo::Size;
 
 use crate::{Wand, gesture::Context, view::Sample};
 
@@ -15,20 +14,20 @@ pub(crate) fn covered(
     cx: &Context,
     sample: Sample,
 ) -> anyhow::Result<Option<(koharu_scene::Rect, Vec<u8>)>> {
-    let Size { width, height } = cx.snapshot.size();
-    let (x, y) = (sample.page.x.floor(), sample.page.y.floor());
-    if !(0.0..width).contains(&x) || !(0.0..height).contains(&y) {
+    let bounds = cx.snapshot.size().to_rect();
+    let seed = sample.page.floor();
+    if !bounds.contains(seed) {
         return Ok(None);
     }
     let page = cx.snapshot.frame().unlettered();
-    let page = page.rasterize_rect(cx.snapshot.size().to_rect())?;
+    let page = page.rasterize_rect(bounds)?;
     let rect = koharu_scene::Rect {
         x: 0,
         y: 0,
         width: page.width(),
         height: page.height(),
     };
-    let mask = coverage(&page, (x as u32, y as u32), cx.wand);
+    let mask = coverage(&page, (seed.x as u32, seed.y as u32), cx.wand);
     Ok(Some((rect, mask.into_raw())))
 }
 

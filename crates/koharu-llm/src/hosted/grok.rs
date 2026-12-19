@@ -30,7 +30,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tokio::sync::Mutex;
 
-use super::{Http, SignIn, reqwest, unlisted, untimed};
+use super::{Http, SignIn, reqwest, unlisted, untimed, writes_text};
 use crate::SignInPrompt;
 
 pub(super) const PROVIDER_NAME: &str = "grok";
@@ -331,9 +331,7 @@ pub(super) async fn models(base_url: Option<String>) -> Result<Vec<ModelSpec>> {
             continue;
         }
         let mut spec = spec(id)?;
-        // A model the catalog knows as neither calling tools nor keeping to a
-        // schema writes no text Koharu reads.
-        if !spec.tools && !spec.structured_output {
+        if !writes_text(&spec) {
             continue;
         }
         if let Some(name) = row.get("name").and_then(Value::as_str) {

@@ -26,7 +26,8 @@ export function CommitTextarea({ value, delay = 360, onCommit, ...props }: Commi
   )
 
   useEffect(() => {
-    if (!composing.current && !commit.isPending()) setDraft(value)
+    if (composing.current || commit.isPending()) return
+    setDraft(value)
   }, [commit, value])
 
   return (

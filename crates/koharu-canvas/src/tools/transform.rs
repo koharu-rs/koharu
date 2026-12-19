@@ -336,7 +336,8 @@ impl Snap {
     /// Command, as Photoshop's Move tool lets go of snapping while Ctrl is.
     fn of(cx: &Context, sample: &Sample) -> Option<Self> {
         let grid = cx.grid;
-        if !grid.shown || !grid.snap || command(sample.modifiers) {
+        let snaps = grid.shown && grid.snap;
+        if !snaps || command(sample.modifiers) {
             return None;
         }
         Some(Self {

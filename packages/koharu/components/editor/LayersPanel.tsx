@@ -141,16 +141,9 @@ export function LayersPanel() {
     let drop: Drop | null = null
     if (over && target && 'clientY' in start) {
       const at = (start.clientY + delta.y - over.rect.top) / over.rect.height
-      const zone: Drop['zone'] = isContainer(target)
-        ? at < 0.25
-          ? 'after'
-          : at > 0.75
-            ? 'before'
-            : 'inside'
-        : at < 0.5
-          ? 'after'
-          : 'before'
-      const candidate = { target: target.id, zone }
+      const inside = isContainer(target) && at >= 0.25 && at <= 0.75
+      const beside = at < 0.5 ? 'after' : 'before'
+      const candidate: Drop = { target: target.id, zone: inside ? 'inside' : beside }
       if (dropMoves(page.layers, layers, candidate)) drop = candidate
     }
     setDrag({ layers, drop })
@@ -171,7 +164,8 @@ export function LayersPanel() {
 
   // Modifier semantics mirror the page rail: ctrl/meta toggles, shift selects a display range.
   const selectLayer = (layer: LayerId, additive: boolean, range: boolean) => {
-    if (!additive && !range) {
+    const extending = additive || range
+    if (!extending) {
       anchor.current = layer
       if (selected.length === 1 && selected[0] === layer) {
         setExpandedLayer((current) => (current === layer ? null : layer))

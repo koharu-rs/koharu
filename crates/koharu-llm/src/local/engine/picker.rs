@@ -194,11 +194,12 @@ fn guided(
 ) -> LlamaToken {
     let logits = context.logits_ith(index);
     let token = LlamaToken(first_highest(logits.iter().copied()) as i32);
-    let allowed = !matcher.is_stopped()
-        && !model.vocab().is_eog(token)
-        && matcher
+    let allowed = match matcher.is_stopped() || model.vocab().is_eog(token) {
+        true => false,
+        false => matcher
             .validate_tokens(&[token.0.cast_unsigned()])
-            .is_ok_and(|valid| valid == 1);
+            .is_ok_and(|valid| valid == 1),
+    };
     let token = if allowed {
         token
     } else {

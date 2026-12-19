@@ -53,9 +53,8 @@ pub fn find_skew_sweep_and_search(
     }
     // Leptonica doesn't check these. Its shear never finishes at 45° or more,
     // and a search step that isn't positive never ends.
-    if !(sweep_delta > 0.0 && min_bs_delta > 0.0 && sweep_range > 0.0)
-        || sweep_range + sweep_delta >= 45.0
-    {
+    let positive = sweep_delta > 0.0 && min_bs_delta > 0.0 && sweep_range > 0.0;
+    if !positive || sweep_range + sweep_delta >= 45.0 {
         return Err(Error::Invalid("the skew sweep is out of range"));
     }
 

@@ -306,6 +306,13 @@ fn unlisted(vendor: ProviderId, id: &str) -> ModelSpec {
     spec
 }
 
+/// Whether the model `spec` describes writes text Koharu reads: one the
+/// catalog knows as neither calling tools nor keeping to a schema, such as an
+/// embedding or image model, writes none.
+fn writes_text(spec: &ModelSpec) -> bool {
+    spec.tools || spec.structured_output
+}
+
 /// The models `vendor` lists, or none when it needs a key or a sign-in and
 /// has none, as rig's catalog describes them.
 pub(crate) async fn models(vendor: &str) -> Result<Vec<ModelSpec>> {
@@ -330,24 +337,14 @@ pub(crate) async fn models(vendor: &str) -> Result<Vec<ModelSpec>> {
     let catalog = Catalog::builtin();
     Ok(listed
         .into_iter()
-        .filter_map(|model| {
-            let found = catalog
-                .get(filed, &model.id)
-                .map(|found| found.spec.clone());
-            // A model the catalog knows as neither calling tools nor keeping
-            // to a schema, such as an embedding or image model, writes no text
-            // Koharu reads.
-            if found
-                .as_ref()
-                .is_some_and(|spec| !spec.tools && !spec.structured_output)
-            {
-                return None;
-            }
-            Some(found.unwrap_or_else(|| {
+        .map(|model| match catalog.get(filed, &model.id) {
+            Some(found) => found.spec.clone(),
+            None => {
                 let name = model.name.clone().unwrap_or_else(|| model.id.clone());
                 unlisted(filed, &model.id).with_display_name(name)
-            }))
+            }
         })
+        .filter(writes_text)
         .collect())
 }
 

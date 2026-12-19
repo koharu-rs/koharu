@@ -76,7 +76,10 @@ impl Template {
                 })
                 .is_ok_and(|prompt| prompt.contains(TEXT))
         };
-        template.typed = !shows(message.clone()) && shows(parts(&message));
+        template.typed = match shows(message.clone()) {
+            true => false,
+            false => shows(parts(&message)),
+        };
         Ok(template)
     }
 

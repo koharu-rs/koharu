@@ -78,10 +78,11 @@ fn line_cost(last: &Segment, used: f32, room: f32, balance: Balance) -> f32 {
         // can't hold it whole: Comicraft avoids a hyphen whenever it can.
         Break::Hyphen => 1_000.0,
     };
+    let falls_short = balance == Balance::Ragged && paragraph_end;
     if used > room + 0.01 {
         let over = (used - room) / room.max(1.0);
         cost += 1_000_000.0 * (1.0 + over) * (1.0 + over);
-    } else if room > 0.0 && !(balance == Balance::Ragged && paragraph_end) {
+    } else if room > 0.0 && !falls_short {
         let slack = (room - used) / room;
         cost += 100.0 * slack * slack;
     }
