@@ -27,7 +27,10 @@ pub struct LayerId(pub Uuid);
 
 /// An existing page or layer id, or `$label` for one created earlier in the
 /// same edit.
+// The agent's `edit` schema repeats this at every ref, and explains a label
+// once, at its ops.
 #[derive(Clone, Debug, Display, Eq, PartialEq, Serialize, Deserialize, Type, JsonSchema)]
+#[schemars(description = "An id, or a `$label` within this edit.")]
 #[serde(try_from = "String")]
 #[specta(type = String)]
 pub struct Ref(String);
