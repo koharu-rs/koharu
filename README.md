@@ -109,7 +109,7 @@ Translation can use a local language model or a remote API.
 - [Hy-MT3](https://huggingface.co/collections/tencent/hy-mt3): 1.8B, 7B, 30B-A3B
 - [PLaMo 3 Translate](https://huggingface.co/collections/pfnet/plamo-3-translate): 0.8B, 2B, 8B, 31B
 - [Qingqiu-MT](https://huggingface.co/WPS-Qingqiu/Qingqiu-MT-9B): 9B
-- [Sakura](https://huggingface.co/SakuraLLM/Sakura-14B-Qwen3-v2.0beta1-GGUF): 14B v2.0 beta, Japanese to Simplified Chinese only, for non-commercial use
+- [Sakura](https://huggingface.co/SakuraLLM/Sakura-14B-Qwen3-v2.0beta1-GGUF): 14B v2.0 beta
 
 #### General-Purpose Local Models
 
