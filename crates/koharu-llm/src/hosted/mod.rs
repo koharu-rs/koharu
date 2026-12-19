@@ -8,6 +8,7 @@ mod grok;
 mod http;
 mod lm_studio;
 pub(crate) mod openai_compatible;
+mod opencode;
 
 use std::{collections::BTreeMap, num::NonZeroU32};
 
@@ -269,15 +270,33 @@ fn model(config: ProviderConfig, spec: ModelSpec, http: DynHttpClient) -> DynMod
     let id = spec.id.clone();
     let facts = ModelFacts::new(spec).with_catalog(Catalog::builtin());
     match config {
-        ProviderConfig::OpenAi(config) => {
+        ProviderConfig::OpenAi(mut config) => {
+            let is_opencode = opencode::owns(config.dialect.name);
+            if is_opencode {
+                config.dialect.quirks.option_policy = &opencode::CHAT_OPTIONS;
+            }
             let mut model = config.connect(http).completion(id);
-            model.wire = match model.wire.with_facts(facts) {
-                OpenAiWire::Responses(wire) => OpenAiWire::Responses(wire.with_store(false)),
-                chat => chat,
-            };
-            untimed(model)
+            match model.wire.with_facts(facts) {
+                OpenAiWire::Responses(wire) if is_opencode => untimed(Model::new(
+                    opencode::Responses(wire.with_store(false)),
+                    model.transport,
+                )),
+                OpenAiWire::Responses(wire) => {
+                    model.wire = OpenAiWire::Responses(wire.with_store(false));
+                    untimed(model)
+                }
+                chat => {
+                    model.wire = chat;
+                    untimed(model)
+                }
+            }
         }
-        ProviderConfig::Anthropic(config) => {
+        ProviderConfig::Anthropic(mut config) => {
+            if opencode::owns(config.dialect.name) {
+                config.dialect = config
+                    .dialect
+                    .with_option_policy(&opencode::MESSAGES_OPTIONS);
+            }
             let mut model = config.connect(http).completion(id);
             model.wire = model.wire.with_facts(facts);
             untimed(model)
