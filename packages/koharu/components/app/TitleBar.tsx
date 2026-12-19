@@ -10,6 +10,7 @@ import { useState, type ComponentProps } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { AboutDialog } from '@/components/app/AboutDialog'
+import { useExternalLettering } from '@/components/app/ExternalLettering'
 import { checkForUpdates } from '@/components/app/Updater'
 import { useMacOS, WindowControls } from '@/components/app/WindowChrome'
 import { Choice } from '@/components/controls/Choice'
@@ -88,6 +89,7 @@ export function TitleBar() {
   const pageQuery = usePage(Boolean(project))
   const pages = project?.pages ?? []
   const page = project ? (pageQuery.data ?? null) : null
+  const externalLettering = useExternalLettering(page?.id ?? null)
   const pageNumber = page ? pages.findIndex((candidate) => candidate.id === page.id) + 1 : 0
   const history = project?.history
   const original = useKoharuStore((state) => state.original)
@@ -227,6 +229,7 @@ export function TitleBar() {
                 onOptions={askExportOptions}
                 onReplacing={askReplace}
               />
+              {externalLettering.menu}
               <MenubarSeparator />
               {/* Google Docs' Use my default styles and Save as my default styles: a project keeps
                 its own styles, which Preferences' only start. */}
@@ -460,6 +463,7 @@ export function TitleBar() {
         )}
         {!macOS && <WindowControls />}
       </header>
+      {externalLettering.dialog}
       <AboutDialog open={aboutOpen} onOpenChange={setAboutOpen} />
       {exportOptions && (
         <ExportDialog

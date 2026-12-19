@@ -760,5 +760,16 @@
     "maximize": "最大化",
     "minimize": "最小化",
     "restore": "還原"
+  },
+  "lettering": {
+    "menu": "擷取與回貼",
+    "export": "匯出白底翻譯圖",
+    "import": "匯入譯圖並預覽",
+    "preview": "回貼預覽",
+    "review": "請先清底，並確認譯圖屬於目前頁面，再套用。",
+    "coverage": "已配對 {{matched}} / {{total}} 個區域",
+    "missing": "找不到譯字的區域：{{areas}}",
+    "resized": "譯圖已縮放至頁面尺寸，請檢查對齊。",
+    "apply": "確認回貼"
   }
 }
