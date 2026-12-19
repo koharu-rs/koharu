@@ -512,6 +512,9 @@ agent.
   panel does. It keeps the 20 most recent steps, Photoshop's default, and lasts
   as long as the project is open, as closing a Photoshop document clears its
   states [Photoshop History panel].
+- **A preview** is the project as an edit would leave it, without the edit:
+  nothing is written and history gains no step, so a host can show a value as
+  it's dragged and edit once it's let go.
 - **No save.** Every edit is kept as it applies, so a project never has unsaved
   changes.
 - **Changes.** Each edit, undo, and redo names the pages and layers it touched
