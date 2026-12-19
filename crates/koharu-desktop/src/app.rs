@@ -326,24 +326,22 @@ impl App {
     /// Shows the open project's page with `edit` made but not kept, or as it
     /// is without one. The renderer keeps nothing it draws for it.
     pub fn preview(&self, edit: Option<Edit>) -> Result<()> {
-        let (session, page) = {
-            let project = self.project.lock();
-            let project = project.as_ref().context("no project is open")?;
-            let page = project.page.context("no page is shown")?;
-            (Arc::clone(&project.session), page)
-        };
+        let (session, page) = self.shown_page().context("no page is shown")?;
         let mut session = session.lock();
         let project = match &edit {
             Some(edit) => session.preview(edit)?,
             None => session.project(),
         };
-        let frame = self
-            .renderer
-            .passing()
-            .render_project(&session, &project, page)?;
-        let snapshot = Snapshot::new(frame, &session, project).context("the page is gone")?;
+        let snapshot = draw(&self.renderer.passing(), &session, project, page)?;
         self.screen.show(snapshot, None);
         Ok(())
+    }
+
+    /// The open project's session and the page it shows, when it shows one.
+    fn shown_page(&self) -> Option<(Arc<Mutex<Session>>, PageId)> {
+        let project = self.project.lock();
+        let project = project.as_ref()?;
+        Some((Arc::clone(&project.session), project.page?))
     }
 
     /// Tells the interface `session`'s changes, and shows them on the canvas
@@ -480,8 +478,7 @@ impl App {
     /// frame drew, under the same lock, so the canvas never takes it.
     fn render(&self, session: &Mutex<Session>, page: PageId) -> Result<Snapshot> {
         let session = session.lock();
-        let frame = self.renderer.render(&session, page)?;
-        Snapshot::new(frame, &session, session.project()).context("the page is gone")
+        draw(&self.renderer, &session, session.project(), page)
     }
 
     /// Carries out what a canvas gesture did, and gives back the page as its
@@ -553,13 +550,21 @@ impl App {
         if !edited {
             return None;
         }
-        let (session, page) = {
-            let project = self.project.lock();
-            let project = project.as_ref()?;
-            (Arc::clone(&project.session), project.page?)
-        };
+        let (session, page) = self.shown_page()?;
         self.render(&session, page)
             .inspect_err(|error| tracing::error!("failed to show a canvas edit: {error:#}"))
             .ok()
     }
+}
+
+/// `page` as `project` holds it, drawn by `renderer` with the pixels `session`
+/// holds.
+fn draw(
+    renderer: &Renderer,
+    session: &Session,
+    project: koharu_scene::Project,
+    page: PageId,
+) -> Result<Snapshot> {
+    let frame = renderer.render_project(session, &project, page)?;
+    Snapshot::new(frame, session, project).context("the page is gone")
 }

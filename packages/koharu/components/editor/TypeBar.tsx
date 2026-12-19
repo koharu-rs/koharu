@@ -18,22 +18,14 @@ import {
   UnfoldHorizontal,
   UnfoldVertical,
 } from 'lucide-react'
-import {
-  useEffect,
-  useId,
-  useMemo,
-  useRef,
-  useState,
-  type CSSProperties,
-  type ReactNode,
-} from 'react'
-import { flushSync } from 'react-dom'
+import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useDebouncedCallback } from 'use-debounce'
 
+import { menuGutter, menuItem, menuList } from '@/components/controls/barMenu'
 import { Choice } from '@/components/controls/Choice'
 import { ColorWell } from '@/components/controls/ColorWell'
 import { FontPicker } from '@/components/controls/FontPicker'
+import { PresetField } from '@/components/controls/PresetField'
 import { RubyField } from '@/components/controls/RubyField'
 import { SavedStyles } from '@/components/controls/SavedStyles'
 import { ContextBar } from '@/components/editor/ContextBar'
@@ -46,8 +38,10 @@ import {
   letteringOf,
   walkLayers,
 } from '@/lib/document'
+import { preview } from '@/lib/preview'
 import { readPage, send, useFonts, usePage, useProject } from '@/lib/queries'
-import { preview, setFit, setStyle, styleEdit, updateLettering, updateStyle } from '@/lib/scene'
+import { savedPart } from '@/lib/savedStyles'
+import { previewStyle, setFit, setStyle, updateLettering, updateStyle } from '@/lib/scene'
 import { useKeyboard, useShortcut } from '@/lib/shortcuts'
 import { useKoharuStore, type CanvasTool } from '@/lib/store'
 import {
@@ -86,12 +80,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@koharu/ui/components/dropdown-menu'
-import {
-  NumberField,
-  NumberFieldGroup,
-  NumberFieldInput,
-  NumberFieldScrubArea,
-} from '@koharu/ui/components/number-field'
 import { ScrollArea } from '@koharu/ui/components/scroll-area'
 import { Toggle } from '@koharu/ui/components/toggle'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@koharu/ui/components/tooltip'
@@ -195,18 +183,32 @@ export function TypeBar() {
     // A mark can't unset a value, so no border on some characters is a border no wide.
     const marked = patch.stroke === null ? { ...patch, stroke: undefined, stroke_width: 0 } : patch
     send(commands.styleTyping, marked)
+    // The characters take a size when the text is committed, and their frame stops fitting it now.
+    if (patch.size != null && fitted) send(setFit, editable, 'none')
   }
+  const change = (patch: TextStyle) => (patch.chars ? applyChars(patch.chars) : apply(patch))
 
   // Where the bar stands while the page shows a number being chosen, since the texts may grow under
   // it and take it from the pointer: until the pointer leaves it, or others are selected.
   const [held, setHeld] = useState<Bounds | null>(null)
   useEffect(() => setHeld(null), [selectedIds])
-  /** Shows what `apply` or `applyChars` would make of `patch`, or the page as it is without one. */
-  const show = (patch: TextStyle | null) => {
-    if (patch) setHeld((held) => held ?? selectionBounds)
-    if (typing && (!patch || patch.chars)) send(commands.previewTyping, patch?.chars ?? null)
-    if (!patch || !typing || !patch.chars) send(preview, patch && styleEdit(editable, patch))
+  /** Shows what `change` would make of `patch`. */
+  const show = (patch: TextStyle) => {
+    setHeld((held) => held ?? selectionBounds)
+    if (typing && patch.chars) send(commands.previewTyping, patch.chars)
+    else send(previewStyle, editable, patch)
   }
+  /** Shows the page as it is again. */
+  const restore = () => {
+    if (typing) send(commands.previewTyping, null)
+    send(preview, null)
+  }
+  /** A number field's handlers, `styleOf` giving the style of its number. */
+  const choosing = (styleOf: (value: number) => TextStyle) => ({
+    onPreview: (value: number) => show(styleOf(value)),
+    onCancel: restore,
+    onChange: (value: number) => change(styleOf(value)),
+  })
 
   const families = useMemo(() => {
     const available = availableFonts ?? []
@@ -267,51 +269,39 @@ export function TypeBar() {
   }
   const toggleBold = () => applyChars({ weight: bold ? 400 : BOLD })
   const toggleItalic = () => applyChars({ italic: !italic })
-  /** A size chosen, which `setStyle` makes the size the text draws at in the same step. While
-   * typing, the characters take it when the text is committed, and their frame stops fitting it
-   * now. */
-  const sized = (next: number) => ({ size: clamp(next, MIN_SIZE, MAX_SIZE) })
-  const setSize = (next: number) => {
-    applyChars(sized(next))
-    if (typing && fitted) send(setFit, editable, 'none')
-  }
   // Leading is the paragraph's, a multiple of the size; tracking the characters' own, a mark where
   // they differ.
   const leading = style.line_height ?? AUTO_LEADING
-  const led = (next: number) => ({
-    line_height: Math.round(clamp(next, MIN_LEADING, MAX_LEADING) * 1000) / 1000,
-  })
-  const setLeading = (next: number) => paragraph && apply(led(next))
   const tracking = mixed.has('tracking') ? null : (chars.tracking ?? 0)
-  const tracked = (next: number) => ({ tracking: clamp(next, MIN_TRACKING, MAX_TRACKING) })
-  const setTracking = (next: number) => applyChars(tracked(next))
-  const bordered = (next: number) => ({ stroke_width: next, stroke: stroke ?? toRgba(WHITE) })
-  // What the selected characters look like, for a saved style to hold: the values they share, with
-  // the font's own where they set none, but not a size that Auto chose.
-  const shares = (key: 'align' | 'line_height') =>
-    targets.every((layer) => letteringOf(layer)?.style?.[key] === lettering?.style?.[key])
+  const border = (width: number) => ({
+    chars: { stroke_width: width, stroke: stroke ?? toRgba(WHITE) },
+  })
+  // What a saved style leaves out: what the texts don't share, a border's colour and width being
+  // one value, and a size that Auto chose.
+  const unsaved = new Set<string>(mixed)
+  if (mixed.has('stroke') || mixed.has('stroke_width')) unsaved.add('stroke').add('stroke_width')
+  if (autoFit || mixedFit) unsaved.add('size')
+  for (const key of ['align', 'line_height'] as const) {
+    const values = targets.map((layer) => letteringOf(layer)?.style?.[key])
+    if (new Set(values).size > 1) unsaved.add(key)
+  }
+  // How the text looks, with the font's own values where it sets none.
   const look: TextStyle = {
     chars: {
-      ...(!mixed.has('family') && { family }),
-      ...(!mixed.has('weight') && { weight }),
-      ...(!mixed.has('italic') && { italic }),
-      ...(size !== null && !autoFit && { size }),
-      ...(!mixed.has('fill') && { fill: chars.fill ?? toRgba(BLACK) }),
-      ...(!mixed.has('stroke') &&
-        !mixed.has('stroke_width') &&
-        (strokeEnabled ? { stroke, stroke_width: strokeWidth } : { stroke: null })),
-      ...(tracking !== null && { tracking }),
+      family,
+      weight,
+      italic,
+      size,
+      fill: chars.fill ?? toRgba(BLACK),
+      tracking,
+      ...(strokeEnabled ? { stroke, stroke_width: strokeWidth } : { stroke: null }),
     },
-    ...(shares('align') && { align }),
-    ...(shares('line_height') && { line_height: style.line_height ?? null }),
+    align,
+    line_height: style.line_height ?? null,
   }
   /** Copies a saved style onto the selected texts, or while typing its character values onto the
    * selected characters. */
-  const applyLook = ({ chars = {}, ...paragraph }: TextStyle) => {
-    if (!typing) return apply({ chars, ...paragraph })
-    applyChars(chars)
-    if (chars.size != null && fitted) send(setFit, editable, 'none')
-  }
+  const applyLook = (look: TextStyle) => (typing ? applyChars(look.chars ?? {}) : apply(look))
   // With every selected text locked, themselves or by a layer above them, nothing can change: the
   // bar shows their values dimmed and takes no input, as a disabled control does.
   const locked = !typing && targets.length > 0 && editable.length === 0
@@ -320,17 +310,17 @@ export function TypeBar() {
   useShortcut('italic', toggleItalic, styling)
   useShortcut(
     ['biggerType', 'smallerType'],
-    (key) => size !== null && setSize(size + steps[key]),
+    (key) => size !== null && change(sizeStyle(size + steps[key])),
     styling,
   )
   useShortcut(
     ['tighterLeading', 'looserLeading'],
-    (key) => setLeading(leading + steps[key] / (chars.size ?? 24)),
+    (key) => change(leadingStyle(leading + steps[key] / (chars.size ?? 24))),
     styling,
   )
   useShortcut(
     ['tighterTracking', 'looserTracking'],
-    (key) => tracking !== null && setTracking(tracking + steps[key]),
+    (key) => tracking !== null && change(trackingStyle(tracking + steps[key])),
     styling,
   )
   useShortcut(
@@ -397,7 +387,7 @@ export function TypeBar() {
             <TooltipContent>{t('styles.kernel')}</TooltipContent>
           </Tooltip>
           {/* As wide as its trigger, wider only for a label that needs it, as the weight's list. */}
-          <DropdownMenuContent align='start' className={`min-w-fit ${gutter}`}>
+          <DropdownMenuContent align='start' className={`min-w-fit ${menuGutter}`}>
             {/* Above the styles, which scroll in a list of their own below, so its scrollbar runs
               beside them alone; always there, dimmed while the text sets nothing of its own, as a
               menu shows a command it can't run, so they're found before they're needed. */}
@@ -436,7 +426,7 @@ export function TypeBar() {
                 }
               >
                 {KERNELS.map((value) => (
-                  <DropdownMenuRadioItem key={value} value={value} className={item}>
+                  <DropdownMenuRadioItem key={value} value={value} className={menuItem}>
                     {t(`styles.kernels.${value}`)}
                   </DropdownMenuRadioItem>
                 ))}
@@ -484,9 +474,7 @@ export function TypeBar() {
               available: fitted,
               onPick: () => send(setFit, editable, 'best'),
             }}
-            patch={(next) => ({ chars: sized(next) })}
-            onPreview={show}
-            onChange={setSize}
+            {...choosing(sizeStyle)}
           />
         </div>
         {/* Beside the size, as Photoshop's Character panel sets leading. */}
@@ -508,14 +496,12 @@ export function TypeBar() {
               available: paragraph,
               onPick: () => paragraph && apply({ line_height: null }),
             }}
-            patch={(next) => led(next / 100)}
-            onPreview={show}
-            onChange={(next) => setLeading(next / 100)}
+            {...choosing((percent) => leadingStyle(percent / 100))}
           />
         </div>
       </div>
       <div className='flex gap-1.5'>
-        <SavedStyles style={look} onApply={applyLook} />
+        <SavedStyles style={savedPart(look, unsaved)} onApply={applyLook} />
         <div className={cn(cell, 'w-18 grow')}>
           {(
             [
@@ -596,9 +582,7 @@ export function TypeBar() {
             label={t('inspector.borderWidth')}
             menuLabel={t('inspector.chooseBorderWidth')}
             className='h-5 rounded-[4px] border-0 bg-transparent dark:bg-transparent'
-            patch={(next) => ({ chars: bordered(next) })}
-            onPreview={show}
-            onChange={(next) => applyChars(bordered(next))}
+            {...choosing(border)}
           />
         </div>
         <div className={cn(cell, 'w-26 grow')}>
@@ -715,9 +699,7 @@ export function TypeBar() {
             presets={trackings}
             label={t('inspector.tracking')}
             menuLabel={t('inspector.chooseTracking')}
-            patch={(next) => ({ chars: tracked(next) })}
-            onPreview={show}
-            onChange={setTracking}
+            {...choosing(trackingStyle)}
           />
         </div>
       </div>
@@ -862,10 +844,10 @@ function SampleMenu<T extends string>({
           {value !== null && <span className='ml-2 opacity-60'>{name(value)}</span>}
         </TooltipContent>
       </Tooltip>
-      <DropdownMenuContent align='start' className={list}>
+      <DropdownMenuContent align='start' className={menuList}>
         <DropdownMenuRadioGroup value={value ?? ''} onValueChange={(next) => onPick(next as T)}>
           {values.map((option) => (
-            <DropdownMenuRadioItem key={option} value={option} className={cn(item, 'gap-2')}>
+            <DropdownMenuRadioItem key={option} value={option} className={cn(menuItem, 'gap-2')}>
               {/* Each sample starts at the column's start, so a character without a mark stands
                 where the marked ones do. */}
               <span className='grid w-4 shrink-0 items-center justify-items-start'>
@@ -943,6 +925,17 @@ const leadings = [80, 90, 100, 110, 120, 130, 140, 150, 175, 200]
 const MIN_TRACKING = -1000
 const MAX_TRACKING = 10000
 const trackings = [-100, -75, -50, -25, -10, 0, 10, 25, 50, 75, 100, 200]
+/** The style a number gives, kept within what its field takes: a size, leading as a multiple of the
+ * size, and tracking. */
+const sizeStyle = (size: number): TextStyle => ({
+  chars: { size: clamp(size, MIN_SIZE, MAX_SIZE) },
+})
+const leadingStyle = (leading: number): TextStyle => ({
+  line_height: Math.round(clamp(leading, MIN_LEADING, MAX_LEADING) * 1000) / 1000,
+})
+const trackingStyle = (tracking: number): TextStyle => ({
+  chars: { tracking: clamp(tracking, MIN_TRACKING, MAX_TRACKING) },
+})
 /** How far each of Photoshop's type keys steps its value: the size a pixel, leading two pixels of
  * the size, and tracking 20 thousandths of an em. */
 const steps = {
@@ -957,215 +950,3 @@ const steps = {
 const aligns = { alignStart: 'start', alignCenter: 'center', alignEnd: 'end' } as const
 /** The border widths the width field lists. */
 const borderWidths = [1, 2, 3, 4, 5, 6, 8, 10, 12, 16, 20, 24, 32]
-/** A bar's menu item that picks a value: the chosen one shows as a select's chosen item does, its
- * tick left out, which a list as narrow as its field has no room for. */
-const item =
-  'pr-2 data-checked:bg-accent data-checked:text-accent-foreground [&>[data-slot=dropdown-menu-radio-item-indicator]]:hidden'
-/** While a menu's list scrolls, its items stop short of the scrollbar, which ScrollArea draws over
- * what it scrolls. */
-const gutter =
-  '[&_[data-slot=scroll-area][data-has-overflow-y]_[data-slot=scroll-area-content]]:pr-2.5'
-/** A bar's menu of such items: as wide as what opens it, wider only for a label that needs it, and no
- * taller than 20rem, which caps the scroll area itself, as the menu's box would only clip it. */
-const list = `min-w-fit [&_[data-slot=scroll-area-viewport]]:max-h-[min(20rem,var(--available-height))] ${gutter}`
-
-/** A number typed in, picked from `presets` behind the arrow beside it, as Photoshop's options bar
- * sets a font size, dragged by its icon, as a label in Photoshop's panels is, or stepped with the
- * wheel while it has the focus; Shift steps ten times as far and Alt a tenth. A typed number applies
- * on Enter or on leaving the field, and one outside `min` to `max` goes back; a dragged one shows as
- * it moves and applies when it's let go, and Escape puts it back; one the wheel turns shows too, and
- * applies once the wheel rests. `auto` is a choice above the presets that the field shows by the
- * number it gives, in parentheses, as InDesign shows its auto leading, so it fits a narrow field in
- * any language, and that a drag or a step goes on from; by nothing where the selection doesn't share
- * one, which has no number to go on from. `className` restyles its field, as a member of a joined
- * cell draws no outline of its own. */
-function PresetField({
-  name,
-  icon,
-  value,
-  min,
-  max,
-  step,
-  presets,
-  label,
-  menuLabel,
-  auto,
-  testId,
-  className,
-  patch,
-  onPreview,
-  onChange,
-}: {
-  name: string
-  icon: ReactNode
-  /** `null` when the selection doesn't share one. */
-  value: number | null
-  min: number
-  max: number
-  step: number
-  presets: number[]
-  label: string
-  menuLabel: string
-  auto?: {
-    label: string
-    value: number | null
-    active: boolean
-    available: boolean
-    onPick: () => void
-  }
-  testId?: string
-  className?: string
-  /** The style a number gives. */
-  patch: (value: number) => TextStyle
-  /** Shows a number's style while it's being chosen, or none once it's dropped. */
-  onPreview: (patch: TextStyle | null) => void
-  onChange: (value: number) => void
-}) {
-  const id = useId()
-  const field = useRef<HTMLDivElement>(null)
-  const shown = auto?.active ? null : value
-  const [draft, setDraft] = useState<number | null>(shown)
-  const start = auto?.active ? auto.value : value
-  // Where a drag has taken the number, while it runs.
-  const dragged = useRef<{ to: number | null } | null>(null)
-  // A new field, for a drag dropped halfway, which the old one goes on with.
-  const [drops, setDrops] = useState(0)
-
-  useEffect(() => {
-    setDraft(shown)
-  }, [shown])
-
-  const pick = (choice: string) => {
-    if (choice === 'auto') {
-      setDraft(null)
-      auto?.onPick()
-      return
-    }
-    const preset = Number(choice)
-    setDraft(preset)
-    onChange(preset)
-  }
-
-  /** Auto's number, for a drag or a step to go on from. */
-  const seed = () => {
-    if (draft === null) flushSync(() => setDraft(start))
-  }
-  const drop = () => {
-    setDraft(shown)
-    onPreview(null)
-  }
-  const apply = (next: number | null) => {
-    if (next !== null && next >= min && next <= max) onChange(next)
-    else setDraft(shown)
-  }
-  // A run of the wheel's notches is one change, made to the texts selected as it ran, even if others
-  // are by the time it rests.
-  const rest = useDebouncedCallback((run: () => void) => run(), 360, { flushOnExit: true })
-
-  return (
-    <NumberField
-      key={drops}
-      id={id}
-      name={name}
-      className='min-w-0'
-      value={draft}
-      min={min}
-      max={max}
-      step={step}
-      smallStep={step / 10}
-      largeStep={step * 10}
-      allowWheelScrub
-      onValueChange={(next, details) => {
-        const { reason } = details
-        // Nothing to step from.
-        if (draft === null && !reason.startsWith('input')) return details.cancel()
-        setDraft(next)
-        if (reason === 'scrub') dragged.current = { to: next }
-        if (next !== null && (reason === 'scrub' || reason === 'wheel')) onPreview(patch(next))
-      }}
-      onValueCommitted={(next, { reason }) => {
-        if (reason === 'wheel') return rest(() => apply(next))
-        if (reason !== 'scrub') {
-          rest.cancel()
-          return apply(next)
-        }
-        const to = dragged.current?.to
-        dragged.current = null
-        // The field took the focus as the drag began, and gives the keys back.
-        field.current?.querySelector('input')?.blur()
-        // A click, or a drag back to where it began, changes nothing.
-        if (to === undefined || to === start) return drop()
-        apply(to)
-      }}
-    >
-      <Tooltip>
-        <TooltipTrigger
-          render={
-            <NumberFieldGroup
-              ref={field}
-              className={className}
-              onWheelCapture={({ currentTarget }) => {
-                if (currentTarget.contains(document.activeElement)) seed()
-              }}
-              onKeyDownCapture={(event) => {
-                if (event.key === 'ArrowUp' || event.key === 'ArrowDown') seed()
-                if (event.key !== 'Escape' || !dragged.current) return
-                dragged.current = null
-                setDrops((count) => count + 1)
-                drop()
-              }}
-            />
-          }
-        >
-          <NumberFieldScrubArea
-            aria-disabled={start === null}
-            onPointerDown={() => {
-              rest.flush()
-              seed()
-            }}
-          >
-            {icon}
-          </NumberFieldScrubArea>
-          <NumberFieldInput
-            data-testid={testId}
-            aria-label={label}
-            placeholder={auto?.active && auto.value !== null ? `(${auto.value})` : undefined}
-            className='px-1 text-left text-ellipsis'
-          />
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              aria-label={menuLabel}
-              className='grid h-full w-4 shrink-0 place-items-center border-l border-input text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:bg-muted focus-visible:text-foreground'
-            >
-              <ChevronDown className='size-3' />
-            </DropdownMenuTrigger>
-            {/* Under the whole field and as wide, as a select's list opens, wider only for a
-              label that needs it. */}
-            <DropdownMenuContent anchor={field} align='start' className={list}>
-              <DropdownMenuRadioGroup
-                value={auto?.active ? 'auto' : String(value)}
-                onValueChange={pick}
-              >
-                {auto?.available && (
-                  <DropdownMenuRadioItem value='auto' className={item}>
-                    {auto.label}
-                  </DropdownMenuRadioItem>
-                )}
-                {presets.map((preset) => (
-                  <DropdownMenuRadioItem
-                    key={preset}
-                    value={String(preset)}
-                    className={cn(item, 'tabular-nums')}
-                  >
-                    {preset}
-                  </DropdownMenuRadioItem>
-                ))}
-              </DropdownMenuRadioGroup>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </TooltipTrigger>
-        <TooltipContent>{label}</TooltipContent>
-      </Tooltip>
-    </NumberField>
-  )
-}

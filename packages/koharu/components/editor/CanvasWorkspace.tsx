@@ -27,9 +27,9 @@ const besideMenus = {
   enableOnFormTags: ['menuitem'],
   ignoreEventWhen: ({ target }: KeyboardEvent) =>
     target instanceof Element &&
-    (target.closest('[role="menu"], [data-slot="popover-content"]') !== null ||
-      target.getAttribute('aria-expanded') === 'true' ||
-      target.matches('[data-dragging=true]')),
+    target.closest(
+      '[role=menu], [data-slot=popover-content], [aria-expanded=true], [data-dragging=true]',
+    ) !== null,
 } as const
 /** A command's shortcut keeps the key from the webview. */
 const command = { ...besideMenus, preventDefault: true } as const

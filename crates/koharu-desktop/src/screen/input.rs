@@ -548,12 +548,17 @@ pub fn pointer(app: &Arc<App>, window: &dyn Window, pointer: Pointer) {
 /// page's focus, so the page holds the keyboard after it.
 pub fn key(app: &Arc<App>, event: &KeyEvent) {
     let taken = with(|main| {
-        // While the canvas types, it takes the keys, as Photoshop's type
-        // takes them back after its options bar. A field of the page's has
-        // them first however it took the focus, as Find's does from its
-        // shortcut after a press on the canvas.
         let typing = main.canvas.as_ref().is_some_and(Canvas::is_typing);
-        if main.input.field || (main.input.keyboard != Side::Canvas && !typing) {
+        let side = match (main.input.field, typing) {
+            // A field of the page's has the keys however it took the focus,
+            // as Find's does from its shortcut after a press on the canvas.
+            (true, _) => Side::Web,
+            // While the canvas types, it takes them, as Photoshop's type
+            // takes them back after its options bar.
+            (false, true) => Side::Canvas,
+            (false, false) => main.input.keyboard,
+        };
+        if side == Side::Web {
             return None;
         }
         let key = keyboard_event(event, main.input.modifiers());

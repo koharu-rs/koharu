@@ -18,6 +18,13 @@ export const useSavedStyles = create<{ styles: SavedStyle[] }>()(
   persist(() => ({ styles: [] as SavedStyle[] }), { name: 'saved-styles' }),
 )
 
+/** What a saved style holds of `style`: the values but those `left` names. */
+export function savedPart({ chars = {}, ...paragraph }: TextStyle, left: Set<string>): TextStyle {
+  const kept = (values: object) =>
+    Object.fromEntries(Object.entries(values).filter(([key]) => !left.has(key)))
+  return { chars: kept(chars), ...kept(paragraph) }
+}
+
 /** Saves `style` as `name`, in place of the one that has the name. */
 export function saveStyle(name: string, style: TextStyle): void {
   useSavedStyles.setState(({ styles }) => ({

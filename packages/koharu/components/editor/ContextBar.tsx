@@ -10,10 +10,10 @@ import {
   type MiddlewareState,
 } from '@floating-ui/react-dom'
 import { GripVertical, Pin } from 'lucide-react'
-import { useLayoutEffect, type ComponentProps } from 'react'
+import { useLayoutEffect, useMemo, type ComponentProps } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { useKoharuStore } from '@/lib/store'
+import { useKoharuStore, type Camera } from '@/lib/store'
 import type { Bounds } from '@koharu/ipc/protocol'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@koharu/ui/components/tooltip'
 import { cn } from '@koharu/ui/lib/utils'
@@ -35,60 +35,32 @@ export function ContextBar({
   const place = useKoharuStore((state) => state.barPlace)
   const setPlace = useKoharuStore((state) => state.setBarPlace)
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }))
+  // What the bar is beside, from the canvas element's corner: the selection, or the point it's
+  // pinned at.
+  const beside = useMemo(
+    () => (place ? { ...place, width: 0, height: 0 } : camera && shownAt(bounds, camera)),
+    [bounds, camera, place],
+  )
   const { refs, floatingStyles, isPositioned, x, y } = useFloating({
     placement: place ? 'bottom-start' : 'bottom',
     strategy: 'fixed',
     middleware: [
-      !place && offset(GAP),
-      !place && flip(inCanvas),
+      ...(place ? [] : [offset(GAP), flip(inCanvas)]),
       shift((state) => ({ ...inCanvas(state), crossAxis: true })),
     ],
     whileElementsMounted: autoUpdate,
   })
-
-  // Its corner's place, while it's pinned.
   useLayoutEffect(() => {
     const canvas = refs.floating.current?.parentElement
-    if (!canvas || !place) return
+    if (!canvas || !beside) return
     refs.setReference({
       contextElement: canvas,
       getBoundingClientRect: () => {
         const { left, top } = canvas.getBoundingClientRect()
-        return new DOMRect(left + place.x, top + place.y, 0, 0)
+        return new DOMRect(left + beside.x, top + beside.y, beside.width, beside.height)
       },
     })
-  }, [place, refs])
-
-  // The selection as the canvas shows it, which moves and resizes with the canvas: the box around
-  // its corners, turned with the view.
-  useLayoutEffect(() => {
-    const canvas = refs.floating.current?.parentElement
-    if (!canvas || !camera || place) return
-    // A page point where the canvas shows it: placed by the camera, then turned about its middle.
-    const turn = (camera.turn * Math.PI) / 180
-    const [cos, sin] = [Math.cos(turn), Math.sin(turn)]
-    const shown = (x: number, y: number) => {
-      const dx = x * camera.zoom + camera.x - camera.about_x
-      const dy = y * camera.zoom + camera.y - camera.about_y
-      return { x: camera.about_x + dx * cos - dy * sin, y: camera.about_y + dx * sin + dy * cos }
-    }
-    const { x, y, width, height } = bounds
-    const corners = [
-      shown(x, y),
-      shown(x + width, y),
-      shown(x, y + height),
-      shown(x + width, y + height),
-    ]
-    const [xs, ys] = [corners.map((corner) => corner.x), corners.map((corner) => corner.y)]
-    const [x0, y0, x1, y1] = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]
-    refs.setReference({
-      contextElement: canvas,
-      getBoundingClientRect: () => {
-        const { left, top } = canvas.getBoundingClientRect()
-        return new DOMRect(left + x0, top + y0, x1 - x0, y1 - y0)
-      },
-    })
-  }, [bounds, camera, place, refs])
+  }, [beside, refs])
 
   return (
     <div
@@ -153,6 +125,23 @@ function Bar({ pinned, className, ...props }: { pinned: boolean } & ComponentPro
       />
     </div>
   )
+}
+
+/** `bounds` of the page as the canvas shows it, from its element's corner: the box around its
+ * corners, each placed by the camera and then turned about its middle. */
+function shownAt(bounds: Bounds, camera: Camera): Bounds {
+  const turn = (camera.turn * Math.PI) / 180
+  const [cos, sin] = [Math.cos(turn), Math.sin(turn)]
+  const corners = [bounds.x, bounds.x + bounds.width].flatMap((x) =>
+    [bounds.y, bounds.y + bounds.height].map((y) => {
+      const dx = x * camera.zoom + camera.x - camera.about_x
+      const dy = y * camera.zoom + camera.y - camera.about_y
+      return { x: camera.about_x + dx * cos - dy * sin, y: camera.about_y + dx * sin + dy * cos }
+    }),
+  )
+  const [xs, ys] = [corners.map(({ x }) => x), corners.map(({ y }) => y)]
+  const [x, y] = [Math.min(...xs), Math.min(...ys)]
+  return { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y }
 }
 
 /** The canvas, which a fixed bar's own clipping ancestors leave out. */

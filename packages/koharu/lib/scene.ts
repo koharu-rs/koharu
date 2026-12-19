@@ -4,7 +4,6 @@ import {
   commands,
   type Change,
   type CharStyle,
-  type Edit,
   type Face,
   type Kernel,
   type Layer,
@@ -24,42 +23,15 @@ import {
   type Move,
   type Part,
 } from './document'
+import { endPreview, preview } from './preview'
 import type { Faces } from './styles'
 
 /** The panels' edits, each one undo step through the scene's own `edit`, labelled by a key the
  * History panel translates. */
 
-function edit(label: string, ops: Op[]): Promise<Change> {
-  return keep({ label, ops })
-}
-
-/** The edit to show next, or none to show the page as it is, while `drawing` shows the last. */
-let next: Edit | null | undefined
-let drawing: Promise<void> | null = null
-
-/** Shows the page as `edit` would leave it, or as it is without one, while its value is still being
- * chosen. Only the newest asked for while one draws is drawn after it. */
-export function preview(edit: Edit | null): Promise<void> {
-  next = edit
-  drawing ??= (async () => {
-    try {
-      while (next !== undefined) {
-        const shown = next
-        next = undefined
-        await commands.preview(shown)
-      }
-    } finally {
-      drawing = null
-    }
-  })()
-  return drawing
-}
-
-/** Makes `edit`, after the preview being drawn, which would show over it. */
-async function keep(edit: Edit): Promise<Change> {
-  next = undefined
-  if (drawing) await drawing.catch(() => undefined)
-  return commands.edit(edit)
+async function edit(label: string, ops: Op[]): Promise<Change> {
+  await endPreview()
+  return commands.edit({ label, ops })
 }
 
 /** Shows, hides, or fades layers. */
@@ -124,10 +96,10 @@ export function setText(layer: LayerId, text: string): Promise<Change> {
 
 /** A block's source text, as OCR would have read it. */
 export function setSourceText(layer: LayerId, text: string): Promise<Change> {
-  return edit('set_source_text', [sourced(layer, text)])
+  return edit('set_source_text', [sourceText(layer, text)])
 }
 
-function sourced(layer: LayerId, text: string): Op {
+function sourceText(layer: LayerId, text: string): Op {
   return { op: 'update_layer', layer, patch: { source: { content: text } } }
 }
 
@@ -138,7 +110,7 @@ export function replaceText(
   return edit(
     'replace_text',
     texts.flatMap(({ layer, source, lettering }): Op[] => [
-      ...(source === undefined ? [] : [sourced(layer, source)]),
+      ...(source === undefined ? [] : [sourceText(layer, source)]),
       ...(lettering === undefined ? [] : [{ op: 'set_text' as const, layer, text: lettering }]),
     ]),
   )
@@ -174,16 +146,18 @@ function restyled(layers: Layer[], style: TextStyle, marks: boolean): Op[] {
  * it sets is the size the text draws at, as in Photoshop and Clip Studio Paint, so a frame that
  * shrinks or grows its text stops fitting it, in the same step. */
 export function setStyle(layers: Layer[], style: TextStyle): Promise<Change> {
-  return keep(styleEdit(layers, style))
+  return edit('set_style', styled(layers, style))
 }
 
-/** The edit `setStyle` makes, for a preview to show first. */
-export function styleEdit(layers: Layer[], style: TextStyle): Edit {
+/** Shows the page as `setStyle` would leave it, while a value of `style` is still being chosen. */
+export function previewStyle(layers: Layer[], style: TextStyle): Promise<void> {
+  return preview({ label: 'set_style', ops: styled(layers, style) })
+}
+
+/** The ops of `setStyle`. */
+function styled(layers: Layer[], style: TextStyle): Op[] {
   const sized = style.chars?.size != null
-  return {
-    label: 'set_style',
-    ops: [...restyled(layers, style, true), ...(sized ? refitted(layers, 'none') : [])],
-  }
+  return [...restyled(layers, style, true), ...(sized ? refitted(layers, 'none') : [])]
 }
 
 /** Redefines this project's `kernel` in `script` as `face`, as Google Docs' Update 'Heading 1' to
