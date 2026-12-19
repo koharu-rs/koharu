@@ -1,3 +1,29 @@
+## [0.125.0](https://github.com/koharu-rs/koharu/compare/0.124.0..0.125.0) - 2026-12-19
+
+### ⛰️  Features
+
+- *(editor)* List what Find finds with each replacement previewed, and show saved styles with samples (#2076, #773, #593) - ([311e7c0](https://github.com/koharu-rs/koharu/commit/311e7c035c33535c1413f3487206015c9f55d9a6))
+- *(editor)* Save a text's style in the browser and apply it to others ([#593](https://github.com/koharu-rs/koharu/issues/593)) - ([59fca15](https://github.com/koharu-rs/koharu/commit/59fca157dcff6302fd6488bd61703acadb43af3e))
+- *(editor)* Change a text's size, leading, tracking, and border width by dragging or the wheel, shown live ([#2087](https://github.com/koharu-rs/koharu/issues/2087)) - ([5c993b1](https://github.com/koharu-rs/koharu/commit/5c993b1981e8721e7a7a85ad40bde3094f65f316))
+- *(editor)* Replace found texts, one or all in one undo step ([#773](https://github.com/koharu-rs/koharu/issues/773)) - ([727c761](https://github.com/koharu-rs/koharu/commit/727c76196939c9933d80c692ffe9d48684be1677))
+- *(editor)* Find texts across pages with Ctrl+F ([#2076](https://github.com/koharu-rs/koharu/issues/2076)) - ([90d2023](https://github.com/koharu-rs/koharu/commit/90d2023eb5bf3e020485b6d8835742ad88c61cfc))
+- *(editor)* Pin the type bar where it's dragged ([#2088](https://github.com/koharu-rs/koharu/issues/2088)) - ([1a997b0](https://github.com/koharu-rs/koharu/commit/1a997b01daf1ac2850b512e25a5105e6a9aacfd3))
+- *(llm)* Translate with a Google Antigravity sign-in through its CLI, downloaded when missing ([#2103](https://github.com/koharu-rs/koharu/issues/2103)) - ([9c82ce9](https://github.com/koharu-rs/koharu/commit/9c82ce9fd51f602f6aad956eda00b163fe2ede70))
+
+### 🐛 Bug Fixes
+
+- *(agent)* Describe a ref briefly in the edit tool's schema, so the tools fit their budget again - ([980757e](https://github.com/koharu-rs/koharu/commit/980757e8da546e1757a9ec36b363ff82ca337271))
+- *(editor)* Repair the layer under the stroke when none is selected, so Remove no longer covers the texts ([#2102](https://github.com/koharu-rs/koharu/issues/2102)) - ([f44a162](https://github.com/koharu-rs/koharu/commit/f44a162dc22246c1b340eefc6fd64b48600f38b4))
+- *(runtime)* Count a download's bytes as they arrive, and end a cancelled one - ([610c709](https://github.com/koharu-rs/koharu/commit/610c7095bae41998152f4fdf00a0f89e341a902f))
+
+### 🚜 Refactor
+
+- *(editor)* Split the type bar's number field and previews out, and drag a number by the pointer's place - ([8e2e3ff](https://github.com/koharu-rs/koharu/commit/8e2e3ff32058b151739053f0902f327676bacc4a))
+
+### 📚 Documentation
+
+- Describe finding and replacing text, dragged type values, the pinned type bar, and saved styles - ([55a733c](https://github.com/koharu-rs/koharu/commit/55a733cba1220848440469516258c2174955efb8))
+
 ## [0.124.0](https://github.com/koharu-rs/koharu/compare/0.123.1..0.124.0) - 2026-12-19
 
 ### ⛰️  Features
