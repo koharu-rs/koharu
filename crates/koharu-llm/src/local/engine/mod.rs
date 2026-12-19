@@ -35,7 +35,7 @@ use llguidance::ParserFactory;
 use rig_core::error::{ErrorKind, ErrorReport, ProviderError};
 use tokio::sync::mpsc::UnboundedSender;
 
-use super::{Sampling, Size, template::Template};
+use super::{Sampling, Size, markup::Markers, template::Template};
 use picker::Picker;
 use reuse::Checkpoint;
 
@@ -52,9 +52,8 @@ pub(super) struct Job {
     pub(super) images: Vec<Vec<u8>>,
     pub(super) sampling: Sampling,
     pub(super) schema: Option<String>,
-    /// The opening and closing markers of the reasoning the reply may write
-    /// before `schema` holds it.
-    pub(super) answer_after: Option<(&'static str, &'static str)>,
+    /// The reasoning the reply may write before `schema` holds it.
+    pub(super) answer_after: Option<Markers>,
     pub(super) frames: UnboundedSender<Result<Step, ProviderError>>,
 }
 

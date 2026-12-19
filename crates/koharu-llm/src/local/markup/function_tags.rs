@@ -9,6 +9,7 @@ use serde_json::{Map, Value};
 use super::Call;
 
 /// How a template spells the tags.
+#[derive(Debug)]
 pub(super) struct Tags {
     pub(super) function: &'static str,
     pub(super) function_end: &'static str,

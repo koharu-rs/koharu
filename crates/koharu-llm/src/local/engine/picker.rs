@@ -8,7 +8,10 @@ use koharu_llama::{
 use llguidance::{Matcher, ParserFactory, api::TopLevelGrammar};
 
 use super::{Engine, Job};
-use crate::local::{Sampling, markup};
+use crate::local::{
+    Sampling,
+    markup::{self, Markers},
+};
 
 pub(super) enum Picker {
     /// llama.cpp's sampler chain.
@@ -154,7 +157,7 @@ impl Engine<'_> {
             .map(|schema| self.grammar(schema))
             .transpose()?;
         let answer = Picker::sampled(&job.sampling, grammar, self.model, history)?;
-        let Some((open, close)) = job.answer_after else {
+        let Some(Markers { open, close }) = job.answer_after else {
             return Ok(answer);
         };
         Ok(Picker::Reasoning {

@@ -18,7 +18,7 @@ use serde_json::{Map, Value, json};
 
 use super::{
     Sampling, conversation,
-    markup::{Call, Item, Markup, Parser},
+    markup::{Call, Item, Markers, Markup, Parser},
     template::{Rendering, Template},
 };
 use crate::{
@@ -46,9 +46,8 @@ pub(crate) struct Prompt {
     pub(super) images: Vec<Vec<u8>>,
     pub(super) sampling: Sampling,
     pub(super) schema: Option<String>,
-    /// The markers of the reasoning the reply may write before the schema
-    /// holds it.
-    pub(super) answer_after: Option<(&'static str, &'static str)>,
+    /// The reasoning the reply may write before the schema holds it.
+    pub(super) answer_after: Option<Markers>,
     pub(super) parser: Parser,
 }
 
@@ -112,10 +111,10 @@ impl Wire for Gguf {
                 _ => "",
             });
         }
-        let parser = match (self.markup, request.output_schema.is_some()) {
-            (Some(markup), false) => Parser::new(markup, tools, &text),
-            (Some(markup), true) if answer_after.is_some() => Parser::answer(markup, &text),
-            _ => Parser::plain(),
+        let parser = match (answer_after, &request.output_schema, self.markup) {
+            (Some(reasoning), ..) => Parser::answer(reasoning, &text),
+            (None, None, Some(markup)) => Parser::new(markup, tools, &text),
+            _ => Parser::default(),
         };
         let schema = request.output_schema.map(grammar).transpose()?;
         Ok(Prompt {
