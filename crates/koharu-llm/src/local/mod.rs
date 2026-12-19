@@ -21,7 +21,7 @@ use std::{
 use anyhow::{Context, Result, ensure};
 use rig_core::{
     catalog::{ModelFacts, ModelSpec, ReasoningSupport},
-    completion::Effort,
+    completion::{Effort, Usage},
     driver::{DynModel, Exchange, Model, Opened, Opening, Transport},
     error::ProviderError,
     operation::Completion,
@@ -32,9 +32,9 @@ use serde_json::Value;
 
 use engine::{Files, Job, Step};
 use markup::{Item, Markup, Parser};
-use wire::{Gguf, Part, Prompt};
+use wire::{Gguf, Prompt};
 
-use crate::{KOHARU, OCR};
+use crate::{KOHARU, OCR, reply::Part};
 
 /// How many requests a loaded model decodes together, the most tokens each
 /// may hold, prompt and answer together, and whether it reads images. The KV
@@ -370,11 +370,10 @@ impl Parsed {
                     output_tokens,
                 }) => {
                     self.take(Parser::finish);
-                    self.ready.push_back(Ok(Part::End {
-                        length,
-                        prompt_tokens,
-                        output_tokens,
-                    }));
+                    let mut usage = Usage::default();
+                    usage.input_tokens = Some(prompt_tokens);
+                    usage.output_tokens = Some(output_tokens);
+                    self.ready.push_back(Ok(Part::End { length, usage }));
                 }
                 Err(error) => return Some(Err(error)),
             }

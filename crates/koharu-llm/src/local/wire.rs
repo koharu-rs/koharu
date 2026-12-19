@@ -1,24 +1,18 @@
 //! The wire: a rig request as the prompt the model's chat template renders,
-//! with its sampling settings and grammar, and the reply's parts as rig's
-//! blocks.
+//! with its sampling settings and grammar, and the reply's markup as its parts.
 
 use std::sync::Arc;
 
 use rig_core::{
     catalog::{ModelFacts, ModelSpec},
     completion::{
-        Accepts, CompletionRequest, Effort, FinishReason, OutputSchema, ReplayTarget,
-        ToolDefinition, Usage,
+        Accepts, CompletionRequest, Effort, OutputSchema, ReplayTarget, ToolDefinition,
         message::{Api, ToolChoice},
         options::{FinalBody, Mapping, OptionFields, OptionMap, RawAt, Reasoning, request_params},
     },
-    error::{EncodeError, ProviderError},
-    message::{CallId, LocalCallId, ToolName},
-    operation::{Block, Completion, Finish},
-    wire::{
-        Decoder, Descriptor, Flow, Mode, Out, Wire, WireEvent,
-        document::{Reassemble, Serves},
-    },
+    error::EncodeError,
+    operation::Completion,
+    wire::{Descriptor, Mode, Wire},
 };
 use serde_json::{Map, Value, json};
 
@@ -27,7 +21,10 @@ use super::{
     markup::{Call, Item, Markup, Parser},
     template::{Rendering, Template},
 };
-use crate::KOHARU;
+use crate::{
+    KOHARU,
+    reply::{Document, Part, Reply},
+};
 
 /// The wire: the model's chat template, and what it reads and writes.
 #[derive(Clone, Debug)]
@@ -290,26 +287,6 @@ fn effort_name(effort: Effort) -> &'static str {
     }
 }
 
-/// One piece of a reply, on its way from the engine to rig.
-#[derive(Clone, Debug)]
-pub(crate) enum Part {
-    Text(String),
-    Reasoning(String),
-    Call {
-        name: String,
-        arguments: String,
-        /// Whether the call closed before the reply ended.
-        finished: bool,
-    },
-    /// The reply ended: at an end-of-generation token, or at its token limit
-    /// or the end of its sequence's context.
-    End {
-        length: bool,
-        prompt_tokens: u64,
-        output_tokens: u64,
-    },
-}
-
 impl From<Item> for Part {
     fn from(item: Item) -> Self {
         match item {
@@ -329,141 +306,12 @@ impl From<Item> for Part {
     }
 }
 
-/// The decoder: a reply's parts as rig's blocks, then the end.
-#[derive(Default)]
-pub(crate) struct Reply {
-    called: bool,
-    /// The call the reply ended in the middle of.
-    open: Option<usize>,
-}
-
-impl Decoder<Completion, Part> for Reply {
-    type Event = Part;
-
-    fn classify(&self, frame: Part) -> WireEvent<Part> {
-        WireEvent::Known(frame)
-    }
-
-    fn decode(&mut self, part: Part, mut out: Out<'_, Completion>) -> Result<Flow, ProviderError> {
-        match part {
-            Part::Text(text) => {
-                out.run(Block::Text, &text)?;
-                Ok(Flow::More)
-            }
-            Part::Reasoning(text) => {
-                out.run(Block::Reasoning { redacted: false }, &text)?;
-                Ok(Flow::More)
-            }
-            Part::Call {
-                name,
-                arguments,
-                finished,
-            } => {
-                out.end_run()?;
-                let block = Block::Call {
-                    // These models write no ids.
-                    id: CallId::Local(LocalCallId::new()),
-                    name: ToolName::new(&name).map_err(|error| {
-                        ProviderError::Provider(format!("the model named a bad tool: {error}"))
-                    })?,
-                };
-                let index = out.fresh_index();
-                // rig reads arguments that aren't JSON as a malformed call and
-                // answers it, so they don't end the reply.
-                out.open(index, block, Value::Null)?;
-                out.push(index, &arguments)?;
-                if finished {
-                    out.finish(index)?;
-                } else {
-                    self.open = Some(index);
-                }
-                self.called = true;
-                Ok(Flow::More)
-            }
-            Part::End {
-                length,
-                prompt_tokens,
-                output_tokens,
-            } => {
-                out.end_run()?;
-                // A call the token limit cut stays open, so rig doesn't run it.
-                // One the model left unclosed itself is as it meant it.
-                if let Some(index) = self.open.take()
-                    && !length
-                {
-                    out.finish(index)?;
-                }
-                let mut usage = Usage::default();
-                usage.input_tokens = Some(prompt_tokens);
-                usage.output_tokens = Some(output_tokens);
-                Ok(out.end(Finish {
-                    usage,
-                    reason: Some(if length {
-                        FinishReason::Length
-                    } else if self.called {
-                        FinishReason::ToolCalls
-                    } else {
-                        FinishReason::Stop
-                    }),
-                    ..Finish::default()
-                }))
-            }
-        }
-    }
-}
-
-/// The reply as one document: what it said, and how it ended.
-#[derive(Default)]
-pub(crate) struct Document {
-    text: String,
-    reasoning: String,
-    calls: Vec<Value>,
-    end: Option<Value>,
-}
-
-impl Serves<Completion> for Document {}
-
-impl Reassemble<Part> for Document {
-    fn absorb(&mut self, part: &Part) {
-        match part {
-            Part::Text(text) => self.text.push_str(text),
-            Part::Reasoning(text) => self.reasoning.push_str(text),
-            Part::Call {
-                name, arguments, ..
-            } => {
-                self.calls
-                    .push(json!({"name": name, "arguments": arguments}));
-            }
-            Part::End {
-                length,
-                prompt_tokens,
-                output_tokens,
-            } => {
-                self.end = Some(json!({
-                    "length": length,
-                    "prompt_tokens": prompt_tokens,
-                    "output_tokens": output_tokens,
-                }));
-            }
-        }
-    }
-
-    fn finish(self) -> Value {
-        json!({
-            "text": self.text,
-            "reasoning": self.reasoning,
-            "calls": self.calls,
-            "end": self.end,
-        })
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use indoc::indoc;
     use rig_core::{
         completion::{AssistantContent, Message},
-        message::StopReason,
+        message::{StopReason, ToolName},
     };
     use serde_json::json;
 

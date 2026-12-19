@@ -95,7 +95,7 @@ pub async fn list_vendors() -> Result<Vec<Vendor>> {
     for &name in VENDORS {
         vendors.push(Vendor {
             name: name.to_owned(),
-            connected: koharu_config::secrets::get(name).await?.is_some(),
+            connected: koharu_llm::connected(name).await?,
         });
     }
     Ok(vendors)

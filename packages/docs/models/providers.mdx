@@ -11,7 +11,7 @@ The model picker lists Koharu's local models and every model of each provider yo
 | --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
 | Local inference | Koharu's GGUF models, run in-process through llama.cpp                                                                                                                                                   | Nothing                                       |
 | Hosted APIs     | OpenAI, Anthropic, Google Gemini, xAI, DeepSeek, MiniMax, Moonshot AI, Z.ai, Mistral AI, Xiaomi MiMo, Cohere, OpenRouter, OpenCode Zen, OpenCode Go, Groq, Together AI, Hugging Face, Venice, Doubleword | An API key                                    |
-| Subscriptions   | ChatGPT, GitHub Copilot, and Grok with a SuperGrok or X Premium plan                                                                                                                                     | Sign-in                                       |
+| Subscriptions   | ChatGPT, GitHub Copilot, Grok with a SuperGrok or X Premium plan, and, for translation only, Google Antigravity with a Google AI plan                                                                    | Sign-in                                       |
 | Self-hosted     | Ollama, LM Studio, and one OpenAI-compatible server                                                                                                                                                      | A base URL, and a key if the server needs one |
 
 Koharu's local models include Index-Translate (2B, 9B, and a 35B A3B preview), Hy-MT3 (1.8B, 7B, and 30B A3B), and PLaMo 3 Translate (0.8B, 2B, 8B, and 31B), which only translate, and general models from the Gemma 4, Qwen 3.5, Qwen 3.6, Qwen 3.8, Qwen 4, and LFM3 families. HauhauCS's uncensored variants cover Gemma 4 (E2B, E4B, 12B, 26B A4B, and 31B), Qwen 3.5 (2B, 4B, and 9B), Qwen 3.6 (27B and 35B A3B), Qwen 3.8 (27B), and Qwen 4 (35B A3B). Index-Translate 9B is the default translation model. Each local model downloads from Hugging Face the first time it runs.
@@ -21,6 +21,10 @@ Koharu's local models include Index-Translate (2B, 9B, and a 35B A3B preview), H
     Open **Settings → Providers**. Enter a provider's API key in its **Credential** field; it is
     saved when the field loses focus. For ChatGPT, GitHub Copilot, or Grok, choose **Sign in** and
     finish signing in on the page your browser opens, entering the code Koharu shows if asked.
+
+    Koharu reaches Google Antigravity through its own command-line app,
+    [Antigravity CLI](https://antigravity.google/docs/getting-started?tab=cli). If you don't have it,
+    **Sign in** downloads it first.
 
     For Ollama, LM Studio, or an OpenAI-compatible server, enter its **Base URL**. Ollama and LM
     Studio default to their usual local addresses when the field is empty; LM Studio's is
@@ -45,7 +49,7 @@ Koharu's local models include Index-Translate (2B, 9B, and a 35B A3B preview), H
 
 ## Credentials and privacy
 
-API keys and sign-ins are stored encrypted in `~/.koharu/secrets.age`, with the key kept in the operating system's credential store; no environment variable is read. Base URLs live in the `[providers]` section of `~/.koharu/config.toml`. **Sign out** revokes a subscription sign-in and deletes it; the eraser button clears a key.
+API keys and sign-ins are stored encrypted in `~/.koharu/secrets.age`, with the key kept in the operating system's credential store; no environment variable is read. Base URLs live in the `[providers]` section of `~/.koharu/config.toml`. **Sign out** revokes a subscription sign-in and deletes it; the eraser button clears a key. Antigravity CLI keeps its own sign-in, which Koharu never reads; your other Antigravity apps share it, so signing out signs you out of them too.
 
 Local models keep pages and text on your machine after download. A hosted provider receives the text of each page it translates, and the page image when **Vision** is on, under its own retention terms. Local detection and OCR do not make a hosted translation request local.
 

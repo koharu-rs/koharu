@@ -42,6 +42,8 @@ koharu-torch-sys = { path = "crates/koharu-torch-sys" }
 # external dependencies
 ab_glyph = "0.2.32"
 age = "0.13.0"
+# With the launcher that starts an agent as a child process.
+agent-client-protocol = { version = "5.9.0", features = ["process"] }
 alphanumeric-sort = "1.5.8"
 anyhow = "1.0.104"
 arboard = "3.7.0"
@@ -229,6 +231,7 @@ vello_gpu = "0.5.0"
 vi-tokenizer = "0.1.0"
 webp = { version = "0.3.1" }
 wgpu = "30.0.1"
+which = "8.0.7"
 # The native window and event types of `Cef::on_window_event`: the winit
 # tauri-runtime-cef pins, which it does not re-export.
 winit = { version = "=0.31.0-beta.5", default-features = false }

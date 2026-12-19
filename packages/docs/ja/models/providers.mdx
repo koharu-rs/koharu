@@ -11,7 +11,7 @@ description: 'ローカル GGUF、ホスト型サービス、互換モデルサ�
 | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
 | ローカル推論       | llama.cpp でプロセス内実行する Koharu の GGUF モデル                                                                                                                                                     | 不要                                       |
 | ホスト型 API       | OpenAI、Anthropic、Google Gemini、xAI、DeepSeek、MiniMax、Moonshot AI、Z.ai、Mistral AI、Xiaomi MiMo、Cohere、OpenRouter、OpenCode Zen、OpenCode Go、Groq、Together AI、Hugging Face、Venice、Doubleword | API キー                                   |
-| サブスクリプション | ChatGPT、GitHub Copilot、および SuperGrok または X Premium プランの Grok                                                                                                                                 | サインイン                                 |
+| サブスクリプション | ChatGPT、GitHub Copilot、SuperGrok または X Premium プランの Grok、および翻訳専用で Google AI プランの Google Antigravity                                                                                | サインイン                                 |
 | セルフホスト       | Ollama、LM Studio、OpenAI 互換サーバー 1 つ                                                                                                                                                              | ベース URL（サーバーが求める場合はキーも） |
 
 Koharu のローカルモデルには、翻訳専用の Index-Translate（2B、9B、35B A3B プレビュー）、Hy-MT3（1.8B、7B、30B A3B）、PLaMo 3 Translate（0.8B、2B、8B、31B）に加えて、Gemma 4、Qwen 3.5、Qwen 3.6、Qwen 3.8、Qwen 4、LFM3 の各ファミリーの汎用モデルがあります。HauhauCS による無検閲版は、Gemma 4（E2B、E4B、12B、26B A4B、31B）、Qwen 3.5（2B、4B、9B）、Qwen 3.6（27B、35B A3B）、Qwen 3.8（27B）、Qwen 4（35B A3B）にあります。既定の翻訳モデルは Index-Translate 9B です。各ローカルモデルは初めて実行するときに Hugging Face からダウンロードされます。
@@ -21,6 +21,8 @@ Koharu のローカルモデルには、翻訳専用の Index-Translate（2B、9
     **設定 → プロバイダー**を開きます。プロバイダーの API キーを**認証情報**欄に入力すると、フォーカスが外れたときに保存されます。ChatGPT、GitHub Copilot
     や Grok は**サインイン**を選び、ブラウザーで開いたページでサインインを完了します。求められたら Koharu
     に表示されたコードを入力します。
+
+    Koharu は Google Antigravity を専用のコマンドラインアプリ [Antigravity CLI](https://antigravity.google/docs/getting-started?tab=cli) 経由で利用します。インストールされていなければ、**サインイン**を選んだときに先にダウンロードします。
 
     Ollama、LM Studio、OpenAI 互換サーバーは**ベース URL**を入力します。Ollama と LM Studio
     は空欄なら通常のローカルアドレスを使い、LM Studio の場合は `http://localhost:1234` です。OpenAI
@@ -38,7 +40,7 @@ Koharu のローカルモデルには、翻訳専用の Index-Translate（2B、9
 
 ## 認証情報とプライバシー
 
-API キーとサインイン情報は `~/.koharu/secrets.age` に暗号化して保存され、その鍵は OS の資格情報ストアに保管されます。環境変数は読み込みません。ベース URL は `~/.koharu/config.toml` の `[providers]` セクションに保存されます。**サインアウト**はサブスクリプションのサインインを取り消して削除し、消しゴムボタンはキーを消去します。
+API キーとサインイン情報は `~/.koharu/secrets.age` に暗号化して保存され、その鍵は OS の資格情報ストアに保管されます。環境変数は読み込みません。ベース URL は `~/.koharu/config.toml` の `[providers]` セクションに保存されます。**サインアウト**はサブスクリプションのサインインを取り消して削除し、消しゴムボタンはキーを消去します。Antigravity CLI のサインインは CLI 自身が保管し、Koharu は読み取りません。ほかの Antigravity アプリと共有されるため、サインアウトするとそちらからもサインアウトします。
 
 ローカルモデルでは、ダウンロード後のページとテキストは自分のマシンから出ません。ホスト型プロバイダーは翻訳する各ページのテキストを受け取り、**ビジョン**が有効ならページ画像も受け取ります。その扱いは各社の保存条件に従います。検出と OCR がローカルでも、ホスト型の翻訳リクエストがローカルになるわけではありません。
 

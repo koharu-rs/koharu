@@ -12,10 +12,12 @@ keywords.workspace = true
 publish.workspace = true
 
 [dependencies]
+agent-client-protocol = { workspace = true }
 anyhow = { workspace = true }
 backon = { workspace = true }
 base64 = { workspace = true }
 bytes = { workspace = true }
+dirs = { workspace = true }
 fs-err = { workspace = true }
 futures = { workspace = true }
 http = { workspace = true }
@@ -38,9 +40,11 @@ secrecy = { workspace = true }
 serde = { workspace = true }
 specta = { workspace = true }
 serde_json = { workspace = true }
+tempfile = { workspace = true }
 tokio = { workspace = true }
 tracing = { workspace = true }
 url = { workspace = true }
+which = { workspace = true }
 
 [dev-dependencies]
 clap = { workspace = true }

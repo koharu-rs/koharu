@@ -1,7 +1,10 @@
 //! The archives packages come in: Koharu's own `.tar.gz` releases and
 //! Python's `.whl` wheels.
 
-use std::{io::copy, path::Path};
+use std::{
+    io::copy,
+    path::{Path, PathBuf},
+};
 
 use anyhow::{Context, Result};
 use flate2::read::GzDecoder;
@@ -14,7 +17,7 @@ use crate::transfer;
 pub(super) const LIBRARIES: &[&str] = &["**/*.dll", "**/*.dylib", "**/*.so", "**/*.so.*"];
 
 /// Fetches an archive into `stage`, on the store's own volume, and extracts
-/// the files matching `patterns` off the async threads.
+/// the files matching `patterns`.
 pub(super) async fn extract(
     url: &str,
     stage: &Path,
@@ -26,16 +29,25 @@ pub(super) async fn extract(
         .context("an archive URL has no name")?;
     let archive = stage.join(name);
     transfer::fetch(url, &archive).await?;
-    let stage = stage.to_owned();
+    unpack(archive, stage.to_owned(), patterns).await
+}
+
+/// Extracts `archive`'s files matching `patterns` into `destination`, off the
+/// async threads, and removes it.
+pub(super) async fn unpack(
+    archive: PathBuf,
+    destination: PathBuf,
+    patterns: &'static [&'static str],
+) -> Result<()> {
     tokio::task::spawn_blocking(move || {
-        unpack(&archive, &stage, patterns)?;
+        select(&archive, &destination, patterns)?;
         fs_err::remove_file(&archive)?;
         Ok(())
     })
     .await?
 }
 
-fn unpack(archive: &Path, destination: &Path, patterns: &[&str]) -> Result<()> {
+fn select(archive: &Path, destination: &Path, patterns: &[&str]) -> Result<()> {
     let mut set = GlobSetBuilder::new();
     for pattern in patterns {
         // `*` stays within one name, as a shell's does.

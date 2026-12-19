@@ -1,5 +1,6 @@
 //! The native packages a device needs, each pinned to a version.
 
+pub mod antigravity;
 mod archive;
 #[cfg(any(target_os = "linux", target_os = "windows"))]
 mod cuda;

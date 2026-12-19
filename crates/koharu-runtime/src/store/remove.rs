@@ -23,7 +23,7 @@ pub(crate) async fn remove_others(versions: Vec<PathBuf>) {
 
 /// The folders beside `version`, without the store's own hidden entries, such
 /// as a download's stage.
-fn beside(version: &Path) -> Vec<PathBuf> {
+pub(crate) fn beside(version: &Path) -> Vec<PathBuf> {
     let Some(Ok(entries)) = version.parent().map(fs_err::read_dir) else {
         return Vec::new();
     };

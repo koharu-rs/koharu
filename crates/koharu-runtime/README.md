@@ -61,6 +61,9 @@ Vulkan have no graphs, so there the libraries run side by side.
 - **Open for good.** The libraries stay open for the life of the process, in
   the order each needs the ones before it.
 
+Antigravity's CLI comes from Google's releases, pinned too, but no GPU needs it:
+it's a program, downloaded as the user signs in to it without one of their own.
+
 ## 3. The store
 
 | Part | Model | Cite |
