@@ -51,8 +51,10 @@ pub enum MtpSpeculativeError {
 #[derive(Debug)]
 pub struct MtpSpeculative<'model> {
     raw: Ptr<koharu_llama_sys::llama_rs_mtp_speculative>,
-    target_context: LlamaContext<'model>,
+    // Before the target, so it drops first: it computes in the target's
+    // buffers, and llama.cpp aborts when a target is freed under its draft.
     draft_context: LlamaContext<'model>,
+    target_context: LlamaContext<'model>,
     n_max: usize,
 }
 
