@@ -1,3 +1,15 @@
+## [0.124.0](https://github.com/koharu-rs/koharu/compare/0.123.1..0.124.0) - 2026-12-19
+
+### ⛰️  Features
+
+- *(ocr)* Switch PaddleOCR-VL to its manga fine-tune - ([33df1ec](https://github.com/koharu-rs/koharu/commit/33df1ecaa04dbb6ee18a0f0ffd7ee66148508f36))
+- *(ocr)* Add PaddleOCR-VL 1.8 as a recognizer - ([bae7849](https://github.com/koharu-rs/koharu/commit/bae78498743b4f920d327ba120457ef108f255cc))
+
+### 🚜 Refactor
+
+- *(ocr)* Tidy the recognize stage and chat template - ([620f99b](https://github.com/koharu-rs/koharu/commit/620f99bba705483f0dc635fd1342f9d83339488d))
+- Simplify negated conditions and name flag arguments - ([fc75a12](https://github.com/koharu-rs/koharu/commit/fc75a12cccb28fd1f7837f613cf1539144f63507))
+
 ## [0.123.1](https://github.com/koharu-rs/koharu/compare/0.123.0..0.123.1) - 2026-12-17
 
 ### 🐛 Bug Fixes
