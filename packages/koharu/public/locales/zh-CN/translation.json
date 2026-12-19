@@ -689,6 +689,12 @@
       "textbook": "教科书体",
       "weibei": "魏碑"
     },
+    "nameStyle": "为此文本的样式命名",
+    "noneSaved": "还没有保存的样式。",
+    "rename": "重命名",
+    "save": "保存",
+    "saved": "已保存的样式",
+    "updateFromText": "按此文本更新",
     "updateToMatch": "按此文本更新{{name}}",
     "weight": "{{name}}字重"
   },

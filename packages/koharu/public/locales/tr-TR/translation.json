@@ -689,6 +689,12 @@
       "textbook": "Ders kitabı",
       "weibei": "Wei steli"
     },
+    "nameStyle": "Bu metnin stiline ad ver",
+    "noneSaved": "Henüz kayıtlı stil yok.",
+    "rename": "Yeniden adlandır",
+    "save": "Kaydet",
+    "saved": "Kayıtlı stiller",
+    "updateFromText": "Bu metinden güncelle",
     "updateToMatch": "{{name}} stilini bu metne göre güncelle",
     "weight": "{{name}} kalınlığı"
   },

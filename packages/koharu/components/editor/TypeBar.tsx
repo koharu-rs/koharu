@@ -35,6 +35,7 @@ import { Choice } from '@/components/controls/Choice'
 import { ColorWell } from '@/components/controls/ColorWell'
 import { FontPicker } from '@/components/controls/FontPicker'
 import { RubyField } from '@/components/controls/RubyField'
+import { SavedStyles } from '@/components/controls/SavedStyles'
 import { ContextBar } from '@/components/editor/ContextBar'
 import { toHex, toRgba } from '@/lib/color'
 import {
@@ -285,6 +286,32 @@ export function TypeBar() {
   const tracked = (next: number) => ({ tracking: clamp(next, MIN_TRACKING, MAX_TRACKING) })
   const setTracking = (next: number) => applyChars(tracked(next))
   const bordered = (next: number) => ({ stroke_width: next, stroke: stroke ?? toRgba(WHITE) })
+  // What the selected characters look like, for a saved style to hold: the values they share, with
+  // the font's own where they set none, but not a size that Auto chose.
+  const shares = (key: 'align' | 'line_height') =>
+    targets.every((layer) => letteringOf(layer)?.style?.[key] === lettering?.style?.[key])
+  const look: TextStyle = {
+    chars: {
+      ...(!mixed.has('family') && { family }),
+      ...(!mixed.has('weight') && { weight }),
+      ...(!mixed.has('italic') && { italic }),
+      ...(size !== null && !autoFit && { size }),
+      ...(!mixed.has('fill') && { fill: chars.fill ?? toRgba(BLACK) }),
+      ...(!mixed.has('stroke') &&
+        !mixed.has('stroke_width') &&
+        (strokeEnabled ? { stroke, stroke_width: strokeWidth } : { stroke: null })),
+      ...(tracking !== null && { tracking }),
+    },
+    ...(shares('align') && { align }),
+    ...(shares('line_height') && { line_height: style.line_height ?? null }),
+  }
+  /** Copies a saved style onto the selected texts, or while typing its character values onto the
+   * selected characters. */
+  const applyLook = ({ chars = {}, ...paragraph }: TextStyle) => {
+    if (!typing) return apply({ chars, ...paragraph })
+    applyChars(chars)
+    if (chars.size != null && fitted) send(setFit, editable, 'none')
+  }
   // With every selected text locked, themselves or by a layer above them, nothing can change: the
   // bar shows their values dimmed and takes no input, as a disabled control does.
   const locked = !typing && targets.length > 0 && editable.length === 0
@@ -320,7 +347,7 @@ export function TypeBar() {
   // colour button draws, then the edge, as Clip Studio Paint's Edge is a setting of its own with its
   // colour and width, the letter outlined over its colour, then the direction, how characters stand
   // in a column, ruby, and emphasis marks, the alignment, and the tracking, so the rows are about as
-  // wide as each other.
+  // wide as each other. The saved styles come first below, under the style.
   // Each button group is one cell, its buttons sharing its width, as Pages sets B, I, and U; the rows
   // are as wide as each other: the font menu takes what the upper one leaves, and the lower one
   // stretches its groups to fill it.
@@ -488,6 +515,7 @@ export function TypeBar() {
         </div>
       </div>
       <div className='flex gap-1.5'>
+        <SavedStyles style={look} onApply={applyLook} />
         <div className={cn(cell, 'w-18 grow')}>
           {(
             [
@@ -541,7 +569,7 @@ export function TypeBar() {
         <div
           role='group'
           aria-label={t('inspector.border')}
-          className={cn(cell, 'grid w-24 grow grid-cols-[1.75rem_1fr] *:w-auto')}
+          className={cn(cell, 'grid w-23 grow grid-cols-[1.75rem_1fr] *:w-auto')}
         >
           <ColorWell
             label={t('inspector.borderColor')}
@@ -573,7 +601,7 @@ export function TypeBar() {
             onChange={(next) => applyChars(bordered(next))}
           />
         </div>
-        <div className={cn(cell, 'w-28 grow')}>
+        <div className={cn(cell, 'w-26 grow')}>
           <Tooltip>
             <TooltipTrigger
               render={
@@ -635,7 +663,7 @@ export function TypeBar() {
             onPick={(emphasis) => applyChars({ emphasis })}
           />
         </div>
-        <div role='group' aria-label={t('inspector.alignment')} className={cn(cell, 'w-18 grow')}>
+        <div role='group' aria-label={t('inspector.alignment')} className={cn(cell, 'w-16.5 grow')}>
           {(
             [
               [

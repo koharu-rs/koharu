@@ -689,6 +689,12 @@
       "textbook": "교과서체",
       "weibei": "위비체"
     },
+    "nameStyle": "이 텍스트의 스타일 이름",
+    "noneSaved": "아직 저장한 스타일이 없습니다.",
+    "rename": "이름 바꾸기",
+    "save": "저장",
+    "saved": "저장한 스타일",
+    "updateFromText": "이 텍스트로 업데이트",
     "updateToMatch": "이 텍스트에 맞게 {{name}} 업데이트",
     "weight": "{{name}} 굵기"
   },

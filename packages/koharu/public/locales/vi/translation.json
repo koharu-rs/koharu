@@ -689,6 +689,12 @@
       "textbook": "Chữ trong sách giáo khoa",
       "weibei": "Chữ khắc bia góc cạnh"
     },
+    "nameStyle": "Đặt tên kiểu của văn bản này",
+    "noneSaved": "Chưa có kiểu nào được lưu.",
+    "rename": "Đổi tên",
+    "save": "Lưu",
+    "saved": "Kiểu đã lưu",
+    "updateFromText": "Cập nhật theo văn bản này",
     "updateToMatch": "Cập nhật {{name}} theo định dạng hiện tại",
     "weight": "Độ đậm của {{name}}"
   },

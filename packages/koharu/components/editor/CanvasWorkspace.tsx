@@ -21,13 +21,13 @@ import { commands, type Rgba } from '@koharu/ipc/protocol'
 
 /** A menu bar's button keeps the focus after its menu closes, and react-hotkeys-hook skips its
  * `menuitem` role as it skips a field's. A shortcut on a key the button doesn't use works there,
- * as Photoshop's do once its menu closes; an open menu keeps the keys, and so does a bar's grip while
- * it's dragged, whose Escape cancels only the drag. */
+ * as Photoshop's do once its menu closes; an open menu or popover keeps the keys, and so does a
+ * bar's grip while it's dragged, whose Escape cancels only the drag. */
 const besideMenus = {
   enableOnFormTags: ['menuitem'],
   ignoreEventWhen: ({ target }: KeyboardEvent) =>
     target instanceof Element &&
-    (target.closest('[role="menu"]') !== null ||
+    (target.closest('[role="menu"], [data-slot="popover-content"]') !== null ||
       target.getAttribute('aria-expanded') === 'true' ||
       target.matches('[data-dragging=true]')),
 } as const

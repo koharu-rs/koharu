@@ -689,6 +689,12 @@
       "textbook": "Textbook",
       "weibei": "Wei stele"
     },
+    "nameStyle": "Name this text's style",
+    "noneSaved": "No saved styles yet.",
+    "rename": "Rename",
+    "save": "Save",
+    "saved": "Saved styles",
+    "updateFromText": "Update from this text",
     "updateToMatch": "Update {{name}} to match",
     "weight": "{{name}} weight"
   },

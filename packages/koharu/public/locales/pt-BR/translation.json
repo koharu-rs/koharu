@@ -689,6 +689,12 @@
       "textbook": "Escolar",
       "weibei": "Estela Wei"
     },
+    "nameStyle": "Nome do estilo deste texto",
+    "noneSaved": "Ainda não há estilos salvos.",
+    "rename": "Renomear",
+    "save": "Salvar",
+    "saved": "Estilos salvos",
+    "updateFromText": "Atualizar com este texto",
     "updateToMatch": "Atualizar {{name}} para corresponder",
     "weight": "Peso de {{name}}"
   },

@@ -689,6 +689,12 @@
       "textbook": "教科書体",
       "weibei": "魏碑体"
     },
+    "nameStyle": "このテキストのスタイル名",
+    "noneSaved": "保存したスタイルはまだありません。",
+    "rename": "名前を変更",
+    "save": "保存",
+    "saved": "保存したスタイル",
+    "updateFromText": "このテキストに合わせて更新",
     "updateToMatch": "{{name}}をこのテキストに合わせて更新",
     "weight": "{{name}}の太さ"
   },
