@@ -1,9 +1,11 @@
-//! PaddleOCR-VL 1.8 on koharu-llm's llama.cpp engine, asked for a crop's text
-//! as PaddleX asks it.
+//! sorryhyun's manga fine-tune of PaddleOCR-VL 1.8 on koharu-llm's llama.cpp
+//! engine, used as its card has it
+//! (https://huggingface.co/sorryhyun/paddleocr-vl-1.8-manga-ft/blob/f5dd948d65cc616b2f19ceb039a4b7a0c7bfa049/README.md).
 
 use std::io::Cursor;
 
 use anyhow::Result;
+use icu_properties::{CodePointMapData, props::Script};
 use image::{DynamicImage, ImageFormat};
 use koharu_llm::{
     Size,
@@ -19,10 +21,10 @@ use koharu_llm::{
 
 use super::{Crops, Texts};
 
-const MODEL: &str = "koharu/paddleocr-vl-1.8";
+const MODEL: &str = "koharu/paddleocr-vl-1.8-manga";
 
 /// One crop at a time: most of a crop's time is the vision encoder's, which
-/// llama.cpp runs on one image at a time, so on 1.6, whose architecture 1.8
+/// llama.cpp runs on one image at a time, so on 1.6, whose architecture this
 /// keeps, eight crops decoded together took no less time than one by one. The
 /// largest image takes 1,280 tokens, which leaves a long caption room.
 const SIZE: Size = Size {
@@ -31,8 +33,8 @@ const SIZE: Size = Size {
     images: true,
 };
 
-/// The prompt of its text recognition, among its tasks
-/// (https://huggingface.co/PaddlePaddle/PaddleOCR-VL-1.8/blob/a8037ff7afecd809e9e9fc171494e3a5e2cb80cf/README.md).
+/// Asks for a crop's main text, where `OCR2:` asks for the smaller text beside
+/// it.
 const PROMPT: &str = "OCR:";
 
 /// A handle to the loaded model, whose engine runs on a thread of its own.
@@ -70,6 +72,31 @@ impl PaddleOcrVl {
             UserContent::text(PROMPT),
         ];
         let request = CompletionRequest::new(Message::User { content });
-        Ok(self.0.call(request).await?.text())
+        Ok(plain(&self.0.call(request).await?.text()))
     }
+}
+
+/// What the model `read` as plain text on one line. It writes furigana as
+/// `<rt>…</rt>` after its kanji, which goes, and a line for each one printed:
+/// Japanese and Chinese lines join with nothing between them, and Korean and
+/// English ones with a space.
+fn plain(read: &str) -> String {
+    let mut pieces = read.split("<rt>");
+    let text: String = pieces
+        .next()
+        .into_iter()
+        .chain(pieces.map(|piece| piece.split_once("</rt>").map_or("", |(_, after)| after)))
+        .collect();
+    let scripts = CodePointMapData::<Script>::new();
+    let unspaced = text.chars().any(|c| {
+        matches!(
+            scripts.get(c),
+            Script::Han | Script::Hiragana | Script::Katakana
+        )
+    });
+    let lines: Vec<&str> = text.lines().map(str::trim).collect();
+    lines.join(match unspaced {
+        true => "",
+        false => " ",
+    })
 }

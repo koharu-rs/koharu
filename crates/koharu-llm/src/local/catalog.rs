@@ -1396,27 +1396,23 @@ pub(crate) static MODELS: &[Entry] = &[
         sampling: GREEDY,
         languages: None,
     },
+    // sorryhyun's manga fine-tune, whose source its card names.
     Entry {
-        id: "paddleocr-vl-1.8",
-        name: "PaddleOCR-VL 1.8",
+        id: "paddleocr-vl-1.8-manga",
+        name: "PaddleOCR-VL 1.8 Manga",
         repository: Repository::model(
-            "PaddlePaddle/PaddleOCR-VL-1.8-GGUF",
-            "160d75aebaf1c56c6bd3b8b195e14d2a2b9b52a2",
+            "mayocream/PaddleOCR-VL-1.8-manga-GGUF",
+            "38104d2df756eb4b6c5846be831dc70ae2322416",
         ),
         quantizations: &[Quantization::new(
             "BF16",
             "BF16",
-            "PaddleOCR-VL-1.8-GGUF.gguf",
+            "PaddleOCR-VL-1.8-manga-BF16.gguf",
         )],
-        projector: Some("PaddleOCR-VL-1.8-GGUF-mmproj.gguf"),
+        projector: Some("mmproj-PaddleOCR-VL-1.8-manga-BF16.gguf"),
         markup: None,
         kind: Some(OCR),
-        // PaddleX's, greedy with room for a long text
-        // (https://github.com/PaddlePaddle/PaddleX/blob/42321d9c436de6ed7f4df34ae84c472eba54da00/paddlex/inference/pipelines/paddleocr_vl/pipeline.py#L650-L651).
-        sampling: Sampling {
-            max_tokens: Some(4096),
-            ..GREEDY
-        },
+        sampling: GREEDY,
         languages: None,
     },
 ];

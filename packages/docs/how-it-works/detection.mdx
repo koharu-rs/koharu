@@ -52,12 +52,12 @@ Detection replaces the page's panels, balloons, and text blocks, whoever made th
 
 OCR reads each block's source text from the scan inside its frame. A frame can reach over a neighbour's lettering, so the glyphs of the page's other blocks inside the crop are blanked in the crop's median colour first. OCR reads up to eight pages waiting for it in one batch, except with PaddleOCR-VL, which reads one text at a time.
 
-| Recognizer   | Reads                                           |
-| ------------ | ----------------------------------------------- |
-| Hayai OCR    | Japanese, Chinese, Korean, and English          |
-| Manga OCR AR | Japanese manga                                  |
-| Baberu OCR   | Japanese manga                                  |
-| PaddleOCR-VL | Many languages, such as Arabic, Hindi, and Thai |
+| Recognizer   | Reads                                  |
+| ------------ | -------------------------------------- |
+| Hayai OCR    | Japanese, Chinese, Korean, and English |
+| Manga OCR AR | Japanese manga                         |
+| Baberu OCR   | Japanese manga                         |
+| PaddleOCR-VL | Japanese, Korean, and Chinese manga    |
 
 OCR reads only text blocks that exist: a text detection missed can't be recovered by changing the recognizer.
 

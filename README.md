@@ -86,7 +86,7 @@ OCR reads source text from detected regions.
 - [manga-ocr-ar-experimental](https://huggingface.co/muscgab/manga-ocr-ar-experimental)
 - [Baberu OCR](https://huggingface.co/genshiai-daichi/baberu-ocr)
 - [Hayai OCR](https://huggingface.co/JustANormalTinkerer/hayai-ocr-v2.7-supernova)
-- [PaddleOCR-VL 1.8](https://huggingface.co/PaddlePaddle/PaddleOCR-VL-1.8-GGUF)
+- [PaddleOCR-VL 1.8 manga](https://huggingface.co/mayocream/PaddleOCR-VL-1.8-manga-GGUF)
 
 #### Inpainting
 
