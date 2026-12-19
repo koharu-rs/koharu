@@ -138,10 +138,11 @@ fn parts(message: &Value) -> Value {
 
 fn environment(source: String) -> Result<Environment<'static>> {
     // Transformers' tags, which llama.cpp's Jinja parser ignores and minijinja
-    // refuses; another spelling fails to compile below.
+    // refuses, as a block that always renders, so each strips the whitespace it
+    // did; another spelling fails to compile below.
     let source = source
-        .replace("{%- generation -%}", "")
-        .replace("{%- endgeneration -%}", "");
+        .replace("{%- generation", "{%- if true")
+        .replace("{%- endgeneration", "{%- endif");
     let mut environment = Environment::new();
     // llama.cpp's lexer strips blocks for chat templates (common/jinja/lexer.cpp),
     // as Transformers does.
@@ -172,16 +173,18 @@ mod tests {
 
     #[test]
     fn transformers_generation_tags_render_their_contents() {
-        let template = Template::from_source(
+        for source in [
             "{%- for message in messages -%}{%- generation -%}{{ message.content }}{%- endgeneration -%}{%- endfor -%}",
-        );
-        let prompt = template
-            .render(&Rendering {
-                messages: &[json!({"role": "assistant", "content": "kept"})],
-                ..Rendering::default()
-            })
-            .unwrap();
-        assert_eq!(prompt, "kept");
+            "{%- for message in messages -%}{%- generation %}{{ message.content }}{%- endgeneration %}{%- endfor -%}",
+        ] {
+            let prompt = Template::from_source(source)
+                .render(&Rendering {
+                    messages: &[json!({"role": "assistant", "content": "kept"})],
+                    ..Rendering::default()
+                })
+                .unwrap();
+            assert_eq!(prompt, "kept");
+        }
     }
 
     /// Qwen 3.8's template raises on an effort it doesn't know and defaults

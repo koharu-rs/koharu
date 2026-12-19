@@ -1,6 +1,5 @@
-//! The call syntax Qwen's and LFM3's chat templates write:
-//! `<function=name><parameter=key>value</parameter></function>`, each value
-//! on its own lines, a string as it is and anything else as JSON.
+//! Calls written as a function's tag around its parameters' tags, each value a
+//! string as it is and anything else as JSON.
 
 use std::sync::Arc;
 
@@ -9,14 +8,47 @@ use serde_json::{Map, Value};
 
 use super::Call;
 
-const PARAMETER: &str = "<parameter=";
-const PARAMETER_END: &str = "</parameter>";
+/// How a template spells the tags.
+pub(super) struct Tags {
+    pub(super) function: &'static str,
+    pub(super) function_end: &'static str,
+    pub(super) parameter: &'static str,
+    pub(super) parameter_end: &'static str,
+    /// What follows the name in an opening tag.
+    pub(super) named: &'static str,
+    /// Whether a value is on its own lines.
+    pub(super) lines: bool,
+}
 
-pub(super) fn parse(body: &str, tools: &[Arc<ToolDefinition>]) -> Result<Call, String> {
+/// Qwen's and LFM3's.
+pub(super) const FUNCTION: Tags = Tags {
+    function: "<function=",
+    function_end: "</function>",
+    parameter: "<parameter=",
+    parameter_end: "</parameter>",
+    named: ">",
+    lines: true,
+};
+
+/// Muse Glimmer's.
+pub(super) const ATEM: Tags = Tags {
+    function: "<atem:invoke name=\"",
+    function_end: "</atem:invoke>",
+    parameter: "<atem:parameter name=\"",
+    parameter_end: "</atem:parameter>",
+    named: "\">",
+    lines: false,
+};
+
+pub(super) fn parse(
+    tags: &Tags,
+    body: &str,
+    tools: &[Arc<ToolDefinition>],
+) -> Result<Call, String> {
     let body = body.trim();
     let function = body
-        .strip_prefix("<function=")
-        .and_then(|function| function.split_once('>'))
+        .strip_prefix(tags.function)
+        .and_then(|function| function.split_once(tags.named))
         .filter(|(name, _)| !name.trim().is_empty());
     let Some((name, rest)) = function else {
         return Err(format!("a tool call names no function: {body}"));
@@ -26,7 +58,7 @@ pub(super) fn parse(body: &str, tools: &[Arc<ToolDefinition>]) -> Result<Call, S
         .iter()
         .find(|tool| tool.name.as_str() == name)
         .and_then(|tool| tool.parameters.get("properties"));
-    let arguments = match parameters(rest, properties) {
+    let arguments = match parameters(tags, rest, properties) {
         Some(arguments) => Value::Object(arguments).to_string(),
         None => rest.trim().to_owned(),
     };
@@ -36,20 +68,25 @@ pub(super) fn parse(body: &str, tools: &[Arc<ToolDefinition>]) -> Result<Call, S
     })
 }
 
-fn parameters(mut rest: &str, properties: Option<&Value>) -> Option<Map<String, Value>> {
+fn parameters(
+    tags: &Tags,
+    mut rest: &str,
+    properties: Option<&Value>,
+) -> Option<Map<String, Value>> {
     let mut arguments = Map::new();
-    while let Some(at) = rest.find(PARAMETER) {
-        let (key, after) = rest[at + PARAMETER.len()..].split_once('>')?;
-        let (value, after) = after.split_once(PARAMETER_END)?;
-        // The template puts the value on its own lines.
-        let value = value.strip_prefix('\n').unwrap_or(value);
-        let value = value.strip_suffix('\n').unwrap_or(value);
+    while let Some(at) = rest.find(tags.parameter) {
+        let (key, after) = rest[at + tags.parameter.len()..].split_once(tags.named)?;
+        let (mut value, after) = after.split_once(tags.parameter_end)?;
+        if tags.lines {
+            value = value.strip_prefix('\n').unwrap_or(value);
+            value = value.strip_suffix('\n').unwrap_or(value);
+        }
         let schema = properties.and_then(|properties| properties.get(key));
         arguments.insert(key.trim().to_owned(), read(value, schema));
         rest = after;
     }
     // A function that never closes was cut short.
-    rest.contains("</function>").then_some(arguments)
+    rest.contains(tags.function_end).then_some(arguments)
 }
 
 /// A string as written, and anything else as the JSON the template wrote. What

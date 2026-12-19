@@ -2,7 +2,7 @@
 //! Ported from `koharu-translator`'s catalog.
 
 use koharu_runtime::Repository;
-use rig_core::catalog::ModelSpec;
+use rig_core::{catalog::ModelSpec, completion::Effort};
 
 use super::{
     Sampling,
@@ -98,6 +98,13 @@ const GREEDY: Sampling = Sampling {
     presence_penalty: None,
     enable_thinking: None,
     reasoning_effort: None,
+};
+
+/// Muse Glimmer's. Its template can't turn reasoning off and asks for the most
+/// when it's given no effort, so a request that sets none asks for the least.
+const MUSE_SAMPLING: Sampling = Sampling {
+    reasoning_effort: Some(Effort::Low),
+    ..sampling(0.2, 64, 0.95)
 };
 
 impl Entry {
@@ -776,6 +783,36 @@ pub(crate) static MODELS: &[Entry] = &[
         languages: None,
     },
     Entry {
+        id: "muse-glimmer-1.5-30b",
+        name: "Muse Glimmer 1.5 30B",
+        repository: Repository::model(
+            "unsloth/Muse-Glimmer-1.5-30B-GGUF",
+            "1491ead86f7115fd71108463163dbe4382e749d1",
+        ),
+        quantizations: &[
+            Quantization::new("Q4_K_XL", "Q4_K XL", "Muse-Glimmer-1.5-30B-UD-Q4_K_XL.gguf"),
+            Quantization::new("IQ2_M", "IQ2 M", "Muse-Glimmer-1.5-30B-UD-IQ2_M.gguf"),
+            Quantization::new("IQ2_XS", "IQ2 XS", "Muse-Glimmer-1.5-30B-UD-IQ2_XS.gguf"),
+            Quantization::new("IQ2_XXS", "IQ2 XXS", "Muse-Glimmer-1.5-30B-UD-IQ2_XXS.gguf"),
+            Quantization::new("IQ3_M", "IQ3 M", "Muse-Glimmer-1.5-30B-UD-IQ3_M.gguf"),
+            Quantization::new("IQ3_XXS", "IQ3 XXS", "Muse-Glimmer-1.5-30B-UD-IQ3_XXS.gguf"),
+            Quantization::new("IQ4_XS", "IQ4 XS", "Muse-Glimmer-1.5-30B-UD-IQ4_XS.gguf"),
+            Quantization::new("NVFP4", "NVFP4", "Muse-Glimmer-1.5-30B-NVFP4.gguf"),
+            Quantization::new("Q2_K_XL", "Q2_K XL", "Muse-Glimmer-1.5-30B-UD-Q2_K_XL.gguf"),
+            Quantization::new("Q3_K_XL", "Q3_K XL", "Muse-Glimmer-1.5-30B-UD-Q3_K_XL.gguf"),
+            Quantization::new("Q5_K_L", "Q5_K L", "Muse-Glimmer-1.5-30B-UD-Q5_K_L.gguf"),
+            Quantization::new("Q5_K_M", "Q5_K M", "Muse-Glimmer-1.5-30B-UD-Q5_K_M.gguf"),
+            Quantization::new("Q5_K_XL", "Q5_K XL", "Muse-Glimmer-1.5-30B-UD-Q5_K_XL.gguf"),
+            Quantization::new("Q6_K_XL", "Q6_K XL", "Muse-Glimmer-1.5-30B-UD-Q6_K_XL.gguf"),
+            Quantization::new("Q8_0", "Q8_0", "Muse-Glimmer-1.5-30B-Q8_0.gguf"),
+        ],
+        projector: Some("mmproj-Muse-Glimmer-1.5-30B-BF16.gguf"),
+        markup: Some(&markup::MUSE),
+        kind: None,
+        sampling: MUSE_SAMPLING,
+        languages: None,
+    },
+    Entry {
         id: "qwen3.5-2b-uncensored",
         name: "Qwen 3.5 2B Uncensored",
         repository: Repository::model(
@@ -1133,6 +1170,74 @@ pub(crate) static MODELS: &[Entry] = &[
         markup: Some(&markup::FUNCTION_TAGS),
         kind: None,
         sampling: sampling(0.2, 20, 0.8),
+        languages: None,
+    },
+    Entry {
+        id: "muse-glimmer-1.5-30b-uncensored",
+        name: "Muse Glimmer 1.5 30B Uncensored",
+        repository: Repository::model(
+            "AtomicChat/Muse-Glimmer-1.5-30B-Uncensored-GGUF",
+            "be02fed9b4b2145d47068a2589e4cfcfef374b56",
+        ),
+        quantizations: &[
+            Quantization::new(
+                "Q4_K_M",
+                "Q4_K M",
+                "Muse-Glimmer-1.5-30B-Uncensored-Q4_K_M.gguf",
+            ),
+            Quantization::new(
+                "IQ2_M",
+                "IQ2 M",
+                "Muse-Glimmer-1.5-30B-Uncensored-IQ2_M.gguf",
+            ),
+            Quantization::new(
+                "IQ2_S",
+                "IQ2 S",
+                "Muse-Glimmer-1.5-30B-Uncensored-IQ2_S.gguf",
+            ),
+            Quantization::new(
+                "IQ2_XS",
+                "IQ2 XS",
+                "Muse-Glimmer-1.5-30B-Uncensored-IQ2_XS.gguf",
+            ),
+            Quantization::new(
+                "IQ2_XXS",
+                "IQ2 XXS",
+                "Muse-Glimmer-1.5-30B-Uncensored-IQ2_XXS.gguf",
+            ),
+            Quantization::new(
+                "IQ3_S",
+                "IQ3 S",
+                "Muse-Glimmer-1.5-30B-Uncensored-IQ3_S.gguf",
+            ),
+            Quantization::new(
+                "IQ3_XXS",
+                "IQ3 XXS",
+                "Muse-Glimmer-1.5-30B-Uncensored-IQ3_XXS.gguf",
+            ),
+            Quantization::new(
+                "IQ4_XS",
+                "IQ4 XS",
+                "Muse-Glimmer-1.5-30B-Uncensored-IQ4_XS.gguf",
+            ),
+            Quantization::new("Q2_K", "Q2_K", "Muse-Glimmer-1.5-30B-Uncensored-Q2_K.gguf"),
+            Quantization::new(
+                "Q3_K_M",
+                "Q3_K M",
+                "Muse-Glimmer-1.5-30B-Uncensored-Q3_K_M.gguf",
+            ),
+            Quantization::new(
+                "Q5_K_M",
+                "Q5_K M",
+                "Muse-Glimmer-1.5-30B-Uncensored-Q5_K_M.gguf",
+            ),
+            Quantization::new("Q6_K", "Q6_K", "Muse-Glimmer-1.5-30B-Uncensored-Q6_K.gguf"),
+            Quantization::new("Q8_0", "Q8_0", "Muse-Glimmer-1.5-30B-Uncensored-Q8_0.gguf"),
+        ],
+        projector: Some("mmproj-Muse-Glimmer-1.5-30B-Uncensored-F16.gguf"),
+        markup: Some(&markup::MUSE),
+        kind: None,
+        sampling: MUSE_SAMPLING,
         languages: None,
     },
     Entry {

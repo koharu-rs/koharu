@@ -69,6 +69,7 @@ its provider filtered.
 | sliding windows | a layer that attends to a sliding window keeps that window, not the whole context | llama.cpp's own tools, where its library keeps the whole context by default [llama.cpp SWA] |
 | reuse | a request reuses the longest prefix any sequence holds, at least 64 tokens; a recurrent model keeps a checkpoint of its state short of each prompt's end to go back to, with the same answer as decoding the whole prompt again, and one with a sliding window keeps the window there, for a prompt the window has moved past | llama-server's context checkpoints [llama.cpp checkpoints] |
 | reasoning and tool calls | read from the reply as it streams, by markers its template writes; a reply held to a schema may reason first, where its prompt left reasoning open or by opening it at its start, and the grammar holds the rest, so markers in the answer are text; a call the token limit cut off never runs | llama.cpp's Gemma 4 grammar: an optional thought, then the schema [llama.cpp Gemma 4] |
+| addressed replies | a template can have the model write its reply as messages, each headed by whom it's to: itself to reason, the user, or a tool; the model heads them, but for a reply held to a schema or one with no reasoning and no tools, whose prompt already says whom it's to | llama.cpp's Muse Glimmer parser [llama.cpp Muse Glimmer] |
 
 ## 4. Context
 
@@ -99,7 +100,7 @@ Read in November 2026.
 - xAI's sign-in: [Hermes xAI], [OpenClaw xAI]
 - Antigravity, in December 2026: [Antigravity ACP], [rig bridge]
 - Context: [pi compaction]
-- llama.cpp: [llama.cpp fit], [llama.cpp parallel], [llama.cpp MTP], [llama.cpp SWA], [llama.cpp checkpoints], [llama.cpp Gemma 4]
+- llama.cpp: [llama.cpp fit], [llama.cpp parallel], [llama.cpp MTP], [llama.cpp SWA], [llama.cpp checkpoints], [llama.cpp Gemma 4]; in December 2026: [llama.cpp Muse Glimmer]
 - Repetition: [vLLM repetition]
 
 [rig]: https://github.com/0xPlaygrounds/rig
@@ -126,3 +127,4 @@ Read in November 2026.
 [llama.cpp checkpoints]: https://github.com/ggml-org/llama.cpp/pull/15293
 [vLLM repetition]: https://github.com/vllm-project/vllm/blob/85a084c38c2c714c6fbdf0bdcd195b7f0301dece/vllm/v1/core/sched/utils.py#L28-L62
 [llama.cpp Gemma 4]: https://github.com/ggml-org/llama.cpp/blob/d7d1b632da766f1247456b4f42406a96a0609d93/common/parsers/gemma4.cpp#L344-L351
+[llama.cpp Muse Glimmer]: https://github.com/ggml-org/llama.cpp/blob/b13494/common/parsers/muse-glimmer.cpp

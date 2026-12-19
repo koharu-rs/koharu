@@ -9,12 +9,16 @@ use std::sync::Arc;
 
 use rig_core::completion::ToolDefinition;
 
+use function_tags::{ATEM, FUNCTION};
+
 /// What a model's replies can hold besides their answer.
 #[derive(Debug)]
 pub(crate) struct Markup {
     /// The markers that open and close reasoning.
     pub(crate) reasoning: Option<(&'static str, &'static str)>,
     pub(crate) call: Option<CallMarkup>,
+    /// For a template whose replies are a run of messages.
+    pub(crate) messages: Option<Messages>,
 }
 
 #[derive(Debug)]
@@ -26,6 +30,21 @@ pub(crate) struct CallMarkup {
     parse: fn(&str, &[Arc<ToolDefinition>]) -> Result<Call, String>,
 }
 
+/// How a template writes a reply's messages, each headed by whom it's to:
+/// itself to reason, the user, or a tool.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Messages {
+    /// What a prompt ends in, for the model to write the heading.
+    start: &'static str,
+    /// What ends a message another follows, up to that one's heading.
+    next: &'static str,
+    /// What ends a heading.
+    content: &'static str,
+    /// The headings of a message to itself and of one to the user.
+    pub(crate) to_self: &'static str,
+    pub(crate) to_user: &'static str,
+}
+
 pub(crate) static GEMMA4: Markup = Markup {
     reasoning: Some(GEMMA4_REASONING),
     call: Some(CallMarkup {
@@ -33,6 +52,7 @@ pub(crate) static GEMMA4: Markup = Markup {
         close: "<tool_call|>",
         parse: gemma4::parse,
     }),
+    messages: None,
 };
 
 /// Gemma 4 templates that render a tool result as a `tool` turn, a form
@@ -40,6 +60,7 @@ pub(crate) static GEMMA4: Markup = Markup {
 pub(crate) static GEMMA4_NO_TOOLS: Markup = Markup {
     reasoning: Some(GEMMA4_REASONING),
     call: None,
+    messages: None,
 };
 
 const GEMMA4_REASONING: (&str, &str) = ("<|channel>thought", "<channel|>");
@@ -50,7 +71,30 @@ pub(crate) static FUNCTION_TAGS: Markup = Markup {
     call: Some(CallMarkup {
         open: "<tool_call>",
         close: "</tool_call>",
-        parse: function_tags::parse,
+        parse: |body, tools| function_tags::parse(&FUNCTION, body, tools),
+    }),
+    messages: None,
+};
+
+/// Muse Glimmer's, as llama.cpp reads it (common/parsers/muse-glimmer.cpp at
+/// b13494). `reasoning` is for a reply a schema holds: it closes where the
+/// message to the user opens, whatever the model writes before that.
+pub(crate) static MUSE: Markup = Markup {
+    reasoning: Some((
+        "to=self<|message|>",
+        "<|eom|><|start|>assistant to=user<|message|>",
+    )),
+    call: Some(CallMarkup {
+        open: "<atem:function_calls>",
+        close: "</atem:function_calls>",
+        parse: |body, tools| function_tags::parse(&ATEM, body, tools),
+    }),
+    messages: Some(Messages {
+        start: "<|start|>assistant",
+        next: "<|eom|><|start|>assistant",
+        content: "<|message|>",
+        to_self: " to=self<|message|>",
+        to_user: " to=user<|message|>",
     }),
 };
 
@@ -74,6 +118,8 @@ pub(crate) enum Item {
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum State {
+    /// A message's heading, up to its content.
+    Heading,
     Text,
     Reasoning,
     Call,
@@ -84,6 +130,7 @@ enum State {
 pub(crate) struct Parser {
     reasoning: Option<(&'static str, &'static str)>,
     call: Option<&'static CallMarkup>,
+    messages: Option<Messages>,
     tools: Vec<Arc<ToolDefinition>>,
     state: State,
     held: String,
@@ -100,6 +147,7 @@ impl Parser {
         Self {
             reasoning: None,
             call: None,
+            messages: None,
             tools: Vec::new(),
             state: State::Text,
             held: String::new(),
@@ -110,21 +158,26 @@ impl Parser {
 
     /// A parser for the reply to `prompt`. Calls are only looked for when the
     /// request offered `tools`. The reply starts in reasoning when the
-    /// template left a reasoning marker open at the prompt's end.
+    /// prompt's end left a reasoning marker open, and in a heading when it
+    /// left that to the model.
     pub(crate) fn new(
         markup: &'static Markup,
         tools: Vec<Arc<ToolDefinition>>,
         prompt: &str,
     ) -> Self {
-        let reasoning = markup.reasoning;
-        let open = reasoning.is_some_and(|(open, _)| opened(open, prompt));
+        let state = match (markup.reasoning, markup.messages) {
+            (Some((open, _)), _) if opened(open, prompt) => State::Reasoning,
+            (_, Some(messages)) if opened(messages.start, prompt) => State::Heading,
+            _ => State::Text,
+        };
         Self {
-            reasoning,
+            reasoning: markup.reasoning,
             call: markup.call.as_ref().filter(|_| !tools.is_empty()),
+            messages: markup.messages,
             tools,
-            state: if open { State::Reasoning } else { State::Text },
+            state,
             held: String::new(),
-            skip_space: open,
+            skip_space: state == State::Reasoning,
             once: false,
         }
     }
@@ -134,6 +187,7 @@ impl Parser {
     /// once answer text starts, a JSON string's markers stay literal.
     pub(crate) fn answer(markup: &'static Markup, prompt: &str) -> Self {
         let mut parser = Self::new(markup, Vec::new(), prompt);
+        parser.messages = None;
         parser.once = true;
         parser.skip_space = true;
         parser
@@ -156,12 +210,38 @@ impl Parser {
     fn read(&mut self, end: bool, items: &mut Vec<Result<Item, String>>) {
         loop {
             let done = match self.state {
+                State::Heading => self.read_heading(end, items),
                 State::Text => self.read_text(end, items),
                 State::Reasoning => self.read_reasoning(end, items),
                 State::Call => self.read_call(end, items),
             };
             if done {
                 return;
+            }
+        }
+    }
+
+    /// Reads whom a message is to; answers whether it needs more of the reply.
+    fn read_heading(&mut self, end: bool, items: &mut Vec<Result<Item, String>>) -> bool {
+        let Some(messages) = self.messages else {
+            self.state = State::Text;
+            return false;
+        };
+        match self.held.find(messages.content) {
+            Some(at) => {
+                let heading = self.held.drain(..at + messages.content.len());
+                self.state = match heading.as_str() == messages.to_self {
+                    true => State::Reasoning,
+                    false => State::Text,
+                };
+                false
+            }
+            None => {
+                let held = self.held.trim();
+                if end && !held.is_empty() {
+                    items.push(Err(format!("the reply doesn't say whom it's to: {held}")));
+                }
+                true
             }
         }
     }
@@ -175,9 +255,12 @@ impl Parser {
         {
             self.reasoning = None;
         }
-        let reasoning = self.reasoning.map(|(open, _)| (open, State::Reasoning));
+        let section = match self.messages {
+            Some(messages) => Some((messages.next, State::Heading)),
+            None => self.reasoning.map(|(open, _)| (open, State::Reasoning)),
+        };
         let call = self.call.map(|call| (call.open, State::Call));
-        let markers = [reasoning, call];
+        let markers = [section, call];
         let next = markers
             .iter()
             .flatten()
@@ -204,14 +287,18 @@ impl Parser {
     }
 
     fn read_reasoning(&mut self, end: bool, items: &mut Vec<Result<Item, String>>) -> bool {
-        let Some((_, close)) = self.reasoning else {
-            self.state = State::Text;
-            return false;
+        let (close, next) = match (self.messages, self.reasoning) {
+            (Some(messages), _) => (messages.next, State::Heading),
+            (None, Some((_, close))) => (close, State::Text),
+            (None, None) => {
+                self.state = State::Text;
+                return false;
+            }
         };
         match self.held.find(close) {
             Some(at) => {
                 self.emit(at, close.len(), Item::Reasoning, items);
-                self.state = State::Text;
+                self.state = next;
                 self.skip_space = true;
                 if self.once {
                     self.reasoning = None;
@@ -485,6 +572,47 @@ mod tests {
     }
 
     #[test]
+    fn muse() {
+        let reply = indoc! {r#"
+             to=self<|message|>I should read both.<|eom|><|start|>assistant to=commentary<|message|>Reading.<|eom|><|start|>assistant to=get_page<|message|><atem:function_calls>
+            <atem:invoke name="get_page">
+            <atem:parameter name="page">3</atem:parameter>
+            <atem:parameter name="title"> "3"
+            </atem:parameter>
+            </atem:invoke>
+            </atem:function_calls><|eom|><|start|>assistant to=get_page<|message|><atem:function_calls>
+            <atem:invoke name="get_page">
+            </atem:invoke>
+            </atem:function_calls>"#
+        };
+        let prompt = "<|start|>assistant";
+        let items = all(&mut Parser::new(&MUSE, tools(), prompt), &[reply]);
+        assert_eq!(
+            items[..2],
+            [
+                Item::Reasoning("I should read both.".to_owned()),
+                Item::Text("Reading.".to_owned()),
+            ]
+        );
+        // A string keeps its spaces and lines.
+        assert_eq!(
+            arguments(&items[2]),
+            json!({"page": 3, "title": " \"3\"\n"})
+        );
+        assert_eq!(items[3], call("get_page", json!({})));
+        parses(&MUSE, prompt, reply, &items);
+        parses(
+            &MUSE,
+            prompt,
+            " to=user<|message|>The answer.",
+            &[Item::Text("The answer.".to_owned())],
+        );
+        let mut unaddressed = Parser::new(&MUSE, tools(), prompt);
+        unaddressed.feed("The answer.");
+        assert!(unaddressed.finish()[0].is_err());
+    }
+
+    #[test]
     fn function_tags_start_in_reasoning_when_the_prompt_opens_it() {
         for prompt in ["assistant\n<think>\n", "assistant\n<think>"] {
             parses(
@@ -555,6 +683,9 @@ mod tests {
         ];
         let prompt = "<|im_start|>assistant\n<think>\n";
         reads(|| Parser::answer(&FUNCTION_TAGS, prompt), reply, &expected);
+        let reply = "Reading it.\n<|eom|><|start|>assistant to=user<|message|>{\"01\": \"<think>a</think>\"}";
+        let prompt = "<|start|>assistant to=self<|message|>";
+        reads(|| Parser::answer(&MUSE, prompt), reply, &expected);
         // With reasoning off the reply is all answer.
         let closed = "<|im_start|>assistant\n<think>\n\n</think>\n\n";
         assert_eq!(
