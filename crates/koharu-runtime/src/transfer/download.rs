@@ -1,14 +1,7 @@
 //! Downloads a file in parallel ranges when the server takes them, and as one
 //! stream otherwise.
 
-use std::{
-    path::Path,
-    sync::{
-        Arc,
-        atomic::{AtomicU64, Ordering},
-    },
-    time::Duration,
-};
+use std::{path::Path, time::Duration};
 
 use anyhow::{Context, Result, ensure};
 use backon::{ExponentialBuilder, Retryable};
@@ -106,28 +99,18 @@ async fn fetch_ranges(
     total: u64,
 ) -> Result<()> {
     File::create(destination).await?.set_len(total).await?;
-    let completed = Arc::new(AtomicU64::new(0));
+    activity.progress(0, total);
     let ranges = (0..total)
         .step_by(RANGE_SIZE as usize)
         .map(|start| (start, (start + RANGE_SIZE).min(total) - 1));
     stream::iter(ranges)
         .map(|(start, end)| {
-            let completed = Arc::clone(&completed);
-            async move {
-                (|| fetch_range(client, url, destination, total, start, end))
-                    .retry(BACKOFF)
-                    .when(retryable)
-                    .notify(|error, delay| {
-                        tracing::warn!(start, end, ?delay, "retrying a range of {url}: {error:#}");
-                    })
-                    .await?;
-                let length = end - start + 1;
-                activity.progress(
-                    completed.fetch_add(length, Ordering::Relaxed) + length,
-                    total,
-                );
-                Ok::<(), anyhow::Error>(())
-            }
+            (move || fetch_range(activity, client, url, destination, total, start, end))
+                .retry(BACKOFF)
+                .when(retryable)
+                .notify(move |error, delay| {
+                    tracing::warn!(start, end, ?delay, "retrying a range of {url}: {error:#}");
+                })
         })
         .buffer_unordered(connections())
         .try_collect::<()>()
@@ -135,6 +118,7 @@ async fn fetch_ranges(
 }
 
 async fn fetch_range(
+    activity: &Activity,
     client: &Client,
     url: &str,
     destination: &Path,
@@ -160,12 +144,23 @@ async fn fetch_range(
     let mut file = OpenOptions::new().write(true).open(destination).await?;
     file.seek(std::io::SeekFrom::Start(start)).await?;
     let mut file = BufWriter::with_capacity(WRITE_BUFFER_SIZE, file);
-    let received = write(response, &mut file, |_| {}).await?;
-    ensure!(
-        received == end - start + 1,
-        "a range ended after {received} bytes"
-    );
-    Ok(())
+    let mut counted = 0;
+    let fetched = write(response, &mut file, |written| {
+        activity.arrived(written - counted);
+        counted = written;
+    })
+    .await
+    .and_then(|received| {
+        ensure!(
+            received == end - start + 1,
+            "a range ended after {received} bytes"
+        );
+        Ok(())
+    });
+    if fetched.is_err() {
+        activity.lost(counted);
+    }
+    fetched
 }
 
 /// Writes `response`'s body to `output`, passing the bytes written so far to
