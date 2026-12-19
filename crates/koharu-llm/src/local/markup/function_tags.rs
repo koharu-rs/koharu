@@ -21,7 +21,7 @@ pub(super) struct Tags {
     pub(super) lines: bool,
 }
 
-/// Qwen's and LFM3's.
+/// Qwen's.
 pub(super) const FUNCTION: Tags = Tags {
     function: "<function=",
     function_end: "</function>",

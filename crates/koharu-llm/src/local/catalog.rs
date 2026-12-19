@@ -129,37 +129,6 @@ pub(crate) fn entry(id: &str) -> anyhow::Result<&'static Entry> {
 
 pub(crate) static MODELS: &[Entry] = &[
     Entry {
-        id: "lfm3-1.7b",
-        name: "LFM3 1.7B",
-        repository: Repository::model(
-            "LiquidAI/LFM3-1.7B-GGUF",
-            "cd0c74c575b5c416f3011b5b4c298077f26ca8c2",
-        ),
-        quantizations: &[
-            Quantization::new("Q4_K_M", "Q4_K_M", "LFM3-1.7B-Q4_K_M.gguf"),
-            Quantization::new("BF16", "BF16", "LFM3-1.7B-BF16.gguf"),
-            Quantization::new("F16", "F16", "LFM3-1.7B-F16.gguf"),
-            Quantization::new("NVFP4", "NVFP4", "LFM3-1.7B-NVFP4.gguf"),
-            Quantization::new("QAD-Q4_0", "QAD Q4_0", "LFM3-1.7B-QAD-Q4_0.gguf"),
-            Quantization::new("Q5_K_M", "Q5_K_M", "LFM3-1.7B-Q5_K_M.gguf"),
-            Quantization::new("Q6_K", "Q6_K", "LFM3-1.7B-Q6_K.gguf"),
-            Quantization::new("Q8_0", "Q8_0", "LFM3-1.7B-Q8_0.gguf"),
-        ],
-        projector: None,
-        markup: Some(&markup::FUNCTION_TAGS),
-        kind: None,
-        // The model card's settings, which name no top-p.
-        sampling: Sampling {
-            top_p: None,
-            repeat_penalty: Some(1.1),
-            ..sampling(0.1, 50, 0.9)
-        },
-        languages: Some(&[
-            "en-US", "ar-SA", "zh-CN", "fr-FR", "de-DE", "it-IT", "ja-JP", "ko-KR", "pt-PT",
-            "es-ES", "vi-VN", "th-TH", "id-ID", "hi-IN", "ru-RU", "pl-PL",
-        ]),
-    },
-    Entry {
         id: "gemma4-e2b-it",
         name: "Gemma 4 E2B Instruct",
         repository: Repository::model(
@@ -806,28 +775,6 @@ pub(crate) static MODELS: &[Entry] = &[
         languages: None,
     },
     Entry {
-        id: "ternary-bonsai-2.5-27b",
-        name: "Ternary Bonsai 2.5 27B",
-        repository: Repository::model(
-            "prism-ml/Ternary-Bonsai-2.5-27B-GGUF",
-            "28a7093cc25bc151cc2b284c5570f12ce343fdcf",
-        ),
-        // The repository's other files need its own llama.cpp.
-        quantizations: &[
-            Quantization::new(
-                "Q2_0-MTP",
-                "Q2_0 MTP",
-                "Ternary-Bonsai-2.5-27B-Q2_0-mtp.gguf",
-            ),
-            Quantization::new("Q2_0", "Q2_0", "Ternary-Bonsai-2.5-27B-Q2_0.gguf"),
-        ],
-        projector: Some("Ternary-Bonsai-2.5-27B-mmproj-Q8_0.gguf"),
-        markup: Some(&markup::BONSAI),
-        kind: None,
-        sampling: sampling(0.2, 20, 0.8),
-        languages: None,
-    },
-    Entry {
         id: "inkling-2-mini",
         name: "Inkling 2 Mini",
         repository: Repository::model(
@@ -1400,34 +1347,6 @@ pub(crate) static MODELS: &[Entry] = &[
         sampling: GREEDY,
         languages: None,
     },
-    // Index-Translate 9B merged with the family's long-document model.
-    Entry {
-        id: "index-nailong-9b",
-        name: "Index-Nailong 9B",
-        repository: Repository::model(
-            "IndexTeam/Index-Nailong-9B-GGUF",
-            "6a495efa273b70f41ac94ce649b1bdb2465dc520",
-        ),
-        quantizations: &[
-            Quantization::new("Q4_K_M", "Q4_K_M", "Index-Nailong-9B.Q4_K_M.gguf"),
-            Quantization::new("Q2_K", "Q2_K", "Index-Nailong-9B.Q2_K.gguf"),
-            Quantization::new("Q3_K_S", "Q3_K_S", "Index-Nailong-9B.Q3_K_S.gguf"),
-            Quantization::new("Q3_K_M", "Q3_K_M", "Index-Nailong-9B.Q3_K_M.gguf"),
-            Quantization::new("Q3_K_L", "Q3_K_L", "Index-Nailong-9B.Q3_K_L.gguf"),
-            Quantization::new("IQ4_XS", "IQ4_XS", "Index-Nailong-9B.IQ4_XS.gguf"),
-            Quantization::new("Q4_K_S", "Q4_K_S", "Index-Nailong-9B.Q4_K_S.gguf"),
-            Quantization::new("Q5_K_S", "Q5_K_S", "Index-Nailong-9B.Q5_K_S.gguf"),
-            Quantization::new("Q5_K_M", "Q5_K_M", "Index-Nailong-9B.Q5_K_M.gguf"),
-            Quantization::new("Q6_K", "Q6_K", "Index-Nailong-9B.Q6_K.gguf"),
-            Quantization::new("Q8_0", "Q8_0", "Index-Nailong-9B.Q8_0.gguf"),
-            Quantization::new("F16", "F16", "Index-Nailong-9B.f16.gguf"),
-        ],
-        projector: None,
-        markup: Some(&markup::FUNCTION_TAGS),
-        kind: Some(TRANSLATION),
-        sampling: GREEDY,
-        languages: None,
-    },
     Entry {
         id: "hy-mt3-1.8b",
         name: "Hy-MT3 1.8B",
@@ -1596,40 +1515,6 @@ pub(crate) static MODELS: &[Entry] = &[
             ..GREEDY
         },
         languages: Some(&["zh-CN"]),
-    },
-    Entry {
-        id: "qingqiu-mt-9b",
-        name: "Qingqiu-MT 9B",
-        repository: Repository::model(
-            "mradermacher/Qingqiu-MT-9B-GGUF",
-            "f0912f7c759e0da84a5ee0a8e588899b4314ee7d",
-        ),
-        quantizations: &[
-            Quantization::new("Q4_K_M", "Q4_K_M", "Qingqiu-MT-9B.Q4_K_M.gguf"),
-            Quantization::new("Q2_K", "Q2_K", "Qingqiu-MT-9B.Q2_K.gguf"),
-            Quantization::new("Q3_K_S", "Q3_K_S", "Qingqiu-MT-9B.Q3_K_S.gguf"),
-            Quantization::new("Q3_K_M", "Q3_K_M", "Qingqiu-MT-9B.Q3_K_M.gguf"),
-            Quantization::new("Q3_K_L", "Q3_K_L", "Qingqiu-MT-9B.Q3_K_L.gguf"),
-            Quantization::new("IQ4_XS", "IQ4_XS", "Qingqiu-MT-9B.IQ4_XS.gguf"),
-            Quantization::new("Q4_K_S", "Q4_K_S", "Qingqiu-MT-9B.Q4_K_S.gguf"),
-            Quantization::new("Q5_K_S", "Q5_K_S", "Qingqiu-MT-9B.Q5_K_S.gguf"),
-            Quantization::new("Q5_K_M", "Q5_K_M", "Qingqiu-MT-9B.Q5_K_M.gguf"),
-            Quantization::new("Q6_K", "Q6_K", "Qingqiu-MT-9B.Q6_K.gguf"),
-            Quantization::new("Q8_0", "Q8_0", "Qingqiu-MT-9B.Q8_0.gguf"),
-            Quantization::new("F16", "F16", "Qingqiu-MT-9B.f16.gguf"),
-        ],
-        projector: None,
-        markup: Some(&markup::FUNCTION_TAGS),
-        kind: Some(TRANSLATION),
-        // The card's settings.
-        sampling: Sampling {
-            temperature: Some(0.3),
-            top_p: Some(0.9),
-            top_k: Some(20),
-            repeat_penalty: Some(1.05),
-            ..GREEDY
-        },
-        languages: None,
     },
     // sorryhyun's manga fine-tune, whose source its card names.
     Entry {

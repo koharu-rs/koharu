@@ -102,7 +102,7 @@ const GEMMA4_REASONING: Markers = Markers {
     close: "<channel|>",
 };
 
-/// Qwen's and LFM3's.
+/// Qwen's.
 pub(crate) const FUNCTION_TAGS: Markup = Markup {
     reasoning: Some(Markers {
         open: "<think>",
@@ -119,18 +119,6 @@ pub(crate) const FUNCTION_TAGS: Markup = Markup {
     // read none.
     effort: |effort| effort.map(level),
     ..PLAIN
-};
-
-/// Ternary Bonsai's, which is Qwen 3.8's but refuses high, and reasons at low
-/// as it does at xhigh.
-pub(crate) const BONSAI: Markup = Markup {
-    effort: |effort| {
-        effort.map(|effort| match effort {
-            Effort::Minimal | Effort::Low | Effort::Medium => "medium",
-            _ => "xhigh",
-        })
-    },
-    ..FUNCTION_TAGS
 };
 
 /// Inkling 2's, as llama.cpp reads it (common/parsers/inkling.cpp at b13494):
