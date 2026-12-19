@@ -5,6 +5,9 @@ mod canvas;
 #[cfg(debug_assertions)]
 mod debug;
 mod export;
+mod external_lettering;
+mod lettering_roundtrip;
+mod lettering_scene;
 mod fonts;
 mod gallery;
 mod hardware;
@@ -102,6 +105,11 @@ pub fn handler() -> impl Fn(Invoke<CefRuntime>) -> bool + Send + Sync + 'static 
         fonts::get_style_sample,
         import::import,
         export::export,
+        lettering_roundtrip::export_lettering,
+        lettering_roundtrip::import_lettering,
+        lettering_roundtrip::preview_lettering,
+        lettering_roundtrip::apply_lettering,
+        lettering_roundtrip::cancel_lettering,
         keyboard::get_keyboard,
         hardware::get_hardware,
         canvas::set_viewport,
@@ -195,6 +203,11 @@ pub fn bindings(types: &mut Types) -> Vec<Function> {
         fonts::get_style_sample,
         import::import,
         export::export,
+        lettering_roundtrip::export_lettering,
+        lettering_roundtrip::import_lettering,
+        lettering_roundtrip::preview_lettering,
+        lettering_roundtrip::apply_lettering,
+        lettering_roundtrip::cancel_lettering,
         keyboard::get_keyboard,
         hardware::get_hardware,
         canvas::set_viewport,

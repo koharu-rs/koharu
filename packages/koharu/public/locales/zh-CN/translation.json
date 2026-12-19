@@ -760,5 +760,16 @@
     "maximize": "最大化",
     "minimize": "最小化",
     "restore": "还原"
+  },
+  "lettering": {
+    "menu": "提取与回贴",
+    "export": "导出白底翻译图",
+    "import": "导入译图并预览",
+    "preview": "回贴预览",
+    "review": "请先清底，并确认译图属于当前页，再应用回贴。",
+    "coverage": "已匹配 {{matched}} / {{total}} 个区域",
+    "missing": "未找到译字的区域：{{areas}}",
+    "resized": "译图已缩放到页面尺寸，请检查对齐。",
+    "apply": "确认回贴"
   }
 }

@@ -760,5 +760,16 @@
     "maximize": "Maximize",
     "minimize": "Minimize",
     "restore": "Restore"
+  },
+  "lettering": {
+    "menu": "External lettering",
+    "export": "Export lettering on white",
+    "import": "Import translation for preview",
+    "preview": "Preview translated lettering",
+    "review": "Use a cleaned page, and verify the return belongs to this page before applying it.",
+    "coverage": "Matched {{matched}} of {{total}} areas",
+    "missing": "No lettering in areas {{areas}}",
+    "resized": "The return was resized to the page. Check alignment before applying.",
+    "apply": "Apply translated lettering"
   }
 }
