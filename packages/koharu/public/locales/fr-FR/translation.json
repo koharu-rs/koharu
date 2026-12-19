@@ -109,6 +109,7 @@
     "title": "Remplissage génératif"
   },
   "find": {
+    "all": "Tout",
     "allPages": "Toutes les pages",
     "both": "Source et traduction",
     "close": "Fermer la recherche",
@@ -122,7 +123,10 @@
     "replaceAll": "Tout remplacer",
     "replaceWith": "Remplacer par",
     "replaced": "Textes modifiés : {{count}}",
+    "results": "Résultats de la recherche",
+    "scope": "Où rechercher",
     "thisPage": "Cette page",
+    "toggleReplace": "Afficher ou masquer le remplacement",
     "wholeWord": "Mot entier",
     "within": "Texte à parcourir"
   },
@@ -667,6 +671,7 @@
       "mincho": "Styles mincho"
     },
     "italic": "{{name}} en italique",
+    "keepsSize": "garde la taille",
     "kernel": "Style",
     "kernels": {
       "antique": "Antique",
@@ -693,6 +698,7 @@
     "noneSaved": "Aucun style enregistré pour l’instant.",
     "rename": "Renommer",
     "save": "Enregistrer",
+    "saveText": "Enregistrer le style de ce texte",
     "saved": "Styles enregistrés",
     "updateFromText": "Mettre à jour d’après ce texte",
     "updateToMatch": "Mettre à jour {{name}} d’après ce texte",

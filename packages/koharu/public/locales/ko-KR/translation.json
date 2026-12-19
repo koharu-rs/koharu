@@ -109,6 +109,7 @@
     "title": "생성형 채우기"
   },
   "find": {
+    "all": "모두",
     "allPages": "모든 페이지",
     "both": "원문과 번역",
     "close": "찾기 닫기",
@@ -122,7 +123,10 @@
     "replaceAll": "모두 바꾸기",
     "replaceWith": "바꿀 내용",
     "replaced": "바뀐 텍스트: {{count}}",
+    "results": "검색 결과",
+    "scope": "검색 범위",
     "thisPage": "이 페이지",
+    "toggleReplace": "바꾸기 표시 전환",
     "wholeWord": "단어 단위",
     "within": "검색할 텍스트"
   },
@@ -667,6 +671,7 @@
       "mincho": "명조 계열"
     },
     "italic": "{{name}} 기울임꼴",
+    "keepsSize": "크기 유지",
     "kernel": "서체",
     "kernels": {
       "antique": "안티크체",
@@ -693,6 +698,7 @@
     "noneSaved": "아직 저장한 스타일이 없습니다.",
     "rename": "이름 바꾸기",
     "save": "저장",
+    "saveText": "이 텍스트의 스타일 저장",
     "saved": "저장한 스타일",
     "updateFromText": "이 텍스트로 업데이트",
     "updateToMatch": "이 텍스트에 맞게 {{name}} 업데이트",

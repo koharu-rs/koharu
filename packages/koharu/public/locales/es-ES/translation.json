@@ -109,6 +109,7 @@
     "title": "Relleno generativo"
   },
   "find": {
+    "all": "Todo",
     "allPages": "Todas las páginas",
     "both": "Original y traducción",
     "close": "Cerrar búsqueda",
@@ -122,7 +123,10 @@
     "replaceAll": "Reemplazar todo",
     "replaceWith": "Reemplazar por",
     "replaced": "Textos cambiados: {{count}}",
+    "results": "Resultados de la búsqueda",
+    "scope": "Dónde buscar",
     "thisPage": "Esta página",
+    "toggleReplace": "Mostrar u ocultar reemplazo",
     "wholeWord": "Palabra completa",
     "within": "Texto donde buscar"
   },
@@ -667,6 +671,7 @@
       "mincho": "Estilos mincho"
     },
     "italic": "{{name}} en cursiva",
+    "keepsSize": "conserva el tamaño",
     "kernel": "Estilo",
     "kernels": {
       "antique": "Antique",
@@ -693,6 +698,7 @@
     "noneSaved": "Aún no hay estilos guardados.",
     "rename": "Cambiar nombre",
     "save": "Guardar",
+    "saveText": "Guardar el estilo de este texto",
     "saved": "Estilos guardados",
     "updateFromText": "Actualizar con este texto",
     "updateToMatch": "Actualizar {{name}} para que coincida",

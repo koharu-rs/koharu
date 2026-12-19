@@ -17,7 +17,7 @@ mod library;
 mod preview;
 
 use self::library::Request;
-pub use self::preview::preview;
+pub use self::preview::{preview, sample};
 pub(crate) use self::{font::Font, library::Library};
 
 /// Families a text falls back on after the platform's fallback for its

@@ -109,6 +109,7 @@
     "title": "创成式填充"
   },
   "find": {
+    "all": "全部",
     "allPages": "所有页面",
     "both": "原文和译文",
     "close": "关闭查找",
@@ -122,7 +123,10 @@
     "replaceAll": "全部替换",
     "replaceWith": "替换为",
     "replaced": "已更改的文字：{{count}}",
+    "results": "查找结果",
+    "scope": "查找范围",
     "thisPage": "当前页面",
+    "toggleReplace": "显示或隐藏替换",
     "wholeWord": "全词匹配",
     "within": "查找的文字"
   },
@@ -667,6 +671,7 @@
       "mincho": "宋体类"
     },
     "italic": "{{name}}斜体",
+    "keepsSize": "保持字号",
     "kernel": "书体",
     "kernels": {
       "antique": "日漫黑体",
@@ -693,6 +698,7 @@
     "noneSaved": "还没有保存的样式。",
     "rename": "重命名",
     "save": "保存",
+    "saveText": "保存此文本的样式",
     "saved": "已保存的样式",
     "updateFromText": "按此文本更新",
     "updateToMatch": "按此文本更新{{name}}",

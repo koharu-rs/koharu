@@ -109,6 +109,7 @@
     "title": "Preenchimento generativo"
   },
   "find": {
+    "all": "Tudo",
     "allPages": "Todas as páginas",
     "both": "Original e tradução",
     "close": "Fechar busca",
@@ -122,7 +123,10 @@
     "replaceAll": "Substituir tudo",
     "replaceWith": "Substituir por",
     "replaced": "Textos alterados: {{count}}",
+    "results": "Resultados da pesquisa",
+    "scope": "Onde pesquisar",
     "thisPage": "Esta página",
+    "toggleReplace": "Mostrar ou ocultar substituição",
     "wholeWord": "Palavra inteira",
     "within": "Texto a pesquisar"
   },
@@ -667,6 +671,7 @@
       "mincho": "Estilos mincho"
     },
     "italic": "{{name}} em itálico",
+    "keepsSize": "mantém o tamanho",
     "kernel": "Estilo",
     "kernels": {
       "antique": "Antique",
@@ -693,6 +698,7 @@
     "noneSaved": "Ainda não há estilos salvos.",
     "rename": "Renomear",
     "save": "Salvar",
+    "saveText": "Salvar o estilo deste texto",
     "saved": "Estilos salvos",
     "updateFromText": "Atualizar com este texto",
     "updateToMatch": "Atualizar {{name}} para corresponder",

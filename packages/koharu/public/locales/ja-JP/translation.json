@@ -109,6 +109,7 @@
     "title": "生成塗りつぶし"
   },
   "find": {
+    "all": "すべて",
     "allPages": "すべてのページ",
     "both": "原文と翻訳",
     "close": "検索を閉じる",
@@ -122,7 +123,10 @@
     "replaceAll": "すべて置換",
     "replaceWith": "置換後の文字列",
     "replaced": "変更したテキスト: {{count}}",
+    "results": "検索結果",
+    "scope": "検索範囲",
     "thisPage": "このページ",
+    "toggleReplace": "置換の表示を切り替え",
     "wholeWord": "単語単位",
     "within": "検索するテキスト"
   },
@@ -667,6 +671,7 @@
       "mincho": "明朝系"
     },
     "italic": "{{name}}の斜体",
+    "keepsSize": "サイズは保持",
     "kernel": "書体",
     "kernels": {
       "antique": "アンチック",
@@ -693,6 +698,7 @@
     "noneSaved": "保存したスタイルはまだありません。",
     "rename": "名前を変更",
     "save": "保存",
+    "saveText": "このテキストのスタイルを保存",
     "saved": "保存したスタイル",
     "updateFromText": "このテキストに合わせて更新",
     "updateToMatch": "{{name}}をこのテキストに合わせて更新",

@@ -16,6 +16,7 @@ import { useDebouncedCallback } from 'use-debounce'
 
 import {
   commands,
+  type CharStyle,
   type FontFamily,
   type History,
   type LayerId,
@@ -294,6 +295,15 @@ export function useFontPreview(font: FontFamily | undefined, enabled = true) {
   })
 }
 
+/** A few letters as `style` draws them, with their border. */
+export function useStyleSample(style: CharStyle) {
+  return useQuery({
+    queryKey: ['style-sample', style],
+    queryFn: async () => new Uint8Array(await commands.getStyleSample(style, 'Ag')),
+    gcTime: 5 * 60 * 1000,
+  })
+}
+
 /** A command the activity center lists by `label` while it runs, busy wherever it's used. */
 export function useCommand<Args extends unknown[], Result>(
   key: QueryKey,
@@ -315,17 +325,22 @@ export function useImportPages() {
   return { importPages: run, importing: busy }
 }
 
+/** Shows a page on the canvas as clicking it in the page rail does: it alone selected among the
+ * pages, and no layer. */
+export async function showPage(page: PageId): Promise<void> {
+  const { selectPages, selectLayers } = useKoharuStore.getState()
+  selectPages([page])
+  selectLayers([])
+  await commands.show(page, null)
+}
+
 /** Adds the clipboard's image as a page and shows it, as Photoshop shows what it pastes. */
 export function usePaste() {
   return useCommand(
     ['import-pages'],
     async () => {
       const page = await commands.import('clipboard')
-      if (page === null) return
-      const { selectPages, selectLayers } = useKoharuStore.getState()
-      selectPages([page])
-      selectLayers([])
-      await commands.show(page, null)
+      if (page !== null) await showPage(page)
     },
     'navigator.importing',
   )

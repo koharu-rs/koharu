@@ -6,8 +6,8 @@ use serde::{Deserialize, Serialize};
 use specta::Type;
 
 use crate::{
-    Background, Content, History, Layer, LayerId, Meta, Page, PageId, ProjectId, Result, Session,
-    Size,
+    Background, Content, History, Layer, LayerId, Meta, Page, PageId, Project, ProjectId, Result,
+    Role, Session, Size,
 };
 
 #[derive(Clone, Debug, Serialize, Deserialize, Type, JsonSchema)]
@@ -78,6 +78,8 @@ pub struct PlainText {
     /// What it draws: a text layer's text, or a block's translation, if it
     /// has one.
     pub lettering: Option<String>,
+    /// Whether it's a sound effect, which Story numbers apart.
+    pub sfx: bool,
     /// Whether it, or a layer it's in, is locked, so no edit changes it.
     pub locked: bool,
 }
@@ -111,30 +113,35 @@ impl Session {
             Query::GetPage { page } => Answer::Page(project.page(page)?.clone()),
             Query::GetLayer { layer } => Answer::Layer(Box::new(project.layer(layer)?.clone())),
             Query::GetStory { page } => Answer::Story(project.story(page)?),
-            Query::GetTexts => {
-                let mut texts = Vec::new();
-                for page in project.pages() {
-                    for id in project.story(page.id)? {
-                        let (source, lettering) = match &project.layer(id)?.content {
-                            Content::Block(block) => (
-                                Some(block.source.content.text()),
-                                block.translation.as_ref().map(|text| text.content.text()),
-                            ),
-                            Content::Text(text) => (None, Some(text.content.text())),
-                            _ => continue,
-                        };
-                        texts.push(PlainText {
-                            page: page.id,
-                            layer: id,
-                            source,
-                            lettering,
-                            locked: project.locked_at(id).is_some(),
-                        });
-                    }
-                }
-                Answer::Texts(texts)
-            }
+            Query::GetTexts => Answer::Texts(texts(&project)?),
             Query::GetHistory => Answer::History(self.history()),
         })
     }
+}
+
+/// Every page's story as plain text.
+fn texts(project: &Project) -> Result<Vec<PlainText>> {
+    let mut texts = Vec::new();
+    for page in project.pages() {
+        for layer in project.story(page.id)? {
+            let (source, lettering, sfx) = match &project.layer(layer)?.content {
+                Content::Block(block) => (
+                    Some(&block.source),
+                    block.translation.as_ref(),
+                    block.role == Role::Sfx,
+                ),
+                Content::Text(text) => (None, Some(text.as_ref()), false),
+                _ => continue,
+            };
+            texts.push(PlainText {
+                page: page.id,
+                layer,
+                source: source.map(|text| text.content.text()),
+                lettering: lettering.map(|text| text.content.text()),
+                sfx,
+                locked: project.locked_at(layer).is_some(),
+            });
+        }
+    }
+    Ok(texts)
 }

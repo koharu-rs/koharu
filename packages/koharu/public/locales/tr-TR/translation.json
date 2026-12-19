@@ -109,6 +109,7 @@
     "title": "Üretken Dolgu"
   },
   "find": {
+    "all": "Tümü",
     "allPages": "Tüm sayfalar",
     "both": "Kaynak ve çeviri",
     "close": "Aramayı kapat",
@@ -122,7 +123,10 @@
     "replaceAll": "Tümünü değiştir",
     "replaceWith": "Şununla değiştir",
     "replaced": "Değişen metin: {{count}}",
+    "results": "Arama sonuçları",
+    "scope": "Arama kapsamı",
     "thisPage": "Bu sayfa",
+    "toggleReplace": "Değiştirmeyi göster veya gizle",
     "wholeWord": "Tam sözcük",
     "within": "Aranacak metin"
   },
@@ -667,6 +671,7 @@
       "mincho": "Mincho stilleri"
     },
     "italic": "{{name}} italik",
+    "keepsSize": "boyutu korur",
     "kernel": "Stil",
     "kernels": {
       "antique": "Antika",
@@ -693,6 +698,7 @@
     "noneSaved": "Henüz kayıtlı stil yok.",
     "rename": "Yeniden adlandır",
     "save": "Kaydet",
+    "saveText": "Bu metnin stilini kaydet",
     "saved": "Kayıtlı stiller",
     "updateFromText": "Bu metinden güncelle",
     "updateToMatch": "{{name}} stilini bu metne göre güncelle",

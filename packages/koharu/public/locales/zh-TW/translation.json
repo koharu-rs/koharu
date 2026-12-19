@@ -109,6 +109,7 @@
     "title": "生成填色"
   },
   "find": {
+    "all": "全部",
     "allPages": "所有頁面",
     "both": "原文和譯文",
     "close": "關閉尋找",
@@ -122,7 +123,10 @@
     "replaceAll": "全部取代",
     "replaceWith": "取代為",
     "replaced": "已變更的文字：{{count}}",
+    "results": "尋找結果",
+    "scope": "尋找範圍",
     "thisPage": "目前頁面",
+    "toggleReplace": "顯示或隱藏取代",
     "wholeWord": "全字拼寫須相符",
     "within": "要尋找的文字"
   },
@@ -667,6 +671,7 @@
       "mincho": "明體類"
     },
     "italic": "{{name}}斜體",
+    "keepsSize": "保留字級",
     "kernel": "書體",
     "kernels": {
       "antique": "日漫黑體",
@@ -693,6 +698,7 @@
     "noneSaved": "尚無已儲存的樣式。",
     "rename": "重新命名",
     "save": "儲存",
+    "saveText": "儲存此文字的樣式",
     "saved": "已儲存的樣式",
     "updateFromText": "依此文字更新",
     "updateToMatch": "依此文字更新{{name}}",

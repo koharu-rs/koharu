@@ -109,6 +109,7 @@
     "title": "Generative Fill"
   },
   "find": {
+    "all": "All",
     "allPages": "All pages",
     "both": "Source and translation",
     "close": "Close find",
@@ -122,7 +123,10 @@
     "replaceAll": "Replace all",
     "replaceWith": "Replace with",
     "replaced": "Texts changed: {{count}}",
+    "results": "Search results",
+    "scope": "Where to search",
     "thisPage": "This page",
+    "toggleReplace": "Show or hide replace",
     "wholeWord": "Whole word",
     "within": "Text to search"
   },
@@ -667,6 +671,7 @@
       "mincho": "Mincho styles"
     },
     "italic": "{{name}} italic",
+    "keepsSize": "keeps size",
     "kernel": "Style",
     "kernels": {
       "antique": "Antique",
@@ -693,6 +698,7 @@
     "noneSaved": "No saved styles yet.",
     "rename": "Rename",
     "save": "Save",
+    "saveText": "Save this text's style",
     "saved": "Saved styles",
     "updateFromText": "Update from this text",
     "updateToMatch": "Update {{name}} to match",

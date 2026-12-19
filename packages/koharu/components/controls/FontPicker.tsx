@@ -2,12 +2,13 @@
 
 import { observeElementRect, useVirtualizer } from '@tanstack/react-virtual'
 import { Star } from 'lucide-react'
-import { useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react'
+import { useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react'
 import { useTranslation } from 'react-i18next'
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 
 import { PickerSearch } from '@/components/controls/PickerSearch'
+import { usePicture } from '@/lib/picture'
 import { useFontPreview } from '@/lib/queries'
 import type { FontFamily } from '@koharu/ipc/protocol'
 import { Button } from '@koharu/ui/components/button'
@@ -335,17 +336,7 @@ function FontList({
 }
 
 function FontPreviewLabel({ family, className }: { family: FontFamily; className?: string }) {
-  const previewQuery = useFontPreview(family)
-  const preview = previewQuery.data
-  const [url, setUrl] = useState<string | null>(null)
-
-  useEffect(() => {
-    setUrl(null)
-    if (!preview) return
-    const next = URL.createObjectURL(new Blob([preview.buffer], { type: 'image/webp' }))
-    setUrl(next)
-    return () => URL.revokeObjectURL(next)
-  }, [preview])
+  const url = usePicture(useFontPreview(family).data)
 
   return url ? (
     <span className={cn('flex h-full min-w-0 items-center', className)}>

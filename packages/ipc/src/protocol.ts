@@ -1048,6 +1048,8 @@ export type PlainText = {
    *  has one.
    */
   lettering: string | null
+  /**  Whether it's a sound effect, which Story numbers apart. */
+  sfx: boolean
   /**  Whether it, or a layer it's in, is locked, so no edit changes it. */
   locked: boolean
 }
@@ -1662,6 +1664,11 @@ export const commands = {
   getFontPreview: (family: string) =>
     runner('get_font_preview', (options) =>
       invoke<ArrayBuffer>('get_font_preview', { family }, options),
+    ),
+  /** `letters` as `style` draws them, as WebP, which shows a saved style. */
+  getStyleSample: (style: CharStyle, letters: string) =>
+    runner('get_style_sample', (options) =>
+      invoke<ArrayBuffer>('get_style_sample', { style, letters }, options),
     ),
   /** Adds pages after the project's last: from picked or dropped files and folders, in name order, numbers by value, and an archive's or a PDF's own pages in theirs; or from the clipboard's image. Gives back the first page added, if any. */
   import: (source: ImportSource) =>

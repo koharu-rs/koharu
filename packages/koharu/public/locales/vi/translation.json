@@ -109,6 +109,7 @@
     "title": "Tạo nội dung vùng chọn"
   },
   "find": {
+    "all": "Tất cả",
     "allPages": "Tất cả các trang",
     "both": "Bản gốc và bản dịch",
     "close": "Đóng tìm kiếm",
@@ -122,7 +123,10 @@
     "replaceAll": "Thay thế tất cả",
     "replaceWith": "Thay bằng",
     "replaced": "Số văn bản đã đổi: {{count}}",
+    "results": "Kết quả tìm kiếm",
+    "scope": "Phạm vi tìm",
     "thisPage": "Trang này",
+    "toggleReplace": "Hiện hoặc ẩn thay thế",
     "wholeWord": "Cả từ",
     "within": "Văn bản cần tìm"
   },
@@ -667,6 +671,7 @@
       "mincho": "Các kiểu chữ in và chữ sách"
     },
     "italic": "Viết nghiêng {{name}}",
+    "keepsSize": "giữ cỡ chữ",
     "kernel": "Kiểu chữ",
     "kernels": {
       "antique": "Kiểu cơ bản (Antique)",
@@ -693,6 +698,7 @@
     "noneSaved": "Chưa có kiểu nào được lưu.",
     "rename": "Đổi tên",
     "save": "Lưu",
+    "saveText": "Lưu kiểu của văn bản này",
     "saved": "Kiểu đã lưu",
     "updateFromText": "Cập nhật theo văn bản này",
     "updateToMatch": "Cập nhật {{name}} theo định dạng hiện tại",
