@@ -1,3 +1,19 @@
+## [0.126.0](https://github.com/koharu-rs/koharu/compare/0.125.0..0.126.0) - 2026-12-19
+
+### ⛰️  Features
+
+- *(llm)* Add Index-Nailong 9B, Sakura 14B, Qingqiu-MT 9B, Ternary Bonsai 2.5 27B, and Inkling 2 Mini - ([98aa38c](https://github.com/koharu-rs/koharu/commit/98aa38cf535b64dd89acc21d6dbc3ffb0db417a6))
+- *(llm)* Add Muse Glimmer 1.5 30B and its uncensored build - ([29d78c9](https://github.com/koharu-rs/koharu/commit/29d78c9b2df9a1dfa13dde7fd83c37c48ad57b93))
+
+### 🐛 Bug Fixes
+
+- *(llama)* Free a draft context before its target, so unloading a model that drafts no longer aborts - ([beb3d4f](https://github.com/koharu-rs/koharu/commit/beb3d4f7dc465431402c6f98cae210a736fde839))
+- *(llama)* Load llama.cpp b13494 - ([380e635](https://github.com/koharu-rs/koharu/commit/380e6355c767b4e1d8f3fc85ae21ee16ae16c55b))
+
+### 🚜 Refactor
+
+- *(llm)* Split reading a local model's reply from its markup's format, and simplify the Gemma 4 call reader - ([ebf8f75](https://github.com/koharu-rs/koharu/commit/ebf8f757a0c219786caa8fcc38b3515892a55a7a))
+
 ## [0.125.0](https://github.com/koharu-rs/koharu/compare/0.124.0..0.125.0) - 2026-12-19
 
 ### ⛰️  Features
