@@ -27,6 +27,15 @@ pub async fn edit(app: State<'_, Arc<App>>, edit: Edit) -> Result<Change> {
     Ok(tokio::task::spawn_blocking(move || app.edit(edit)).await??)
 }
 
+/// Shows the page as `edit` would leave it, without making it, while its
+/// value is still being chosen; or as it is without one.
+#[tauri::command]
+#[specta::specta]
+pub async fn preview(app: State<'_, Arc<App>>, edit: Option<Edit>) -> Result<()> {
+    let app = Arc::clone(&app);
+    Ok(tokio::task::spawn_blocking(move || app.preview(edit)).await??)
+}
+
 #[tauri::command]
 #[specta::specta]
 pub async fn undo(app: State<'_, Arc<App>>) -> Result<()> {

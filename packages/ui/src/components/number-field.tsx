@@ -40,6 +40,20 @@ function NumberFieldInput({ className, onKeyDown, ...props }: NumberFieldPrimiti
   )
 }
 
+/** The field's icon, dragged sideways to change its number, as a label in Photoshop's panels is. */
+function NumberFieldScrubArea({ className, ...props }: NumberFieldPrimitive.ScrubArea.Props) {
+  return (
+    <NumberFieldPrimitive.ScrubArea
+      data-slot='number-field-scrub-area'
+      className={cn(
+        'grid h-full w-3.5 shrink-0 cursor-ew-resize place-items-center pl-0.5 text-muted-foreground hover:text-foreground aria-disabled:pointer-events-none aria-disabled:opacity-40 [&_svg:not([class*="size-"])]:size-3',
+        className,
+      )}
+      {...props}
+    />
+  )
+}
+
 function NumberFieldDecrement({ className, ...props }: NumberFieldPrimitive.Decrement.Props) {
   return (
     <NumberFieldPrimitive.Decrement
@@ -72,4 +86,5 @@ export {
   NumberFieldGroup,
   NumberFieldIncrement,
   NumberFieldInput,
+  NumberFieldScrubArea,
 }

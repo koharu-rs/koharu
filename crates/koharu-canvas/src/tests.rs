@@ -41,7 +41,7 @@ impl Fixture {
     fn render(&mut self) {
         let session = self.session.lock();
         let frame = self.renderer.render(&session, self.page).expect("a frame");
-        let snapshot = crate::Snapshot::new(frame, &session).expect("the page");
+        let snapshot = crate::Snapshot::new(frame, &session, session.project()).expect("the page");
         self.canvas.show(snapshot);
     }
 }

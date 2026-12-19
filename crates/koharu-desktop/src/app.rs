@@ -323,6 +323,29 @@ impl App {
         Ok(self.session()?.lock().apply(edit)?)
     }
 
+    /// Shows the open project's page with `edit` made but not kept, or as it
+    /// is without one. The renderer keeps nothing it draws for it.
+    pub fn preview(&self, edit: Option<Edit>) -> Result<()> {
+        let (session, page) = {
+            let project = self.project.lock();
+            let project = project.as_ref().context("no project is open")?;
+            let page = project.page.context("no page is shown")?;
+            (Arc::clone(&project.session), page)
+        };
+        let mut session = session.lock();
+        let project = match &edit {
+            Some(edit) => session.preview(edit)?,
+            None => session.project(),
+        };
+        let frame = self
+            .renderer
+            .passing()
+            .render_project(&session, &project, page)?;
+        let snapshot = Snapshot::new(frame, &session, project).context("the page is gone")?;
+        self.screen.show(snapshot, None);
+        Ok(())
+    }
+
     /// Tells the interface `session`'s changes, and shows them on the canvas
     /// one redraw at a time: a burst, and what comes during a redraw, shows
     /// once. The shown page settles before the interface hears of a change,
@@ -458,7 +481,7 @@ impl App {
     fn render(&self, session: &Mutex<Session>, page: PageId) -> Result<Snapshot> {
         let session = session.lock();
         let frame = self.renderer.render(&session, page)?;
-        Snapshot::new(frame, &session).context("the page is gone")
+        Snapshot::new(frame, &session, session.project()).context("the page is gone")
     }
 
     /// Carries out what a canvas gesture did, and gives back the page as its

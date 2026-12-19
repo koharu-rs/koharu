@@ -244,6 +244,15 @@ impl Store {
         }
         Ok(Tx { tx, upgraded })
     }
+
+    /// A write that's never kept, which leaves out the upgrade `begin` makes.
+    pub(crate) fn trial(&mut self) -> Result<Tx<'_>> {
+        let conn = self.conn.get_mut().unwrap_or_else(PoisonError::into_inner);
+        Ok(Tx {
+            tx: conn.transaction()?,
+            upgraded: false,
+        })
+    }
 }
 
 /// Every blob the project names: its tiles, its images' files, and its pages'

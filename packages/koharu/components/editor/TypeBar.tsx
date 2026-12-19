@@ -5,14 +5,18 @@ import {
   AlignCenter,
   AlignLeft,
   AlignRight,
+  ALargeSmall,
   Bold,
   ChevronDown,
+  ChevronsLeftRight,
   Italic,
   Pilcrow,
   RefreshCw,
   RemoveFormatting,
   Type,
   TypeOutline,
+  UnfoldHorizontal,
+  UnfoldVertical,
 } from 'lucide-react'
 import {
   useEffect,
@@ -23,7 +27,9 @@ import {
   type CSSProperties,
   type ReactNode,
 } from 'react'
+import { flushSync } from 'react-dom'
 import { useTranslation } from 'react-i18next'
+import { useDebouncedCallback } from 'use-debounce'
 
 import { Choice } from '@/components/controls/Choice'
 import { ColorWell } from '@/components/controls/ColorWell'
@@ -40,7 +46,7 @@ import {
   walkLayers,
 } from '@/lib/document'
 import { readPage, send, useFonts, usePage, useProject } from '@/lib/queries'
-import { setFit, setStyle, updateLettering, updateStyle } from '@/lib/scene'
+import { preview, setFit, setStyle, styleEdit, updateLettering, updateStyle } from '@/lib/scene'
 import { useKeyboard, useShortcut } from '@/lib/shortcuts'
 import { useKoharuStore, type CanvasTool } from '@/lib/store'
 import {
@@ -57,6 +63,7 @@ import {
 import {
   commands,
   type Align,
+  type Bounds,
   type CharKey,
   type CharStyle,
   type Direction,
@@ -78,7 +85,12 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@koharu/ui/components/dropdown-menu'
-import { NumberField, NumberFieldGroup, NumberFieldInput } from '@koharu/ui/components/number-field'
+import {
+  NumberField,
+  NumberFieldGroup,
+  NumberFieldInput,
+  NumberFieldScrubArea,
+} from '@koharu/ui/components/number-field'
 import { ScrollArea } from '@koharu/ui/components/scroll-area'
 import { Toggle } from '@koharu/ui/components/toggle'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@koharu/ui/components/tooltip'
@@ -184,6 +196,17 @@ export function TypeBar() {
     send(commands.styleTyping, marked)
   }
 
+  // Where the bar stands while the page shows a number being chosen, since the texts may grow under
+  // it and take it from the pointer: until the pointer leaves it, or others are selected.
+  const [held, setHeld] = useState<Bounds | null>(null)
+  useEffect(() => setHeld(null), [selectedIds])
+  /** Shows what `apply` or `applyChars` would make of `patch`, or the page as it is without one. */
+  const show = (patch: TextStyle | null) => {
+    if (patch) setHeld((held) => held ?? selectionBounds)
+    if (typing && (!patch || patch.chars)) send(commands.previewTyping, patch?.chars ?? null)
+    if (!patch || !typing || !patch.chars) send(preview, patch && styleEdit(editable, patch))
+  }
+
   const families = useMemo(() => {
     const available = availableFonts ?? []
     return available.some((family) => sameFont(family.name, defaultFont))
@@ -243,22 +266,25 @@ export function TypeBar() {
   }
   const toggleBold = () => applyChars({ weight: bold ? 400 : BOLD })
   const toggleItalic = () => applyChars({ italic: !italic })
-  /** A size typed or stepped, which `setStyle` makes the size the text draws at in the same step.
-   * While typing, the characters take it when the text is committed, and their frame stops
-   * fitting it now. */
+  /** A size chosen, which `setStyle` makes the size the text draws at in the same step. While
+   * typing, the characters take it when the text is committed, and their frame stops fitting it
+   * now. */
+  const sized = (next: number) => ({ size: clamp(next, MIN_SIZE, MAX_SIZE) })
   const setSize = (next: number) => {
-    applyChars({ size: clamp(next, MIN_SIZE, MAX_SIZE) })
+    applyChars(sized(next))
     if (typing && fitted) send(setFit, editable, 'none')
   }
   // Leading is the paragraph's, a multiple of the size; tracking the characters' own, a mark where
   // they differ.
   const leading = style.line_height ?? AUTO_LEADING
-  const setLeading = (next: number) =>
-    paragraph &&
-    apply({ line_height: Math.round(clamp(next, MIN_LEADING, MAX_LEADING) * 1000) / 1000 })
+  const led = (next: number) => ({
+    line_height: Math.round(clamp(next, MIN_LEADING, MAX_LEADING) * 1000) / 1000,
+  })
+  const setLeading = (next: number) => paragraph && apply(led(next))
   const tracking = mixed.has('tracking') ? null : (chars.tracking ?? 0)
-  const setTracking = (next: number) =>
-    applyChars({ tracking: clamp(next, MIN_TRACKING, MAX_TRACKING) })
+  const tracked = (next: number) => ({ tracking: clamp(next, MIN_TRACKING, MAX_TRACKING) })
+  const setTracking = (next: number) => applyChars(tracked(next))
+  const bordered = (next: number) => ({ stroke_width: next, stroke: stroke ?? toRgba(WHITE) })
   // With every selected text locked, themselves or by a layer above them, nothing can change: the
   // bar shows their values dimmed and takes no input, as a disabled control does.
   const locked = !typing && targets.length > 0 && editable.length === 0
@@ -305,7 +331,8 @@ export function TypeBar() {
   return (
     // Every menu's arrow a size down from a field's, over the controls' own, as the bar is compact.
     <ContextBar
-      bounds={shown}
+      bounds={held ?? shown}
+      onPointerLeave={({ buttons }) => buttons === 0 && setHeld(null)}
       aria-label={t('inspector.type')}
       data-testid='type-bar'
       aria-disabled={locked}
@@ -391,7 +418,7 @@ export function TypeBar() {
           </DropdownMenuContent>
         </DropdownMenu>
         {/* A flex box, so the inline trigger sets no line box taller than the row's other fields. */}
-        <div className='flex w-40 min-w-0 grow'>
+        <div className='flex w-33 min-w-0 grow'>
           <FontPicker
             value={family}
             families={families}
@@ -409,13 +436,15 @@ export function TypeBar() {
         />
         {/* The size, leading, and tracking fields are as wide as the longest value they show:
         size's 1295.5. */}
-        <div className='w-16 shrink-0'>
+        <div className='w-19.5 shrink-0'>
           <PresetField
             name='font-size'
             testId='type-size'
+            icon={<ALargeSmall />}
             value={size}
             min={MIN_SIZE}
             max={MAX_SIZE}
+            step={1}
             presets={fontSizes}
             label={t('inspector.fontSize')}
             menuLabel={t('inspector.chooseFontSize')}
@@ -428,13 +457,17 @@ export function TypeBar() {
               available: fitted,
               onPick: () => send(setFit, editable, 'best'),
             }}
+            patch={(next) => ({ chars: sized(next) })}
+            onPreview={show}
             onChange={setSize}
           />
         </div>
         {/* Beside the size, as Photoshop's Character panel sets leading. */}
-        <div className='w-16 shrink-0'>
+        <div className='w-19.5 shrink-0'>
           <PresetField
             name='leading'
+            icon={<UnfoldVertical />}
+            step={1}
             value={Math.round(leading * 100)}
             min={MIN_LEADING * 100}
             max={MAX_LEADING * 100}
@@ -448,12 +481,14 @@ export function TypeBar() {
               available: paragraph,
               onPick: () => paragraph && apply({ line_height: null }),
             }}
+            patch={(next) => led(next / 100)}
+            onPreview={show}
             onChange={(next) => setLeading(next / 100)}
           />
         </div>
       </div>
       <div className='flex gap-1.5'>
-        <div className={cn(cell, 'w-20 grow')}>
+        <div className={cn(cell, 'w-18 grow')}>
           {(
             [
               [
@@ -506,7 +541,7 @@ export function TypeBar() {
         <div
           role='group'
           aria-label={t('inspector.border')}
-          className={cn(cell, 'grid w-20 grow grid-cols-[1.75rem_1fr] *:w-auto')}
+          className={cn(cell, 'grid w-24 grow grid-cols-[1.75rem_1fr] *:w-auto')}
         >
           <ColorWell
             label={t('inspector.borderColor')}
@@ -524,6 +559,8 @@ export function TypeBar() {
           />
           <PresetField
             name='border-width'
+            icon={<ChevronsLeftRight />}
+            step={0.5}
             value={strokeWidth > 0 ? strokeWidth : 1.5}
             min={0.5}
             max={32}
@@ -531,7 +568,9 @@ export function TypeBar() {
             label={t('inspector.borderWidth')}
             menuLabel={t('inspector.chooseBorderWidth')}
             className='h-5 rounded-[4px] border-0 bg-transparent dark:bg-transparent'
-            onChange={(next) => applyChars({ stroke_width: next, stroke: stroke ?? toRgba(WHITE) })}
+            patch={(next) => ({ chars: bordered(next) })}
+            onPreview={show}
+            onChange={(next) => applyChars(bordered(next))}
           />
         </div>
         <div className={cn(cell, 'w-28 grow')}>
@@ -637,15 +676,19 @@ export function TypeBar() {
           ))}
         </div>
         {/* Under the leading, as Photoshop's Character panel sets tracking. */}
-        <div className='w-16 shrink-0'>
+        <div className='w-19.5 shrink-0'>
           <PresetField
             name='tracking'
+            icon={<UnfoldHorizontal />}
+            step={1}
             value={tracking}
             min={MIN_TRACKING}
             max={MAX_TRACKING}
             presets={trackings}
             label={t('inspector.tracking')}
             menuLabel={t('inspector.chooseTracking')}
+            patch={(next) => ({ chars: tracked(next) })}
+            onPreview={show}
             onChange={setTracking}
           />
         </div>
@@ -898,30 +941,40 @@ const gutter =
  * taller than 20rem, which caps the scroll area itself, as the menu's box would only clip it. */
 const list = `min-w-fit [&_[data-slot=scroll-area-viewport]]:max-h-[min(20rem,var(--available-height))] ${gutter}`
 
-/** A number typed in, in half steps, or picked from `presets` behind the arrow beside it, as
- * Photoshop's options bar sets a font size. A typed number applies on Enter or on leaving the
- * field, and one outside `min` to `max` goes back. `auto` is a choice above the presets that the
- * field shows by the number it gives, in parentheses, as InDesign shows its auto leading, so it fits
- * a narrow field in any language; by nothing where the selection doesn't share one. `className`
- * restyles its field, as a member of a joined cell draws no outline of its own. */
+/** A number typed in, picked from `presets` behind the arrow beside it, as Photoshop's options bar
+ * sets a font size, dragged by its icon, as a label in Photoshop's panels is, or stepped with the
+ * wheel while it has the focus; Shift steps ten times as far and Alt a tenth. A typed number applies
+ * on Enter or on leaving the field, and one outside `min` to `max` goes back; a dragged one shows as
+ * it moves and applies when it's let go, and Escape puts it back; one the wheel turns shows too, and
+ * applies once the wheel rests. `auto` is a choice above the presets that the field shows by the
+ * number it gives, in parentheses, as InDesign shows its auto leading, so it fits a narrow field in
+ * any language, and that a drag or a step goes on from; by nothing where the selection doesn't share
+ * one, which has no number to go on from. `className` restyles its field, as a member of a joined
+ * cell draws no outline of its own. */
 function PresetField({
   name,
+  icon,
   value,
   min,
   max,
+  step,
   presets,
   label,
   menuLabel,
   auto,
   testId,
   className,
+  patch,
+  onPreview,
   onChange,
 }: {
   name: string
+  icon: ReactNode
   /** `null` when the selection doesn't share one. */
   value: number | null
   min: number
   max: number
+  step: number
   presets: number[]
   label: string
   menuLabel: string
@@ -934,12 +987,21 @@ function PresetField({
   }
   testId?: string
   className?: string
+  /** The style a number gives. */
+  patch: (value: number) => TextStyle
+  /** Shows a number's style while it's being chosen, or none once it's dropped. */
+  onPreview: (patch: TextStyle | null) => void
   onChange: (value: number) => void
 }) {
   const id = useId()
   const field = useRef<HTMLDivElement>(null)
   const shown = auto?.active ? null : value
   const [draft, setDraft] = useState<number | null>(shown)
+  const start = auto?.active ? auto.value : value
+  // Where a drag has taken the number, while it runs.
+  const dragged = useRef<{ to: number | null } | null>(null)
+  // A new field, for a drag dropped halfway, which the old one goes on with.
+  const [drops, setDrops] = useState(0)
 
   useEffect(() => {
     setDraft(shown)
@@ -956,25 +1018,86 @@ function PresetField({
     onChange(preset)
   }
 
-  const commit = (next: number | null) => {
+  /** Auto's number, for a drag or a step to go on from. */
+  const seed = () => {
+    if (draft === null) flushSync(() => setDraft(start))
+  }
+  const drop = () => {
+    setDraft(shown)
+    onPreview(null)
+  }
+  const apply = (next: number | null) => {
     if (next !== null && next >= min && next <= max) onChange(next)
     else setDraft(shown)
   }
+  // A run of the wheel's notches is one change, made to the texts selected as it ran, even if others
+  // are by the time it rests.
+  const rest = useDebouncedCallback((run: () => void) => run(), 360, { flushOnExit: true })
 
   return (
     <NumberField
+      key={drops}
       id={id}
       name={name}
       className='min-w-0'
       value={draft}
       min={min}
       max={max}
-      step={0.5}
-      onValueChange={setDraft}
-      onValueCommitted={commit}
+      step={step}
+      smallStep={step / 10}
+      largeStep={step * 10}
+      allowWheelScrub
+      onValueChange={(next, details) => {
+        const { reason } = details
+        // Nothing to step from.
+        if (draft === null && !reason.startsWith('input')) return details.cancel()
+        setDraft(next)
+        if (reason === 'scrub') dragged.current = { to: next }
+        if (next !== null && (reason === 'scrub' || reason === 'wheel')) onPreview(patch(next))
+      }}
+      onValueCommitted={(next, { reason }) => {
+        if (reason === 'wheel') return rest(() => apply(next))
+        if (reason !== 'scrub') {
+          rest.cancel()
+          return apply(next)
+        }
+        const to = dragged.current?.to
+        dragged.current = null
+        // The field took the focus as the drag began, and gives the keys back.
+        field.current?.querySelector('input')?.blur()
+        // A click, or a drag back to where it began, changes nothing.
+        if (to === undefined || to === start) return drop()
+        apply(to)
+      }}
     >
       <Tooltip>
-        <TooltipTrigger render={<NumberFieldGroup ref={field} className={className} />}>
+        <TooltipTrigger
+          render={
+            <NumberFieldGroup
+              ref={field}
+              className={className}
+              onWheelCapture={({ currentTarget }) => {
+                if (currentTarget.contains(document.activeElement)) seed()
+              }}
+              onKeyDownCapture={(event) => {
+                if (event.key === 'ArrowUp' || event.key === 'ArrowDown') seed()
+                if (event.key !== 'Escape' || !dragged.current) return
+                dragged.current = null
+                setDrops((count) => count + 1)
+                drop()
+              }}
+            />
+          }
+        >
+          <NumberFieldScrubArea
+            aria-disabled={start === null}
+            onPointerDown={() => {
+              rest.flush()
+              seed()
+            }}
+          >
+            {icon}
+          </NumberFieldScrubArea>
           <NumberFieldInput
             data-testid={testId}
             aria-label={label}

@@ -146,8 +146,17 @@ impl Renderer {
     /// render built. A text whose bundled font isn't in yet waits while it
     /// downloads.
     pub fn render(&self, session: &Session, page: PageId) -> Result<Frame> {
-        let project = session.project();
-        let project = &project;
+        self.render_project(session, &session.project(), page)
+    }
+
+    /// Renders `page` as `project` holds it, as `render` does: the session's
+    /// project with an edit it hasn't made, its pixels read from `session`.
+    pub fn render_project(
+        &self,
+        session: &Session,
+        project: &Project,
+        page: PageId,
+    ) -> Result<Frame> {
         let view = project.page(page)?;
         check_size(view.size.width, view.size.height)?;
         let (background, layers) = rayon::join(

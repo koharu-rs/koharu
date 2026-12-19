@@ -4,6 +4,7 @@ import {
   commands,
   type Change,
   type CharStyle,
+  type Edit,
   type Face,
   type Kernel,
   type Layer,
@@ -29,7 +30,36 @@ import type { Faces } from './styles'
  * History panel translates. */
 
 function edit(label: string, ops: Op[]): Promise<Change> {
-  return commands.edit({ label, ops })
+  return keep({ label, ops })
+}
+
+/** The edit to show next, or none to show the page as it is, while `drawing` shows the last. */
+let next: Edit | null | undefined
+let drawing: Promise<void> | null = null
+
+/** Shows the page as `edit` would leave it, or as it is without one, while its value is still being
+ * chosen. Only the newest asked for while one draws is drawn after it. */
+export function preview(edit: Edit | null): Promise<void> {
+  next = edit
+  drawing ??= (async () => {
+    try {
+      while (next !== undefined) {
+        const shown = next
+        next = undefined
+        await commands.preview(shown)
+      }
+    } finally {
+      drawing = null
+    }
+  })()
+  return drawing
+}
+
+/** Makes `edit`, after the preview being drawn, which would show over it. */
+async function keep(edit: Edit): Promise<Change> {
+  next = undefined
+  if (drawing) await drawing.catch(() => undefined)
+  return commands.edit(edit)
 }
 
 /** Shows, hides, or fades layers. */
@@ -144,11 +174,16 @@ function restyled(layers: Layer[], style: TextStyle, marks: boolean): Op[] {
  * it sets is the size the text draws at, as in Photoshop and Clip Studio Paint, so a frame that
  * shrinks or grows its text stops fitting it, in the same step. */
 export function setStyle(layers: Layer[], style: TextStyle): Promise<Change> {
+  return keep(styleEdit(layers, style))
+}
+
+/** The edit `setStyle` makes, for a preview to show first. */
+export function styleEdit(layers: Layer[], style: TextStyle): Edit {
   const sized = style.chars?.size != null
-  return edit('set_style', [
-    ...restyled(layers, style, true),
-    ...(sized ? refitted(layers, 'none') : []),
-  ])
+  return {
+    label: 'set_style',
+    ops: [...restyled(layers, style, true), ...(sized ? refitted(layers, 'none') : [])],
+  }
 }
 
 /** Redefines this project's `kernel` in `script` as `face`, as Google Docs' Update 'Heading 1' to

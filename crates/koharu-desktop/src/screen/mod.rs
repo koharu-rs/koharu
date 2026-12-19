@@ -238,6 +238,17 @@ impl Screen {
         });
     }
 
+    /// Shows what's being typed with values the type bar is still choosing.
+    pub fn preview_typing(&self, patch: Option<CharStyle>) {
+        self.change(move |main| {
+            if let Some(canvas) = &mut main.canvas
+                && let Err(error) = canvas.preview_typing(patch)
+            {
+                tracing::error!("the canvas failed to preview its typing: {error:#}");
+            }
+        });
+    }
+
     /// What the type bar's ruby field does while typing.
     pub fn annotate_typing(&self, edit: RubyEdit) {
         self.change(move |main| {

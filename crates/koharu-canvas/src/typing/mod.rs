@@ -141,6 +141,9 @@ pub(crate) struct Typing {
     /// matches its neighbour's would join the two bases.
     annotating: Option<(Range<usize>, RichText)>,
     composition: Option<Composition>,
+    /// Values the host is still choosing for the selected characters, which
+    /// show on them while the content stays as it is.
+    trial: Option<CharStyle>,
     /// Where moving up and down keeps the caret along the lines.
     goal: Option<f64>,
     /// When the caret last moved, which it blinks from.
@@ -209,6 +212,7 @@ impl Typing {
             held: None,
             annotating: None,
             composition: None,
+            trial: None,
             goal: None,
             since: Instant::now(),
             undone: Vec::new(),
@@ -327,14 +331,16 @@ impl Typing {
         self.caret.min(self.anchor)..self.caret.max(self.anchor)
     }
 
-    /// The text as it shows: the content with the composition at the caret.
+    /// The text as it shows: the content with the composition at the caret, or
+    /// with the values being chosen on the selection.
     fn shown(&self) -> Text {
-        let content = match &self.composition {
-            Some(composition) => {
+        let content = match (&self.composition, &self.trial) {
+            (Some(composition), _) => {
                 self.content
                     .spliced(self.caret..self.caret, &composition.text, &self.marks())
             }
-            None => self.content.clone(),
+            (None, Some(trial)) => self.content.marked(self.selected(), trial),
+            (None, None) => self.content.clone(),
         };
         Text {
             content,
@@ -342,12 +348,18 @@ impl Typing {
         }
     }
 
-    /// Lays the shown text out again after a change.
+    /// Lays the shown text out again after a change, which ends a preview.
     fn relay(&mut self) -> anyhow::Result<()> {
+        self.trial = None;
+        self.lay_out()?;
+        self.touch();
+        Ok(())
+    }
+
+    fn lay_out(&mut self) -> anyhow::Result<()> {
         self.lettering =
             self.renderer
                 .lettering(&self.project, LayerId(Uuid::nil()), &self.shown())?;
-        self.touch();
         Ok(())
     }
 
@@ -714,6 +726,16 @@ impl Typing {
         self.keep(None);
         self.content = self.content.marked(range, patch);
         self.relay()
+    }
+
+    /// Shows the selection with `patch`'s values while the host is still
+    /// choosing them, or as it is without any: the content and Undo's steps
+    /// stay as they are. A caret has no characters to show them on.
+    pub fn preview(&mut self, patch: Option<CharStyle>) -> anyhow::Result<()> {
+        self.trial = patch.filter(|_| !self.selected().is_empty());
+        self.lay_out()?;
+        self.version += 1;
+        Ok(())
     }
 
     /// What a ruby goes over: the base the ruby field is on, the selection but

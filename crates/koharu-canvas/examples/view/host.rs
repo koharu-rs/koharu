@@ -47,7 +47,8 @@ impl Host {
     pub fn refresh(&mut self) -> Result<()> {
         let session = self.session.lock();
         let frame = self.renderer.render(&session, self.page)?;
-        let snapshot = Snapshot::new(frame, &session).context("the page is gone")?;
+        let snapshot =
+            Snapshot::new(frame, &session, session.project()).context("the page is gone")?;
         drop(session);
         let start = Instant::now();
         self.canvas.show(snapshot);

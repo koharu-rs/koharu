@@ -158,6 +158,14 @@ pub fn style_typing(app: State<'_, Arc<App>>, patch: CharStyle) {
     app.screen.style_typing(patch);
 }
 
+/// Shows the selected characters of the text being typed with values the type
+/// bar is still choosing, as a dragged number, or as they are without any.
+#[tauri::command]
+#[specta::specta]
+pub fn preview_typing(app: State<'_, Arc<App>>, patch: Option<CharStyle>) {
+    app.screen.preview_typing(patch);
+}
+
 /// What the type bar's ruby field does to the text being typed: it opens on the
 /// selected characters, or on the base the caret is in, sets their ruby, and
 /// closes.

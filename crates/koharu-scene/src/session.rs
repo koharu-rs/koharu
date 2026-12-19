@@ -124,6 +124,14 @@ impl Session {
         }
     }
 
+    /// The project as `edit` would leave it, without making it: nothing is
+    /// written and no step added, for a host to show a value while it's
+    /// still being chosen.
+    pub fn preview(&mut self, edit: &Edit) -> Result<Project> {
+        let tx = self.store.trial()?;
+        Ok(edit::run(&self.project, edit, &tx)?.0)
+    }
+
     /// Runs `edit` as one undo step. If it fails, nothing changes.
     pub fn apply(&mut self, edit: Edit) -> Result<Change> {
         let tx = self.store.begin()?;

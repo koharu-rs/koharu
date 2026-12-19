@@ -355,7 +355,10 @@ impl Canvas {
     /// Brings `layer` into view at the zoom it has, when some of it is out
     /// of it, as a search shows what it finds.
     pub fn reveal(&mut self, layer: LayerId) {
-        let control = self.snapshot.as_ref().and_then(|shown| shown.control(layer));
+        let control = self
+            .snapshot
+            .as_ref()
+            .and_then(|shown| shown.control(layer));
         if let Some(bounds) = control.map(|control| control.outline().bounding_box()) {
             self.view.reveal(bounds);
         }
@@ -469,6 +472,15 @@ impl Canvas {
     pub fn style_typing(&mut self, patch: &CharStyle) -> anyhow::Result<()> {
         match &mut self.typing {
             Some(typing) => typing.style(patch),
+            None => Ok(()),
+        }
+    }
+
+    /// Shows what's selected while typing with `patch`'s values while the host
+    /// is still choosing them, or as it is without any.
+    pub fn preview_typing(&mut self, patch: Option<CharStyle>) -> anyhow::Result<()> {
+        match &mut self.typing {
+            Some(typing) => typing.preview(patch),
             None => Ok(()),
         }
     }

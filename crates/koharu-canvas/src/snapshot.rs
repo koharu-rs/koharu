@@ -13,8 +13,9 @@ use kurbo::{BezPath, Point, Rect, Shape as _, Size};
 
 use crate::control::{Control, Resize};
 
-/// What `Canvas::show` shows. The host makes it from the session the frame
-/// drew, on its own thread, so the canvas's never waits on the session.
+/// What `Canvas::show` shows. The host makes it from the session and the
+/// project the frame drew, on its own thread, so the canvas's never waits on
+/// the session.
 pub struct Snapshot {
     frame: Frame,
     page: Page,
@@ -30,8 +31,7 @@ pub struct Snapshot {
 
 impl Snapshot {
     /// `None` when the frame's page is gone.
-    pub fn new(frame: Frame, session: &Session) -> Option<Self> {
-        let project = session.project();
+    pub fn new(frame: Frame, session: &Session, project: Project) -> Option<Self> {
         let page = project.page(frame.page()).ok()?.clone();
         let mut walk = Walk {
             frame: &frame,

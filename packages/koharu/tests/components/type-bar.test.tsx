@@ -1,5 +1,5 @@
 import { QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
 import { TypeBar } from '@/components/editor/TypeBar'
@@ -164,5 +164,32 @@ describe('restyling a text', () => {
       layer: 't',
       spans: [{ insert: 'sword', ruby: 'Excalibur', attributes: { weight: 700 } }],
     })
+  })
+})
+
+describe('type bar wheel', () => {
+  it('makes one change of its notches, to the text it turned over', async () => {
+    const layers: Layer[] = ['a', 'b'].map((id) => ({
+      ...base,
+      id,
+      name: id,
+      kind: 'text',
+      content,
+      frame: 'point',
+      style: { chars: { size: 20 } },
+    }))
+    const edit = showBar(layers)
+    const preview = vi.spyOn(commands, 'preview').mockResolvedValue(null)
+    act(() => useKoharuStore.setState({ selectedLayers: ['a'] }))
+    const field = screen.getByTestId('type-size')
+    field.focus()
+    for (let notch = 0; notch < 3; notch++) fireEvent.wheel(field, { deltaY: -100 })
+    act(() => useKoharuStore.setState({ selectedLayers: ['b'] }))
+
+    await waitFor(() => expect(edit).toHaveBeenCalled())
+    expect(edit.mock.calls.map(([{ ops }]) => ops)).toEqual([
+      [{ op: 'update_layer', layer: 'a', patch: { style: { chars: { size: 23 } } } }],
+    ])
+    expect(preview).toHaveBeenCalled()
   })
 })
