@@ -1,3 +1,13 @@
+## [0.126.1](https://github.com/koharu-rs/koharu/compare/0.126.0..0.126.1) - 2026-12-19
+
+### 🐛 Bug Fixes
+
+- *(llm)* Remove Index-Nailong, Qingqiu-MT, Ternary Bonsai, and LFM3 from the catalog - ([4ec0340](https://github.com/koharu-rs/koharu/commit/4ec034064cf8a32294d4ccc05d9bdf59e6713659))
+
+### 📚 Documentation
+
+- Drop the notes on Sakura's language and licence - ([23f4b99](https://github.com/koharu-rs/koharu/commit/23f4b9948a0181cd06661afafc5591bc402b86aa))
+
 ## [0.126.0](https://github.com/koharu-rs/koharu/compare/0.125.0..0.126.0) - 2026-12-19
 
 ### ⛰️  Features
