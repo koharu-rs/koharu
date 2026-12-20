@@ -1,3 +1,26 @@
+## [0.127.0](https://github.com/koharu-rs/koharu/compare/0.126.1..0.127.0) - 2026-12-20
+
+### ⛰️  Features
+
+- *(editor)* Act on every selected page or layer from the right-click menu - ([c2fdec0](https://github.com/koharu-rs/koharu/commit/c2fdec09f9a92d853c979e2d8910f9b32ebbff20))
+- *(editor)* Hold Show Original shortcut to compare ([#1981](https://github.com/koharu-rs/koharu/issues/1981)) - ([dfc0984](https://github.com/koharu-rs/koharu/commit/dfc09842242e54411bdee54ec8cf33994fa0c2f5))
+
+### 🐛 Bug Fixes
+
+- *(desktop)* Keep G-SYNC off for Koharu with a profile in NVIDIA's driver, against flicker on OLED displays - ([9a3870d](https://github.com/koharu-rs/koharu/commit/9a3870ddfcd4bbf954fec2f36bb5f685481026b1))
+
+### 🚜 Refactor
+
+- *(runtime)* Call HIP, the CUDA driver, OpenCL, and glibc through -sys crates - ([d282230](https://github.com/koharu-rs/koharu/commit/d28223026a178ac5547d74903952be18bbc7ba02))
+
+### 🎨 Styling
+
+- *(desktop)* Order the window's imports as rustfmt does - ([c142aa4](https://github.com/koharu-rs/koharu/commit/c142aa4f547cc5d394f48c0e05476d20e5fff9bc))
+
+### ⚙️ Miscellaneous Tasks
+
+- Run Cargo through cargo-gc - ([fb2c17d](https://github.com/koharu-rs/koharu/commit/fb2c17d400cba06b868c0a8dea0d2760d8c09fc1))
+
 ## [0.126.1](https://github.com/koharu-rs/koharu/compare/0.126.0..0.126.1) - 2026-12-19
 
 ### 🐛 Bug Fixes
