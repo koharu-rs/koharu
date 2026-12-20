@@ -24,6 +24,36 @@ fn png(width: u32, height: u32) -> Vec<u8> {
 }
 
 #[test]
+fn project_cover_follows_page_order_without_opening_or_writing_the_project() {
+    let (dir, mut session, _) = session();
+    let bytes = png(8, 12);
+    let file = Hash::of(&bytes);
+    session
+        .apply(edit(vec![Op::AddFile {
+            bytes: bytes.clone(),
+        }]))
+        .expect("a scan");
+    apply(
+        &mut session,
+        vec![json!({"op": "add_page", "index": 0, "background": file})],
+    )
+    .expect("the second page sorts first");
+    let path = dir.path().join("test.khr");
+    assert!(koharu_scene::project_cover(&path).expect("busy").is_none());
+    drop(session);
+    let named = dir.path().join("漫画 #1.khr");
+    fs_err::rename(&path, &named).expect("a name with a URI delimiter");
+    let before = fs_err::read(&named).expect("project bytes");
+    let (background, cover) = koharu_scene::project_cover(&named)
+        .expect("a preview")
+        .expect("a scan");
+    assert_eq!(background.file, file);
+    assert_eq!(cover, bytes);
+    assert_eq!(fs_err::read(&named).expect("project bytes"), before);
+    assert_eq!(fs_err::read_dir(dir.path()).expect("files").count(), 1);
+}
+
+#[test]
 fn a_file_that_is_not_a_project_fails_and_stays_unchanged() {
     let (_dir, path) = path();
     fs_err::write(&path, vec![7; 8192]).expect("a file");

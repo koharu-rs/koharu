@@ -1569,6 +1569,11 @@ export type Wand = {
 export const commands = {
   listProjects: () =>
     runner('list_projects', (options) => invoke<string[]>('list_projects', {}, options)),
+  /** A WebP of the first page, or no bytes for a project without a cover. */
+  getProjectCover: (name: string) =>
+    runner('get_project_cover', (options) =>
+      invoke<ArrayBuffer>('get_project_cover', { name }, options),
+    ),
   /** Creates a project and opens it. */
   create: (name: string) =>
     runner('create', (options) => invoke<null>('create', { name }, options)),

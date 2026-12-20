@@ -35,6 +35,8 @@ describe('StartView', () => {
   // would show none.
   beforeEach(() => {
     vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(400)
+    vi.spyOn(Element.prototype, 'clientWidth', 'get').mockReturnValue(900)
+    vi.spyOn(commands, 'getProjectCover').mockResolvedValue(new ArrayBuffer(0))
   })
   afterEach(() => vi.restoreAllMocks())
 
@@ -48,14 +50,33 @@ describe('StartView', () => {
     })
     renderProjectFlow()
     expect(await screen.findByRole('heading', { name: 'Projects' })).toBeInTheDocument()
-    fireEvent.change(screen.getByRole('textbox', { name: 'Project name' }), {
+    fireEvent.click(screen.getByRole('button', { name: 'New project' }))
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Project name' }), {
       target: { value: 'Volume 1' },
     })
     const createButton = screen.getByRole('button', { name: 'Create' })
-    await waitFor(() => expect(createButton).toBeEnabled())
+    await waitFor(() => expect(createButton).not.toHaveAttribute('aria-disabled', 'true'))
     fireEvent.click(createButton)
     await waitFor(() => expect(create).toHaveBeenCalledWith('Volume 1'))
     expect(await screen.findByText('Opened Volume 1')).toBeInTheDocument()
+  })
+
+  it('keeps the new project dialog open with the reason a name was refused', async () => {
+    desktop(() => null)
+    vi.spyOn(commands, 'listProjects').mockResolvedValue(['Volume 1'])
+    vi.spyOn(commands, 'create').mockRejectedValue(new Error('Volume 1 already exists'))
+    renderProjectFlow()
+    fireEvent.click(await screen.findByRole('button', { name: 'New project' }))
+    const input = await screen.findByRole('textbox', { name: 'Project name' })
+    fireEvent.change(input, { target: { value: 'Volume 1' } })
+    const createButton = screen.getByRole('button', { name: 'Create' })
+    await waitFor(() => expect(createButton).not.toHaveAttribute('aria-disabled', 'true'))
+    fireEvent.click(createButton)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Volume 1 already exists')
+    expect(input).toHaveAttribute('aria-invalid', 'true')
+    fireEvent.change(input, { target: { value: 'Volume 2' } })
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
   it('opens a managed project without reloading the application', async () => {
@@ -70,11 +91,77 @@ describe('StartView', () => {
 
     const project = (await screen.findByText('Blue Archive')).closest('button')
     if (!project) throw new Error('project row is not interactive')
-    await waitFor(() => expect(project).toBeEnabled())
+    await waitFor(() => expect(project).not.toHaveAttribute('aria-disabled', 'true'))
     fireEvent.click(project)
 
     await waitFor(() => expect(open).toHaveBeenCalledWith('Blue Archive'))
     expect(await screen.findByText('Opened Blue Archive')).toBeInTheDocument()
+  })
+
+  it('keeps the project search when switching layouts and reuses visible covers on zoom', async () => {
+    vi.spyOn(commands, 'listProjects').mockResolvedValue(['Volume 1', 'Volume 2', 'Sketchbook'])
+    vi.mocked(commands.getProjectCover).mockImplementation(async (name) => {
+      if (name === 'Volume 2') throw new Error('busy')
+      return new ArrayBuffer(16)
+    })
+    render(
+      <QueryClientProvider client={queryClient}>
+        <StartView />
+      </QueryClientProvider>,
+    )
+    const search = await screen.findByRole('searchbox')
+    await waitFor(() => expect(commands.getProjectCover).toHaveBeenCalledTimes(3))
+    fireEvent.change(search, { target: { value: 'Volume' } })
+    const cover = screen.getByText('Volume 1')
+    fireEvent.wheel(cover, { ctrlKey: true, deltaY: -100 })
+    expect(screen.getByRole('slider', { hidden: true })).toHaveAttribute('aria-valuenow', '120')
+    expect(screen.getByText('Volume 2').closest('button')).not.toHaveAttribute(
+      'aria-disabled',
+      'true',
+    )
+    await waitFor(() => expect(cover.closest('button')?.querySelector('img')).toBeInTheDocument())
+    fireEvent.click(screen.getByRole('button', { name: 'List view' }))
+    expect(screen.queryByRole('slider', { hidden: true })).not.toBeInTheDocument()
+    expect(screen.queryByText('Sketchbook')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Cover grid' }))
+    expect(search).toHaveValue('Volume')
+    expect(screen.getByRole('slider', { hidden: true })).toHaveAttribute('aria-valuenow', '120')
+    expect(commands.getProjectCover).toHaveBeenCalledTimes(3)
+  })
+
+  it('keeps the same project in view across a long zoom gesture without requesting the whole library', async () => {
+    const projects = Array.from({ length: 1000 }, (_, i) => `Book ${i + 1}`)
+    vi.spyOn(commands, 'listProjects').mockResolvedValue(projects)
+    render(
+      <QueryClientProvider client={queryClient}>
+        <StartView />
+      </QueryClientProvider>,
+    )
+    const first = await screen.findByText('Book 1')
+    const viewport = first.closest<HTMLElement>('[data-slot="scroll-area-viewport"]')!
+    const firstRow = first.closest('li')!
+    const nextRow = [...viewport.querySelectorAll('li')].find(
+      (item) => item.style.transform !== firstRow.style.transform,
+    )!
+    const stride =
+      Number.parseFloat(nextRow.style.transform.slice('translateY('.length)) -
+      Number.parseFloat(firstRow.style.transform.slice('translateY('.length))
+    const columns = Number(nextRow.getAttribute('aria-posinset')) - 1
+    expect(columns).toBeGreaterThan(1)
+    viewport.scrollTop = 19 * stride
+    fireEvent.scroll(viewport)
+    const name = projects[19 * columns]!
+    expect(await screen.findByText(name)).toBeInTheDocument()
+    await waitFor(() => expect(commands.getProjectCover).toHaveBeenCalledWith(name))
+    const area = screen.getByRole('list')
+    for (const deltaY of [-100, -100, -100, -100, 100, 100, 100, 100]) {
+      fireEvent.wheel(area, { ctrlKey: true, deltaY })
+      fireEvent.scroll(viewport)
+      expect(screen.getByText(name)).toBeInTheDocument()
+      await waitFor(() => expect(screen.getByText(name).closest('li')).toBeVisible())
+    }
+    expect(viewport.scrollTop).toBe(19 * stride)
+    expect(vi.mocked(commands.getProjectCover).mock.calls.length).toBeLessThan(100)
   })
 
   it('confirms before deleting a managed project', async () => {
@@ -89,7 +176,7 @@ describe('StartView', () => {
     )
 
     const deleteButton = await screen.findByRole('button', { name: 'Delete Blue Archive' })
-    await waitFor(() => expect(deleteButton).toBeEnabled())
+    await waitFor(() => expect(deleteButton).not.toHaveAttribute('aria-disabled', 'true'))
     fireEvent.click(deleteButton)
 
     expect(screen.getByRole('alertdialog')).toHaveTextContent(

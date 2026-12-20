@@ -2,6 +2,7 @@
 
 use std::{
     path::{Path, PathBuf},
+    sync::{PoisonError, RwLock},
     time::SystemTime,
 };
 
@@ -13,12 +14,18 @@ use sanitize_filename::OptionsForCheck;
 /// The projects folder.
 pub struct Library {
     root: PathBuf,
+    /// Held while a cover is read and alone to delete, as Windows can't delete a file SQLite has
+    /// open.
+    files: RwLock<()>,
 }
 
 impl Library {
     pub fn new(root: PathBuf) -> Result<Self> {
         fs_err::create_dir_all(&root)?;
-        Ok(Self { root })
+        Ok(Self {
+            root,
+            files: RwLock::default(),
+        })
     }
 
     /// The projects' names, the last changed first; two changed at once in
@@ -59,6 +66,23 @@ impl Library {
         self.load(&self.path(name)?)
     }
 
+    /// Use the first scan, even when the page has since been cleaned or lettered.
+    pub fn cover(&self, name: &str) -> Result<Option<image::RgbaImage>> {
+        let path = self.path(name)?;
+        let cover = {
+            let _reading = self.files.read().unwrap_or_else(PoisonError::into_inner);
+            koharu_scene::project_cover(&path)?
+        };
+        let Some((background, bytes)) = cover else {
+            return Ok(None);
+        };
+        let mut image = koharu_renderer::image_reader(&bytes)?.decode()?;
+        if background.region.is_some() {
+            image = background.crop(&image);
+        }
+        Ok(Some(image.thumbnail(576, 768).into_rgba8()))
+    }
+
     /// The project file at `path`, in this folder or not.
     pub fn load(&self, path: &Path) -> Result<Session> {
         Session::open(path, preferred()?)
@@ -80,6 +104,7 @@ impl Library {
 
     pub fn delete(&self, name: &str) -> Result<()> {
         let path = self.path(name)?;
+        let _deleting = self.files.write().unwrap_or_else(PoisonError::into_inner);
         Session::remove(&path).with_context(|| format!("failed to delete {}", path.display()))
     }
 

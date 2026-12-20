@@ -62,8 +62,9 @@ export interface ProjectView {
 
 declare module '@tanstack/react-query' {
   interface Register {
-    /** `activity` is the activity center's row while the mutation runs. */
-    mutationMeta: { activity?: ParseKeys }
+    /** `activity` is the activity center's row while the mutation runs. `quiet` leaves the
+     * failure to the mutation's own interface, without a toast. */
+    mutationMeta: { activity?: ParseKeys; quiet?: boolean }
   }
 }
 
@@ -83,23 +84,29 @@ export function showError(title: string, description: string): void {
   })
 }
 
-/** A failed command's toast: the desktop rejects with its error's message. */
+/** What a failed command says: the desktop rejects with its error's message. */
+export function failureText(error: unknown): string {
+  return error instanceof Error
+    ? error.message
+    : typeof error === 'string'
+      ? error
+      : i18n.t('errors.unknown')
+}
+
+/** A failed command's toast. */
 function report(error: unknown): void {
-  showError(
-    i18n.t('errors.actionFailed'),
-    error instanceof Error
-      ? error.message
-      : typeof error === 'string'
-        ? error
-        : i18n.t('errors.unknown'),
-  )
+  showError(i18n.t('errors.actionFailed'), failureText(error))
 }
 
 /** Every command runs as a query or a mutation, whose failure shows here. Commands go to the
  * desktop, not the network, so they run whether or not the browser reports being online. */
 export const queryClient = new QueryClient({
   queryCache: new QueryCache({ onError: report }),
-  mutationCache: new MutationCache({ onError: report }),
+  mutationCache: new MutationCache({
+    onError: (error, _variables, _result, mutation) => {
+      if (!mutation.meta?.quiet) report(error)
+    },
+  }),
   defaultOptions: {
     queries: {
       networkMode: 'always',

@@ -5,7 +5,7 @@
 
 use std::{
     collections::HashSet,
-    path::Path,
+    path::{Component, Path, Prefix},
     sync::{Mutex, MutexGuard, PoisonError},
     time::Duration,
 };
@@ -19,8 +19,8 @@ use serde_rusqlite::from_rows;
 use serde_with::{json::JsonString, serde_as};
 
 use crate::{
-    Content, Error, Hash, LayerId, Meta, Page, PageId, Project, ProjectId, Result, Uuid,
-    migrations,
+    Background, Content, Error, Hash, LayerId, Meta, Page, PageId, Project, ProjectId, Result,
+    Uuid, migrations,
     project::{TileMap, depth_first, ids},
     tiles,
 };
@@ -99,6 +99,57 @@ pub(crate) struct Store {
 /// The journals SQLite may leave beside a project file. Exclusive locking
 /// keeps WAL's index in memory, so there's no `-shm`.
 const JOURNALS: [&str; 2] = ["-wal", "-journal"];
+
+/// The first page's original scan, without opening an editing session or sweeping blobs.
+/// A preview must neither create SQLite sidecars nor contend with opening the project.
+/// Leave files with a writer or a pending recovery to the normal opening path.
+pub fn project_cover(path: &Path) -> Result<Option<(Background, Vec<u8>)>> {
+    for suffix in JOURNALS {
+        let mut journal = path.as_os_str().to_owned();
+        journal.push(suffix);
+        if Path::new(&journal).try_exists()? {
+            return Ok(None);
+        }
+    }
+    let path = std::path::absolute(path)?;
+    let url = url::Url::from_file_path(&path)
+        .map_err(|()| Error::Rejected("invalid project path".into()))?;
+    // A UNC path's server is the URL's host, but SQLite refuses a URI authority; with an empty one
+    // it reads `////server/share` as the UNC path. The server comes from the path, as the URL's
+    // host is Punycode.
+    let uri = match path.components().next() {
+        Some(Component::Prefix(prefix)) => match prefix.kind() {
+            Prefix::UNC(server, _) | Prefix::VerbatimUNC(server, _) => format!(
+                "file:////{}{}?immutable=1",
+                server.to_string_lossy(),
+                url.path()
+            ),
+            _ => format!("{url}?immutable=1"),
+        },
+        _ => format!("{url}?immutable=1"),
+    };
+    let conn = Connection::open_with_flags(
+        &uri,
+        OpenFlags::SQLITE_OPEN_URI
+            | OpenFlags::SQLITE_OPEN_READ_ONLY
+            | OpenFlags::SQLITE_OPEN_NO_MUTEX,
+    )?;
+    if conn.query_row("PRAGMA application_id", [], |row| row.get::<_, i32>(0))? != APPLICATION_ID {
+        return Err(Error::corrupt("this is not a Koharu project"));
+    }
+    let scan: Option<String> = conn
+        .query_row(
+            "SELECT json_extract(page, '$.background') FROM pages
+             WHERE id = (SELECT json_extract(pages, '$[0]') FROM project)",
+            [],
+            |row| row.get(0),
+        )
+        .optional()?
+        .flatten();
+    let Some(scan) = scan else { return Ok(None) };
+    let background: Background = serde_json::from_str(&scan).map_err(Error::corrupt)?;
+    Ok(Some((background, blob(&conn, &background.file)?)))
+}
 
 /// One writer holds a project for as long as it's open, and a second finds it
 /// locked at once rather than after a wait.

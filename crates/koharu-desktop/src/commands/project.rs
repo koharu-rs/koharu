@@ -4,13 +4,31 @@ use std::sync::Arc;
 
 use tauri::State;
 
-use super::Result;
+use super::{Bytes, Result, pages::encode_thumbnail};
 use crate::app::App;
 
 #[tauri::command]
 #[specta::specta]
 pub fn list_projects(app: State<'_, Arc<App>>) -> Result<Vec<String>> {
     Ok(app.library.list()?)
+}
+
+/// A WebP of the first page, or no bytes for a project without a cover.
+#[tauri::command]
+#[specta::specta]
+pub async fn get_project_cover(app: State<'_, Arc<App>>, name: String) -> Result<Bytes> {
+    // A wide window can show dozens of covers. Only decode two full scans at a time.
+    static DECODERS: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(2);
+    let permit = DECODERS.acquire().await.expect("the semaphore stays open");
+    let app = Arc::clone(&app);
+    Ok(tokio::task::spawn_blocking(move || {
+        let _permit = permit;
+        match app.library.cover(&name)? {
+            Some(image) => encode_thumbnail(&image),
+            None => Ok(Bytes(Vec::new())),
+        }
+    })
+    .await??)
 }
 
 /// Creates a project and opens it.

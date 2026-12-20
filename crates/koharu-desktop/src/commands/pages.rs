@@ -42,13 +42,17 @@ pub async fn get_page_thumbnail(app: State<'_, Arc<App>>, page: PageId) -> Resul
         );
         let drawn = frame.rasterize_scaled(width * 2, height * 2)?;
         let image = image::imageops::thumbnail(&drawn, width, height);
-        let encoder = webp::Encoder::from_rgba(image.as_raw(), image.width(), image.height());
-        let encoded = encoder
-            .encode_simple(false, 80.0)
-            .map_err(|error| anyhow!("libwebp failed with {error:?}"))?;
-        Ok(Bytes(encoded.to_vec()))
+        encode_thumbnail(&image)
     })
     .await??)
+}
+
+pub(super) fn encode_thumbnail(image: &image::RgbaImage) -> anyhow::Result<Bytes> {
+    let encoder = webp::Encoder::from_rgba(image.as_raw(), image.width(), image.height());
+    let encoded = encoder
+        .encode_simple(false, 80.0)
+        .map_err(|error| anyhow!("libwebp failed with {error:?}"))?;
+    Ok(Bytes(encoded.to_vec()))
 }
 
 /// The page the canvas shows.

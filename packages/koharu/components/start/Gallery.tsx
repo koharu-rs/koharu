@@ -5,6 +5,7 @@ import { ArrowLeft, ChevronRight, Library, LoaderCircle, Lock, Search, X } from 
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { CoverImage, CoverZoom } from '@/components/start/CoverImage'
 import { useGallery } from '@/lib/gallery'
 import { pageKey, projectKey, queryClient, refresh } from '@/lib/queries'
 import { useKoharuStore } from '@/lib/store'
@@ -120,9 +121,13 @@ export function Gallery() {
 
   const onShelf = new Set(shelf.map((kept) => kept.url))
   const open = (url: string) => openSeries.mutate(url)
+  const root = useRef<HTMLDivElement>(null)
 
   return (
-    <div className='mt-7 flex min-h-[390px] grow basis-0 flex-col overflow-hidden rounded-2xl border border-border/80 bg-[var(--surface-panel)]'>
+    <div
+      ref={root}
+      className='@container mx-auto mt-4 flex min-h-[390px] w-full max-w-(--page-width) min-w-0 grow basis-0 flex-col overflow-hidden rounded-2xl border border-border/80 bg-[var(--surface-panel)]'
+    >
       <form
         className='flex shrink-0 items-center gap-2 border-b border-border/70 px-5 py-3'
         onSubmit={submit}
@@ -145,6 +150,7 @@ export function Gallery() {
         {(openAddress.isPending || (read.isPending && !opened)) && (
           <LoaderCircle className='size-3.5 animate-spin' />
         )}
+        {!opened && <CoverZoom area={root} />}
       </form>
 
       {opened ? (
@@ -336,7 +342,7 @@ function Row({
         )}
       </header>
       <ScrollArea orientation='horizontal' viewportClassName='px-5 pt-1.5 pb-3'>
-        <ul aria-label={detail ? `${title} ${detail}` : title} className='flex w-max gap-3'>
+        <ul aria-label={detail ? `${title} ${detail}` : title} className='flex w-max gap-4'>
           {children}
         </ul>
       </ScrollArea>
@@ -402,10 +408,10 @@ function FullList({
           {shown.catalog ? t(`gallery.${shown.catalog}`) : query}
         </span>
       </header>
-      <ScrollArea className='min-h-0 flex-1' viewportClassName='px-5 pb-4'>
+      <ScrollArea className='min-h-0 flex-1' viewportClassName='px-5 pt-1.5 pb-4'>
         <ul
           aria-label={shown.site.name}
-          className='grid grid-cols-[repeat(auto-fill,minmax(104px,1fr))] gap-x-3 gap-y-4'
+          className='grid grid-cols-[repeat(auto-fill,min(100%,var(--cover-width)))] justify-center gap-x-4 gap-y-5'
         >
           {series.map((each) => (
             <Card
@@ -443,18 +449,24 @@ function Card({
 }) {
   const { t } = useTranslation()
   return (
-    <li className='group relative w-[104px] min-w-0 shrink-0 [ul.grid_&]:w-auto'>
+    <li className='group relative w-(--cover-width) min-w-0 shrink-0 [ul.grid_&]:w-auto'>
       <button
         type='button'
-        className='block w-full rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60'
-        disabled={busy}
-        onClick={onOpen}
+        className='block w-full rounded-lg text-start outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-(--surface-panel) aria-disabled:opacity-60'
+        aria-disabled={busy || undefined}
+        onClick={() => !busy && onOpen()}
       >
-        <Cover series={series.url} url={series.cover} className='aspect-[3/4] w-full rounded-md' />
-        <span className='mt-1.5 line-clamp-2 text-[10px] leading-[13px]'>{series.title}</span>
+        <Cover
+          series={series.url}
+          url={series.cover}
+          className='aspect-[3/4] w-full rounded-lg ring-1 ring-border/60 group-hover:ring-2 group-hover:ring-foreground/25'
+        />
+        <span className='mt-2 line-clamp-2 text-[12px] leading-4 font-medium wrap-anywhere [line-break:strict]'>
+          {series.title}
+        </span>
       </button>
       {onShelf && (
-        <span className='pointer-events-none absolute top-1 left-1 rounded bg-background/90 px-1 py-px text-[9px] text-foreground'>
+        <span className='pointer-events-none absolute start-2 top-2 rounded-md bg-background/95 px-1.5 py-0.5 text-[10px] text-foreground shadow-sm'>
           {t('gallery.onShelf')}
         </span>
       )}
@@ -462,11 +474,11 @@ function Card({
         <Button
           size='icon-sm'
           variant='secondary'
-          className='absolute top-1 right-1 size-6 opacity-0 group-hover:opacity-100 focus-visible:opacity-100'
+          className='absolute end-2 top-2 size-7 bg-background/95 opacity-0 shadow-sm group-hover:opacity-100 hover:text-destructive focus-visible:opacity-100'
           aria-label={t('gallery.removeLabel', { title: series.title })}
           onClick={onRemove}
         >
-          <X className='size-3' />
+          <X className='size-3.5' />
         </Button>
       )}
     </li>
@@ -501,24 +513,12 @@ function Cover({
     queryFn: () => (url ? commands.getCover(series, url).catch(() => null) : null),
     enabled: seen && Boolean(url),
   }).data
-  const [source, setSource] = useState<string | null>(null)
-  useEffect(() => {
-    if (!bytes) return
-    const objectUrl = URL.createObjectURL(new Blob([bytes]))
-    setSource(objectUrl)
-    return () => URL.revokeObjectURL(objectUrl)
-  }, [bytes])
   return (
     <span
       ref={element}
       className={cn('grid shrink-0 place-items-center overflow-hidden bg-muted', className)}
     >
-      {source ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={source} alt='' className='size-full object-cover' draggable={false} />
-      ) : (
-        <Library className='size-3.5 text-muted-foreground' />
-      )}
+      <CoverImage bytes={bytes} fallback={<Library className='size-5 text-muted-foreground' />} />
     </span>
   )
 }
