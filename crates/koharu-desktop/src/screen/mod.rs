@@ -58,12 +58,12 @@ use winit::{
     window::{ImeCapabilities, ImeEnableRequest, ImeRequest, ImeRequestData, Window},
 };
 
+#[cfg(windows)]
+pub use self::gsync::gsync;
 use self::{
     compose::Compositor, input::Input, lockstep::Lockstep, pace::Pacer, paint::Painted,
     shared::Importer,
 };
-#[cfg(windows)]
-pub use self::gsync::gsync;
 pub use self::{
     input::Pointer,
     keys::{Place, places},
