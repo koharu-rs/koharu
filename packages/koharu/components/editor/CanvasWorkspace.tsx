@@ -206,7 +206,29 @@ export function CanvasWorkspace() {
   useShortcut('actualSize', () => send(commands.setZoom, 1), command)
   useShortcut('zoomIn', () => zoomStep(1), command)
   useShortcut('zoomOut', () => zoomStep(-1), command)
-  useShortcut('original', () => setOriginal(!original), command)
+  // Held, the key shows the original until it's let go, and a quick press switches it.
+  const comparing = useRef(false)
+  useShortcut(
+    'original',
+    (_, { code }) => {
+      // A held key repeats.
+      if (comparing.current) return
+      comparing.current = true
+      setOriginal(true)
+      const pressed = performance.now()
+      const release = (event: Event) => {
+        if (event instanceof KeyboardEvent && event.code !== code) return
+        window.removeEventListener('keyup', release, true)
+        window.removeEventListener('blur', release)
+        comparing.current = false
+        setOriginal(performance.now() - pressed < 300 && !original)
+      }
+      window.addEventListener('keyup', release, true)
+      // A window that loses the focus mid-hold never hears the key let go.
+      window.addEventListener('blur', release)
+    },
+    command,
+  )
   useShortcut('rulers', () => setRulers(!rulers), command)
   useShortcut('grid', () => setGrid({ shown: !grid.shown }), command)
   // Photoshop snaps to the grid only while it shows.

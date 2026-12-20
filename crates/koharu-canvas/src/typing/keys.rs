@@ -28,6 +28,11 @@ impl Typing {
         if event.state != KeyState::Down {
             return Ok(Keyed::Pass);
         }
+        // A key held as typing starts, such as Show Original's, types nothing.
+        if event.repeat && !self.pressed {
+            return Ok(Keyed::Taken(Vec::new()));
+        }
+        self.pressed = true;
         let modifiers = event.modifiers;
         let (shift, ctrl) = (modifiers.shift(), command(modifiers));
         let (unit, scope) = match ctrl {
