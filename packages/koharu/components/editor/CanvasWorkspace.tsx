@@ -203,45 +203,29 @@ export function CanvasWorkspace() {
   useShortcut('actualSize', () => send(commands.setZoom, 1), command)
   useShortcut('zoomIn', () => zoomStep(1), command)
   useShortcut('zoomOut', () => zoomStep(-1), command)
-  const originalPress = useRef<{ code: string; started: number; original: boolean } | null>(null)
+  // Held, the key shows the original until it's let go, and a quick press switches it.
+  const comparing = useRef(false)
   useShortcut(
     'original',
-    (_, event) => {
-      if (event.repeat || originalPress.current !== null) return
-      originalPress.current = {
-        code: event.code,
-        started: performance.now(),
-        original: useKoharuStore.getState().original,
-      }
+    (_, { code }) => {
+      // A held key repeats.
+      if (comparing.current) return
+      comparing.current = true
       setOriginal(true)
+      const pressed = performance.now()
+      const release = (event: Event) => {
+        if (event instanceof KeyboardEvent && event.code !== code) return
+        window.removeEventListener('keyup', release, true)
+        window.removeEventListener('blur', release)
+        comparing.current = false
+        setOriginal(performance.now() - pressed < 300 && !original)
+      }
+      window.addEventListener('keyup', release, true)
+      // A window that loses the focus mid-hold never hears the key let go.
+      window.addEventListener('blur', release)
     },
-    {
-      ...command,
-      ignoreEventWhen: (event) =>
-        besideMenus.ignoreEventWhen(event) || useKoharuStore.getState().typing !== null,
-    },
+    command,
   )
-  useEffect(() => {
-    // Release follows the physical key even if focus or the chord's modifiers changed.
-    const release = (event: KeyboardEvent) => {
-      const press = originalPress.current
-      if (press === null || event.code !== press.code) return
-      originalPress.current = null
-      setOriginal(performance.now() - press.started < 300 ? !press.original : false)
-    }
-    const cancel = () => {
-      const press = originalPress.current
-      originalPress.current = null
-      if (press !== null) setOriginal(press.original)
-    }
-    window.addEventListener('keyup', release, true)
-    window.addEventListener('blur', cancel)
-    return () => {
-      window.removeEventListener('keyup', release, true)
-      window.removeEventListener('blur', cancel)
-      cancel()
-    }
-  }, [setOriginal])
   useShortcut('rulers', () => setRulers(!rulers), command)
   useShortcut('grid', () => setGrid({ shown: !grid.shown }), command)
   // Photoshop snaps to the grid only while it shows.

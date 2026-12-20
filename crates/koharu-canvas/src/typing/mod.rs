@@ -115,6 +115,9 @@ pub(crate) struct Typing {
     anchor: usize,
     /// The marks the next character typed takes, set at the caret.
     held: Option<CharStyle>,
+    /// Whether a key was pressed since typing started; one held from before
+    /// only repeats.
+    pressed: bool,
     /// While the ruby field is open, the base it's on and the content it
     /// opened on, which each ruby typed is set in anew: a half-typed one that
     /// matches its neighbour's would join the two bases.
@@ -183,6 +186,7 @@ impl Typing {
             caret: 0,
             anchor: 0,
             held: None,
+            pressed: false,
             annotating: None,
             composition: None,
             goal: None,
