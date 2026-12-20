@@ -170,7 +170,7 @@ pub(crate) async fn inpaint(
 }
 
 /// The page pixels `mask`, over `rect`, sets.
-fn masked(rect: Rect, mask: &GrayImage) -> impl Iterator<Item = (u32, u32)> + '_ {
+pub(super) fn masked(rect: Rect, mask: &GrayImage) -> impl Iterator<Item = (u32, u32)> + '_ {
     let (x0, y0) = (rect.x as u32, rect.y as u32);
     mask.enumerate_pixels()
         .filter(|(_, _, pixel)| pixel.0[0] != 0)

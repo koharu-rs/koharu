@@ -6,6 +6,7 @@ mod chatgpt;
 mod copilot;
 mod grok;
 mod http;
+mod image;
 mod lm_studio;
 pub(crate) mod openai_compatible;
 
@@ -36,6 +37,8 @@ use secrecy::{ExposeSecret, SecretString};
 use serde::{Deserialize, Serialize};
 
 pub(crate) use http::{Http, SignIn, reqwest};
+pub(crate) use image::draws;
+pub use image::generate_image;
 
 /// The vendors Koharu lists models from, by rig's names.
 pub const VENDORS: &[&str] = &[
@@ -328,9 +331,24 @@ fn writes_text(spec: &ModelSpec) -> bool {
     spec.tools || spec.structured_output
 }
 
-/// The models `vendor` lists, or none when it needs a key or a sign-in and
-/// has none, as rig's catalog describes them.
+/// The models `vendor` lists, and the one it draws with, or none when it needs
+/// a key or a sign-in and has none.
 pub(crate) async fn models(vendor: &str) -> Result<Vec<ModelSpec>> {
+    let mut models = listed(vendor).await?;
+    match image::spec(vendor)? {
+        Some(image) if !models.is_empty() => {
+            // Gemini lists its own among its chat models.
+            models.retain(|model| model.id != image.id);
+            models.push(image);
+        }
+        _ => {}
+    }
+    Ok(models)
+}
+
+/// The models that write which `vendor` lists, as rig's catalog describes
+/// them.
+async fn listed(vendor: &str) -> Result<Vec<ModelSpec>> {
     match vendor {
         chatgpt::PROVIDER_NAME => return chatgpt::models(&reqwest()?).await,
         grok::PROVIDER_NAME => return grok::models(base_url(vendor)?).await,

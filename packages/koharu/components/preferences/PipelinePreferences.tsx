@@ -12,7 +12,16 @@ import {
   PreferenceRow,
   PreferenceSection,
 } from '@/components/preferences/PreferenceFields'
-import { detectors, inpainters, modelName, REASONING, recognizers, vendorOf } from '@/lib/models'
+import {
+  detectors,
+  inpainters,
+  modelName,
+  modelsFor,
+  REASONING,
+  recognizers,
+  vendorOf,
+  withMode,
+} from '@/lib/models'
 import { languageNames } from '@/lib/translation'
 import { vendorName } from '@/lib/vendors'
 import type {
@@ -185,7 +194,7 @@ export function PipelinePreferences({
         model={
           <TranslatorModel
             value={translator.model ?? ''}
-            models={models}
+            models={modelsFor(models, translator.mode)}
             label={t('settings.pipeline.modelLabel', {
               stage: t('settings.pipeline.stages.translate.title'),
             })}
@@ -299,9 +308,9 @@ function TranslatorModel({
   )
 }
 
-/** The translator's options under `[pipeline.translator]`, as rows of its section: whether the
- * model sees each page, how much it reasons, the target language, and the user's instructions,
- * which Koharu adds to its own fixed system prompt. */
+/** The translator's options under `[pipeline.translator]`, as rows of its section: how it
+ * translates a page, for a model that writes whether it sees each page and how much it reasons, the
+ * target language, and the user's instructions, which Koharu adds to its own fixed prompt. */
 function TranslatorOptions({
   value,
   onChange,
@@ -312,35 +321,52 @@ function TranslatorOptions({
   const { t, i18n } = useTranslation()
   const languageChoices = useMemo(() => languageNames(i18n.language), [i18n.language])
   const reasoning = value.reasoning ?? 'default'
+  const mode = value.mode ?? 'text'
 
   return (
     <>
-      <PreferenceRow
-        title={t('settings.pipeline.translator.vision')}
-        description={t('settings.pipeline.translator.visionDescription')}
-      >
-        <Switch
-          aria-label={t('settings.pipeline.translator.vision')}
-          checked={value.vision ?? false}
-          onCheckedChange={(vision) => onChange({ ...value, vision })}
-        />
-      </PreferenceRow>
-      <PreferenceRow
-        title={t('settings.pipeline.translator.reasoning')}
-        description={t('settings.pipeline.translator.reasoningDescription')}
-      >
+      <PreferenceRow title={t('inference.mode')} description={t(`inference.modeDetails.${mode}`)}>
         <Choice
-          value={reasoning}
-          choices={Object.fromEntries([
-            ['default', t('inference.providerDefault')],
-            ...REASONING.map((level) => [level, t(`reasoning.${level}`)]),
-          ])}
-          label={t('settings.pipeline.translator.reasoning')}
-          onChange={(level) =>
-            onChange({ ...value, reasoning: level === 'default' ? null : level })
-          }
+          value={mode}
+          choices={{
+            text: t('inference.modes.text'),
+            page: t('inference.modes.page'),
+            filtered: t('inference.modes.filtered'),
+          }}
+          label={t('inference.mode')}
+          onChange={(mode) => onChange(withMode(value, mode))}
         />
       </PreferenceRow>
+      {mode === 'text' && (
+        <>
+          <PreferenceRow
+            title={t('settings.pipeline.translator.vision')}
+            description={t('settings.pipeline.translator.visionDescription')}
+          >
+            <Switch
+              aria-label={t('settings.pipeline.translator.vision')}
+              checked={value.vision ?? false}
+              onCheckedChange={(vision) => onChange({ ...value, vision })}
+            />
+          </PreferenceRow>
+          <PreferenceRow
+            title={t('settings.pipeline.translator.reasoning')}
+            description={t('settings.pipeline.translator.reasoningDescription')}
+          >
+            <Choice
+              value={reasoning}
+              choices={Object.fromEntries([
+                ['default', t('inference.providerDefault')],
+                ...REASONING.map((level) => [level, t(`reasoning.${level}`)]),
+              ])}
+              label={t('settings.pipeline.translator.reasoning')}
+              onChange={(level) =>
+                onChange({ ...value, reasoning: level === 'default' ? null : level })
+              }
+            />
+          </PreferenceRow>
+        </>
+      )}
       <PreferenceRow
         title={t('model.targetLanguage')}
         description={t('settings.pipeline.translator.targetLanguageDescription')}

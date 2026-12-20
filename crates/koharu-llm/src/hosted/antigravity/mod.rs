@@ -5,6 +5,7 @@
 //! Koharu's own, and each request is a session.
 //! <https://antigravity.google/docs/ide/extensions/acp>
 
+mod draw;
 mod program;
 mod session;
 mod wire;
@@ -23,6 +24,7 @@ use rig_core::{
     providers::registry::ProviderId,
 };
 
+pub(super) use draw::{DRAW, draw};
 pub(super) use program::{connected, sign_in, sign_out};
 use session::{Agy, Process, Session};
 use wire::{Acp, PROMPT};

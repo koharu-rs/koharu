@@ -65,7 +65,7 @@ impl Pipeline {
             .config
             .unwrap_or_else(|| self.0.config.read().clone());
         let project = session.lock().project();
-        let plan = Plan::new(&project, &request.target, &request.stages)?;
+        let plan = Plan::new(&project, &request.target, &request.stages, &config)?;
         let id = RunId(self.0.next.fetch_add(1, Ordering::Relaxed));
         // Told before the scheduler can tell anything of the run.
         self.0.events.send(Event::Queued {

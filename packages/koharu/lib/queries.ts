@@ -231,6 +231,12 @@ export function usePreferences() {
   })
 }
 
+/** Whether a block can be translated by itself, which a model that draws whole pages can't do. */
+export function useTranslatesBlocks() {
+  const mode = usePreferences().data?.pipeline.translator?.mode ?? 'text'
+  return mode === 'text'
+}
+
 /** Saves the preferences one save after another. Each save shows at once; what the file holds
  * after it, or held before it if it failed, replaces it only while the cache still holds that
  * save, so an answer never undoes a newer edit, saved or still waiting to be. */

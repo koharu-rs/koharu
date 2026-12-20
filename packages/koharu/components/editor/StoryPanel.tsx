@@ -19,7 +19,7 @@ import {
   type TextLayer,
 } from '@/lib/document'
 import { useFind } from '@/lib/find'
-import { send, showPage, usePageStory, useProject } from '@/lib/queries'
+import { send, showPage, usePageStory, useProject, useTranslatesBlocks } from '@/lib/queries'
 import { deleteLayers, setSourceText, setText } from '@/lib/scene'
 import { useKoharuStore } from '@/lib/store'
 import { commands, type LayerId, type PageId } from '@koharu/ipc/protocol'
@@ -227,6 +227,7 @@ function StoryText({
   locked: boolean
 }) {
   const { t } = useTranslation()
+  const translatesBlocks = useTranslatesBlocks()
   const ids = isBlockLayer(layer)
     ? [layer.id, layer.cleanup?.id, layer.mask?.id].filter((id): id is LayerId => id !== undefined)
     : [layer.id]
@@ -288,7 +289,7 @@ function StoryText({
                   variant='outline'
                   size='icon-xs'
                   aria-label={t('story.translate', { name: plainText(layer.source) })}
-                  disabled={locked}
+                  disabled={locked || !translatesBlocks}
                   className='size-5 rounded-md border-primary/20 bg-primary/15 text-accent-foreground opacity-0 group-hover:opacity-100 group-data-[selected=true]:opacity-100 hover:bg-primary/25 hover:text-accent-foreground focus-visible:opacity-100 dark:border-primary/30 dark:bg-primary/25 dark:hover:bg-primary/35'
                   onClick={() => send(commands.runPipeline, { blocks: [layer.id] }, ['translate'])}
                 />

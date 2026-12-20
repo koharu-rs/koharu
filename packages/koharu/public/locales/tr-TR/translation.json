@@ -206,6 +206,17 @@
     "title": "Geçmiş"
   },
   "inference": {
+    "mode": "Çeviri",
+    "modes": {
+      "text": "Düzenlenebilir metin",
+      "page": "Tüm sayfa",
+      "filtered": "Yalnızca yazılar"
+    },
+    "modeDetails": {
+      "text": "Tanınan metni düzenlenebilir katmanlara çevirir.",
+      "page": "Çeviri için sayfanın tamamını gönderir. Çizimler değişebilir.",
+      "filtered": "Algılanan yazıları beyaz zemin üzerinde gönderir ve çevrilmiş yazıları cihazda orijinal çizimle birleştirir."
+    },
     "entireProject": "Tüm proje",
     "entireProjectDescription": "Bu projedeki tüm sayfaları işler.",
     "model": "Model",

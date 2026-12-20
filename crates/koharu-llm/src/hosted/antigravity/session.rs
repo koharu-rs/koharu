@@ -13,6 +13,7 @@ use agent_client_protocol::{
             CloseSessionRequest, ContentBlock, ContentChunk, Implementation, InitializeRequest,
             NewSessionRequest, NewSessionResponse, PromptResponse, SessionConfigValueId,
             SessionNotification, SessionUpdate, SetSessionConfigOptionRequest, StopReason,
+            ToolCall,
         },
     },
 };
@@ -68,7 +69,7 @@ impl Transport<Acp> for Agy {
 }
 
 /// Why the program refused a request.
-fn failed(error: Error) -> ProviderError {
+pub(super) fn failed(error: Error) -> ProviderError {
     ProviderError::Provider(match error.code == ErrorCode::AUTH_REQUIRED {
         true => "Antigravity isn't signed in".to_owned(),
         false => format!("Antigravity: {error}"),
@@ -80,6 +81,8 @@ fn failed(error: Error) -> ProviderError {
 pub(super) struct Process {
     connection: ConnectionTo<Agent>,
     folder: PathBuf,
+    /// The tool its agent may reach for, if any.
+    tool: Option<&'static str>,
     _running: oneshot::Sender<()>,
 }
 
@@ -89,10 +92,29 @@ impl Process {
     /// and the conversations it saves out of their history. Their sign-in is
     /// in the OS credential store, where the program finds it.
     pub(super) async fn start(program: PathBuf) -> Result<Self> {
-        let folder = tempfile::tempdir()?;
+        Self::launch(program, tempfile::tempdir()?, &[]).await
+    }
+
+    /// Starts `program` as [`Process::start`] does, but as the agent `name`
+    /// that `folder` describes, whose one tool is `tool`.
+    pub(super) async fn agent(
+        program: PathBuf,
+        folder: TempDir,
+        name: &str,
+        tool: &'static str,
+    ) -> Result<Self> {
+        let process = Self::launch(program, folder, &["--agent", name, "--sandbox"]).await?;
+        Ok(Self {
+            tool: Some(tool),
+            ..process
+        })
+    }
+
+    async fn launch(program: PathBuf, folder: TempDir, arguments: &[&str]) -> Result<Self> {
         let path = folder.path().to_str().context("a path isn't Unicode")?;
         let config = AcpAgentConfig::new(program)
             .args(["acp", "--disable-telemetry"])
+            .args(arguments.iter().copied())
             .arg(format!("--gemini-dir={path}/gemini"))
             .env("AGY_CLI_DISABLE_AUTO_UPDATE", "true")
             // The sign-in answers, not a key of the user's environment.
@@ -129,6 +151,7 @@ impl Process {
         Ok(Self {
             connection,
             folder: path,
+            tool: None,
             _running: running,
         })
     }
@@ -138,7 +161,7 @@ impl Process {
 pub(super) struct Session {
     active: ActiveSession<'static, Agent>,
     /// Kept running while the session is read.
-    _process: Arc<Process>,
+    process: Arc<Process>,
 }
 
 impl Drop for Session {
@@ -170,7 +193,7 @@ impl Session {
             .await?;
         let session = Self {
             active: opened.session,
-            _process: process,
+            process,
         };
         Ok((session, opened.response))
     }
@@ -191,16 +214,23 @@ impl Session {
                 .block_task()
                 .await?;
         }
-        active.send_prompt_blocks(ask.prompt)?;
+        session.prompt(ask.prompt)?;
         Ok(session)
     }
 
+    /// Asks `prompt`, whose reply is read next.
+    pub(super) fn prompt(&mut self, prompt: Vec<ContentBlock>) -> Result<(), Error> {
+        self.active.send_prompt_blocks(prompt)
+    }
+
     /// The reply's next part.
-    async fn next(&mut self) -> Result<Part, ProviderError> {
+    pub(super) async fn next(&mut self) -> Result<Part, ProviderError> {
         loop {
             let part = match self.active.read_update().await.map_err(failed)? {
                 SessionMessage::PromptResponse(ended) => Some(end(&ended.map_err(failed)?)?),
-                SessionMessage::Message(message) => said(message).await.map_err(failed)?,
+                SessionMessage::Message(message) => {
+                    said(message, self.process.tool).await.map_err(failed)?
+                }
                 _ => None,
             };
             if let Some(part) = part {
@@ -211,9 +241,9 @@ impl Session {
 }
 
 /// What `message` adds to the reply, if anything. What the agent asks for, such
-/// as a permission, is refused, and a tool it reaches for ends the reply, as a
-/// page's text isn't to be trusted with one.
-async fn said(message: Dispatch) -> Result<Option<Part>, Error> {
+/// as a permission, is refused, and a tool it reaches for, but its own `tool`,
+/// ends the reply, as a page's text isn't to be trusted with one.
+async fn said(message: Dispatch, tool: Option<&str>) -> Result<Option<Part>, Error> {
     let mut part = None;
     MatchDispatch::new(message.into_raw())
         .if_notification(async |said: SessionNotification| {
@@ -226,6 +256,11 @@ async fn said(message: Dispatch) -> Result<Option<Part>, Error> {
                     content: ContentBlock::Text(text),
                     ..
                 }) => Some(Part::Reasoning(text.text)),
+                SessionUpdate::ToolCall(ToolCall {
+                    name: Some(name), ..
+                }) if Some(name.as_str()) == tool => None,
+                // One of a call let through above, as any other ended the reply.
+                SessionUpdate::ToolCallUpdate(_) if tool.is_some() => None,
                 SessionUpdate::ToolCall(_) | SessionUpdate::ToolCallUpdate(_) => {
                     return Err(Error::internal_error().data("it reached for a tool"));
                 }
@@ -257,8 +292,7 @@ mod tests {
     use agent_client_protocol::{
         on_receive_request,
         v1::schema::{
-            CloseSessionResponse, InitializeResponse, PromptRequest,
-            SetSessionConfigOptionResponse, ToolCall,
+            CloseSessionResponse, InitializeResponse, PromptRequest, SetSessionConfigOptionResponse,
         },
     };
     use futures::StreamExt as _;

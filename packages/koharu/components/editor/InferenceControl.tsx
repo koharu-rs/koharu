@@ -16,12 +16,13 @@ import { useTranslation } from 'react-i18next'
 import { MenuPanel } from '@/components/controls/MenuPanel'
 import { ModelPicker } from '@/components/controls/ModelPicker'
 import { OutputPicker } from '@/components/controls/OutputPicker'
-import { modelName, vendorOf } from '@/lib/models'
+import { modelName, modelsFor, vendorOf, withMode } from '@/lib/models'
 import { send, useModels, usePreferences, useSavePreferences } from '@/lib/queries'
 import { pipelineStages, useKoharuStore, type PipelineScope } from '@/lib/store'
 import { languageName } from '@/lib/translation'
 import {
   commands,
+  type Mode,
   type Model,
   type Preferences,
   type Stage,
@@ -31,7 +32,14 @@ import { Button } from '@koharu/ui/components/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@koharu/ui/components/popover'
 import { cn } from '@koharu/ui/lib/utils'
 
-type SelectorView = 'root' | 'model' | 'scope' | 'stages' | 'output'
+type SelectorView = 'root' | 'mode' | 'model' | 'scope' | 'stages' | 'output'
+
+/** The stages a model that draws needs: a whole page, its scan alone, and lettering, each text's
+ * mask and what's under it. */
+const drawnStages: Record<Exclude<Mode, 'text'>, Stage[]> = {
+  page: ['translate'],
+  filtered: ['detect', 'inpaint', 'translate'],
+}
 
 export function InferenceControl({
   onRun,
@@ -42,13 +50,18 @@ export function InferenceControl({
 }) {
   const { t } = useTranslation()
   const scope = useKoharuStore((state) => state.processingScope)
-  const stages = useKoharuStore((state) => state.processingStages)
+  const selectedStages = useKoharuStore((state) => state.processingStages)
+  const translator = usePreferences().data?.pipeline.translator
+  const mode = translator?.mode ?? 'text'
+  const stages = mode === 'text' ? selectedStages : drawnStages[mode]
   const setScope = useKoharuStore((state) => state.setProcessingScope)
   const setStages = useKoharuStore((state) => state.setProcessingStages)
   const jobs = useKoharuStore((state) => state.jobs)
   const selectedPages = useKoharuStore((state) => state.selectedPages)
   const running = Object.values(jobs).find((job) => job.state === 'running') ?? null
-  const unavailable = scope === 'selected-pages' && selectedPages.length === 0
+  const unavailable =
+    (scope === 'selected-pages' && selectedPages.length === 0) ||
+    (stages.includes('translate') && !translator?.model)
 
   return (
     <div className='flex items-center gap-1'>
@@ -103,8 +116,9 @@ function RuntimeSelector({
   const saveOutput = useSavePreferences()
   const setSettingsOpen = useKoharuStore((state) => state.setSettingsOpen)
   const translator = preferences?.pipeline.translator ?? null
+  const mode = translator?.mode ?? 'text'
   const model = translator?.model || null
-  const choices = availableModels(model, models.data ?? [])
+  const choices = availableModels(model, modelsFor(models.data ?? [], mode))
   const modelLabel = model ? modelName(choices, model) : t('inference.noModel')
   const target = translator?.target
   const outputLabel = target ? languageName(target, i18n.language) : t('inference.notSet')
@@ -122,6 +136,13 @@ function RuntimeSelector({
     setOpen(next)
     setView('root')
     if (next) void models.refetch()
+  }
+
+  const chooseMode = (next: Mode) => {
+    if (!preferences || !translator) return
+    const changed = withMode(translator, next)
+    saveModel.mutate(withTranslator(preferences, changed))
+    setView(changed.model ? 'root' : 'model')
   }
 
   const chooseModel = (next: string) => {
@@ -176,6 +197,11 @@ function RuntimeSelector({
         {view === 'root' && (
           <div className='grid gap-0.5' aria-label={t('inference.shortcuts')}>
             <SelectorRow
+              label={t('inference.mode')}
+              value={t(`inference.modes.${mode}`)}
+              onClick={() => setView('mode')}
+            />
+            <SelectorRow
               label={t('inference.model')}
               value={modelLabel}
               onClick={() => setView('model')}
@@ -185,15 +211,17 @@ function RuntimeSelector({
               value={t(`inference.scopeShort.${scope}`)}
               onClick={() => setView('scope')}
             />
-            <SelectorRow
-              label={t('inference.stages')}
-              value={
-                stages.length === 1
-                  ? t(`phase.${stages[0]}`)
-                  : t('inference.stageCount', { count: stages.length })
-              }
-              onClick={() => setView('stages')}
-            />
+            {mode === 'text' && (
+              <SelectorRow
+                label={t('inference.stages')}
+                value={
+                  stages.length === 1
+                    ? t(`phase.${stages[0]}`)
+                    : t('inference.stageCount', { count: stages.length })
+                }
+                onClick={() => setView('stages')}
+              />
+            )}
             <SelectorRow
               label={t('inference.output')}
               value={outputLabel}
@@ -213,6 +241,24 @@ function RuntimeSelector({
               <Settings className='size-3.5' /> {t('menu.settings')}
             </Button>
           </div>
+        )}
+
+        {view === 'mode' && (
+          <MenuPanel title={t('inference.mode')} onBack={() => setView('root')}>
+            <div className='grid min-w-0 gap-0.5'>
+              {(['text', 'page', 'filtered'] as const).map((option) => (
+                <SelectorOption
+                  key={option}
+                  value={option}
+                  label={t(`inference.modes.${option}`)}
+                  detail={t(`inference.modeDetails.${option}`)}
+                  selected={mode === option}
+                  disabled={running || saveModel.isPending}
+                  onSelect={chooseMode}
+                />
+              ))}
+            </div>
+          </MenuPanel>
         )}
 
         {view === 'model' && (
@@ -336,7 +382,7 @@ function SelectorOption<Value extends string>({
     >
       <span className='min-w-0 flex-1'>
         <span className='block text-[11px]'>{label}</span>
-        <span className='block text-[9px] text-muted-foreground'>{detail}</span>
+        <span className='block text-[9px] whitespace-normal text-muted-foreground'>{detail}</span>
       </span>
       {selected && <Check className='size-3.5 shrink-0 text-primary' />}
     </Button>
@@ -352,6 +398,7 @@ function availableModels(selected: string | null, models: Model[]): Model[] {
       name: selected,
       vendor: vendorOf(selected),
       images: false,
+      image_generation: false,
       tools: false,
     },
     ...models,

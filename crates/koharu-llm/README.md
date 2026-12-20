@@ -26,7 +26,8 @@ provider only when the user picked that provider.
 | credentials | API keys and sign-ins live in Koharu's encrypted secrets, under the vendor's name; no environment variable is read | |
 | sign-in | `chatgpt`, `copilot` and `grok` sign in with the user's plan in place of a key: ChatGPT through rig's sign-in, the route Codex takes; GitHub Copilot with GitHub's device code through rig's sign-in, exchanged for a Copilot session at its plan's API root, a sign-in Copilot refuses deleted; and Grok, a SuperGrok or X Premium plan, with xAI's device code through xAI's shared client, its requests going to the endpoint the Grok CLI uses | OpenCode signs in to Copilot with GitHub's device code [OpenCode Copilot]; Hermes Agent and OpenClaw sign in to xAI so [Hermes xAI] [OpenClaw xAI] |
 | Antigravity | a Google AI plan is reached through the Antigravity CLI, over the Agent Client Protocol: the user's own, or one Koharu downloads as they sign in. It signs in and keeps the sign-in. It runs in a temporary folder, so the user's settings stay out of it and the pages out of their history. Each request is a session of its default agent, with Koharu's instructions added to its own; what it asks permission for is refused, and a reply that reaches for a tool fails, as a page's text isn't to be trusted with one. A conversation keeps inside 160,000 bytes, as the program cuts a longer prompt off without saying so | its ACP server [Antigravity ACP]; rig's bridge runs it, with tools of its own [rig bridge] |
-| listing | every model the user can pick, from each vendor with a key; one that needs a key and has none lists nothing, and a list that fails is left out | LM Studio's own list says what its models can do [LM Studio list] |
+| drawing | an image model draws an image again as a prompt asks: GPT Image 2 with an OpenAI key or a ChatGPT plan, at the edits endpoint Codex's image tool uses; Nano Banana 3 with a Gemini key, through rig; and Antigravity's `generate_image`, whose program runs an agent with that tool alone, on an image in its folder, and any other tool it reaches for ends the reply | Codex's image client [Codex images] |
+| listing | every model the user can pick, from each vendor with a key, and its image model beside them; one that needs a key and has none lists nothing, and a list that fails is left out | LM Studio's own list says what its models can do [LM Studio list] |
 | what a model can do | rig's catalog says; a model it knows as neither calling tools nor keeping to a schema, such as an embedding model, is dropped, and one it doesn't know is offered with its limits unknown | |
 | retries | a request is sent again when its reply says it failed for now, as a 429 or 5xx does, or its connection was lost before one: up to 9 times, or 3 for a model list, which the interface waits for, after the wait the reply names, else until its rate-limit headers say a spent allowance resets, else one growing from 1 second to 30. A spent quota, a wait over 2 minutes, and a server that can't be reached fail at once | Gemini CLI tries 10 times, up to 30 seconds apart [Gemini CLI retries]; OpenAI's Python library doesn't retry past 2 minutes [OpenAI retries] |
 | waiting | a reply is waited for until it ends or the user stops it, however long its server says nothing, as while it loads a model, reads a long prompt, or thinks | |
@@ -99,6 +100,7 @@ Read in November 2026.
 - [rig], [Ollama API], [Codex config], [OpenAI structured outputs], [LM Studio list], [Zed providers]
 - Hosted requests: [Gemini CLI retries], [OpenAI retries], [OpenAI data controls], [xAI Responses]
 - xAI's sign-in: [Hermes xAI], [OpenClaw xAI]
+- Drawing, in December 2026: [Codex images]
 - Antigravity, in December 2026: [Antigravity ACP], [rig bridge]
 - Context: [pi compaction]
 - llama.cpp: [llama.cpp fit], [llama.cpp parallel], [llama.cpp MTP], [llama.cpp SWA], [llama.cpp checkpoints], [llama.cpp Gemma 4]; in December 2026: [llama.cpp Muse Glimmer], [llama.cpp Inkling]
@@ -107,6 +109,7 @@ Read in November 2026.
 [rig]: https://github.com/0xPlaygrounds/rig
 [Ollama API]: https://github.com/ollama/ollama/blob/main/docs/api.md
 [Codex config]: https://developers.openai.com/codex/config-reference
+[Codex images]: https://github.com/openai/codex/blob/ad29dc197acc3e38c27f01969b6826214825e188/codex-rs/codex-api/src/endpoint/images.rs
 [OpenAI structured outputs]: https://developers.openai.com/api/docs/guides/structured-outputs
 [LM Studio list]: https://lmstudio.ai/docs/developer/rest/list
 [Zed providers]: https://zed.dev/docs/ai/llm-providers#openai-api-compatible

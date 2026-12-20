@@ -206,6 +206,17 @@
     "title": "Historia"
   },
   "inference": {
+    "mode": "Traducción",
+    "modes": {
+      "text": "Texto editable",
+      "page": "Página completa",
+      "filtered": "Solo letras"
+    },
+    "modeDetails": {
+      "text": "Traduce el texto reconocido en capas editables.",
+      "page": "Envía la página completa para traducirla. El dibujo puede cambiar.",
+      "filtered": "Envía las letras detectadas sobre fondo blanco y superpone la traducción en el dibujo original de forma local."
+    },
     "entireProject": "Proyecto completo",
     "entireProjectDescription": "Procesa todas las páginas de este proyecto.",
     "model": "Modelo",

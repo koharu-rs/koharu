@@ -206,6 +206,17 @@
     "title": "Lịch sử"
   },
   "inference": {
+    "mode": "Cách dịch",
+    "modes": {
+      "text": "Văn bản chỉnh sửa được",
+      "page": "Cả trang",
+      "filtered": "Chỉ hình chữ"
+    },
+    "modeDetails": {
+      "text": "Dịch văn bản đã nhận dạng thành các lớp có thể chỉnh sửa.",
+      "page": "Gửi toàn bộ bản quét để dịch. Hình vẽ có thể thay đổi.",
+      "filtered": "Gửi ảnh chữ đã phát hiện trên nền trắng và ghép chữ đã dịch vào hình gốc trên thiết bị."
+    },
     "entireProject": "Toàn bộ dự án",
     "entireProjectDescription": "Xử lý tất cả các trang trong dự án.",
     "model": "Mô hình",

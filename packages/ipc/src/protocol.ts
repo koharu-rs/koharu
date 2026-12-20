@@ -760,6 +760,18 @@ export type Meta = {
   styles?: Partial<{ [key in Kernel]: { [key in string]: Face } }>
 }
 
+/**  How a page is translated. */
+export type Mode =
+  /**  A language model writes each block's translation, which stays text. */
+  | 'text'
+  /**  An image model draws the whole page again, its lettering translated. */
+  | 'page'
+  /**
+   *  An image model draws the page's lettering translated, shown none of the
+   *  art.
+   */
+  | 'filtered'
+
 /**  A model the translator or the agent can use, as rig's catalog describes it. */
 export type Model = {
   /**  A `vendor/model` reference, as the preferences hold one. */
@@ -768,6 +780,11 @@ export type Model = {
   vendor: string
   /**  Whether it reads images, as the translator's vision needs. */
   images: boolean
+  /**
+   *  Whether it draws images instead of writing, as the translator's image
+   *  modes need.
+   */
+  image_generation: boolean
   /**  Whether it calls tools, as the agent needs. */
   tools: boolean
 }
@@ -1483,7 +1500,11 @@ export type Transfer = {
 export type Transform = [[number, number, number], [number, number, number]]
 
 export type TranslatorConfig = {
-  /**  A `vendor/model` reference, as koharu-llm connects one. */
+  mode?: Mode
+  /**
+   *  A `vendor/model` reference, as koharu-llm connects one, to an image
+   *  model in the modes that draw.
+   */
   model?: string
   /**  A language CLDR names in English. */
   target?: string

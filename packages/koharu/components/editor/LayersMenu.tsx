@@ -4,7 +4,7 @@ import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import type { LayerActions } from '@/lib/document'
-import { send } from '@/lib/queries'
+import { send, useTranslatesBlocks } from '@/lib/queries'
 import { deleteLayers, setLocked, setVisibility } from '@/lib/scene'
 import { pipelineStages } from '@/lib/store'
 import { commands } from '@koharu/ipc/protocol'
@@ -41,6 +41,7 @@ export function LayersMenu({
 
 function Items({ actions }: { actions: LayerActions }) {
   const { t } = useTranslation()
+  const translatesBlocks = useTranslatesBlocks()
   const { blocks, show, hide, lock, unlock, remove } = actions
   const changes = [
     ['show', show, () => setVisibility(show, true, null)],
@@ -56,6 +57,7 @@ function Items({ actions }: { actions: LayerActions }) {
           {blockStages.map((stage) => (
             <ContextMenuItem
               key={stage}
+              disabled={stage === 'translate' && !translatesBlocks}
               onClick={() => send(commands.runPipeline, { blocks }, [stage])}
             >
               {t(`navigator.run.${stage}`)}

@@ -206,6 +206,17 @@
     "title": "历史记录"
   },
   "inference": {
+    "mode": "翻译方式",
+    "modes": {
+      "text": "可编辑文本",
+      "page": "整页图像",
+      "filtered": "仅文字图像"
+    },
+    "modeDetails": {
+      "text": "将识别出的文字翻译为可编辑的文本图层。",
+      "page": "发送整页原图，生成翻译后的页面。画面可能改变。",
+      "filtered": "发送检测到的白底文字图像，在本地将译文合成到原画上。"
+    },
     "entireProject": "整个项目",
     "entireProjectDescription": "处理此项目中的每个页面。",
     "model": "模型",

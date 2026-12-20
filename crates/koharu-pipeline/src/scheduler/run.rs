@@ -16,7 +16,10 @@ use petgraph::stable_graph::{NodeIndex, StableDiGraph};
 use tokio_util::sync::CancellationToken;
 
 use super::Mode;
-use crate::{Error, PipelineConfig, Result, RunId, Stage, Target, stages::inpaint::AreaWork};
+use crate::{
+    Error, PipelineConfig, Result, RunId, Stage, Target,
+    stages::{inpaint::AreaWork, translate},
+};
 
 pub(crate) struct Run {
     pub(super) id: RunId,
@@ -53,11 +56,13 @@ impl Plan {
         self.pages.len()
     }
 
-    /// What a run of `stages` on `target` works on, or why it can't run.
+    /// What a run of `stages` on `target` with `config` works on, or why it
+    /// can't run.
     pub(crate) fn new(
         project: &Project,
         target: &Target,
         stages: &BTreeSet<Stage>,
+        config: &PipelineConfig,
     ) -> Result<Self> {
         if stages.is_empty() {
             return Err(Error::invalid("a run needs a stage"));
@@ -84,6 +89,10 @@ impl Plan {
             Target::Blocks(blocks) => {
                 if stages.contains(&Stage::Detect) {
                     return Err(Error::invalid("detection doesn't run on blocks"));
+                }
+                let drawn = config.translator.mode != translate::Mode::Text;
+                if drawn && stages.contains(&Stage::Translate) {
+                    return Err(Error::invalid("an image model translates whole pages"));
                 }
                 let mut held = BTreeMap::<PageId, Vec<LayerId>>::new();
                 for &block in blocks {
@@ -238,9 +247,10 @@ mod tests {
     fn a_target_refuses_stages_that_dont_run_on_it() -> anyhow::Result<()> {
         let (_dir, session, page, block) = project()?;
         let project = session.project();
+        let config = PipelineConfig::default();
         let blocks = Target::Blocks(vec![block]);
-        assert!(Plan::new(&project, &blocks, &stages(&[Stage::Detect])).is_err());
-        let found = Plan::new(&project, &blocks, &stages(&[Stage::Recognize]))?;
+        assert!(Plan::new(&project, &blocks, &stages(&[Stage::Detect]), &config).is_err());
+        let found = Plan::new(&project, &blocks, &stages(&[Stage::Recognize]), &config)?;
         assert_eq!(found.pages.len(), 1);
         assert_eq!(found.pages[0].0, page);
 
@@ -258,8 +268,8 @@ mod tests {
             prompt: None,
             onto: Onto::New,
         };
-        assert!(Plan::new(&project, &area, &stages(&[Stage::Translate])).is_err());
-        assert!(Plan::new(&project, &area, &stages(&[Stage::Inpaint])).is_ok());
+        assert!(Plan::new(&project, &area, &stages(&[Stage::Translate]), &config).is_err());
+        assert!(Plan::new(&project, &area, &stages(&[Stage::Inpaint]), &config).is_ok());
         Ok(())
     }
 
@@ -288,12 +298,13 @@ mod tests {
         let (_dir, session, ..) = project()?;
         let project = session.project();
         let stages = stages(&[Stage::Detect, Stage::Recognize, Stage::Translate]);
-        let plan = Plan::new(&project, &Target::Project, &stages)?;
+        let config = PipelineConfig::default();
+        let plan = Plan::new(&project, &Target::Project, &stages, &config)?;
         let mut run = Run::new(
             RunId(0),
             Arc::new(Mutex::new(session)),
             project.id(),
-            PipelineConfig::default(),
+            config,
             plan,
             &stages,
         );

@@ -206,6 +206,17 @@
     "title": "History"
   },
   "inference": {
+    "mode": "Translation",
+    "modes": {
+      "text": "Editable text",
+      "page": "Full page",
+      "filtered": "Lettering only"
+    },
+    "modeDetails": {
+      "text": "Translate recognized text into editable layers.",
+      "page": "Send the full scan and receive a translated page. Artwork may change.",
+      "filtered": "Send detected lettering on white. Keep the artwork and combine the translated lettering locally."
+    },
     "entireProject": "Entire project",
     "entireProjectDescription": "Process every page in this project.",
     "model": "Model",

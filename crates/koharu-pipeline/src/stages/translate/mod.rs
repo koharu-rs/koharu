@@ -5,9 +5,11 @@
 //! keep the keys, held to a schema; an answer echoing the page before's is
 //! asked again without the history it copied. A text given back unchanged, such
 //! as a copyright line or a "!?", is in the target's script already, so it
-//! keeps its own lettering.
+//! keeps its own lettering. An image model instead draws the page's
+//! translation, each page by itself.
 
 mod conversation;
+mod drawn;
 mod model;
 mod placement;
 mod turn;
@@ -35,11 +37,27 @@ use self::{conversation::Exchange, turn::Turn};
 use super::{Member, Stopped, Task, action, key, writable};
 use crate::{PipelineConfig, Stage};
 
+/// How a page is translated.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "snake_case")]
+pub enum Mode {
+    /// A language model writes each block's translation, which stays text.
+    #[default]
+    Text,
+    /// An image model draws the whole page again, its lettering translated.
+    Page,
+    /// An image model draws the page's lettering translated, shown none of the
+    /// art.
+    Filtered,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 #[derive(specta::Type)]
 pub struct TranslatorConfig {
-    /// A `vendor/model` reference, as koharu-llm connects one.
+    pub mode: Mode,
+    /// A `vendor/model` reference, as koharu-llm connects one, to an image
+    /// model in the modes that draw.
     pub model: String,
     /// A language CLDR names in English.
     #[serde(deserialize_with = "target")]
@@ -65,6 +83,7 @@ pub struct TranslatorConfig {
 impl Default for TranslatorConfig {
     fn default() -> Self {
         Self {
+            mode: Mode::Text,
             // On 16 Blue Archive pages 9B read names and meaning that 2B
             // missed, such as Shale for シャーレ where 2B wrote "tray", at
             // about twice the decoding time.
@@ -87,7 +106,12 @@ fn system(config: &TranslatorConfig) -> Result<String> {
         Translate the manga text in each message into {target}. Each message is a page's texts as a JSON object, numbered in reading order: translate only the values, and never alter the structure or the keys. Output only the translated JSON, without any explanation.",
         target = name(&config.target)?,
     };
-    Ok(match config.instructions.trim() {
+    Ok(instructed(template, &config.instructions))
+}
+
+/// `template` with the user's `instructions` after it.
+fn instructed(template: String, instructions: &str) -> String {
+    match instructions.trim() {
         "" => template,
         instructions => formatdoc! {"
             {template}
@@ -96,7 +120,7 @@ fn system(config: &TranslatorConfig) -> Result<String> {
             template = template,
             instructions = instructions,
         },
-    })
+    }
 }
 
 fn target<'de, D: Deserializer<'de>>(deserializer: D) -> Result<LanguageIdentifier, D::Error> {
@@ -120,6 +144,9 @@ pub(crate) async fn translate(
     config: &PipelineConfig,
     mut conversation: OwnedMutexGuard<Conversation>,
 ) -> Result<()> {
+    if config.translator.mode != Mode::Text {
+        return drawn::translate(task, config).await;
+    }
     let member = &task.members[0];
     let translator = config.translator.clone();
     let (read, vision, target) = (member.clone(), translator.vision, translator.target.clone());
@@ -184,9 +211,17 @@ pub(crate) async fn translate(
         placed(&project, read.page, translated, &target)
     })
     .await??;
+    // Some blocks' translations leave the rest of what was drawn.
+    let whole = member.blocks.is_none();
+    let page = member.page;
     member
         .apply(Stage::Translate, move |session| {
-            Ok(written(&session.project(), translated, &translator))
+            let project = session.project();
+            let mut ops = written(&project, translated, &translator);
+            if whole && let Ok(page) = project.page(page) {
+                ops.extend(drawn::removals(page));
+            }
+            Ok(ops)
         })
         .await
 }

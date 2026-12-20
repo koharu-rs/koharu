@@ -36,8 +36,8 @@ only.
   panels and balloons holding it, and adds no second block over a block it
   leaves.
 - **A request that can't run fails at once**: no stages, detection on blocks, a
-  stage other than inpainting on an area, or a page or block the project
-  doesn't hold.
+  stage other than inpainting on an area, translation of blocks by an image
+  model, which draws whole pages, or a page or block the project doesn't hold.
 - **What a run told** is kept in order as it's told, the last event saying how
   it ended, so a caller that looks late still sees everything, as ComfyUI keeps
   a prompt's history [ComfyUI routes].
@@ -55,7 +55,7 @@ more. Only a stage knows its models.
 | detect | Koharu Layout HighRes, and YuzuMarker.FontDetection with `detector.style` | the scan | panels, balloons with outlines, and blocks in reading order, in place of the ones there and over the page's bottom raster, where repairs to the scan lie; each block's source frame, tilt, direction, and mask, and with `detector.style`, the kind of face its text is lettered in |
 | recognize | Manga OCR AR | the scan inside each block's source frame, with other blocks' glyphs blanked | the source's wording and its language |
 | inpaint | LaMa | the scan, each block's mask, its balloon, and its panel; for an area, the page as drawn without its lettering | the block's clean-up under its mask; for an area, that part of the raster or the clean-up it names, whose mask opens there, or a new raster limited to it by a layer mask |
-| translate | Index-Translate 9B | the page's sources in reading order, and with vision the scan | each block's translation: wording, language, and placement |
+| translate | Index-Translate 9B | the page's sources in reading order, and with vision the scan; for an image model, the scan, or each block's mask and what it covers of it | each block's translation: wording, language, and placement; by an image model, a raster on top of the page |
 
 Every stage also records its C2PA action on the layers it wrote, and detection
 its scores in its own namespace. Detection records each source's size, line
@@ -279,6 +279,25 @@ changing the model or the instructions, loses nothing.
   project opens. Its tokens are counted by how the provider counted the last
   request against rig's estimate, which undercounts Japanese and Chinese.
 
+An image model draws the translation instead, as `translator.mode` asks. Each
+page is drawn by itself, with no history, and needs no recognition:
+
+| Mode | The model gets | Goes on the page |
+|---|---|---|
+| `page` | the scan | the page as it drew it, art included, which it can change |
+| `filtered` | the page's lettering alone, what its blocks' masks cover laid on white, light ink turned dark | the lettering it drew, over the blocks' clean-ups, so detection and inpainting run first as they do for text |
+
+- **The art of a filtered page** never leaves Koharu, but for the few pixels a
+  mask reaches past its glyphs. What comes back is read as ink by how dark it is
+  and drawn in the ink of the source it's nearest, as a translation runs wider
+  than the column it's from.
+- **What was drawn before** goes when the page is translated again, by either
+  kind of model, unless it's locked. A filtered page's blocks lose the
+  translations they had, which would show under the new lettering.
+- **The prompt** is Koharu's, naming the target as the system prompt does, with
+  the user's instructions after it. On a whole page it translates sound effects
+  only with `detector.onomatopoeia`.
+
 ## 5. Running
 
 - **Models** load the first time a stage needs one, on the one thread that owns
@@ -305,7 +324,8 @@ changing the model or the instructions, loses nothing.
   as it's read.
 - **Failure.** A page the translation model blocks, can't fit, or answers with
   nothing it can take, fails alone: it's named with the reason, and the run goes
-  on. Any other
+  on. So does any page an image model draws nothing for, as a vendor refuses one
+  in more ways than can be told from its other failures. Any other
   failure would come again with the next page, so it ends its run, a panic
   included. What it finished stays. Stopping is the same without the error, for
   every run, and cuts short a diffusion model's redraw under way.
@@ -327,6 +347,7 @@ doesn't name in English.
 | `inpainter.model` | `lama`, or `flux3-klein`, `qwen-image`, `qwen-image-uncensored` or `ideogram-4.6` |
 | `inpainter.fill` | `flux3-klein`, or another inpainter, the one Generative Fill's bar picks and keeps, as Photoshop's Generative Fill keeps its own model [Photoshop Generative Fill] |
 | `inpainter.prompt` | asks the model to remove all text and keep everything else, for a run that brings none |
+| `translator.mode` | `text`, or `page` or `filtered`, which take an image model |
 | `translator.model` | `koharu/index-translate-9b` |
 | `translator.target` | `en` |
 | `translator.instructions` | none |

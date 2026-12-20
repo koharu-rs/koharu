@@ -206,6 +206,17 @@
     "title": "Historique"
   },
   "inference": {
+    "mode": "Traduction",
+    "modes": {
+      "text": "Texte modifiable",
+      "page": "Page entière",
+      "filtered": "Lettrage seul"
+    },
+    "modeDetails": {
+      "text": "Traduit le texte reconnu en calques modifiables.",
+      "page": "Envoie la page entière pour la traduire. Le dessin peut changer.",
+      "filtered": "Envoie le lettrage détecté sur fond blanc et superpose la traduction au dessin original sur cet appareil."
+    },
     "entireProject": "Projet entier",
     "entireProjectDescription": "Traiter toutes les pages de ce projet.",
     "model": "Modèle",

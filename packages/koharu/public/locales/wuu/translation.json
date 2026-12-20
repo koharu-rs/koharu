@@ -206,6 +206,17 @@
     "title": "历史记录"
   },
   "inference": {
+    "mode": "翻译方式",
+    "modes": {
+      "text": "好编辑个文字",
+      "page": "整页图片",
+      "filtered": "光文字图片"
+    },
+    "modeDetails": {
+      "text": "拿识别出来个文字翻译成好编辑个文字图层。",
+      "page": "发送整页原图，生成翻译好个页面。画面可能会变。",
+      "filtered": "发送检测出来个白底文字图片，勒本地拿译文合成到原画浪。"
+    },
     "entireProject": "整个项目",
     "entireProjectDescription": "拿箇个项目里向个页面侪处理一遍。",
     "model": "模型",

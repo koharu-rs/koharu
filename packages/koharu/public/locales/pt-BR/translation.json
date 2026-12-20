@@ -206,6 +206,17 @@
     "title": "Histórico"
   },
   "inference": {
+    "mode": "Tradução",
+    "modes": {
+      "text": "Texto editável",
+      "page": "Página inteira",
+      "filtered": "Somente letras"
+    },
+    "modeDetails": {
+      "text": "Traduz o texto reconhecido em camadas editáveis.",
+      "page": "Envia a página inteira para tradução. A arte pode mudar.",
+      "filtered": "Envia as letras detectadas em fundo branco e aplica a tradução à arte original neste dispositivo."
+    },
     "entireProject": "Projeto inteiro",
     "entireProjectDescription": "Processa todas as páginas deste projeto.",
     "model": "Modelo",

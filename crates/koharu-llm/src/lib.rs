@@ -13,7 +13,9 @@ use anyhow::{Context as _, Result};
 use rig_core::{catalog::ModelSpec, driver::DynModel, operation::Completion};
 
 pub use context::{Context, compaction};
-pub use hosted::{Endpoint, Providers, SignInPrompt, VENDORS, connected, sign_in, sign_out};
+pub use hosted::{
+    Endpoint, Providers, SignInPrompt, VENDORS, connected, generate_image, sign_in, sign_out,
+};
 pub use local::{Local, Quantization, Sampling, Size, local};
 pub use model::answers;
 pub use rig_agent::{agent::AgentBuilder, completion::PromptError};
@@ -55,17 +57,22 @@ pub struct Model {
     pub vendor: String,
     /// Whether it reads images, as the translator's vision needs.
     pub images: bool,
+    /// Whether it draws images instead of writing, as the translator's image
+    /// modes need.
+    pub image_generation: bool,
     /// Whether it calls tools, as the agent needs.
     pub tools: bool,
 }
 
 impl From<&ModelSpec> for Model {
     fn from(spec: &ModelSpec) -> Self {
+        let vendor = spec.provider.vendor();
         Self {
             reference: spec.reference(),
             name: spec.display_name.clone(),
-            vendor: spec.provider.vendor().to_string(),
+            vendor: vendor.to_string(),
             images: spec.input.image,
+            image_generation: hosted::draws(vendor, &spec.id),
             tools: spec.tools,
         }
     }

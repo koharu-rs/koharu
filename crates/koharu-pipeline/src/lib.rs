@@ -20,5 +20,5 @@ pub use stages::{
     detect::{Detector, DetectorConfig, Thresholds},
     inpaint::{Inpainter, InpainterConfig},
     recognize::{Recognizer, RecognizerConfig},
-    translate::TranslatorConfig,
+    translate::{Mode, TranslatorConfig},
 };

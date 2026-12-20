@@ -206,6 +206,17 @@
     "title": "步驟記錄"
   },
   "inference": {
+    "mode": "翻譯方式",
+    "modes": {
+      "text": "可編輯文字",
+      "page": "整頁圖片",
+      "filtered": "僅文字圖片"
+    },
+    "modeDetails": {
+      "text": "將辨識出的文字翻譯為可編輯的文字圖層。",
+      "page": "傳送整頁原圖，產生翻譯後的頁面。畫面可能改變。",
+      "filtered": "傳送偵測到的白底文字圖片，在本機將譯文合成到原畫上。"
+    },
     "entireProject": "整個專案",
     "entireProjectDescription": "處理此專案中的每個頁面。",
     "model": "模型",
