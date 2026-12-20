@@ -12,6 +12,6 @@
 )]
 
 /// The llama.cpp release the headers come from.
-pub const RELEASE: &str = "b13526";
+pub const RELEASE: &str = "b13548";
 
 include!(concat!(env!("OUT_DIR"), "/bindings.rs"));
