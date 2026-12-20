@@ -5728,7 +5728,6 @@ version = "0.127.1"
 dependencies = [
  "bindgen",
  "fs-err",
- "prettyplease",
  "proc-macro2",
  "quote",
  "syn 3.0.10",
@@ -6200,7 +6199,6 @@ dependencies = [
  "fs-err",
  "half",
  "koharu-torch-sys",
- "prettyplease",
  "proc-macro2",
  "quote",
  "syn 3.0.10",
