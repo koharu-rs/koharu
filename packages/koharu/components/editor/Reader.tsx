@@ -67,14 +67,16 @@ export function Reader() {
   const pages = project?.pages ?? []
   const index = pages.findIndex((page) => page.id === project?.page)
   const reading = useGallery((state) => (project ? state.readings[project.name] : undefined))
+  // A webtoon's strip: a chapter its site calls vertical, or an imported image cut into pages,
+  // which show its regions.
+  const strip = reading?.direction === 'vertical' || pages.some((page) => page.background?.region)
   const [preferred, setPreferred] = useState<Turning>(storedDirection)
-  // A chapter's own direction wins; a webtoon's strip turns forward downward and to the right.
+  // A chapter's own direction wins; a vertical one turns forward downward and to the right.
   const direction: Turning =
-    reading?.direction === 'rtl' ? 'rtl' : reading?.direction ? 'ltr' : preferred
+    reading?.direction === 'vertical' ? 'ltr' : (reading?.direction ?? preferred)
   // What a click on the left half and on the right half turns by.
   const [left, right] = direction === 'rtl' ? [1, -1] : [-1, 1]
 
-  // Two pages show side by side while the reader is wider than tall, except a webtoon's strip.
   const [wide, setWide] = useState(false)
   // Measured before the reader first paints, so it asks for its spread with its layout.
   useLayoutEffect(() => {
@@ -89,7 +91,8 @@ export function Reader() {
     observer.observe(element)
     return () => observer.disconnect()
   }, [])
-  const spreading = wide && reading?.direction !== 'vertical'
+  // Two pages show side by side while the reader is wider than tall, except a webtoon's strip.
+  const spreading = wide && !strip
   const [shifted, setShifted] = useState(false)
   const firstAlone = standsAlone(reading?.firstPage, direction) !== shifted
   const spreadsShown = spreading
