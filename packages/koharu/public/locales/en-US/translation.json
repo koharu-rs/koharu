@@ -297,6 +297,12 @@
     "vertical": "Vertical"
   },
   "layers": {
+    "actions": {
+      "hide": "Hide",
+      "lock": "Lock",
+      "show": "Show",
+      "unlock": "Unlock"
+    },
     "delete": "Delete {{name}}",
     "edit": "Edit {{name}}",
     "empty": "No layers on this page.",
@@ -382,6 +388,8 @@
     "actionsFor": "Actions for {{page}}",
     "delete": "Delete",
     "deleteDescription": "This deletes “{{page}}” and its layers. You can undo it.",
+    "deleteSelectedDescription": "This deletes the {{count}} selected pages and their layers. You can undo it.",
+    "deleteSelectedTitle": "Delete selected pages?",
     "deleteTitle": "Delete page?",
     "emptyDescription": "Import or drop image files or a folder, or paste an image, to add pages.",
     "emptyTitle": "No pages yet",

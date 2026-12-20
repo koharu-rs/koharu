@@ -20,7 +20,7 @@ import { HardwareStatus } from '@/components/editor/HardwareStatus'
 import { send, thumbnailKey, useImportPages, usePage, useProject } from '@/lib/queries'
 import { deletePages, movePage } from '@/lib/scene'
 import { pipelineStages, useKoharuStore } from '@/lib/store'
-import { commands, type ImportSource, type PageSummary, type Stage } from '@koharu/ipc/protocol'
+import { commands, type ImportSource, type PageId, type PageSummary } from '@koharu/ipc/protocol'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -52,6 +52,12 @@ import { cn } from '@koharu/ui/lib/utils'
 
 const emptyPages: PageSummary[] = []
 
+/** The pages Delete asks about, and the first one's number, which names it when it's alone. */
+interface Deleting {
+  pages: PageId[]
+  number: number
+}
+
 export function PageRail() {
   const { t } = useTranslation()
   const project = useProject().data
@@ -66,8 +72,8 @@ export function PageRail() {
   // A page being dragged, and the place of the page it's over.
   const [dragged, setDragged] = useState<{ page: string; target: number | null } | null>(null)
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }))
-  // The page Delete asks about, kept while its dialog closes so the dialog still names it.
-  const [pageToDelete, setPageToDelete] = useState<{ page: string; number: number } | null>(null)
+  // What the delete dialog asks about, kept while it closes so it still names the pages.
+  const [deleting, setDeleting] = useState<Deleting | null>(null)
   const [confirmingDelete, setConfirmingDelete] = useState(false)
   const pageList = useRef<HTMLDivElement>(null)
   const pageVirtualizer = useVirtualizer({
@@ -110,12 +116,17 @@ export function PageRail() {
   }
 
   const deletion = useMutation({
-    mutationFn: (page: string) => deletePages([page]),
-    onSuccess: (_, page) => {
-      selectPages(selected.filter((selectedPage) => selectedPage !== page))
-      if (active === page) selectLayers([])
+    mutationFn: deletePages,
+    onSuccess: (_, deleted) => {
+      selectPages(selected.filter((page) => !deleted.includes(page)))
+      if (active !== null && deleted.includes(active)) selectLayers([])
     },
   })
+
+  const askDelete = (chosen: PageId[]) => {
+    setDeleting({ pages: chosen, number: pages.findIndex(({ id }) => id === chosen[0]) + 1 })
+    setConfirmingDelete(true)
+  }
 
   /** A page dropped on another takes its place; `move_page` counts its index after the page is
    * taken out, which is that place either way. */
@@ -205,14 +216,11 @@ export function PageRail() {
                         revision={project?.revisions[page.id]}
                         active={active === page.id}
                         selected={selected.includes(page.id)}
+                        selection={selected}
                         dragged={dragged?.page === page.id}
                         target={dragged !== null && dragged.target === index}
                         onSelect={(additive, range) => select(index, additive, range)}
-                        onRun={(stage) => send(commands.runPipeline, { pages: [page.id] }, [stage])}
-                        onDelete={() => {
-                          setPageToDelete({ page: page.id, number: index + 1 })
-                          setConfirmingDelete(true)
-                        }}
+                        onDelete={askDelete}
                       />
                     </div>
                   )
@@ -243,31 +251,62 @@ export function PageRail() {
           <HardwareStatus />
         </div>
       </aside>
-      <AlertDialog open={confirmingDelete} onOpenChange={setConfirmingDelete}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t('navigator.deleteTitle')}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {t('navigator.deleteDescription', {
-                page: t('navigator.pageNumber', { number: pageToDelete?.number }),
-              })}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
-            <AlertDialogAction
-              variant='destructive'
-              onClick={() => {
-                setConfirmingDelete(false)
-                if (pageToDelete !== null) deletion.mutate(pageToDelete.page)
-              }}
-            >
-              {t('navigator.delete')}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      {deleting && (
+        <DeleteDialog
+          deleting={deleting}
+          open={confirmingDelete}
+          onOpenChange={setConfirmingDelete}
+          onDelete={deletion.mutate}
+        />
+      )}
     </>
+  )
+}
+
+function DeleteDialog({
+  deleting: { pages, number },
+  open,
+  onOpenChange,
+  onDelete,
+}: {
+  deleting: Deleting
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  onDelete: (pages: PageId[]) => void
+}) {
+  const { t } = useTranslation()
+  const [title, description] =
+    pages.length > 1
+      ? [
+          t('navigator.deleteSelectedTitle'),
+          t('navigator.deleteSelectedDescription', { count: pages.length }),
+        ]
+      : [
+          t('navigator.deleteTitle'),
+          t('navigator.deleteDescription', { page: t('navigator.pageNumber', { number }) }),
+        ]
+
+  return (
+    <AlertDialog open={open} onOpenChange={onOpenChange}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{title}</AlertDialogTitle>
+          <AlertDialogDescription>{description}</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
+          <AlertDialogAction
+            variant='destructive'
+            onClick={() => {
+              onOpenChange(false)
+              onDelete(pages)
+            }}
+          >
+            {t('navigator.delete')}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   )
 }
 
@@ -321,10 +360,10 @@ function PageItem({
   revision,
   active,
   selected,
+  selection,
   dragged,
   target,
   onSelect,
-  onRun,
   onDelete,
 }: {
   page: PageSummary
@@ -334,11 +373,12 @@ function PageItem({
   revision: string | undefined
   active: boolean
   selected: boolean
+  /** Every selected page, which a right-click's menu acts on. */
+  selection: PageId[]
   dragged: boolean
   target: boolean
   onSelect: (additive: boolean, range: boolean) => void
-  onRun: (stage: Stage) => void
-  onDelete: () => void
+  onDelete: (pages: PageId[]) => void
 }) {
   const { t } = useTranslation()
   const name = t('navigator.pageNumber', { number: index + 1 })
@@ -348,8 +388,13 @@ function PageItem({
   const { onPointerDown, ...listeners } = handle.listeners ?? {}
 
   return (
-    // A right-click on the page opens the menu its button does.
-    <ContextMenu>
+    // A right-click on the page opens the menu its button does, for every selected page; one outside
+    // the selection is selected first, as Photoshop does a layer.
+    <ContextMenu
+      onOpenChange={(open) => {
+        if (open && !selected) onSelect(false, false)
+      }}
+    >
       <ContextMenuTrigger>
         <article
           ref={(element) => {
@@ -413,7 +458,7 @@ function PageItem({
                   <PageActions
                     Item={DropdownMenuItem}
                     Separator={DropdownMenuSeparator}
-                    onRun={onRun}
+                    pages={[page.id]}
                     onDelete={onDelete}
                   />
                 </DropdownMenuContent>
@@ -431,7 +476,7 @@ function PageItem({
         <PageActions
           Item={ContextMenuItem}
           Separator={ContextMenuSeparator}
-          onRun={onRun}
+          pages={selection}
           onDelete={onDelete}
         />
       </ContextMenuContent>
@@ -483,29 +528,33 @@ const pageMenu = 'w-auto min-w-20 border border-border/50 p-0.5 shadow-sm ring-0
 const pageMenuItem =
   'min-h-7 gap-1 px-1.5 py-0.5 text-[11px] [&_svg:not([class*="size-"])]:size-3.5'
 
-/** A page's actions, as the items of the menu `Item` and `Separator` belong to: each pipeline
- * stage on the page alone, in the pipeline's order, then deleting it. */
+/** The actions on `pages`, as the items of the menu `Item` and `Separator` belong to: each pipeline
+ * stage alone, in the pipeline's order, then deleting them. */
 function PageActions({
   Item,
   Separator,
-  onRun,
+  pages,
   onDelete,
 }: {
   Item: typeof DropdownMenuItem | typeof ContextMenuItem
   Separator: typeof DropdownMenuSeparator | typeof ContextMenuSeparator
-  onRun: (stage: Stage) => void
-  onDelete: () => void
+  pages: PageId[]
+  onDelete: (pages: PageId[]) => void
 }) {
   const { t } = useTranslation()
   return (
     <>
       {pipelineStages.map((stage) => (
-        <Item key={stage} className={pageMenuItem} onClick={() => onRun(stage)}>
+        <Item
+          key={stage}
+          className={pageMenuItem}
+          onClick={() => send(commands.runPipeline, { pages }, [stage])}
+        >
           {t(`navigator.run.${stage}`)}
         </Item>
       ))}
       <Separator />
-      <Item variant='destructive' className={pageMenuItem} onClick={onDelete}>
+      <Item variant='destructive' className={pageMenuItem} onClick={() => onDelete(pages)}>
         {t('navigator.delete')}
       </Item>
     </>

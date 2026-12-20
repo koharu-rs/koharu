@@ -297,6 +297,12 @@
     "vertical": "竖排"
   },
   "layers": {
+    "actions": {
+      "hide": "囥脱",
+      "lock": "锁牢",
+      "show": "显示",
+      "unlock": "解锁"
+    },
     "delete": "删除 {{name}}",
     "edit": "编辑 {{name}}",
     "empty": "箇页浪呒没图层。",
@@ -382,6 +388,8 @@
     "actionsFor": "{{page}} 个操作",
     "delete": "删除",
     "deleteDescription": "“{{page}}”搭伊个图层会删除。箇个操作好撤销。",
+    "deleteSelectedDescription": "拣中个 {{count}} 页搭伊拉个图层会删除。箇个操作好撤销。",
+    "deleteSelectedTitle": "要删除拣中个页面？",
     "deleteTitle": "要删除页面？",
     "emptyDescription": "要添加页面，先导入或者拖进图像文件、文件夹，或者粘贴一张图像。",
     "emptyTitle": "还呒没页面",

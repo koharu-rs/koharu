@@ -297,6 +297,12 @@
     "vertical": "Dọc"
   },
   "layers": {
+    "actions": {
+      "hide": "Ẩn",
+      "lock": "Khóa",
+      "show": "Hiện",
+      "unlock": "Mở khóa"
+    },
     "delete": "Xóa {{name}}",
     "edit": "Sửa {{name}}",
     "empty": "Trang này chưa có lớp.",
@@ -382,6 +388,8 @@
     "actionsFor": "Thao tác với {{page}}",
     "delete": "Xóa",
     "deleteDescription": "“{{page}}” và các lớp trên trang sẽ bị xóa. Bạn có thể hoàn tác.",
+    "deleteSelectedDescription": "{{count}} trang đã chọn và các lớp trên đó sẽ bị xóa. Bạn có thể hoàn tác.",
+    "deleteSelectedTitle": "Xóa các trang đã chọn?",
     "deleteTitle": "Xóa trang này?",
     "emptyDescription": "Nhập hoặc kéo thả tệp ảnh hay thư mục, hoặc dán ảnh để thêm trang.",
     "emptyTitle": "Chưa có trang nào",

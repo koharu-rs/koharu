@@ -297,6 +297,12 @@
     "vertical": "Vertical"
   },
   "layers": {
+    "actions": {
+      "hide": "Masquer",
+      "lock": "Verrouiller",
+      "show": "Afficher",
+      "unlock": "Déverrouiller"
+    },
     "delete": "Supprimer {{name}}",
     "edit": "Modifier {{name}}",
     "empty": "Aucun calque sur cette page.",
@@ -382,6 +388,8 @@
     "actionsFor": "Actions pour {{page}}",
     "delete": "Supprimer",
     "deleteDescription": "Cette action supprime « {{page}} » et ses calques. Vous pouvez l’annuler.",
+    "deleteSelectedDescription": "Cette action supprime les {{count}} pages sélectionnées et leurs calques. Vous pouvez l’annuler.",
+    "deleteSelectedTitle": "Supprimer les pages sélectionnées ?",
     "deleteTitle": "Supprimer la page ?",
     "emptyDescription": "Importez ou déposez des fichiers image ou un dossier, ou collez une image, pour ajouter des pages.",
     "emptyTitle": "Aucune page pour l’instant",

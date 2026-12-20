@@ -297,6 +297,12 @@
     "vertical": "Vertical"
   },
   "layers": {
+    "actions": {
+      "hide": "Ocultar",
+      "lock": "Bloquear",
+      "show": "Mostrar",
+      "unlock": "Desbloquear"
+    },
     "delete": "Excluir {{name}}",
     "edit": "Editar {{name}}",
     "empty": "Não há camadas nesta página.",
@@ -382,6 +388,8 @@
     "actionsFor": "Ações para {{page}}",
     "delete": "Excluir",
     "deleteDescription": "Isso exclui “{{page}}” e suas camadas. Você pode desfazer.",
+    "deleteSelectedDescription": "Isso exclui as {{count}} páginas selecionadas e suas camadas. Você pode desfazer.",
+    "deleteSelectedTitle": "Excluir as páginas selecionadas?",
     "deleteTitle": "Excluir página?",
     "emptyDescription": "Importe ou arraste arquivos de imagem ou uma pasta, ou cole uma imagem, para adicionar páginas.",
     "emptyTitle": "Ainda não há páginas",

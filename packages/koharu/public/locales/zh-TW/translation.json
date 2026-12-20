@@ -297,6 +297,12 @@
     "vertical": "直排"
   },
   "layers": {
+    "actions": {
+      "hide": "隱藏",
+      "lock": "鎖定",
+      "show": "顯示",
+      "unlock": "解鎖"
+    },
     "delete": "刪除 {{name}}",
     "edit": "編輯 {{name}}",
     "empty": "此頁面沒有圖層。",
@@ -382,6 +388,8 @@
     "actionsFor": "{{page}} 的操作",
     "delete": "刪除",
     "deleteDescription": "這將刪除「{{page}}」及其圖層。此操作可以復原。",
+    "deleteSelectedDescription": "這將刪除選取的 {{count}} 個頁面及其圖層。此操作可以復原。",
+    "deleteSelectedTitle": "刪除選取的頁面？",
     "deleteTitle": "刪除頁面？",
     "emptyDescription": "匯入或拖入影像檔案或資料夾，或貼上影像以新增頁面。",
     "emptyTitle": "尚無頁面",

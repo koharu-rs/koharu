@@ -297,6 +297,12 @@
     "vertical": "Dikey"
   },
   "layers": {
+    "actions": {
+      "hide": "Gizle",
+      "lock": "Kilitle",
+      "show": "Göster",
+      "unlock": "Kilidi aç"
+    },
     "delete": "{{name}} öğesini sil",
     "edit": "{{name}} öğesini düzenle",
     "empty": "Bu sayfada katman yok.",
@@ -382,6 +388,8 @@
     "actionsFor": "{{page}} için eylemler",
     "delete": "Sil",
     "deleteDescription": "“{{page}}” ve katmanları silinir. Bu işlemi geri alabilirsiniz.",
+    "deleteSelectedDescription": "Seçili {{count}} sayfa ve katmanları silinir. Bu işlemi geri alabilirsiniz.",
+    "deleteSelectedTitle": "Seçili sayfalar silinsin mi?",
     "deleteTitle": "Sayfa silinsin mi?",
     "emptyDescription": "Sayfa eklemek için görüntü dosyalarını veya bir klasörü içe aktarın ya da sürükleyip bırakın veya bir görüntü yapıştırın.",
     "emptyTitle": "Henüz sayfa yok",

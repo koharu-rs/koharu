@@ -297,6 +297,12 @@
     "vertical": "縦書き"
   },
   "layers": {
+    "actions": {
+      "hide": "隠す",
+      "lock": "ロック",
+      "show": "表示",
+      "unlock": "ロックを解除"
+    },
     "delete": "{{name}}を削除",
     "edit": "{{name}}を編集",
     "empty": "このページにはレイヤーがありません。",
@@ -382,6 +388,8 @@
     "actionsFor": "{{page}}の操作",
     "delete": "削除",
     "deleteDescription": "「{{page}}」とそのレイヤーを削除します。元に戻せます。",
+    "deleteSelectedDescription": "選択した{{count}}ページとそのレイヤーを削除します。元に戻せます。",
+    "deleteSelectedTitle": "選択したページを削除しますか？",
     "deleteTitle": "ページを削除しますか？",
     "emptyDescription": "画像ファイルやフォルダーを読み込むかドロップするか、画像を貼り付けてページを追加します。",
     "emptyTitle": "ページがまだありません",

@@ -297,6 +297,12 @@
     "vertical": "竖排"
   },
   "layers": {
+    "actions": {
+      "hide": "隐藏",
+      "lock": "锁定",
+      "show": "显示",
+      "unlock": "解锁"
+    },
     "delete": "删除 {{name}}",
     "edit": "编辑 {{name}}",
     "empty": "此页面上没有图层。",
@@ -382,6 +388,8 @@
     "actionsFor": "{{page}} 的操作",
     "delete": "删除",
     "deleteDescription": "这将删除“{{page}}”及其图层。此操作可以撤销。",
+    "deleteSelectedDescription": "这将删除所选的 {{count}} 个页面及其图层。此操作可以撤销。",
+    "deleteSelectedTitle": "删除所选页面？",
     "deleteTitle": "删除页面？",
     "emptyDescription": "导入或拖入图像文件或文件夹，或粘贴图像以添加页面。",
     "emptyTitle": "还没有页面",

@@ -187,6 +187,44 @@ export function removableLayers(layers: Layer[], selected: LayerId[]): LayerId[]
   return outermostLayers(layers, removable)
 }
 
+/** The layers each item of the Layers panel's menu acts on, none where it has nothing to do. The scene
+ * refuses a whole edit over one layer whose lock stands in the way, so each leaves out what its edit
+ * couldn't change. */
+export interface LayerActions {
+  /** The text blocks among the selected layers or inside them. */
+  blocks: LayerId[]
+  show: LayerId[]
+  /** The outermost, since what's inside one is hidden with it. */
+  hide: LayerId[]
+  /** The outermost, since what's inside one is locked with it. */
+  lock: LayerId[]
+  /** A parent before its children, whose locks come off only once its own has. */
+  unlock: LayerId[]
+  remove: LayerId[]
+}
+
+/** What the Layers panel's menu can do with `selected`. */
+export function layerActions(layers: Layer[], selected: LayerId[]): LayerActions {
+  const all = walkLayers(layers)
+  const among = (ids: LayerId[]) => all.filter(({ layer }) => ids.includes(layer.id))
+  const ids = (placed: Placed[]) => placed.map(({ layer }) => layer.id)
+  const chosen = among(selected)
+  const outermost = among(outermostLayers(layers, selected))
+  const leaves = among(expandLayerSelection(layers, selected))
+  const unlockable = chosen.filter(({ layer, ancestors }) => {
+    const lockedAbove = ancestors.filter((ancestor) => ancestor.locked)
+    return layer.locked && lockedAbove.every(({ id }) => selected.includes(id))
+  })
+  return {
+    blocks: ids(leaves.filter((leaf) => isBlockLayer(leaf.layer) && !isLockedLayer(leaf))),
+    show: ids(chosen.filter(({ layer }) => !layer.visible)),
+    hide: ids(outermost.filter(({ layer }) => layer.visible)),
+    lock: ids(outermost.filter((placed) => !isLockedLayer(placed))),
+    unlock: ids(unlockable),
+    remove: removableLayers(layers, selected),
+  }
+}
+
 /** A rich text's characters. */
 export function plainText(text: Text | null | undefined): string {
   return (text?.content ?? []).map((span) => span.insert).join('')

@@ -33,6 +33,7 @@ import {
 import { type MouseEvent, type Ref, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { LayersMenu } from '@/components/editor/LayersMenu'
 import {
   dropMoves,
   findLayer,
@@ -40,10 +41,12 @@ import {
   isContainer,
   isRemovableLayer,
   isTextLayer,
+  layerActions,
   outermostLayers,
   plainText,
   type BlockLayer,
   type Drop,
+  type LayerActions,
   type Part,
   type Placed,
 } from '@/lib/document'
@@ -105,6 +108,8 @@ export function LayersPanel() {
   // A drag of rows: the layers it carries, in the scene's order, and where it would put them now.
   const [drag, setDrag] = useState<{ layers: LayerId[]; drop: Drop | null } | null>(null)
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }))
+  // What the right-click menu acts on, read as it opens, so it keeps its items while it closes.
+  const [actions, setActions] = useState<LayerActions | null>(null)
 
   const deletion = useMutation({
     mutationFn: (layer: LayerId) => deleteLayers([layer]),
@@ -194,6 +199,14 @@ export function LayersPanel() {
     )
   }
 
+  /** A right-click on a selected layer opens the menu for every selected one, and on another selects
+   * it first, as Photoshop's Layers panel does. */
+  const openMenu = (layer: LayerId) => {
+    const within = selected.includes(layer)
+    if (!within) selectLayer(layer, false, false)
+    setActions(layerActions(page.layers, within ? selected : [layer]))
+  }
+
   return (
     <div className='flex min-h-0 flex-1 flex-col'>
       <DndContext
@@ -210,31 +223,38 @@ export function LayersPanel() {
       >
         <ScrollArea className='min-h-0 flex-1'>
           <div className='py-0.5'>
-            {rows.map(({ placed, depth }, index) => {
-              const { layer } = placed
-              return (
-                <LayerRow
-                  key={layer.id}
-                  ref={layer.id === topmost ? topmostRow : undefined}
-                  layer={layer}
-                  index={index}
-                  depth={depth}
-                  selected={selected.includes(layer.id)}
-                  picked={pickedPart(layer)}
-                  onPick={(part, toggle) => isBlockLayer(layer) && pickPart(layer, part, toggle)}
-                  expanded={expandedLayer === layer.id}
-                  onSelect={(event) =>
-                    selectLayer(layer.id, event.ctrlKey || event.metaKey, event.shiftKey)
-                  }
-                  onToggle={() => send(setVisibility, [layer.id], !layer.visible, null)}
-                  onLock={() => send(setLocked, [layer.id], !layer.locked)}
-                  lockedAbove={placed.ancestors.some((ancestor) => ancestor.locked)}
-                  carried={[...placed.ancestors, layer].some(({ id }) => drag?.layers.includes(id))}
-                  drop={drag?.drop?.target === layer.id ? drag.drop.zone : undefined}
-                  onDelete={isRemovableLayer(placed) ? () => deletion.mutate(layer.id) : undefined}
-                />
-              )
-            })}
+            <LayersMenu actions={actions}>
+              {rows.map(({ placed, depth }, index) => {
+                const { layer } = placed
+                return (
+                  <LayerRow
+                    key={layer.id}
+                    ref={layer.id === topmost ? topmostRow : undefined}
+                    layer={layer}
+                    index={index}
+                    depth={depth}
+                    selected={selected.includes(layer.id)}
+                    picked={pickedPart(layer)}
+                    onPick={(part, toggle) => isBlockLayer(layer) && pickPart(layer, part, toggle)}
+                    expanded={expandedLayer === layer.id}
+                    onMenu={() => openMenu(layer.id)}
+                    onSelect={(event) =>
+                      selectLayer(layer.id, event.ctrlKey || event.metaKey, event.shiftKey)
+                    }
+                    onToggle={() => send(setVisibility, [layer.id], !layer.visible, null)}
+                    onLock={() => send(setLocked, [layer.id], !layer.locked)}
+                    lockedAbove={placed.ancestors.some((ancestor) => ancestor.locked)}
+                    carried={[...placed.ancestors, layer].some(({ id }) =>
+                      drag?.layers.includes(id),
+                    )}
+                    drop={drag?.drop?.target === layer.id ? drag.drop.zone : undefined}
+                    onDelete={
+                      isRemovableLayer(placed) ? () => deletion.mutate(layer.id) : undefined
+                    }
+                  />
+                )
+              })}
+            </LayersMenu>
             {rows.length === 0 && <EmptyInspector>{t('layers.empty')}</EmptyInspector>}
           </div>
         </ScrollArea>
@@ -258,6 +278,7 @@ function LayerRow({
   selected,
   picked,
   expanded,
+  onMenu,
   onSelect,
   onPick,
   onToggle,
@@ -275,6 +296,8 @@ function LayerRow({
   /** The block's part selected for the brush, if one is. */
   picked: Part | undefined
   expanded: boolean
+  /** A right-click on it, before the panel's menu opens. */
+  onMenu: () => void
   onSelect: (event: MouseEvent<HTMLButtonElement>) => void
   onPick: (part: Part, toggle: boolean) => void
   onToggle: () => void
@@ -300,6 +323,7 @@ function LayerRow({
     <div
       ref={ref}
       className='group min-w-0 px-1 py-px'
+      onContextMenu={onMenu}
       style={{ paddingLeft: `${depth * 10 + 4}px` }}
     >
       <div
