@@ -1,3 +1,10 @@
+## [0.127.2](https://github.com/koharu-rs/koharu/compare/0.127.1..0.127.2) - 2026-12-20
+
+### 🐛 Bug Fixes
+
+- *(diffusion)* Load stable-diffusion.cpp master-1275 - ([6526dba](https://github.com/koharu-rs/koharu/commit/6526dba20299e54a265ac530590beda0d4cdf4a1))
+- *(llama)* Load llama.cpp b13548, which Windows can open on AMD GPUs - ([c941b12](https://github.com/koharu-rs/koharu/commit/c941b12b17515132dff259be2ec1d932d9ef9764))
+
 ## [0.127.1](https://github.com/koharu-rs/koharu/compare/0.127.0..0.127.1) - 2026-12-20
 
 ### 🐛 Bug Fixes
