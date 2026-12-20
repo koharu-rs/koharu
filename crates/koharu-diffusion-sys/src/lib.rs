@@ -10,6 +10,6 @@
 )]
 
 /// The stable-diffusion.cpp release the header comes from.
-pub const RELEASE: &str = "master-1266-da36a8e";
+pub const RELEASE: &str = "master-1275-3bde50d";
 
 include!(concat!(env!("OUT_DIR"), "/bindings.rs"));
