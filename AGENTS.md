@@ -54,6 +54,7 @@ Koharu is a local-first manga translator: a Rust workspace with a TypeScript int
 ## Verification
 
 - Run the smallest relevant check or focused test once, in the debug profile. Run full suites, other profiles, or end-to-end tests only when asked.
+- Run Cargo through [`cargo gc`](https://github.com/leostera/cargo-gc), such as `cargo gc check` and `cargo gc test`; `bun dev` already does. It removes what old toolchains and lock files left in `target`, and whatever its recent runs did not use, so a build only ever started outside it gets rebuilt. `bun install` installs it.
 - Add a test only where it protects a real regression boundary. Do not lock a translated phrase, a language display name, a registration string, or a one-line behavior the owner can read. Do not add a second harness for behavior existing tests cover, a test of a compatibility shim, or a benchmark nobody asked for.
 - A model port needs a structured comparison with upstream on identical inputs: shapes, ranges, boxes, scores, masks, and ordering. A green build is not that comparison.
 - A UI change needs a screenshot of the affected state. For truncation, include a long label.

@@ -32,7 +32,7 @@ bun install
 bun dev
 ```
 
-`bun install` also installs the Tauri CLI at the revision the workspace uses, with `cargo install`. `bun dev` runs `cargo tauri dev`, which starts the Next.js interface on port 3000 and the desktop app, and downloads CEF on the first build. Debug builds expose CEF remote debugging at `http://127.0.0.1:4000`.
+`bun install` also installs the Tauri CLI at the revision the workspace uses, and [cargo-gc](https://github.com/leostera/cargo-gc), with `cargo install`. `bun dev` runs `cargo gc tauri dev`, which starts the Next.js interface on port 3000 and the desktop app, and downloads CEF on the first build. Debug builds expose CEF remote debugging at `http://127.0.0.1:4000`. When it exits, cargo-gc removes the builds in `target` that the current toolchain, `Cargo.lock`, and recent runs no longer use.
 
 <Note>
   The Tauri CLI sets `CEF_PATH` for the builds it runs. Plain `cargo` commands on crates that link

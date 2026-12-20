@@ -33,7 +33,7 @@ bun install
 bun dev
 ```
 
-`bun install` 还会用 `cargo install` 安装工作区所用版本的 Tauri CLI。`bun dev` 运行 `cargo tauri dev`，在 3000 端口启动 Next.js 界面和桌面应用，首次构建时会下载 CEF。调试构建在 `http://127.0.0.1:4000` 提供 CEF 远程调试。
+`bun install` 还会用 `cargo install` 安装工作区所用版本的 Tauri CLI 和 [cargo-gc](https://github.com/leostera/cargo-gc)。`bun dev` 运行 `cargo gc tauri dev`，在 3000 端口启动 Next.js 界面和桌面应用，首次构建时会下载 CEF。调试构建在 `http://127.0.0.1:4000` 提供 CEF 远程调试。退出时，cargo-gc 会从 `target` 中删除当前工具链、`Cargo.lock` 和最近的运行都不再使用的构建。
 
 <Note>
   Tauri CLI 会为它运行的构建设置 `CEF_PATH`。直接对链接 CEF 的 crate（例如 `koharu` 和

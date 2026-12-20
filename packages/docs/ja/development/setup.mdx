@@ -32,7 +32,7 @@ bun install
 bun dev
 ```
 
-`bun install` は、ワークスペースが使うリビジョンの Tauri CLI も `cargo install` でインストールします。`bun dev` は `cargo tauri dev` を実行し、ポート 3000 で Next.js のインターフェースとデスクトップアプリを起動します。最初のビルドでは CEF をダウンロードします。デバッグビルドでは `http://127.0.0.1:4000` で CEF のリモートデバッグを利用できます。
+`bun install` は、ワークスペースが使うリビジョンの Tauri CLI と [cargo-gc](https://github.com/leostera/cargo-gc) も `cargo install` でインストールします。`bun dev` は `cargo gc tauri dev` を実行し、ポート 3000 で Next.js のインターフェースとデスクトップアプリを起動します。最初のビルドでは CEF をダウンロードします。デバッグビルドでは `http://127.0.0.1:4000` で CEF のリモートデバッグを利用できます。終了時に cargo-gc が、現在のツールチェーンと `Cargo.lock`、最近の実行で使われなくなったビルドを `target` から削除します。
 
 <Note>
   Tauri CLI は自身が実行するビルドに `CEF_PATH` を設定します。`koharu` や `koharu-desktop` など CEF
