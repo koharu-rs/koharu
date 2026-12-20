@@ -19,10 +19,6 @@ pub(crate) use cuda::hold_primary_context;
 
 use crate::{Backend, Device, Memory};
 
-// The bundled CUDA 13.3 runtimes support compute capability 7.5 and newer.
-const MIN_CUDA_VERSION: u32 = 13030;
-const MIN_COMPUTE_CAPABILITY: u32 = 75;
-
 /// A GPU a probe found, and what the runtime makes of it.
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, specta::Type)]
 pub struct Gpu {
@@ -52,8 +48,8 @@ pub enum Status {
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, specta::Type)]
 #[serde(tag = "kind", rename_all = "lowercase")]
 pub enum Reason {
-    /// Its driver supports an older CUDA than the runtimes were built with,
-    /// as `cuDriverGetVersion` counts versions: 13010 for 13.1.
+    /// Its driver supports an older CUDA than the runtimes run on, as
+    /// `cuDriverGetVersion` counts versions: 13010 for 13.1.
     Driver { version: u32, required: u32 },
     /// Its compute capability is older than the runtimes build kernels for,
     /// such as 61 for 6.1.
@@ -63,24 +59,23 @@ pub enum Reason {
     },
 }
 
-/// A GPU a probe found, which the bundled runtimes may or may not run models
-/// on.
+/// A GPU as its probe found it.
 struct Candidate {
     device: Device,
     /// Its total memory where the probe reads it, which ranks it.
     memory: u64,
-    /// The newest CUDA its driver supports, such as 13030 for 13.3, when the
-    /// CUDA driver lists it.
-    cuda: Option<u32>,
+    /// Why the bundled runtimes can't run models on it, if they can't.
+    reason: Option<Reason>,
 }
 
 impl From<Device> for Candidate {
-    /// A GPU whose probe reads only the device.
+    /// A GPU the bundled runtimes can run models on, whose probe reads only the
+    /// device.
     fn from(device: Device) -> Self {
         Self {
             device,
             memory: 0,
-            cuda: None,
+            reason: None,
         }
     }
 }
@@ -120,7 +115,7 @@ fn probe() -> Vec<Candidate> {
 
 /// The GPU `candidate` is, usable or not.
 fn judge(candidate: Candidate) -> Gpu {
-    let status = match reason(&candidate) {
+    let status = match candidate.reason {
         Some(reason) => {
             tracing::warn!(
                 gpu = %candidate.device.description,
@@ -134,27 +129,6 @@ fn judge(candidate: Candidate) -> Gpu {
     Gpu {
         device: candidate.device,
         status,
-    }
-}
-
-/// Why the bundled runtimes can't run models on `candidate`, if they can't:
-/// a driver that supports an older CUDA than they were built with, or a CUDA
-/// architecture they build no kernels for.
-fn reason(candidate: &Candidate) -> Option<Reason> {
-    if let Some(version) = candidate.cuda.filter(|&version| version < MIN_CUDA_VERSION) {
-        return Some(Reason::Driver {
-            version,
-            required: MIN_CUDA_VERSION,
-        });
-    }
-    match candidate.device.backend {
-        Backend::Cuda { compute_capability } if compute_capability < MIN_COMPUTE_CAPABILITY => {
-            Some(Reason::Architecture {
-                compute_capability,
-                required: MIN_COMPUTE_CAPABILITY,
-            })
-        }
-        _ => None,
     }
 }
 
@@ -173,7 +147,7 @@ fn rank(candidate: &Candidate) -> (bool, u8, Reverse<u64>, Reverse<u32>, usize) 
         (Backend::Vulkan | Backend::Cpu, _) => (4, 0),
     };
     (
-        reason(candidate).is_some(),
+        candidate.reason.is_some(),
         rank,
         Reverse(candidate.memory),
         Reverse(compute_capability),

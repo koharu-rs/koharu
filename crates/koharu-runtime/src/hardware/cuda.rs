@@ -9,8 +9,14 @@ use nvcuda_sys::{
     CU_DEVICE_ATTRIBUTE_INTEGRATED, CUDA_SUCCESS, CUdevice, CUdevice_attribute, CUresult, Cuda,
 };
 
-use super::Candidate;
+use super::{Candidate, Reason};
 use crate::{Backend, Device};
+
+// The bundled runtimes are built with CUDA 13.3 and run on any CUDA 13 driver,
+// as long as each holds compiled code for compute capability 7.5 and newer: a
+// driver older than the toolkit can't compile its PTX.
+const MIN_VERSION: u32 = 13000;
+const MIN_COMPUTE_CAPABILITY: u32 = 75;
 
 /// The driver, started once, or none on a system without an NVIDIA GPU.
 static DRIVER: LazyLock<Option<Cuda>> = LazyLock::new(|| {
@@ -41,6 +47,7 @@ fn candidate(cuda: &Cuda, version: u32, index: c_int) -> Option<Candidate> {
     let device = read(|device| unsafe { (cuda.cuDeviceGet)(device, index) })?;
     let major = attribute(cuda, device, CU_DEVICE_ATTRIBUTE_COMPUTE_CAPABILITY_MAJOR)?;
     let minor = attribute(cuda, device, CU_DEVICE_ATTRIBUTE_COMPUTE_CAPABILITY_MINOR)?;
+    let compute_capability = major * 10 + minor;
     let integrated = attribute(cuda, device, CU_DEVICE_ATTRIBUTE_INTEGRATED);
     let memory = read(|bytes| unsafe { (cuda.cuDeviceTotalMem_v2)(bytes, device) });
     let name = format!("CUDA{index}");
@@ -49,14 +56,31 @@ fn candidate(cuda: &Cuda, version: u32, index: c_int) -> Option<Candidate> {
             description: description(cuda, device).unwrap_or_else(|| name.clone()),
             name,
             index: usize::try_from(index).ok()?,
-            backend: Backend::Cuda {
-                compute_capability: major * 10 + minor,
-            },
+            backend: Backend::Cuda { compute_capability },
             integrated: integrated.is_some_and(|value| value != 0),
         },
         memory: memory.unwrap_or(0) as u64,
-        cuda: Some(version),
+        reason: reason(version, compute_capability),
     })
+}
+
+/// Why the bundled runtimes can't run models on a device, if they can't: they
+/// hold no code for its `compute_capability`, which no driver update helps, or
+/// `version`, the newest CUDA its driver supports, is older than they run on.
+fn reason(version: u32, compute_capability: u32) -> Option<Reason> {
+    if compute_capability < MIN_COMPUTE_CAPABILITY {
+        Some(Reason::Architecture {
+            compute_capability,
+            required: MIN_COMPUTE_CAPABILITY,
+        })
+    } else if version < MIN_VERSION {
+        Some(Reason::Driver {
+            version,
+            required: MIN_VERSION,
+        })
+    } else {
+        None
+    }
 }
 
 fn attribute(cuda: &Cuda, device: CUdevice, attribute: CUdevice_attribute) -> Option<u32> {

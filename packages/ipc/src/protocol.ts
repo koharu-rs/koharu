@@ -1162,8 +1162,8 @@ export type ReadingDirection =
 /**  Why the bundled runtimes can't run models on a GPU. */
 export type Reason =
   /**
-   *  Its driver supports an older CUDA than the runtimes were built with,
-   *  as `cuDriverGetVersion` counts versions: 13010 for 13.1.
+   *  Its driver supports an older CUDA than the runtimes run on, as
+   *  `cuDriverGetVersion` counts versions: 13010 for 13.1.
    */
   | { kind: 'driver'; version: number; required: number }
   /**
