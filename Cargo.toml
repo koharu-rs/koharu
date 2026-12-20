@@ -45,6 +45,7 @@ age = "0.13.0"
 # With the launcher that starts an agent as a child process.
 agent-client-protocol = { version = "5.9.0", features = ["process"] }
 alphanumeric-sort = "1.5.8"
+amdhip64-sys = "0.1.0"
 anyhow = "1.0.104"
 arboard = "3.7.0"
 atomicwrites = "0.4.4"
@@ -106,6 +107,7 @@ keyring = "4.2.0"
 koharu-extensions = { git = "https://github.com/koharu-rs/extensions", rev = "ca44f2426171b1d31e7e0f7b1106496bfa6171eb" }
 krilla = { version = "0.8.2", default-features = false, features = ["raster-images"] }
 kurbo = "0.13.1"
+libc = "0.2.191"
 libloading = "0.9.0"
 llguidance = "1.9.1"
 machine-uid = "0.6.0"
@@ -115,6 +117,7 @@ minijinja-contrib = { version = "3.1.0", features = ["pycompat"] }
 moxcms = "0.9.2"
 nalgebra = { version = "0.35.0", default-features = false, features = ["std"] }
 num_cpus = "1.17.0"
+nvcuda-sys = "0.1.0"
 nvidia-profile = "0.2.0"
 # oauth2 sends its requests on an older reqwest; Koharu sends them on rig's.
 oauth2 = { version = "5.0.0", default-features = false }
@@ -127,6 +130,7 @@ objc2-app-kit = { version = "0.3.2", default-features = false, features = [
     "NSResponder",
     "NSWindow",
 ] }
+opencl-sys = "0.6.7"
 parking_lot = "0.13.0"
 petgraph = "0.8.3"
 pollster = "1.0.1"

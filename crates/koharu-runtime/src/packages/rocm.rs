@@ -1,11 +1,12 @@
 //! AMD's ROCm libraries, from TheRock's wheels.
 
 use std::{
-    ffi::c_void,
+    ffi::CStr,
     path::{Path, PathBuf},
 };
 
-use anyhow::Result;
+use amdhip64_sys::{Hip, hipDeviceProp_tR0600, hipSuccess};
+use anyhow::{Context as _, Result};
 use futures::future::BoxFuture;
 
 use super::{Host, Package, extract, preload};
@@ -158,54 +159,29 @@ impl Package for Rocm {
 
 /// The index of the GPU with `expected` as its target among those HIP lists.
 fn index(folder: &Path, expected: &str) -> Result<usize> {
-    type GetDeviceCount = unsafe extern "C" fn(*mut i32) -> i32;
-    type GetDeviceProperties = unsafe extern "C" fn(*mut c_void, i32) -> i32;
-
-    #[repr(C, align(64))]
-    struct Properties([u8; 64 * 1024]);
-
     // HIP is already loaded, so this opens the same image.
-    let library = unsafe { libloading::Library::new(folder.join(HIP)) }?;
-    let get_device_count = unsafe { *library.get::<GetDeviceCount>(b"hipGetDeviceCount\0")? };
-    let get_device_properties =
-        unsafe { *library.get::<GetDeviceProperties>(b"hipGetDevicePropertiesR0600\0")? };
+    let hip = unsafe { Hip::new(folder.join(HIP)) }?;
     let mut count = 0;
-    let status = unsafe { get_device_count(&mut count) };
+    let status = unsafe { hip.hipGetDeviceCount(&mut count) };
     anyhow::ensure!(
-        status == 0 && (0..=128).contains(&count),
+        status == hipSuccess && (0..=128).contains(&count),
         "HIP reported status {status} and {count} devices"
     );
 
-    for index in 0..count {
-        let mut properties = Box::new(Properties([0; 64 * 1024]));
-        if unsafe { get_device_properties(properties.0.as_mut_ptr().cast(), index) } != 0 {
-            continue;
-        }
-        if architecture(&properties.0) == Some(expected) {
-            return Ok(index as usize);
-        }
-    }
-    anyhow::bail!("HIP lists no {expected}")
+    (0..count)
+        .find(|&index| target(&hip, index).as_deref() == Some(expected))
+        .map(|index| index as usize)
+        .with_context(|| format!("HIP lists no {expected}"))
 }
 
-/// The target in a device's properties, such as `gfx1100` of its
-/// architecture name `gfx1100:sramecc-:xnack-`.
-fn architecture(properties: &[u8]) -> Option<&str> {
-    properties
-        .windows(3)
-        .enumerate()
-        .find_map(|(start, bytes)| {
-            if bytes != b"gfx" {
-                return None;
-            }
-            let length = properties[start + 3..]
-                .iter()
-                .take_while(|byte| byte.is_ascii_alphanumeric())
-                .count();
-            let target = std::str::from_utf8(&properties[start..start + 3 + length]).ok()?;
-            target[3..]
-                .bytes()
-                .any(|byte| byte.is_ascii_digit())
-                .then_some(target)
-        })
+/// The target of the GPU at `index`, such as `gfx1100`, without the features
+/// HIP lists after it, as in `gfx1100:sramecc-:xnack-`.
+fn target(hip: &Hip, index: i32) -> Option<String> {
+    let mut properties = hipDeviceProp_tR0600::default();
+    if unsafe { hip.hipGetDevicePropertiesR0600(&mut properties, index) } != hipSuccess {
+        return None;
+    }
+    let architecture = unsafe { CStr::from_ptr(properties.gcnArchName.as_ptr()) };
+    let target = architecture.to_str().ok()?.split(':').next()?;
+    Some(target.to_owned())
 }

@@ -420,6 +420,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a97de3ad85c4425a2c267a5e91adbe49f9f14e650bd9c78e96b6bc00e5f6673a"
 
 [[package]]
+name = "amdhip64-sys"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "102cc645f872a129c42b977a6e4ae6b7953e06df882be469f8ab7de80205b62c"
+dependencies = [
+ "libloading 0.9.1",
+]
+
+[[package]]
 name = "android-activity"
 version = "0.6.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5662,6 +5671,7 @@ dependencies = [
  "indoc",
  "koharu-desktop",
  "koharu-sentry",
+ "libc",
  "machine-uid",
  "rfd",
  "sentry",
@@ -6108,6 +6118,7 @@ dependencies = [
 name = "koharu-runtime"
 version = "0.126.1"
 dependencies = [
+ "amdhip64-sys",
  "anyhow",
  "backon",
  "dirs 7.0.0",
@@ -6121,6 +6132,8 @@ dependencies = [
  "koharu-llama-sys",
  "koharu-torch-sys",
  "libloading 0.9.1",
+ "nvcuda-sys",
+ "opencl-sys",
  "parking_lot 0.13.0",
  "reqwest",
  "serde",
@@ -7378,6 +7391,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "nvcuda-sys"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "82580d67d3b91e3ec9f7ca7b3510b6d09a330a36bb695f68ab8a215bbbe4e9b9"
+dependencies = [
+ "libloading 0.9.1",
+]
+
+[[package]]
 name = "nvidia-profile"
 version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -7945,6 +7967,15 @@ checksum = "8d8c8b8e725ad26404d6896eb2f064294a0a7b4f1d9120210d85544684c4ca95"
 dependencies = [
  "dunce",
  "is-wsl",
+ "libc",
+]
+
+[[package]]
+name = "opencl-sys"
+version = "0.6.7"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "724440ed7501c237cf9c2ef1b61d7ca8e5ab5d33780832d995d297a89ca8badb"
+dependencies = [
  "libc",
 ]
 
