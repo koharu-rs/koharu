@@ -34,6 +34,14 @@ pub fn run(context: tauri::Context<CefRuntime>, files: Vec<PathBuf>) -> Result<(
     // scheduler runs on.
     tauri::async_runtime::set(tokio::runtime::Handle::current());
 
+    // Beside the launch, as loading the driver's profiles takes a while.
+    #[cfg(windows)]
+    tokio::task::spawn_blocking(|| {
+        if let Err(error) = screen::gsync() {
+            tracing::warn!("failed to turn G-SYNC off for Koharu: {error:#}");
+        }
+    });
+
     // Beside the store in Koharu's root, and in the app's local data folder
     // otherwise, which is a per-user install's folder too. That is Tauri's
     // `app_local_data_dir`, which needs the app this builds.

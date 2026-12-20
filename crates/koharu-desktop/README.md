@@ -25,6 +25,7 @@ whoever changed it last: the user, a model's run, or an agent.
 | frame | the canvas, then the interface over it, then the interface's popup, such as an open `<select>`, on the window's own surface; on X11, on a child window covering it that takes no input, since GTK draws its own window with OpenGL and NVIDIA's driver lets one graphics API at a time present to a window | Chromium presents Vulkan to a child window of its own, on its parent's depth and visual and resized with it [Chromium X11 Vulkan surface] |
 | pointer | goes to the canvas where the interface painted nothing over it, and to the interface everywhere else; a trackpad pinch zooms the canvas under it and does nothing over the interface. A pen goes as a pen, with its pressure: its tip, its barrel button, and its eraser end are the left, right, and eraser buttons, and the interface, which hears a mouse, takes the eraser as the left; a pen's release lets go of whatever its press held | a pen's tip, barrel, and eraser buttons [Pointer Events] |
 | keys | go to the side a press last landed on: after a press on the canvas, to the canvas first, and on to the interface when the canvas doesn't take the key; Tab passed on hands the keys back, as it moves the interface's focus. The input method's composition goes to the canvas while it types, its candidate window at the caret, and to the interface otherwise; the canvas's copy and paste go through the system clipboard, on one handle kept while Koharu runs, since X11 serves copied text from the app that copied it | Photoshop's document window takes the keys once clicked |
+| G-SYNC | off for Koharu, by a profile that Koharu adds to NVIDIA's driver at launch unless it has one already, the user's or NVIDIA's. The window presents only what changed, and a display that follows those frames changes its refresh rate with each, which flickers on an OLED one | Paint.NET adds itself the same profile [Paint.NET driver profile] |
 
 The page shows through wherever the interface's page is transparent, so the
 interface lays out panels and leaves the middle empty, and the canvas never
@@ -119,6 +120,7 @@ Read in November and December 2026.
 - Chromium: [Chromium X11 Vulkan surface]
 - Tauri: [Tauri installer], [Tauri app directories]
 - Clip Studio Paint: [Clip Studio Paint user data]
+- Paint.NET: [Paint.NET driver profile]
 
 [Pointer Events]: https://www.w3.org/TR/pointerevents3/#the-button-property
 [CSS Color 4]: https://www.w3.org/TR/css-color-4/#tagged-images
@@ -128,3 +130,4 @@ Read in November and December 2026.
 [Tauri installer]: https://github.com/tauri-apps/tauri/blob/17a527316d3aee46f7185c178d3b3122d8ebfd7b/crates/tauri-bundler/src/bundle/windows/nsis/installer.nsi#L546-L547
 [Tauri app directories]: https://github.com/tauri-apps/tauri/blob/17a527316d3aee46f7185c178d3b3122d8ebfd7b/crates/tauri-utils/src/config.rs#L3617-L3637
 [Clip Studio Paint user data]: https://support.clip-studio.com/en-us/faq/articles/20210039
+[Paint.NET driver profile]: https://gist.github.com/rickbrew/10e5c0fa3593ceb6f03766914f43a0c6

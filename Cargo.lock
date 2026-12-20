@@ -5811,6 +5811,7 @@ dependencies = [
  "krilla",
  "kurbo",
  "moxcms 0.9.3",
+ "nvidia-profile",
  "objc2 0.6.5",
  "objc2-app-kit 0.3.2",
  "parking_lot 0.13.0",
@@ -7375,6 +7376,22 @@ checksum = "cabcc654086861f9e1bc5115258de62ef92c79b20f4615a1b0cc57c4e82027d4"
 dependencies = [
  "libc",
 ]
+
+[[package]]
+name = "nvidia-profile"
+version = "0.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "001f6f3441f897e9ffc34bd830c33bae32e415cbbd2fe1368b7ee68abb8397a3"
+dependencies = [
+ "nvidia-profile-sys",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "nvidia-profile-sys"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "49fac34ff66973c6787e434576607be9dc4158eb65ebe5d1399a0552330ed84b"
 
 [[package]]
 name = "oauth2"

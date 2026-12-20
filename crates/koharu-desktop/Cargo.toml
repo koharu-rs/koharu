@@ -76,6 +76,7 @@ winit = { workspace = true }
 zip = { workspace = true }
 
 [target.'cfg(windows)'.dependencies]
+nvidia-profile = { workspace = true }
 windows = { workspace = true }
 
 [target.'cfg(target_os = "linux")'.dependencies]

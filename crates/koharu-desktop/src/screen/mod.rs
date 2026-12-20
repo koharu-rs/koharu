@@ -10,6 +10,8 @@
 //! call into it, so nothing borrows the window across a call into CEF.
 
 mod compose;
+#[cfg(windows)]
+mod gsync;
 mod input;
 mod keys;
 mod lockstep;
@@ -60,6 +62,8 @@ use self::{
     compose::Compositor, input::Input, lockstep::Lockstep, pace::Pacer, paint::Painted,
     shared::Importer,
 };
+#[cfg(windows)]
+pub use self::gsync::gsync;
 pub use self::{
     input::Pointer,
     keys::{Place, places},
