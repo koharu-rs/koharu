@@ -45,10 +45,11 @@ fn main() {
         })
         .collect();
 
-    let tokens = quote! { impl Tensor { #(#functions)* } };
+    let file = syn::parse2::<syn::File>(quote! { impl Tensor { #(#functions)* } })
+        .expect("the generated methods are valid Rust");
     let path =
         PathBuf::from(env::var_os("OUT_DIR").expect("Cargo sets it")).join("tensor_generated.rs");
-    fs_err::write(path, tokens.to_string()).expect("couldn't write the methods");
+    fs_err::write(path, prettyplease::unparse(&file)).expect("couldn't write the methods");
 }
 
 /// The operator's Rust name: its C name in lower case without `aten_`, with

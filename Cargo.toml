@@ -134,6 +134,7 @@ opencl-sys = "0.6.7"
 parking_lot = "0.13.0"
 petgraph = "0.8.3"
 pollster = "1.0.1"
+prettyplease = "0.3.0"
 proc-macro2 = "1.0.107"
 quick_cache = "0.8.0"
 quote = "1.0.47"
@@ -297,19 +298,60 @@ opt-level = 1
 # line tables keep files and lines in backtraces.
 debug = "line-tables-only"
 
-[profile.dev.build-override]
-# Build scripts and proc macros run during compilation; leave them unoptimized
-# and stripped so they don't pay LLVM optimization or debug-info costs.
-opt-level = 0
-debug = false
-
 [profile.dev.package."*"]
 # Optimize dependencies at level 2 instead of 3 to avoid expensive LLVM passes
 # across hundreds of crates while keeping image/ML dependencies fast.
+# Line tables are inherited from [profile.dev] so dependency backtraces keep
+# file and line numbers (including Koharu's patched forks).
 opt-level = 2
-# Keep line tables only for workspace crates; dependency debug sections made
-# the debug binary hundreds of MB larger and slowed every incremental link.
-debug = false
+
+# Cargo applies [profile.dev.package."*"] after [profile.dev.build-override],
+# so name the heavy build-only and proc-macro crates explicitly to compile them
+# unoptimized. None of these are runtime dependencies.
+[profile.dev.package.bindgen]
+opt-level = 0
+[profile.dev.package.cexpr]
+opt-level = 0
+[profile.dev.package.clang-sys]
+opt-level = 0
+[profile.dev.package.derive_more-impl]
+opt-level = 0
+[profile.dev.package.prettyplease]
+opt-level = 0
+[profile.dev.package.proc-macro2]
+opt-level = 0
+[profile.dev.package.quote]
+opt-level = 0
+[profile.dev.package.schemars_derive]
+opt-level = 0
+[profile.dev.package.serde_derive]
+opt-level = 0
+[profile.dev.package.serde_derive_internals]
+opt-level = 0
+[profile.dev.package.serde_with_macros]
+opt-level = 0
+[profile.dev.package.specta-macros]
+opt-level = 0
+[profile.dev.package.strum_macros]
+opt-level = 0
+[profile.dev.package.syn]
+opt-level = 0
+[profile.dev.package.tauri-build]
+opt-level = 0
+[profile.dev.package.tauri-codegen]
+opt-level = 0
+[profile.dev.package.tauri-macros]
+opt-level = 0
+[profile.dev.package.tauri-plugin]
+opt-level = 0
+[profile.dev.package.thiserror-impl]
+opt-level = 0
+[profile.dev.package.tokio-macros]
+opt-level = 0
+[profile.dev.package.tracing-attributes]
+opt-level = 0
+[profile.dev.package.zerocopy-derive]
+opt-level = 0
 
 [profile.release]
 # Keep debug information for Sentry's native stack traces and source context.
