@@ -1,5 +1,5 @@
 //! stable-diffusion.cpp's C API, resolved from the runtime's build when `load`
-//! is called. The header is copied verbatim from `COMMIT`.
+//! is called. The header is copied verbatim from `RELEASE`.
 
 #![allow(
     non_camel_case_types,
@@ -9,10 +9,7 @@
     clippy::all
 )]
 
-/// The koharu-rs/diffusion release built from `COMMIT`.
-pub const RELEASE: &str = "master-1236-da52b0f";
-
-/// The stable-diffusion.cpp commit the header comes from.
-pub const COMMIT: &str = "da52b0f";
+/// The stable-diffusion.cpp release the header comes from.
+pub const RELEASE: &str = "master-1266-da36a8e";
 
 include!(concat!(env!("OUT_DIR"), "/bindings.rs"));
