@@ -1,3 +1,12 @@
+## [0.127.1](https://github.com/koharu-rs/koharu/compare/0.127.0..0.127.1) - 2026-12-20
+
+### 🐛 Bug Fixes
+
+- *(diffusion)* Load stable-diffusion.cpp master-1266 - ([443b350](https://github.com/koharu-rs/koharu/commit/443b350e76f882497c0eca9403e4f651194599aa))
+- *(hardware)* Run on NVIDIA drivers from CUDA 13.0 - ([5354d30](https://github.com/koharu-rs/koharu/commit/5354d30938175519fa672ca789f8e40f18caa057))
+- *(llama)* Load llama.cpp b13526 - ([c10ee67](https://github.com/koharu-rs/koharu/commit/c10ee679665b26e1760e2e5c5e0aa016600cdabf))
+- *(reader)* Show an imported long strip one page at a time ([#2118](https://github.com/koharu-rs/koharu/issues/2118)) - ([a4cb47a](https://github.com/koharu-rs/koharu/commit/a4cb47a584ce6994031ccb6abd1f214915e92df9))
+
 ## [0.127.0](https://github.com/koharu-rs/koharu/compare/0.126.1..0.127.0) - 2026-12-20
 
 ### ⛰️  Features
