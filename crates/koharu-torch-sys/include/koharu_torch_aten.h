@@ -376,7 +376,7 @@ ATEN_API AOTITorchError aten__fft_r2c_out(AtenTensorHandle self, const int64_t* 
 
 ATEN_API AOTITorchError aten__fill_mem_eff_dropout_mask_(AtenTensorHandle self, double dropout_p, int64_t seed, int64_t offset);
 
-ATEN_API AOTITorchError aten__flash_attention_backward(AtenTensorHandle grad_out, AtenTensorHandle query, AtenTensorHandle key, AtenTensorHandle value, AtenTensorHandle out, AtenTensorHandle logsumexp, AtenTensorHandle cum_seq_q, AtenTensorHandle cum_seq_k, int64_t max_q, int64_t max_k, double dropout_p, AtenBool is_causal, AtenTensorHandle rng_state, AtenTensorHandle unused, double* scale, int64_t* window_size_left, int64_t* window_size_right, AtenTensorHandle* ret0, AtenTensorHandle* ret1, AtenTensorHandle* ret2);
+ATEN_API AOTITorchError aten__flash_attention_backward(AtenTensorHandle grad_out, AtenTensorHandle query, AtenTensorHandle key, AtenTensorHandle value, AtenTensorHandle out, AtenTensorHandle logsumexp, AtenTensorHandle cum_seq_q, AtenTensorHandle cum_seq_k, int64_t max_q, int64_t max_k, double dropout_p, AtenBool is_causal, AtenTensorHandle rng_state, AtenTensorHandle unused, double* scale, int64_t* window_size_left, int64_t* window_size_right, AtenTensorHandle* grad_logsumexp, AtenTensorHandle* ret0, AtenTensorHandle* ret1, AtenTensorHandle* ret2);
 
 ATEN_API AOTITorchError aten__flash_attention_forward(AtenTensorHandle query, AtenTensorHandle key, AtenTensorHandle value, AtenTensorHandle* cum_seq_q, AtenTensorHandle* cum_seq_k, int64_t max_q, int64_t max_k, double dropout_p, AtenBool is_causal, AtenBool return_debug_mask, double* scale, int64_t* window_size_left, int64_t* window_size_right, AtenTensorHandle* seqused_k, AtenTensorHandle* alibi_slopes, AtenTensorHandle* block_table, int64_t* num_splits, AtenTensorHandle* ret0, AtenTensorHandle* ret1, AtenTensorHandle* ret2, AtenTensorHandle* ret3, AtenTensorHandle* ret4);
 
@@ -922,6 +922,8 @@ ATEN_API AOTITorchError aten__grid_sampler_2d_cpu_fallback_out(AtenTensorHandle 
 
 ATEN_API AOTITorchError aten__grouped_mm(AtenTensorHandle self, AtenTensorHandle mat2, AtenTensorHandle* offs, AtenTensorHandle* bias, AtenDtype* out_dtype, AtenTensorHandle* ret0);
 
+ATEN_API AOTITorchError aten__grouped_mm_out(AtenTensorHandle self, AtenTensorHandle mat2, AtenTensorHandle* offs, AtenTensorHandle* bias, AtenDtype* out_dtype, AtenTensorHandle out);
+
 ATEN_API AOTITorchError aten__has_compatible_shallow_copy_type(AtenTensorHandle self, AtenTensorHandle from, AtenBool* ret0);
 
 ATEN_API AOTITorchError aten__has_same_storage_numel(AtenTensorHandle self, AtenTensorHandle other, AtenBool* ret0);
@@ -1206,6 +1208,12 @@ ATEN_API AOTITorchError aten__philox_uniform(AtenTensorHandle self, AtenTensorHa
 
 ATEN_API AOTITorchError aten__philox_uniform_(AtenTensorHandle self, AtenTensorHandle key, double low, double high);
 
+ATEN_API AOTITorchError aten__philox_uniform_Tensor(AtenTensorHandle self, AtenTensorHandle key, AtenTensorHandle low, AtenTensorHandle high, AtenTensorHandle* ret0);
+
+ATEN_API AOTITorchError aten__philox_uniform_Tensor_out(AtenTensorHandle self, AtenTensorHandle key, AtenTensorHandle low, AtenTensorHandle high, AtenTensorHandle out);
+
+ATEN_API AOTITorchError aten__philox_uniform__Tensor(AtenTensorHandle self, AtenTensorHandle key, AtenTensorHandle low, AtenTensorHandle high);
+
 ATEN_API AOTITorchError aten__philox_uniform_out(AtenTensorHandle self, AtenTensorHandle key, double low, double high, AtenTensorHandle out);
 
 ATEN_API AOTITorchError aten__pin_memory(AtenTensorHandle self, AtenDeviceType* device, int32_t device_index_, AtenTensorHandle* ret0);
@@ -1219,6 +1227,10 @@ ATEN_API AOTITorchError aten__prelu_kernel_backward(AtenTensorHandle grad_output
 ATEN_API AOTITorchError aten__print(const char* s);
 
 ATEN_API AOTITorchError aten__propagate_xla_data(AtenTensorHandle input, AtenTensorHandle output);
+
+ATEN_API AOTITorchError aten__quantize_tensor(AtenTensorHandle input, const int64_t* dim, int64_t dim_len_, int64_t scaling_type, AtenDtype qdata_dtype, int64_t scaling_algorithm, int64_t swizzle_type, AtenBool scaling_type_use_square_block_size, AtenTensorHandle** ret0, int64_t* ret0_len_);
+
+ATEN_API AOTITorchError aten__quantize_tensor_dual(AtenTensorHandle input, const int64_t* dim, int64_t dim_len_, int64_t scaling_type, AtenDtype qdata_dtype, int64_t scaling_algorithm, int64_t swizzle_type, AtenBool scaling_type_use_square_block_size, AtenTensorHandle** ret0, int64_t* ret0_len_);
 
 ATEN_API AOTITorchError aten__remove_batch_dim(AtenTensorHandle self, int64_t level, int64_t batch_size, int64_t out_dim, AtenTensorHandle* ret0);
 
@@ -1609,6 +1621,12 @@ ATEN_API AOTITorchError aten__upsample_bilinear2d_aa_backward_grad_input(AtenTen
 ATEN_API AOTITorchError aten__upsample_bilinear2d_aa_out(AtenTensorHandle self, const int64_t* output_size, int64_t output_size_len_, AtenBool align_corners, double* scales_h, double* scales_w, AtenTensorHandle out);
 
 ATEN_API AOTITorchError aten__upsample_bilinear2d_aa_vec(AtenTensorHandle input, const int64_t** output_size, int64_t output_size_len_, AtenBool align_corners, const double** scale_factors, int64_t scale_factors_len_, AtenTensorHandle* ret0);
+
+ATEN_API AOTITorchError aten__upsample_inter_area2d(AtenTensorHandle self, const int64_t* output_size, int64_t output_size_len_, double* scales_h, double* scales_w, AtenTensorHandle* ret0);
+
+ATEN_API AOTITorchError aten__upsample_inter_area2d_out(AtenTensorHandle self, const int64_t* output_size, int64_t output_size_len_, double* scales_h, double* scales_w, AtenTensorHandle out);
+
+ATEN_API AOTITorchError aten__upsample_inter_area2d_vec(AtenTensorHandle input, const int64_t** output_size, int64_t output_size_len_, const double** scale_factors, int64_t scale_factors_len_, AtenTensorHandle* ret0);
 
 ATEN_API AOTITorchError aten__upsample_lanczos2d_aa(AtenTensorHandle self, const int64_t* output_size, int64_t output_size_len_, AtenBool align_corners, double* scales_h, double* scales_w, AtenTensorHandle* ret0);
 

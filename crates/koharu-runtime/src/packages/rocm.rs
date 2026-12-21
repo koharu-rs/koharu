@@ -17,7 +17,7 @@ pub(super) struct Rocm {
     pub(super) target: &'static str,
 }
 
-const VERSION: &str = "10.1.0";
+const VERSION: &str = "10.2.0";
 const INDEX: &str = "https://stable.repo.amd.com/rocm/core/whl-next";
 
 /// The libraries the others need, in load order.
@@ -27,11 +27,12 @@ const LOAD: &[&str] = &[
     "_rocm_sdk_core/bin/rocm_kpack.dll",
     "_rocm_sdk_core/bin/rocm-openblas.dll",
     "_rocm_sdk_core/bin/amdhip64_7.dll",
-    "_rocm_sdk_core/bin/hiprtc-builtins0716.dll",
-    "_rocm_sdk_core/bin/hiprtc0716.dll",
+    "_rocm_sdk_core/bin/hiprtc-builtins0717.dll",
+    "_rocm_sdk_core/bin/hiprtc0717.dll",
     "_rocm_sdk_libraries/bin/rocrand.dll",
     "_rocm_sdk_libraries/bin/hiprand.dll",
     "_rocm_sdk_libraries/bin/origami.dll",
+    "_rocm_sdk_libraries/bin/libtensilelite-host.dll",
     "_rocm_sdk_libraries/bin/libhipblaslt.dll",
     "_rocm_sdk_libraries/bin/rocblas.dll",
     "_rocm_sdk_libraries/bin/hipblas.dll",
@@ -60,6 +61,7 @@ const LOAD: &[&str] = &[
     "_rocm_sdk_core/lib/host-math/lib/librocm-openblas.so.0",
     "_rocm_sdk_libraries/lib/librocroller.so.1",
     "_rocm_sdk_libraries/lib/liborigami.so.1",
+    "_rocm_sdk_libraries/lib/libtensilelite-host.so.1",
     "_rocm_sdk_libraries/lib/libhipblaslt.so.1",
     "_rocm_sdk_libraries/lib/librocblas.so.5",
     "_rocm_sdk_libraries/lib/libhipblas.so.3",

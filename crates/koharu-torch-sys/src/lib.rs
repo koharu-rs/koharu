@@ -13,10 +13,10 @@
 )]
 
 /// The koharu-rs/torch shim release the runtime loads.
-pub const SHIM: &str = "2.15.0+koharu.4";
+pub const SHIM: &str = "2.16.0+koharu.1";
 
 /// The koharu-rs/torch libtorch release `SHIM` was built against, which the
 /// runtime loads beside it.
-pub const LIBTORCH: &str = "2.15.0+libtorch.2";
+pub const LIBTORCH: &str = "2.16.0+libtorch.1";
 
 include!(concat!(env!("OUT_DIR"), "/bindings.rs"));

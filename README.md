@@ -55,7 +55,7 @@ CUDA 13 requires an NVIDIA Turing-class or newer GPU and an R580 or newer driver
 
 ### ROCm / HIP
 
-ROCm 10.1 support depends on the exact AMD GPU, operating system, and driver combination. Check AMD's official [ROCm 10.1.0 compatibility matrix](https://rocm.docs.amd.com/en/docs-10.1.0/compatibility/compatibility-matrix.html) and install a compatible [AMD driver](https://www.amd.com/en/support).
+ROCm 10.2 support depends on the exact AMD GPU, operating system, and driver combination. Check AMD's official [ROCm 10.2.0 compatibility matrix](https://rocm.docs.amd.com/en/docs-10.2.0/compatibility/compatibility-matrix.html) and install a compatible [AMD driver](https://www.amd.com/en/support).
 
 ### Metal
 
