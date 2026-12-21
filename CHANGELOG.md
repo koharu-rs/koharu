@@ -1,3 +1,11 @@
+## [0.127.3](https://github.com/koharu-rs/koharu/compare/0.127.2..0.127.3) - 2026-12-21
+
+### 🐛 Bug Fixes
+
+- *(diffusion)* Load stable-diffusion.cpp master-1278, built with ROCm 10.2 - ([218cd78](https://github.com/koharu-rs/koharu/commit/218cd789c63f02d68eca427ccb4c8d34c4141584))
+- *(llama)* Load llama.cpp b13569, built with ROCm 10.2 - ([ed64131](https://github.com/koharu-rs/koharu/commit/ed64131cac4ce65a2c3be787c174868319d461f1))
+- *(torch)* Load LibTorch 2.16 with ROCm 10.2 - ([be233c8](https://github.com/koharu-rs/koharu/commit/be233c8cd31afb573fd2e709136ca3981e9590ce))
+
 ## [0.127.2](https://github.com/koharu-rs/koharu/compare/0.127.1..0.127.2) - 2026-12-20
 
 ### 🐛 Bug Fixes
