@@ -7,10 +7,17 @@
 
 use std::io::Cursor;
 
-use anyhow::Result;
-use image::{GrayImage, ImageFormat, Luma, Pixel as _, Rgb, Rgba, RgbaImage, imageops::FilterType};
+use anyhow::{Context as _, Result, ensure};
+use image::{
+    DynamicImage, GenericImageView as _, GrayImage, ImageBuffer, ImageFormat, Luma, Pixel as _,
+    Rgb, Rgba, RgbaImage,
+    imageops::{self, FilterType},
+};
 use indoc::{formatdoc, indoc};
-use koharu_scene::{Content, Layer, LayerId, Op, Page, PageId, Project, Rect, Ref, locked_inside};
+use koharu_scene::{
+    Block, Content, Edit, Layer, LayerId, Op, Page, PageId, Project, Rect, Ref, Session,
+    locked_inside,
+};
 use kurbo::Point;
 use serde_json::{Value, json};
 use tracing::{Instrument as _, info_span};
@@ -129,7 +136,13 @@ fn original(member: &Member, mode: Mode) -> Result<Option<Original>> {
     let mut png = Cursor::new(Vec::new());
     let letterings = match mode {
         Mode::Filtered => {
-            let (sheet, letterings) = sheet(member, &scan.to_luma8())?;
+            let session = member.session.lock();
+            let (sheet, letterings) = sheet(
+                &session,
+                &scan.to_luma8(),
+                member.blocks(&session.project()),
+                false,
+            )?;
             if letterings.is_empty() {
                 return Ok(None);
             }
@@ -150,16 +163,24 @@ fn original(member: &Member, mode: Mode) -> Result<Option<Original>> {
 
 /// What the masks of the page's blocks cover of `scan`, dark on a white sheet
 /// its size, and the letterings there.
-fn sheet(member: &Member, scan: &GrayImage) -> Result<(GrayImage, Vec<Lettering>)> {
+fn sheet(
+    session: &Session,
+    scan: &GrayImage,
+    blocks: Vec<(LayerId, &Block)>,
+    require_cleanup: bool,
+) -> Result<(GrayImage, Vec<Lettering>)> {
     let (width, height) = scan.dimensions();
     let mut sheet = GrayImage::from_pixel(width, height, Luma([255]));
     let mut letterings = Vec::new();
-    let session = member.session.lock();
-    for (id, block) in member.blocks(&session.project()) {
+    for (id, block) in blocks {
         let tiles = session.tiles(block.mask.id, None)?;
         let Some((rect, mask)) = tiles.coverage(width, height) else {
             continue;
         };
+        ensure!(
+            !require_cleanup || !session.tiles(block.cleanup.id, None)?.tiles.is_empty(),
+            "clean the current page before exchanging its lettering"
+        );
         let ink = block.source.style.chars.fill.map_or(Rgb([0; 3]), |fill| {
             let [red, green, blue, _] = fill.0.map(|channel| (channel * 255.0).round() as u8);
             Rgb([red, green, blue])
@@ -179,6 +200,108 @@ fn sheet(member: &Member, scan: &GrayImage) -> Result<(GrayImage, Vec<Lettering>
         });
     }
     Ok((sheet, letterings))
+}
+
+/// Export the current page’s masked lettering on white, at the scan’s pixel dimensions.
+pub fn export_lettering(session: &Session, page: PageId) -> Result<Vec<u8>> {
+    let (sheet, _) = external_sheet(session, page)?;
+    let mut png = Cursor::new(Vec::new());
+    sheet.write_to(&mut png, ImageFormat::Png)?;
+    Ok(png.into_inner())
+}
+
+/// Build one undoable edit from returned lettering, without changing the project.
+pub fn import_lettering(session: &Session, page: PageId, drawing: DynamicImage) -> Result<Edit> {
+    let (sheet, letterings) = external_sheet(session, page)?;
+    ensure!(
+        (drawing.width(), drawing.height()) == sheet.dimensions(),
+        "the translated image must have the same dimensions as the exported sheet ({} × {})",
+        sheet.width(),
+        sheet.height(),
+    );
+    // Treat transparent pixels as paper, even if their stored RGB is black.
+    let paper = GrayImage::from_fn(sheet.width(), sheet.height(), |x, y| {
+        let tone = drawing.get_pixel(x, y).to_luma_alpha().0;
+        Luma([255 - ((u16::from(255 - tone[0]) * u16::from(tone[1]) + 127) / 255) as u8])
+    });
+    let pixels = inked(&paper, &letterings);
+    ensure!(
+        pixels.pixels().any(|pixel| pixel.0[3] != 0),
+        "the translated sheet contains no dark lettering"
+    );
+    let blocks: Vec<_> = letterings
+        .into_iter()
+        .map(|lettering| lettering.block)
+        .collect();
+    Ok(Edit {
+        label: "pasteLettering".to_owned(),
+        ops: written(
+            &session.project(),
+            page,
+            pixels,
+            &blocks,
+            "External lettering",
+            &json!({"action": "c2pa.translated"}),
+        )?,
+    })
+}
+
+/// Draw the staged letterings on the trial scene without adding a history step.
+pub fn render_lettering_preview(
+    session: &mut Session,
+    page: PageId,
+    edit: &Edit,
+) -> Result<RgbaImage> {
+    // Trial edits don't expose new pixel blobs to the renderer. Preview its
+    // scene changes, then composite the new top layer from its in-memory pixels.
+    let [
+        Op::AddLayer { .. },
+        Op::WritePixels { rect, pixels, .. },
+        changes @ ..,
+    ] = edit.ops.as_slice()
+    else {
+        anyhow::bail!("the lettering edit has no raster");
+    };
+    let trial = session.preview(&Edit {
+        label: edit.label.clone(),
+        ops: changes.to_vec(),
+    })?;
+    let renderer = koharu_renderer::Renderer::get().passing();
+    let frame = renderer.render_project(session, &trial, page)?;
+    let area = frame.area();
+    ensure!(!area.is_zero_area(), "the page is empty");
+    let scale = (1200.0 / area.width().max(area.height())).min(1.0);
+    let width = (area.width() * scale).round().max(1.0) as u32;
+    let height = (area.height() * scale).round().max(1.0) as u32;
+    let mut preview = frame.rasterize_scaled(width, height)?;
+    let overlay = ImageBuffer::<Rgba<u8>, _>::from_raw(rect.width, rect.height, pixels.as_slice())
+        .context("invalid lettering pixels")?;
+    let overlay = imageops::resize(&overlay, width, height, imageops::FilterType::Triangle);
+    imageops::overlay(&mut preview, &overlay, 0, 0);
+    Ok(preview)
+}
+
+fn external_sheet(session: &Session, page: PageId) -> Result<(GrayImage, Vec<Lettering>)> {
+    let project = session.project();
+    let background = project
+        .page(page)?
+        .background
+        .as_ref()
+        .context("the current page has no scan")?;
+    let scan = koharu_renderer::Renderer::get()
+        .decoded(background.file, || Ok(session.file(&background.file)?))?;
+    let scan = match background.region {
+        Some(_) => background.crop(&scan).into_luma8(),
+        None => scan.to_luma8(),
+    };
+    let mut blocks = project.blocks(page)?;
+    blocks.retain(|(id, _)| project.locked_at(*id).is_none());
+    let result = sheet(session, &scan, blocks, true)?;
+    ensure!(
+        !result.1.is_empty(),
+        "detect and clean the current page first"
+    );
+    Ok(result)
 }
 
 /// The lettering of a drawn `sheet`, as opaque as it's dark, in the ink of the
@@ -283,6 +406,97 @@ mod tests {
     use crate::RunId;
 
     #[test]
+    fn external_lettering_roundtrip() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let mut session = Session::create(
+            dir.path().join("external.khr"),
+            koharu_scene::Meta::default(),
+        )?;
+        let mut scan = RgbaImage::from_pixel(64, 64, Rgba([42, 152, 201, 255]));
+        scan.put_pixel(10, 10, Rgba([0, 0, 0, 255]));
+        let mut png = Cursor::new(Vec::new());
+        scan.write_to(&mut png, ImageFormat::Png)?;
+        let bytes = png.into_inner();
+        let mut ops = vec![Op::AddFile {
+            bytes: bytes.clone(),
+        }];
+        ops.extend(serde_json::from_value::<Vec<Op>>(json!([
+            {"op": "add_page", "id": "$p", "index": 0, "background": koharu_scene::Hash::of(&bytes)},
+            {"op": "add_layer", "id": "$b", "page": "$p", "index": 0, "layer": {
+                "kind": "block", "source": {"content": "猫"}
+            }},
+            {"op": "write_pixels", "layer": "$b.mask", "pixels": [255],
+                "rect": {"x": 10, "y": 10, "width": 1, "height": 1}},
+            {"op": "write_pixels", "layer": "$b.cleanup", "pixels": [42, 152, 201, 255],
+                "rect": {"x": 10, "y": 10, "width": 1, "height": 1}},
+            {"op": "update_layer", "layer": "$b", "patch": {"cleanup": {"visible": false}}},
+        ]))?);
+        let change = session.apply(Edit {
+            label: "test".into(),
+            ops,
+        })?;
+        let page = change.pages.added[0];
+        let sheet = image::load_from_memory(&export_lettering(&session, page)?)?.into_luma8();
+        assert_eq!(sheet.get_pixel(10, 10), &Luma([0]));
+        assert_eq!(sheet.get_pixel(0, 0), &Luma([255]));
+
+        assert!(import_lettering(&session, page, DynamicImage::new_rgba8(32, 32)).is_err());
+        let outside = (30, 10);
+        let mut returned = RgbaImage::new(64, 64);
+        returned.put_pixel(outside.0, outside.1, Rgba([0, 0, 0, 255]));
+        let revision = session.revision();
+        let edit = import_lettering(&session, page, returned.into())?;
+        let preview = if koharu_renderer::Gpu::get().is_ok() {
+            Some(render_lettering_preview(&mut session, page, &edit)?)
+        } else {
+            eprintln!("skipped rasterized preview comparison without a GPU");
+            None
+        };
+        assert_eq!(session.revision(), revision);
+        assert_eq!(session.project().page(page)?.layers.len(), 1);
+        session.apply(edit)?;
+        let project = session.project();
+        let raster = &project.page(page)?.layers[1];
+        let pixels = session.pixels(
+            raster.id,
+            Rect {
+                x: 0,
+                y: 0,
+                width: 64,
+                height: 64,
+            },
+        )?;
+        let overlay = RgbaImage::from_raw(64, 64, pixels).context("a full-page overlay")?;
+        assert_eq!(overlay.get_pixel(0, 0), &Rgba([0; 4]));
+        assert_eq!(
+            overlay.get_pixel(outside.0, outside.1),
+            &Rgba([0, 0, 0, 255])
+        );
+        let actual = |session: &Session| -> Result<RgbaImage> {
+            Ok(koharu_renderer::Renderer::get()
+                .passing()
+                .render(session, page)?
+                .rasterize()?
+                .image)
+        };
+        if let Some(preview) = &preview {
+            assert_eq!(preview.get_pixel(10, 10), scan.get_pixel(0, 0));
+            assert_eq!(
+                preview.get_pixel(outside.0, outside.1),
+                &Rgba([0, 0, 0, 255])
+            );
+            assert_eq!(&actual(&session)?, preview);
+        }
+        session.undo()?;
+        assert_eq!(session.revision(), revision);
+        assert_eq!(session.project().page(page)?.layers.len(), 1);
+        if preview.is_some() {
+            assert_eq!(actual(&session)?, scan);
+        }
+        Ok(())
+    }
+
+    #[test]
     fn a_sheet_has_no_art_and_its_drawing_replaces_the_last_one() -> Result<()> {
         let dir = tempfile::tempdir()?;
         let mut session =
@@ -313,7 +527,9 @@ mod tests {
         // White lettering on art of one grey.
         let mut scan = GrayImage::from_pixel(64, 64, Luma([100]));
         scan.put_pixel(10, 10, Luma([255]));
-        let (sheet, letterings) = sheet(&member, &scan)?;
+        let session = member.session.lock();
+        let (sheet, letterings) = sheet(&session, &scan, member.blocks(&session.project()), false)?;
+        drop(session);
         assert_eq!(sheet.get_pixel(10, 10), &Luma([0]));
         assert_eq!(sheet.get_pixel(9, 9), &Luma([155]));
         assert_eq!(sheet.pixels().filter(|tone| tone.0[0] != 255).count(), 64);

@@ -44,6 +44,7 @@ import { Button } from '@koharu/ui/components/button'
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -113,6 +114,28 @@ export function TitleBar() {
   const paste = usePaste()
   const updateCheck = useMutation({ mutationFn: () => checkForUpdates(true) })
   const exportable = pages.map(({ id }) => id).filter((id) => selectedPages.includes(id))
+  const [letteringPreview, setLetteringPreview] = useState<string>()
+  const exportLettering = useCommand(
+    ['export-lettering'],
+    (page: PageId) => invoke('export_lettering', { page }),
+    'menu.exportLettering',
+  )
+  const previewLettering = useMutation({
+    mutationFn: (page: PageId) => invoke<ArrayBuffer>('preview_lettering', { page }),
+    onSuccess: (png) => {
+      if (png.byteLength) {
+        setLetteringPreview(URL.createObjectURL(new Blob([png], { type: 'image/png' })))
+      }
+    },
+  })
+  const finishLettering = useMutation({
+    mutationFn: (confirm: boolean) => invoke('finish_lettering', { confirm }),
+    onSettled: () => {
+      if (letteringPreview) URL.revokeObjectURL(letteringPreview)
+      setLetteringPreview(undefined)
+    },
+  })
+  const letteringBusy = exportLettering.busy || previewLettering.isPending || !!letteringPreview
 
   /** Sentry's feedback form, in the interface's language; it leaves the page when it closes. */
   const sendFeedback = async () => {
@@ -227,6 +250,18 @@ export function TitleBar() {
                 onOptions={askExportOptions}
                 onReplacing={askReplace}
               />
+              <MenubarItem
+                disabled={!page || covered || letteringBusy}
+                onClick={() => page && exportLettering.run(page.id)}
+              >
+                {t('menu.exportLettering')}
+              </MenubarItem>
+              <MenubarItem
+                disabled={!page || covered || letteringBusy}
+                onClick={() => page && previewLettering.mutate(page.id)}
+              >
+                {t('menu.importLettering')}
+              </MenubarItem>
               <MenubarSeparator />
               {/* Google Docs' Use my default styles and Save as my default styles: a project keeps
                 its own styles, which Preferences' only start. */}
@@ -460,6 +495,44 @@ export function TitleBar() {
         )}
         {!macOS && <WindowControls />}
       </header>
+      <Dialog
+        open={!!letteringPreview}
+        onOpenChange={(open) => {
+          if (!open && letteringPreview && !finishLettering.isPending) finishLettering.mutate(false)
+        }}
+      >
+        <DialogContent className='sm:max-w-2xl'>
+          <DialogHeader>
+            <DialogTitle>{t('lettering.preview')}</DialogTitle>
+            <DialogDescription>{t('lettering.review')}</DialogDescription>
+          </DialogHeader>
+          {letteringPreview && (
+            <Image
+              alt={t('lettering.preview')}
+              src={letteringPreview}
+              width={640}
+              height={840}
+              className='mx-auto h-auto max-h-[60dvh] w-auto max-w-full object-contain'
+              unoptimized
+            />
+          )}
+          <DialogFooter>
+            <Button
+              variant='outline'
+              disabled={finishLettering.isPending}
+              onClick={() => finishLettering.mutate(false)}
+            >
+              {t('common.cancel')}
+            </Button>
+            <Button
+              disabled={finishLettering.isPending}
+              onClick={() => finishLettering.mutate(true)}
+            >
+              {t('lettering.paste')}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
       <AboutDialog open={aboutOpen} onOpenChange={setAboutOpen} />
       {exportOptions && (
         <ExportDialog

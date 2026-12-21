@@ -171,6 +171,7 @@
     "close": "ヒストリーを閉じる",
     "opened": "開いた状態",
     "steps": {
+      "pasteLettering": "文字を貼り付け",
       "add_layer": "新規レイヤー",
       "add_text": "テキストを追加",
       "clone_stamp": "コピースタンプ",
@@ -347,6 +348,11 @@
     "unlock": "{{name}}のロックを解除",
     "unlocked": "ロックなし"
   },
+  "lettering": {
+    "preview": "文字のプレビュー",
+    "review": "貼り付ける前に、現在のページで仕上がりを確認してください。",
+    "paste": "文字を貼り付け"
+  },
   "menu": {
     "about": "Koharuについて",
     "actualSize": "100%",
@@ -357,6 +363,8 @@
     "donate": "寄付する",
     "edit": "編集",
     "export": "プロジェクトを書き出す",
+    "exportLettering": "文字シートを出力…",
+    "importLettering": "翻訳済み文字を読み込む…",
     "exportSelected": "選択したページを書き出す",
     "feedback": "フィードバックを送信",
     "file": "ファイル",

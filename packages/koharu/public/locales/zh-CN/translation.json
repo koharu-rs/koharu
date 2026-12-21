@@ -171,6 +171,7 @@
     "close": "关闭历史记录",
     "opened": "打开时",
     "steps": {
+      "pasteLettering": "确认回贴",
       "add_layer": "新建图层",
       "add_text": "添加文字",
       "clone_stamp": "仿制图章",
@@ -347,6 +348,11 @@
     "unlock": "解锁 {{name}}",
     "unlocked": "未锁定"
   },
+  "lettering": {
+    "preview": "回贴预览",
+    "review": "回贴前，请检查译字在当前页上的效果。",
+    "paste": "确认回贴"
+  },
   "menu": {
     "about": "关于",
     "actualSize": "100%",
@@ -357,6 +363,8 @@
     "donate": "捐赠",
     "edit": "编辑",
     "export": "导出项目",
+    "exportLettering": "导出文字图…",
+    "importLettering": "导入译字图…",
     "exportSelected": "导出所选页面",
     "feedback": "发送反馈",
     "file": "文件",
