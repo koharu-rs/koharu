@@ -8,8 +8,14 @@
 //! keeps its own lettering. An image model instead draws the page's
 //! translation, each page by itself.
 
+mod alignment;
 mod conversation;
-mod drawn;
+pub(crate) mod drawn;
+pub(crate) mod lettering_fiducials;
+mod lettering_ink;
+mod lettering_markerless;
+mod lettering_regions;
+pub(crate) mod lettering_workspace;
 mod model;
 mod placement;
 mod turn;

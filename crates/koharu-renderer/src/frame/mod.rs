@@ -280,13 +280,13 @@ impl Frame {
     /// a tool, doesn't bake in lettering that changes after.
     #[must_use]
     pub fn unlettered(&self) -> Frame {
-        self.drawing(|node| node.text().is_none())
+        self.drawing(|node| !node.is_lettering())
     }
 
     /// The same frame with only its lettering.
     #[must_use]
     pub fn lettering(&self) -> Frame {
-        self.drawing(|node| node.content.is_none() || node.text().is_some())
+        self.drawing(|node| node.content.is_none() || node.is_lettering())
     }
 
     /// The same frame with the nodes `kept` keeps, a node going with the one
@@ -321,7 +321,7 @@ impl Frame {
         let area = Rect::from(rect);
         let pictures: Vec<LayerId> = self
             .layers()
-            .filter(|drawn| drawn.visible() && drawn.text().is_none())
+            .filter(|drawn| drawn.visible() && !drawn.node.is_lettering())
             .filter(|drawn| drawn.node.content.is_some())
             .filter(|drawn| drawn.bounds().is_some_and(|bounds| bounds.overlaps(area)))
             .filter_map(|drawn| drawn.layer())
@@ -497,6 +497,36 @@ mod tests {
 
     use super::*;
     use crate::Renderer;
+
+    #[test]
+    fn native_sampling_leaves_imported_lettering_out_but_keeps_bottom_repair() {
+        let rect = Rect::new(0.0, 0.0, 32.0, 32.0);
+        let ink = LayerId(koharu_scene::Uuid::now_v7());
+        let repair = LayerId(koharu_scene::Uuid::now_v7());
+        let coverage = || {
+            Some((
+                Content::Coverage(Arc::new(rect.to_path(0.0))),
+                Affine::IDENTITY.into(),
+            ))
+        };
+        let drawing = Frame(Arc::new(FrameData {
+            page: PageId(koharu_scene::Uuid::now_v7()),
+            revision: serde_json::from_value(json!("fixture")).unwrap(),
+            area: rect,
+            nodes: vec![
+                Node::new(Some(repair), true, coverage()),
+                Node {
+                    lettering_artifact: true,
+                    ..Node::new(Some(ink), true, coverage())
+                },
+            ],
+        }));
+        assert!(drawing.layer(ink).is_some());
+        assert!(drawing.unlettered().layer(ink).is_none());
+        assert!(drawing.unlettered().layer(repair).is_some());
+        assert!(drawing.lettering().layer(ink).is_some());
+        assert!(drawing.lettering().layer(repair).is_none());
+    }
 
     /// A view puts each page pixel at its output pixels, zoomed in on part of
     /// the page or out to all of it, where a raster draws from a halved

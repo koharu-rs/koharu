@@ -266,6 +266,11 @@ impl Renderer {
         let mut node = Node {
             opacity: f32::from(layer.opacity),
             blend: layer.blend,
+            lettering_artifact: matches!(layer.content, SceneContent::Raster(_))
+                && layer
+                    .attributes
+                    .get("koharu_lettering")
+                    .is_some_and(|a| a.get("region").is_some_and(serde_json::Value::is_string)),
             children,
             masks,
             ..Node::new(Some(layer.id), layer.visible, content)

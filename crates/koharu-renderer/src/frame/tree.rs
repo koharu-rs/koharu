@@ -64,6 +64,8 @@ pub(crate) struct Node {
     pub content: Option<(Content, Projection)>,
     /// Whether a text's strokes draw: a PSD writes them as a stroke effect.
     pub strokes: bool,
+    /// A returned lettering raster still behaves as text for sampling tools.
+    pub lettering_artifact: bool,
     pub children: Vec<Node>,
     pub masks: Vec<MaskNode>,
     /// What it draws, in page pixels: its content's, or a container's
@@ -88,9 +90,14 @@ impl Node {
                 .and_then(|(content, map)| content.bounds(*map)),
             content,
             strokes: true,
+            lettering_artifact: false,
             children: Vec::new(),
             masks: Vec::new(),
         }
+    }
+
+    pub(crate) fn is_lettering(&self) -> bool {
+        self.lettering_artifact || self.text().is_some()
     }
 
     /// For a text or a translation, the laid-out runs.

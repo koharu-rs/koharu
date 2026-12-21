@@ -10,6 +10,9 @@ mod gallery;
 mod hardware;
 pub(crate) mod import;
 mod keyboard;
+mod lettering;
+mod lettering_batch;
+mod lettering_workspace;
 mod pages;
 mod preferences;
 mod processing;
@@ -102,6 +105,16 @@ pub fn handler() -> impl Fn(Invoke<CefRuntime>) -> bool + Send + Sync + 'static 
         fonts::get_style_sample,
         import::import,
         export::export,
+        lettering::export_lettering_sheets,
+        lettering::export_lettering_batch,
+        lettering_batch::lettering_import_batch,
+        lettering_workspace::lettering_workspace_state,
+        lettering_workspace::lettering_workspace_edit_base,
+        lettering_workspace::lettering_workspace_reference,
+        lettering_workspace::lettering_workspace_choose,
+        lettering_workspace::lettering_workspace_apply,
+        lettering_workspace::lettering_workspace_reset,
+        lettering::import_lettering_sheets,
         keyboard::get_keyboard,
         hardware::get_hardware,
         canvas::set_viewport,

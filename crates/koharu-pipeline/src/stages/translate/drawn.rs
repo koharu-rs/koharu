@@ -7,15 +7,17 @@
 
 use std::io::Cursor;
 
-use anyhow::Result;
+use anyhow::{Result, ensure};
 use image::{GrayImage, ImageFormat, Luma, Pixel as _, Rgb, Rgba, RgbaImage, imageops::FilterType};
 use indoc::{formatdoc, indoc};
-use koharu_scene::{Content, Layer, LayerId, Op, Page, PageId, Project, Rect, Ref, locked_inside};
+use koharu_scene::{
+    Block, Content, Layer, LayerId, Op, Page, PageId, Project, Rect, Ref, Session, locked_inside,
+};
 use kurbo::Point;
 use serde_json::{Value, json};
 use tracing::{Instrument as _, info_span};
 
-use super::{Mode, instructed, name};
+use super::{Mode, alignment, instructed, name};
 use crate::{
     PipelineConfig, Stage,
     stages::{Failed, Member, Stopped, Task, action, inpaint::masked, writable},
@@ -31,6 +33,7 @@ struct Original {
     size: (u32, u32),
     /// The letterings on the sheet; `None` for the scan.
     letterings: Option<Vec<Lettering>>,
+    reference: Option<GrayImage>,
 }
 
 /// A block's lettering on the sheet.
@@ -56,6 +59,7 @@ pub(super) async fn translate(task: &Task, config: &PipelineConfig) -> Result<()
         png,
         size: (width, height),
         letterings,
+        reference,
     }) = original
     else {
         return Ok(());
@@ -69,11 +73,25 @@ pub(super) async fn translate(task: &Task, config: &PipelineConfig) -> Result<()
         () = member.cancel.cancelled() => return Err(Stopped.into()),
     };
     let (pixels, blocks) = tokio::task::spawn_blocking(move || {
-        let drawn = image::load_from_memory(&drawn)
-            .map_err(|error| Failed(error.into()))?
-            .resize_exact(width, height, FilterType::Lanczos3);
+        let drawn = image::load_from_memory(&drawn).map_err(|error| Failed(error.into()))?;
+        if reference.is_some() {
+            let ratio = f64::from(drawn.width()) * f64::from(height)
+                / (f64::from(drawn.height()) * f64::from(width));
+            if !(0.92..=1.08).contains(&ratio) {
+                return Err(Failed(anyhow::anyhow!(
+                    "the image model changed the page aspect ratio; keep the original framing or use filtered translation"
+                )).into());
+            }
+        }
+        let drawn = drawn.resize_exact(width, height, FilterType::Lanczos3);
         let Some(letterings) = letterings else {
-            return Ok((drawn.into_rgba8(), Vec::new()));
+            let rgba = drawn.into_rgba8();
+            let pixels = if let Some(reference) = reference {
+                alignment::align_page(&reference, rgba)
+            } else {
+                rgba
+            };
+            return Ok((pixels, Vec::new()));
         };
         let pixels = inked(&drawn.into_luma8(), &letterings);
         let blocks = letterings.into_iter().map(|it| it.block).collect();
@@ -144,6 +162,7 @@ fn original(member: &Member, mode: Mode) -> Result<Option<Original>> {
     Ok(Some(Original {
         png: png.into_inner(),
         size,
+        reference: (mode == Mode::Page).then(|| alignment::thumbnail(&scan.to_luma8())),
         letterings,
     }))
 }
@@ -151,19 +170,25 @@ fn original(member: &Member, mode: Mode) -> Result<Option<Original>> {
 /// What the masks of the page's blocks cover of `scan`, dark on a white sheet
 /// its size, and the letterings there.
 fn sheet(member: &Member, scan: &GrayImage) -> Result<(GrayImage, Vec<Lettering>)> {
+    let session = member.session.lock();
+    let project = session.project();
+    lettering_sheet(&session, scan, member.blocks(&project))
+}
+
+fn lettering_sheet(
+    session: &Session,
+    scan: &GrayImage,
+    blocks: Vec<(LayerId, &Block)>,
+) -> Result<(GrayImage, Vec<Lettering>)> {
     let (width, height) = scan.dimensions();
     let mut sheet = GrayImage::from_pixel(width, height, Luma([255]));
     let mut letterings = Vec::new();
-    let session = member.session.lock();
-    for (id, block) in member.blocks(&session.project()) {
+    for (id, block) in blocks {
         let tiles = session.tiles(block.mask.id, None)?;
         let Some((rect, mask)) = tiles.coverage(width, height) else {
             continue;
         };
-        let ink = block.source.style.chars.fill.map_or(Rgb([0; 3]), |fill| {
-            let [red, green, blue, _] = fill.0.map(|channel| (channel * 255.0).round() as u8);
-            Rgb([red, green, blue])
-        });
+        let ink = source_ink(block);
         let light = ink.to_luma().0[0] > 127;
         for (x, y) in masked(rect, &mask) {
             let mut tone = *scan.get_pixel(x, y);
@@ -201,6 +226,118 @@ fn inked(sheet: &GrayImage, letterings: &[Lettering]) -> RgbaImage {
             .expect("a sheet has a lettering");
         let [red, green, blue] = nearest.ink.0;
         Rgba([red, green, blue, 255 - tone])
+    })
+}
+
+/// The same white sheet used by filtered image translation, for an offline round trip.
+/// A page without a scan or a nonempty editable mask has nothing to export.
+pub fn export_lettering(session: &Session, page: PageId) -> Result<Option<GrayImage>> {
+    let project = session.project();
+    let found = project.page(page)?;
+    let Some(background) = found.background else {
+        return Ok(None);
+    };
+    let blocks = editable_blocks(&project, page)?;
+    if blocks.is_empty() {
+        return Ok(None);
+    }
+    let scan = koharu_renderer::Renderer::get()
+        .decoded(background.file, || Ok(session.file(&background.file)?))?;
+    let crop;
+    let source = if background.region.is_some() {
+        crop = background.crop(&scan);
+        &crop
+    } else {
+        &*scan
+    };
+    let (sheet, letterings) = lettering_sheet(session, &source.to_luma8(), blocks)?;
+    Ok((!letterings.is_empty()).then_some(sheet))
+}
+
+/// Export the original lettering as transparent pixels; unlike the white sheet,
+/// this retains the source ink colour, including light glyphs.
+pub fn export_lettering_transparent(session: &Session, page: PageId) -> Result<Option<RgbaImage>> {
+    let project = session.project();
+    let found = project.page(page)?;
+    let Some(background) = found.background else { return Ok(None) };
+    let blocks = editable_blocks(&project, page)?;
+    if blocks.is_empty() { return Ok(None) }
+    let scan = koharu_renderer::Renderer::get()
+        .decoded(background.file, || Ok(session.file(&background.file)?))?;
+    let (sheet, letterings) = lettering_sheet(session, &background.crop(&scan).to_luma8(), blocks)?;
+    if letterings.is_empty() { return Ok(None) }
+    Ok(Some(inked(&sheet, &letterings)))
+}
+
+fn editable_blocks(project: &Project, page: PageId) -> Result<Vec<(LayerId, &Block)>> {
+    let mut blocks = project.blocks(page)?;
+    blocks.retain(|(id, _)| project.locked_at(*id).is_none());
+    Ok(blocks)
+}
+
+/// Prepare one undoable filtered translation using a returned sheet. Paper
+/// stays transparent, and the sheet is not clipped to the original masks.
+pub fn import_lettering(
+    session: &Session,
+    page: PageId,
+    drawing: &RgbaImage,
+    label: &str,
+) -> Result<Vec<Op>> {
+    let project = session.project();
+    let found = project.page(page)?;
+    let (width, height) = (found.size.width, found.size.height);
+    let mut letterings = Vec::new();
+    for (id, block) in editable_blocks(&project, page)? {
+        let Some((rect, _)) = session.tiles(block.mask.id, None)?.coverage(width, height) else {
+            continue;
+        };
+        ensure!(
+            !session.tiles(block.cleanup.id, None)?.tiles.is_empty(),
+            "clean up the source lettering before importing"
+        );
+        letterings.push(Lettering {
+            block: id,
+            bounds: rect.into(),
+            ink: source_ink(block),
+        });
+    }
+    ensure!(
+        !letterings.is_empty(),
+        "the page has no editable lettering masks"
+    );
+    let pixels = inked_return(drawing, &letterings, (width, height));
+    ensure!(
+        pixels.pixels().any(|px| px[3] > 0),
+        "the returned image has no lettering"
+    );
+    let blocks: Vec<_> = letterings.iter().map(|it| it.block).collect();
+    let made = action("c2pa.translated", "external lettering", None);
+    written(&project, page, pixels, &blocks, label, &made)
+}
+
+fn inked_return(drawing: &RgbaImage, letterings: &[Lettering], size: (u32, u32)) -> RgbaImage {
+    let (width, height) = drawing.dimensions();
+    let paper = GrayImage::from_fn(width, height, |x, y| {
+        let pixel = drawing.get_pixel(x, y);
+        let tone = u16::from(pixel.to_rgb().to_luma()[0]);
+        let alpha = u16::from(pixel[3]);
+        Luma([((tone * alpha + 255 * (255 - alpha) + 127) / 255) as u8])
+    });
+    // The same page-local fit as a response from a filtered image model.
+    if paper.dimensions() == size {
+        inked(&paper, letterings)
+    } else {
+        inked(
+            &image::imageops::resize(&paper, size.0, size.1, FilterType::Lanczos3),
+            letterings,
+        )
+    }
+}
+
+fn source_ink(block: &Block) -> Rgb<u8> {
+    block.source.style.chars.fill.map_or(Rgb([0; 3]), |fill| {
+        let [red, green, blue, _] = fill.0.map(|channel| (channel * 255.0).round() as u8);
+        Rgb([red, green, blue])
     })
 }
 
@@ -341,6 +478,75 @@ mod tests {
         };
         assert!(matches!(&block.content, Content::Block(block) if block.translation.is_none()));
         assert!(matches!(raster.content, Content::Raster(_)));
+        Ok(())
+    }
+
+    #[test]
+    fn a_local_round_trip_keeps_the_scan_and_rejects_invalid_returns() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let mut session =
+            Session::create(dir.path().join("local.khr"), koharu_scene::Meta::default())?;
+        let mut original = RgbaImage::from_pixel(64, 64, Rgba([130, 100, 80, 255]));
+        original.put_pixel(10, 10, Rgba([0, 0, 0, 255]));
+        let mut png = Cursor::new(Vec::new());
+        original.write_to(&mut png, ImageFormat::Png)?;
+        let png = png.into_inner();
+        let hash = koharu_scene::Hash::of(&png);
+        session.apply(Edit {
+            label: "test page".to_owned(),
+            ops: serde_json::from_value(json!([
+                {"op":"add_file","bytes":png},
+                {"op":"add_page","id":"$p","index":0,"background":hash},
+                {"op":"add_layer","id":"$b","page":"$p","index":0,"layer":{"kind":"block",
+                    "source":{"content":"猫"}, "translation":{"content":"Cat"}}},
+                {"op":"write_pixels","layer":"$b.mask","pixels":vec![255; 64],
+                    "rect":{"x":8,"y":8,"width":8,"height":8}}
+            ]))?,
+        })?;
+        let project = session.project();
+        let page = project.pages().next().context("a page")?.id;
+        let sheet = export_lettering(&session, page)?.context("a filtered sheet")?;
+        assert_eq!(sheet.get_pixel(10, 10), &Luma([0]));
+        assert_eq!(sheet.get_pixel(24, 24), &Luma([255]));
+        let mut returned = RgbaImage::from_pixel(64, 64, Rgba([255; 4]));
+        returned.put_pixel(29, 10, Rgba([0, 0, 0, 255]));
+        assert!(import_lettering(&session, page, &returned, "test").is_err());
+        let block = project.blocks(page)?[0].0;
+        let cleanup = project.blocks(page)?[0].1.cleanup.id;
+        session.apply(Edit {
+            label: "test cleanup".to_owned(),
+            ops: vec![Op::WritePixels {
+                layer: cleanup.into(),
+                rect: Rect {
+                    x: 8,
+                    y: 8,
+                    width: 8,
+                    height: 8,
+                },
+                pixels: [130, 100, 80, 255].repeat(64),
+            }],
+        })?;
+        let resized = RgbaImage::from_pixel(32, 32, Rgba([0, 0, 0, 255]));
+        assert!(!import_lettering(&session, page, &resized, "test")?.is_empty());
+        assert!(import_lettering(&session, page, &RgbaImage::new(64, 64), "test").is_err());
+        for _ in 0..2 {
+            let ops = import_lettering(&session, page, &returned, "test")?;
+            session.apply(Edit {
+                label: "test".into(),
+                ops,
+            })?;
+        }
+        let project = session.project();
+        let found = project.page(page)?;
+        assert_eq!(found.background.unwrap().file, hash);
+        assert_eq!(found.layers.len(), 2);
+        assert!(writable(&project, block).unwrap().translation.is_none());
+        let raster = &found.layers[1];
+        let tiles = session.tiles(raster.id, None)?;
+        assert_eq!(tiles.tiles[0].pixels[(10 * 64 + 29) * 4 + 3], 255);
+        assert_eq!(tiles.tiles[0].pixels[(10 * 64 + 30) * 4 + 3], 0);
+        session.undo()?;
+        assert_eq!(session.project().page(page)?.layers.len(), 2);
         Ok(())
     }
 }

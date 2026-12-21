@@ -4,12 +4,14 @@ import * as Sentry from '@sentry/nextjs'
 import { useIsMutating, useMutation } from '@tanstack/react-query'
 import { invoke } from '@tauri-apps/api/core'
 import { openUrl } from '@tauri-apps/plugin-opener'
-import { BookOpen, FilePlus2, FolderOpen, LoaderCircle, PenLine } from 'lucide-react'
+import { ArrowLeft, BookOpen, FilePlus2, FolderOpen, LoaderCircle, PenLine } from 'lucide-react'
 import Image from 'next/image'
 import { useState, type ComponentProps } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { AboutDialog } from '@/components/app/AboutDialog'
+import { LetteringExportDialog } from '@/components/app/LetteringExportDialog'
+import { LetteringWorkbench } from '@/components/app/LetteringWorkbench'
 import { checkForUpdates } from '@/components/app/Updater'
 import { useMacOS, WindowControls } from '@/components/app/WindowChrome'
 import { Choice } from '@/components/controls/Choice'
@@ -18,6 +20,7 @@ import { allLayers, removableLayers } from '@/lib/document'
 import { openFind } from '@/lib/find'
 import {
   send,
+  showPage,
   useCommand,
   useImportPages,
   usePage,
@@ -68,6 +71,12 @@ import { cn } from '@koharu/ui/lib/utils'
 export function TitleBar() {
   const { t } = useTranslation()
   const [aboutOpen, setAboutOpen] = useState(false)
+  const [letteringOpen, setLetteringOpen] = useState(false)
+  const [letteringNativePage, setLetteringNativePage] = useState<{
+    pageId: PageId
+    projectName: string
+  } | null>(null)
+  const [letteringExportOpen, setLetteringExportOpen] = useState(false)
   // Kept once asked for, so the dialog closes in place.
   const [exportOptions, setExportOptions] = useState<ExportOptions>()
   const [exportOpen, setExportOpen] = useState(false)
@@ -111,6 +120,19 @@ export function TitleBar() {
   const covered = settingsOpen || reading
   const { importPages, importing } = useImportPages()
   const paste = usePaste()
+  const [letteringBatchReport, setLetteringBatchReport] = useState<LetteringBatchReport | null>(
+    null,
+  )
+  const lettering = useCommand(
+    ['lettering-sheets'],
+    async () => {
+      const report = await invoke<LetteringBatchReport | null>('lettering_import_batch', {
+        label: t('menu.letteringLayer'),
+      })
+      if (report) setLetteringBatchReport(report)
+    },
+    'menu.letteringExchange',
+  )
   const updateCheck = useMutation({ mutationFn: () => checkForUpdates(true) })
   const exportable = pages.map(({ id }) => id).filter((id) => selectedPages.includes(id))
 
@@ -227,6 +249,38 @@ export function TitleBar() {
                 onOptions={askExportOptions}
                 onReplacing={askReplace}
               />
+              <MenubarSub>
+                <MenubarSubTrigger disabled={!pages.length || lettering.busy}>
+                  {t('menu.letteringExchange')}
+                </MenubarSubTrigger>
+                <MenubarSubContent>
+                  <MenubarItem disabled={!page || covered} onClick={() => setLetteringOpen(true)}>
+                    {t('lettering.title')}
+                  </MenubarItem>
+                  <MenubarItem
+                    disabled={!page}
+                    onClick={() =>
+                      page && send(commands.runPipeline, { pages: [page.id] }, ['detect'])
+                    }
+                  >
+                    {t('lettering.detectPage')}
+                  </MenubarItem>
+                  <MenubarItem
+                    disabled={!page}
+                    onClick={() =>
+                      page && send(commands.runPipeline, { pages: [page.id] }, ['inpaint'])
+                    }
+                  >
+                    {t('lettering.cleanPage')}
+                  </MenubarItem>
+                  <MenubarItem onClick={() => setLetteringExportOpen(true)}>
+                    {t('lettering.exportTitle')}
+                  </MenubarItem>
+                  <MenubarItem onClick={() => lettering.run()}>
+                    {t('lettering.batchDirect')}
+                  </MenubarItem>
+                </MenubarSubContent>
+              </MenubarSub>
               <MenubarSeparator />
               {/* Google Docs' Use my default styles and Save as my default styles: a project keeps
                 its own styles, which Preferences' only start. */}
@@ -434,6 +488,25 @@ export function TitleBar() {
           )}
         </div>
 
+        {project &&
+          !covered &&
+          !letteringOpen &&
+          page &&
+          letteringNativePage?.pageId === page.id &&
+          letteringNativePage.projectName === project.name && (
+            <Button
+              variant='outline'
+              size='xs'
+              className='relative z-10 mr-2 shrink-0'
+              onClick={() => {
+                setLetteringNativePage(null)
+                setLetteringOpen(true)
+              }}
+            >
+              <ArrowLeft />
+              {t('lettering.returnToWorkbench')}
+            </Button>
+          )}
         {project && !settingsOpen && (
           <ToggleGroup
             value={[reading ? 'read' : 'edit']}
@@ -461,6 +534,61 @@ export function TitleBar() {
         {!macOS && <WindowControls />}
       </header>
       <AboutDialog open={aboutOpen} onOpenChange={setAboutOpen} />
+      <LetteringWorkbench
+        open={letteringOpen}
+        onOpenChange={setLetteringOpen}
+        pageId={page?.id ?? null}
+        pages={pages}
+        onPageChange={(id) => send(showPage, id as PageId)}
+        onEditBase={(id, layerId) => {
+          if (!project || page?.id !== id) return
+          setOriginal(false)
+          setReading(false)
+          selectLayers([layerId])
+          useKoharuStore.getState().setTool('draw')
+          setLetteringNativePage({ pageId: id, projectName: project.name })
+          setLetteringOpen(false)
+        }}
+      />
+      <LetteringExportDialog
+        open={letteringExportOpen}
+        onOpenChange={setLetteringExportOpen}
+        pageId={page?.id ?? null}
+        selectedIds={exportable}
+        total={pages.length}
+      />
+      <Dialog
+        open={letteringBatchReport !== null}
+        onOpenChange={(open) => !open && setLetteringBatchReport(null)}
+      >
+        {letteringBatchReport && (
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>{t('lettering.batchDirect')}</DialogTitle>
+            </DialogHeader>
+            <p>
+              {t('lettering.batchReport', {
+                applied: letteringBatchReport.applied,
+                failed: letteringBatchReport.failed,
+              })}
+            </p>
+            {letteringBatchReport.failed > 0 && (
+              <ul className='max-h-56 overflow-y-auto text-sm'>
+                {letteringBatchReport.pages
+                  .filter(({ status }) => status === 'failed')
+                  .map((item, index) => (
+                    <li key={index}>
+                      {item.fileName}: {item.error}
+                    </li>
+                  ))}
+              </ul>
+            )}
+            <DialogFooter>
+              <Button onClick={() => setLetteringBatchReport(null)}>{t('lettering.close')}</Button>
+            </DialogFooter>
+          </DialogContent>
+        )}
+      </Dialog>
       {exportOptions && (
         <ExportDialog
           options={exportOptions}
@@ -474,6 +602,12 @@ export function TitleBar() {
       )}
     </>
   )
+}
+
+type LetteringBatchReport = {
+  applied: number
+  failed: number
+  pages: { fileName: string; status: 'applied' | 'failed'; error?: string }[]
 }
 
 type ExportLabel = 'menu.export' | 'menu.exportSelected'
