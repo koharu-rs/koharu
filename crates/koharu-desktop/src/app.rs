@@ -27,7 +27,7 @@ use tokio::sync::broadcast::{
 use tokio_util::task::AbortOnDropHandle;
 
 use crate::{
-    commands::{agent, import},
+    commands::{agent, import, lettering},
     events::{self, Event},
     library::Library,
     screen::{self, Screen},
@@ -77,6 +77,8 @@ pub struct Project {
     pub run: Option<(u64, AbortOnDropHandle<()>)>,
     /// An extension's chapter loading into it, which closing stops.
     pub loading: Option<AbortOnDropHandle<()>>,
+    /// The uncommitted external lettering preview, if one is open.
+    pub(crate) lettering: Option<lettering::Preview>,
     /// Shows and tells the session's changes.
     _relay: AbortOnDropHandle<()>,
 }
@@ -250,6 +252,7 @@ impl App {
                 conversation: None,
                 run: None,
                 loading: None,
+                lettering: None,
                 _relay: relay,
             });
             if let Some(server) = self.mcp.get() {

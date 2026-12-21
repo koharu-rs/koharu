@@ -22,3 +22,5 @@ pub use stages::{
     recognize::{Recognizer, RecognizerConfig},
     translate::{Mode, TranslatorConfig},
 };
+
+pub use stages::translate::drawn::{export_lettering, import_lettering, render_lettering_preview};

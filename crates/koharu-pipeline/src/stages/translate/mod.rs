@@ -9,7 +9,7 @@
 //! translation, each page by itself.
 
 mod conversation;
-mod drawn;
+pub(crate) mod drawn;
 mod model;
 mod placement;
 mod turn;

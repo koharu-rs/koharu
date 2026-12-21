@@ -171,6 +171,7 @@
     "close": "關閉步驟記錄",
     "opened": "開啟時",
     "steps": {
+      "pasteLettering": "確認回貼",
       "add_layer": "新增圖層",
       "add_text": "新增文字",
       "clone_stamp": "仿製印章",
@@ -347,6 +348,11 @@
     "unlock": "解鎖 {{name}}",
     "unlocked": "未鎖定"
   },
+  "lettering": {
+    "preview": "回貼預覽",
+    "review": "回貼前，請檢查譯字在目前頁面上的效果。",
+    "paste": "確認回貼"
+  },
   "menu": {
     "about": "關於",
     "actualSize": "100%",
@@ -357,6 +363,8 @@
     "donate": "贊助",
     "edit": "編輯",
     "export": "匯出專案",
+    "exportLettering": "匯出文字圖…",
+    "importLettering": "匯入譯字圖…",
     "exportSelected": "匯出選取的頁面",
     "feedback": "傳送意見回饋",
     "file": "檔案",

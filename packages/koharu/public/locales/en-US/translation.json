@@ -171,6 +171,7 @@
     "close": "Close history",
     "opened": "Opened",
     "steps": {
+      "pasteLettering": "Paste Lettering",
       "add_layer": "New layer",
       "add_text": "Add text",
       "clone_stamp": "Clone Stamp",
@@ -347,6 +348,11 @@
     "unlock": "Unlock {{name}}",
     "unlocked": "Unlocked"
   },
+  "lettering": {
+    "preview": "Lettering Preview",
+    "review": "Check the result on the current page before pasting.",
+    "paste": "Paste Lettering"
+  },
   "menu": {
     "about": "About",
     "actualSize": "100%",
@@ -357,6 +363,8 @@
     "donate": "Donate",
     "edit": "Edit",
     "export": "Export Project",
+    "exportLettering": "Export Lettering Sheet…",
+    "importLettering": "Import Translated Lettering…",
     "exportSelected": "Export Selected Pages",
     "feedback": "Send Feedback",
     "file": "File",
