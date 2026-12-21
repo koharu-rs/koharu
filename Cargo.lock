@@ -3288,9 +3288,9 @@ dependencies = [
 
 [[package]]
 name = "fluent-uri"
-version = "0.4.1"
+version = "0.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "bc74ac4d8359ae70623506d512209619e5cf8f347124910440dbc221714b328e"
+checksum = "1918b65d96df47d3591bed19c5cca17e3fa5d0707318e4b5ef2eae01764df7e5"
 dependencies = [
  "borrow-or-share",
  "ref-cast",
@@ -3696,11 +3696,9 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "899def5c37c4fd7b2664648c28120ecec138e4d395b459e5ca34f9cce2dd77fd"
 dependencies = [
  "cfg-if",
- "js-sys",
  "libc",
  "r-efi 5.3.0",
  "wasip2",
- "wasm-bindgen",
 ]
 
 [[package]]
@@ -4193,8 +4191,6 @@ version = "0.17.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ed5909b6e89a2db4456e54cd5f673791d7eca6732202bbf2a9cc504fe2f9b84a"
 dependencies = [
- "allocator-api2",
- "equivalent",
  "foldhash 0.2.0",
 ]
 
@@ -5669,7 +5665,7 @@ checksum = "e2db585e1d738fc771bf08a151420d3ed193d9d895a36df7f6f8a9456b911ddc"
 
 [[package]]
 name = "koharu"
-version = "0.127.2"
+version = "0.127.3"
 dependencies = [
  "clap",
  "indoc",
@@ -5694,7 +5690,7 @@ dependencies = [
 
 [[package]]
 name = "koharu-agent"
-version = "0.127.2"
+version = "0.127.3"
 dependencies = [
  "anyhow",
  "axum",
@@ -5728,7 +5724,7 @@ dependencies = [
 
 [[package]]
 name = "koharu-bindgen"
-version = "0.127.2"
+version = "0.127.3"
 dependencies = [
  "bindgen",
  "fs-err",
@@ -5740,7 +5736,7 @@ dependencies = [
 
 [[package]]
 name = "koharu-canvas"
-version = "0.127.2"
+version = "0.127.3"
 dependencies = [
  "anyhow",
  "clap",
@@ -5771,7 +5767,7 @@ dependencies = [
 
 [[package]]
 name = "koharu-config"
-version = "0.127.2"
+version = "0.127.3"
 dependencies = [
  "age",
  "atomicwrites",
@@ -5793,7 +5789,7 @@ dependencies = [
 
 [[package]]
 name = "koharu-desktop"
-version = "0.127.2"
+version = "0.127.3"
 dependencies = [
  "alphanumeric-sort",
  "anyhow",
@@ -5868,7 +5864,7 @@ dependencies = [
 
 [[package]]
 name = "koharu-diffusion"
-version = "0.127.2"
+version = "0.127.3"
 dependencies = [
  "image",
  "koharu-diffusion-sys",
@@ -5879,7 +5875,7 @@ dependencies = [
 
 [[package]]
 name = "koharu-diffusion-sys"
-version = "0.127.2"
+version = "0.127.3"
 dependencies = [
  "koharu-bindgen",
  "libloading 0.9.1",
@@ -5911,7 +5907,7 @@ dependencies = [
 
 [[package]]
 name = "koharu-leptonica"
-version = "0.127.2"
+version = "0.127.3"
 dependencies = [
  "image",
  "thiserror 2.0.21",
@@ -5919,7 +5915,7 @@ dependencies = [
 
 [[package]]
 name = "koharu-llama"
-version = "0.127.2"
+version = "0.127.3"
 dependencies = [
  "encoding_rs",
  "enumflags2",
@@ -5935,7 +5931,7 @@ dependencies = [
 
 [[package]]
 name = "koharu-llama-sys"
-version = "0.127.2"
+version = "0.127.3"
 dependencies = [
  "koharu-bindgen",
  "libloading 0.9.1",
@@ -5943,7 +5939,7 @@ dependencies = [
 
 [[package]]
 name = "koharu-llm"
-version = "0.127.2"
+version = "0.127.3"
 dependencies = [
  "agent-client-protocol",
  "anyhow",
@@ -5987,7 +5983,7 @@ dependencies = [
 
 [[package]]
 name = "koharu-ml"
-version = "0.127.2"
+version = "0.127.3"
 dependencies = [
  "ab_glyph",
  "anyhow",
@@ -6016,7 +6012,7 @@ dependencies = [
 
 [[package]]
 name = "koharu-pipeline"
-version = "0.127.2"
+version = "0.127.3"
 dependencies = [
  "anyhow",
  "base64 0.23.1",
@@ -6058,7 +6054,7 @@ dependencies = [
 
 [[package]]
 name = "koharu-psd"
-version = "0.127.2"
+version = "0.127.3"
 dependencies = [
  "anyhow",
  "craft-psd",
@@ -6077,7 +6073,7 @@ dependencies = [
 
 [[package]]
 name = "koharu-renderer"
-version = "0.127.2"
+version = "0.127.3"
 dependencies = [
  "anyhow",
  "fontique",
@@ -6120,7 +6116,7 @@ dependencies = [
 
 [[package]]
 name = "koharu-runtime"
-version = "0.127.2"
+version = "0.127.3"
 dependencies = [
  "amdhip64-sys",
  "anyhow",
@@ -6153,7 +6149,7 @@ dependencies = [
 
 [[package]]
 name = "koharu-scene"
-version = "0.127.2"
+version = "0.127.3"
 dependencies = [
  "blake3",
  "color",
@@ -6188,7 +6184,7 @@ dependencies = [
 
 [[package]]
 name = "koharu-sentry"
-version = "0.127.2"
+version = "0.127.3"
 dependencies = [
  "sentry",
  "serde",
@@ -6199,7 +6195,7 @@ dependencies = [
 
 [[package]]
 name = "koharu-torch"
-version = "0.127.2"
+version = "0.127.3"
 dependencies = [
  "fs-err",
  "half",
@@ -6213,7 +6209,7 @@ dependencies = [
 
 [[package]]
 name = "koharu-torch-sys"
-version = "0.127.2"
+version = "0.127.3"
 dependencies = [
  "koharu-bindgen",
  "libloading 0.9.1",
@@ -6555,9 +6551,9 @@ checksum = "4744e383959f0db86ede514b809b1c53251889093803c05267acc7d4e7030d70"
 
 [[package]]
 name = "llguidance"
-version = "1.11.0"
+version = "1.9.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "200b752300d7540060ae1d502388c8bfd711c9eb65767cb39886627a008546d4"
+checksum = "04ede1356c8ee73a0d29ef573dbeb2123a1667cfc3ebfc7e2c41346a6e92c3c8"
 dependencies = [
  "anyhow",
  "derivre",
@@ -6770,12 +6766,6 @@ checksum = "488016bfae457b036d996092f6cb448677611ce4449e970ceaf42695203f218a"
 dependencies = [
  "autocfg",
 ]
-
-[[package]]
-name = "micromap"
-version = "0.3.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c2a86d3146ed3995b5913c414f6664344b9617457320782e64f0bb44afd49d74"
 
 [[package]]
 name = "mime"
@@ -9297,16 +9287,13 @@ dependencies = [
 
 [[package]]
 name = "referencing"
-version = "0.65.0"
+version = "0.29.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "78ac21c72f1472ef75c8e9dda4102edc47b74103543e22244bacd186f1e117a2"
+checksum = "40a64b3a635fad9000648b4d8a59c8710c523ab61a23d392a7d91d47683f5adc"
 dependencies = [
  "ahash",
  "fluent-uri",
- "getrandom 0.3.4",
- "hashbrown 0.17.1",
- "itoa",
- "micromap",
+ "once_cell",
  "parking_lot 0.12.5",
  "percent-encoding",
  "serde_json",
@@ -11861,9 +11848,9 @@ dependencies = [
 
 [[package]]
 name = "toktrie"
-version = "1.11.0"
+version = "1.9.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6d2aeb0d0dd7f3f3421df02db766c9d499e28697554c8d3b3394026922dec11a"
+checksum = "1bd80f04d68b86f1a4bf03bd4bed87b31341e74c48035697cded09d797cb1c05"
 dependencies = [
  "anyhow",
  "bytemuck",
