@@ -24,7 +24,7 @@
     "git-cliff": "^2.14.2",
     "kill-port": "^2.0.1",
     "oxfmt": "^0.83.0",
-    "playwright": "1.66.0",
+    "playwright": "1.66.1",
     "release-please": "17.12.1",
     "sponsorkit": "^19.0.0",
     "typescript": "^7.1.2"
