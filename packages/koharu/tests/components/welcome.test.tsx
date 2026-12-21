@@ -187,4 +187,50 @@ describe('StartView', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Delete project' }))
     await waitFor(() => expect(remove).toHaveBeenCalledWith('Blue Archive'))
   })
+
+  it('keeps a cached cover when a read fails and clears it when the project has no cover', async () => {
+    const project = 'Cover Reset'
+    const base = Date.now()
+    let now = base
+    vi.spyOn(Date, 'now').mockImplementation(() => now)
+    vi.spyOn(commands, 'listProjects').mockResolvedValue([project])
+    const getCover = vi.mocked(commands.getProjectCover)
+    getCover.mockResolvedValueOnce(new ArrayBuffer(16))
+
+    const first = render(
+      <QueryClientProvider client={queryClient}>
+        <StartView />
+      </QueryClientProvider>,
+    )
+    const firstCard = (await screen.findByText(project)).closest('button')!
+    await waitFor(() => expect(firstCard.querySelector('img')).toBeInTheDocument())
+    expect(getCover).toHaveBeenCalledTimes(1)
+    first.unmount()
+
+    now = base + 1000
+    getCover.mockRejectedValueOnce(new Error('busy'))
+    const second = render(
+      <QueryClientProvider client={queryClient}>
+        <StartView />
+      </QueryClientProvider>,
+    )
+    const secondCard = (await screen.findByText(project)).closest('button')!
+    await waitFor(() => expect(getCover).toHaveBeenCalledTimes(2))
+    await waitFor(() =>
+      expect(queryClient.isFetching({ queryKey: ['project-cover', project] })).toBe(0),
+    )
+    expect(secondCard.querySelector('img')).toBeInTheDocument()
+    second.unmount()
+
+    now = base + 2000
+    getCover.mockResolvedValueOnce(new ArrayBuffer(0))
+    render(
+      <QueryClientProvider client={queryClient}>
+        <StartView />
+      </QueryClientProvider>,
+    )
+    const thirdCard = (await screen.findByText(project)).closest('button')!
+    await waitFor(() => expect(getCover).toHaveBeenCalledTimes(3))
+    await waitFor(() => expect(thirdCard.querySelector('img')).not.toBeInTheDocument())
+  })
 })

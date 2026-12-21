@@ -108,7 +108,7 @@ pub fn project_cover(path: &Path) -> Result<Option<(Background, Vec<u8>)>> {
         let mut journal = path.as_os_str().to_owned();
         journal.push(suffix);
         if Path::new(&journal).try_exists()? {
-            return Ok(None);
+            return Err(Error::ProjectLocked(path.to_path_buf()));
         }
     }
     let path = std::path::absolute(path)?;

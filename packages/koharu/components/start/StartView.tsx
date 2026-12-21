@@ -711,20 +711,7 @@ function ProjectList({
 const waiting: (() => void)[] = []
 let reading = 0
 
-async function readCover(name: string, signal: AbortSignal): Promise<ArrayBuffer | null> {
-  if (reading < 2) reading += 1
-  else await new Promise<void>((resume) => waiting.push(resume))
-  try {
-    return signal.aborted ? null : await commands.getProjectCover(name).catch(() => null)
-  } finally {
-    // The read's slot passes to the first waiting, if any.
-    const next = waiting.shift()
-    if (next) next()
-    else reading -= 1
-  }
-}
-
-/** Covers shown in place of the none a project answered while it was still writing back, which
+/** Covers shown in place of a read that failed, as the project may still be writing back, which
  * are asked for again. */
 const kept = new WeakSet<ArrayBuffer>()
 
@@ -741,11 +728,10 @@ function ProjectCover({
   const bytes = useQuery<ArrayBuffer | null>({
     queryKey: ['project-cover', name],
     enabled: !scrolling,
-    // A cover read before the start view opened shows till it's read again. A project with none
-    // is asked again each time its card shows, as the desktop has none for a project the editor
-    // closed but hasn't finished writing back.
+    // A cover read since the start view opened, including an empty buffer for a project with no
+    // cover, stays fresh until it opens again. A failed read (null) or a kept cover retries.
     staleTime: ({ state }) =>
-      state.data?.byteLength && !kept.has(state.data) && state.dataUpdatedAt >= since
+      state.data && !kept.has(state.data) && state.dataUpdatedAt >= since
         ? Number.POSITIVE_INFINITY
         : 0,
     queryFn: async ({ client, queryKey, signal }) => {
@@ -753,11 +739,23 @@ function ProjectCover({
       // before committing to a full image decode in the desktop process.
       await new Promise(requestAnimationFrame)
       if (signal.aborted) return null
-      const cover = await readCover(name, signal)
-      if (cover?.byteLength) return cover
-      // The cover the project had stays, as its none may be the write-back's.
+      if (reading < 2) reading += 1
+      else await new Promise<void>((resume) => waiting.push(resume))
+      let cover: ArrayBuffer | null
+      try {
+        cover = signal.aborted ? null : await commands.getProjectCover(name).catch(() => null)
+      } finally {
+        // The read's slot passes to the first waiting, if any.
+        const next = waiting.shift()
+        if (next) next()
+        else reading -= 1
+      }
+      if (signal.aborted) return null
+      if (cover) return cover
+      // The cover the project had stays when the read fails, as the project may still be
+      // writing back.
       const shown = client.getQueryData<ArrayBuffer | null>(queryKey)
-      if (!shown?.byteLength) return cover
+      if (!shown?.byteLength) return null
       kept.add(shown)
       return shown
     },

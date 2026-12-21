@@ -39,7 +39,10 @@ fn project_cover_follows_page_order_without_opening_or_writing_the_project() {
     )
     .expect("the second page sorts first");
     let path = dir.path().join("test.khr");
-    assert!(koharu_scene::project_cover(&path).expect("busy").is_none());
+    assert!(matches!(
+        koharu_scene::project_cover(&path),
+        Err(Error::ProjectLocked(_))
+    ));
     drop(session);
     let named = dir.path().join("漫画 #1.khr");
     fs_err::rename(&path, &named).expect("a name with a URI delimiter");
@@ -51,6 +54,14 @@ fn project_cover_follows_page_order_without_opening_or_writing_the_project() {
     assert_eq!(cover, bytes);
     assert_eq!(fs_err::read(&named).expect("project bytes"), before);
     assert_eq!(fs_err::read_dir(dir.path()).expect("files").count(), 1);
+
+    let empty = dir.path().join("empty.khr");
+    drop(Session::create(&empty, Meta::default()).expect("an empty project"));
+    assert!(
+        koharu_scene::project_cover(&empty)
+            .expect("empty")
+            .is_none()
+    );
 }
 
 #[test]
