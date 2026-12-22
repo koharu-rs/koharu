@@ -54,7 +54,7 @@
         "@tauri-apps/plugin-updater": "3.0.0-alpha.3",
         "culori": "^4.0.2",
         "i18next": "^27.2.13",
-        "i18next-browser-languagedetector": "^8.3.1",
+        "i18next-browser-languagedetector": "^8.3.2",
         "lucide-react": "^1.92.0",
         "next": "^16.5.1",
         "next-themes": "^0.4.6",
@@ -1483,7 +1483,7 @@
 
     "i18next": ["i18next@27.2.13", "", { "peerDependencies": { "typescript": "^5 || ^6 || ^7" }, "optionalPeers": ["typescript"] }, "sha512-0B1hvWlkZiKAv42gbpafbzV/q6UIUv4p4ZuQgUOjNa66DvZRVzizA47gXTzA+dgJaUDAnX0YF2oUpC1P0QwSgw=="],
 
-    "i18next-browser-languagedetector": ["i18next-browser-languagedetector@8.3.1", "", { "dependencies": { "@babel/runtime": "^7.29.2" } }, "sha512-W7dfKWlmaxuy5zsKsu8vKm7SQ0R6T1Tw7XRMKCh3bt98q9m5Q73GKF1PiqtvcwzC+AZvfUCugbfcIYQkDfHeAg=="],
+    "i18next-browser-languagedetector": ["i18next-browser-languagedetector@8.3.2", "", { "dependencies": { "@babel/runtime": "^7.29.2" } }, "sha512-7doIITUG/Qo7ZPcZa8aRGkGP7XfnzFJGcoy7GbKVBjwt9kOyJX278+U5rRT2Gw5b3d2wvHh9UfiU+mWib6CINA=="],
 
     "ieee754": ["ieee754@1.2.1", "", {}, "sha512-dcyqhDvX1C46lXZcVqCpK+FtMRQVdIMN6/Df5js2zouUsqG7I6sFxitIC+7KYK29KdXOLHdu9zL4sFnoVQnqaA=="],
 
