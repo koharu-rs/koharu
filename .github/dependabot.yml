@@ -14,6 +14,10 @@ updates:
       patterns:
         - "minijinja"
         - "minijinja-contrib"
+    # rig's crates call one another's API, which changes in every release.
+    rig:
+      patterns:
+        - "rig-*"
     # vello_gpu and vello_cpu each depend on one glifo version, and the
     # renderer hands glifo's glyphs to vello_gpu, so they bump together.
     vello:
