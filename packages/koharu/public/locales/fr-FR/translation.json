@@ -459,6 +459,15 @@
       "description": "Adaptez votre espace de travail à la pièce sans modifier le rendu des images.",
       "interface": "Interface",
       "language": "Langue",
+      "pets": {
+        "character": "Personnage",
+        "deepseek": "DeepSeek",
+        "description": "Elle vit sur votre bureau, mime ce que fait Koharu et se laisse soulever et déplacer.",
+        "enabled": "Afficher",
+        "koharu": "Shimoe Koharu",
+        "size": "Taille",
+        "title": "Mascotte de bureau"
+      },
       "theme": "Thème",
       "themeDescription": "« Système » suit le réglage du système d’exploitation.",
       "themes": {

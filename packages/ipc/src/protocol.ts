@@ -1020,6 +1020,17 @@ export type Path = string
 /**  How a path's text meets the path: as a box's, but a path never grows. */
 export type PathFit = 'shrink' | 'none' | 'best'
 
+/**  One of a release's pets. */
+export type PetId = 'koharu' | 'deepseek'
+
+/**  Whether a pet is out, which one, and how tall she stands. */
+export type PetsConfig = {
+  enabled?: boolean
+  pet?: PetId
+  /**  Her height, in the screen's logical pixels. */
+  size?: number
+}
+
 export type PipelineConfig = {
   detector?: DetectorConfig
   recognizer?: RecognizerConfig
@@ -1077,6 +1088,7 @@ export type Preferences = {
   renderer: RendererConfig
   agent: AgentConfig
   providers: Providers
+  pets: PetsConfig
 }
 
 export type ProjectAnswer = {

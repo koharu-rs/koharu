@@ -30,6 +30,7 @@ use crate::{
     commands::{agent, import},
     events::{self, Event},
     library::Library,
+    pets::Pets,
     screen::{self, Screen},
 };
 
@@ -38,6 +39,7 @@ pub struct App {
     pub renderer: Renderer,
     pub pipeline: Pipeline,
     pub screen: Screen,
+    pub pets: Pets,
     pub project: Mutex<Option<Project>>,
     /// Held while it opens what the system asked, one request at a time.
     opening: Mutex<()>,
@@ -87,6 +89,7 @@ impl App {
             library,
             renderer,
             screen: Screen::default(),
+            pets: Pets::default(),
             pipeline,
             project: Mutex::new(None),
             opening: Mutex::new(()),
@@ -119,14 +122,20 @@ impl App {
     /// Starts telling the interface every run's events and every download,
     /// starts the runtime, and starts serving MCP.
     pub fn start(self: &Arc<Self>, handle: AppHandle<CefRuntime>) {
-        let _ = self.handle.set(handle);
+        let _ = self.handle.set(handle.clone());
+        if let Err(error) = self.pets.start(handle) {
+            tracing::error!("the pets didn't start: {error:#}");
+        }
         let app = Arc::clone(self);
         let mut runs = self.pipeline.events();
         tauri::async_runtime::spawn(async move {
             loop {
                 match runs.recv().await {
-                    Ok(event) => app.emit(events::PIPELINE, event),
-                    Err(RecvError::Lagged(_)) => {}
+                    Ok(event) => {
+                        app.pets.run(Some(event.clone()));
+                        app.emit(events::PIPELINE, event);
+                    }
+                    Err(RecvError::Lagged(_)) => app.pets.run(None),
                     Err(RecvError::Closed) => return,
                 }
             }
@@ -136,6 +145,7 @@ impl App {
         let mut transfers = koharu_runtime::transfers();
         tauri::async_runtime::spawn(async move {
             while let Some(transfer) = transfers.next().await {
+                app.pets.download(transfer.clone());
                 app.emit(events::DOWNLOAD, transfer);
             }
         });

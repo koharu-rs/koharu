@@ -459,6 +459,15 @@
       "description": "アートワークの描画には影響せず、作業環境の見た目を調整します。",
       "interface": "インターフェース",
       "language": "言語",
+      "pets": {
+        "character": "キャラクター",
+        "deepseek": "DeepSeek",
+        "description": "デスクトップで暮らし、Koharuの作業に合わせて動きます。つまんで移動もできます。",
+        "enabled": "表示",
+        "koharu": "下江コハル",
+        "size": "大きさ",
+        "title": "デスクトップペット"
+      },
       "theme": "テーマ",
       "themeDescription": "「システム」はOSの設定に従います。",
       "themes": {

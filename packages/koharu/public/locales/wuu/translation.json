@@ -459,6 +459,15 @@
       "description": "照房间个环境调整工作区个外观，图稿个渲染方式弗变。",
       "interface": "界面",
       "language": "语言",
+      "pets": {
+        "character": "角色",
+        "deepseek": "DeepSeek",
+        "description": "蹲辣桌面浪，会得跟牢 Koharu 个工作做动作，也好拎起来调只地方。",
+        "enabled": "显示",
+        "koharu": "下江小春",
+        "size": "大小",
+        "title": "桌面宠物"
+      },
       "theme": "主题",
       "themeDescription": "选“系统”，主题就照操作系统个设置来。",
       "themes": {

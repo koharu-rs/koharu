@@ -9,6 +9,8 @@ Open **File → Settings**, the settings button in the page list, or the one on 
 
 Choose **Light**, **Dark**, or **System**, and the interface language. These settings do not change page rendering or the translation target language.
 
+**Desktop pet** keeps a small character on your desktop, over your other windows: Shimoe Koharu, or DeepSeek if you pick her under **Character**. She acts out what Koharu is doing: translating, cleaning a page, or waiting for a download, and how a long run ended. Click her, rub her head, or pick her up and put her down on any screen; a click beside her goes to the window behind. **Size** sets how tall she stands. Turn off **Show** to send her away. Koharu downloads both characters, about 10 MB, the first time one comes out. They are fan art for non-commercial use: Koharu of Blue Archive, and DeepSeek redrawn after 上善无形 and ZipZipPipe under CC BY-NC-SA 4.0.
+
 ## Canvas
 
 **Background** picks the color around the page, as Photoshop's canvas color does: **Theme**, the theme's own, **Black**, **Dark gray**, **Medium gray**, **Light gray**, or a **Custom** color. Pick one that sets a dark or a light page's edges apart. **Grid** places the grid's lines from the page's top-left corner: one every **Gridline every (px)** pixels, 100 unless you change it, with the space between two split into **Subdivisions**, 4 unless you change it, drawn fainter. Snapping takes the finer lines too. Show the grid and snap to it from the **View** menu; see [the canvas](/guides/canvas). These settings are saved on this device, not in `config.toml`.
@@ -140,6 +142,18 @@ One table per provider that has a server address: `ollama`, `lmstudio`, and `ope
 </ResponseField>
 <ResponseField name='reasoning' type='string'>
   As translation's `reasoning`, for the Agent.
+</ResponseField>
+
+### `[pets]`
+
+<ResponseField name='enabled' type='boolean' default='true'>
+  Whether the desktop pet is out.
+</ResponseField>
+<ResponseField name='pet' type='string' default='koharu'>
+  Which one: `koharu` or `deepseek`.
+</ResponseField>
+<ResponseField name='size' type='number' default='230'>
+  Her height, in the screen's logical pixels.
 </ResponseField>
 
 See [data locations](/reference/data) for project and download storage.

@@ -63,6 +63,8 @@ Vulkan have no graphs, so there the libraries run side by side.
 
 Antigravity's CLI comes from Google's releases, pinned too, but no GPU needs it:
 it's a program, downloaded as the user signs in to it without one of their own.
+The desktop pets come from the koharu-rs/pets releases the same way, once the
+first one comes out.
 
 ## 3. The store
 

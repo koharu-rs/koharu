@@ -32,6 +32,7 @@ koharu-canvas = { workspace = true }
 koharu-config = { workspace = true }
 koharu-extensions = { workspace = true }
 koharu-llm = { workspace = true }
+koharu-pets = { workspace = true }
 koharu-pipeline = { workspace = true }
 koharu-psd = { workspace = true }
 koharu-renderer = { workspace = true }
@@ -85,5 +86,10 @@ x11rb = { workspace = true }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 block2 = { workspace = true }
+dispatch2 = { workspace = true }
 objc2 = { workspace = true }
 objc2-app-kit = { workspace = true }
+objc2-core-foundation = { workspace = true }
+objc2-core-graphics = { workspace = true }
+objc2-foundation = { workspace = true }
+objc2-quartz-core = { workspace = true }

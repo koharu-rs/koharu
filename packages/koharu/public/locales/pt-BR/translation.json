@@ -459,6 +459,15 @@
       "description": "Adapte o espaço de trabalho ao ambiente sem alterar a renderização da arte.",
       "interface": "Interface",
       "language": "Idioma",
+      "pets": {
+        "character": "Personagem",
+        "deepseek": "DeepSeek",
+        "description": "Vive na sua área de trabalho, encena o que o Koharu está fazendo e pode ser pega e movida.",
+        "enabled": "Mostrar",
+        "koharu": "Shimoe Koharu",
+        "size": "Tamanho",
+        "title": "Mascote da área de trabalho"
+      },
       "theme": "Tema",
       "themeDescription": "Sistema segue a configuração do sistema operacional.",
       "themes": {

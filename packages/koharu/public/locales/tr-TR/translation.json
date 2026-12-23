@@ -459,6 +459,15 @@
       "description": "Çizimin işlenişini değiştirmeden çalışma alanını ortamınıza uyarlayın.",
       "interface": "Arayüz",
       "language": "Dil",
+      "pets": {
+        "character": "Karakter",
+        "deepseek": "DeepSeek",
+        "description": "Masaüstünde yaşar, Koharu’nun yaptığı işi canlandırır ve tutulup taşınabilir.",
+        "enabled": "Göster",
+        "koharu": "Shimoe Koharu",
+        "size": "Boyut",
+        "title": "Masaüstü evcil hayvanı"
+      },
       "theme": "Tema",
       "themeDescription": "Sistem, işletim sistemi ayarını izler.",
       "themes": {

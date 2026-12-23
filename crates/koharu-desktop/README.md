@@ -31,7 +31,22 @@ The page shows through wherever the interface's page is transparent, so the
 interface lays out panels and leaves the middle empty, and the canvas never
 needs to know where the panels are.
 
-## 2. One protocol
+## 2. The pet
+
+The pet of `koharu-pets` that the user picked lives on the desktop, over every
+app, in a window of her own. One thread moves, draws, and shows her, so she
+keeps going while the interface keeps the main thread busy. The window is the
+system's own rather than Tauri's, whose runtime gives each a place for a page,
+on Linux an opaque one. A click hits what shows of her and nothing else, and
+never takes the keyboard from the app that has it.
+
+| System | Window | Cite |
+|---|---|---|
+| Windows | a layered window, which passes a click through wherever the picture is clear. Its thread waits for its messages, if only for no time, as Windows puts a copy without alpha in place of a window whose thread doesn't. It hides while an app fills its screen | [Layered windows] |
+| Linux | an X11 dock with an alpha channel, its input shape cut to the picture; where no compositor blends it, what shows is cut too. Window managers keep a dock over windows, under a full-screen one, and off the taskbar | [EWMH] |
+| macOS | a panel that doesn't activate the app, taking the mouse only while the pointer is on the picture | [NSPanel style] |
+
+## 3. One protocol
 
 The interface edits the project the way the agent and an outside agent over MCP
 do: with the scene's own queries and edits, its undo and redo, and its history.
@@ -50,7 +65,7 @@ do: with the scene's own queries and edits, its undo and redo, and its history.
   on, with the same tools as the agent panel. The port is fixed so a client's
   settings stay valid from one launch to the next.
 
-## 3. Projects
+## 4. Projects
 
 - **One folder** holds every project, one `.khr` file each, and the start view
   lists it. A project's name is its file's name, so a name that isn't a file
@@ -95,7 +110,7 @@ do: with the scene's own queries and edits, its undo and redo, and its history.
   the absolute path it's told, and a CBZ or PDF only to a file of its own
   extension, so a model replaces no file of another kind.
 
-## 4. Around the project
+## 5. Around the project
 
 - **Preferences** are `config.toml`'s sections, each handed to the component
   that owns it when saved.
@@ -121,6 +136,7 @@ Read in November and December 2026.
 - Tauri: [Tauri installer], [Tauri app directories]
 - Clip Studio Paint: [Clip Studio Paint user data]
 - Paint.NET: [Paint.NET driver profile]
+- Windows, X11, and macOS: [Layered windows], [EWMH], [NSPanel style]
 
 [Pointer Events]: https://www.w3.org/TR/pointerevents3/#the-button-property
 [CSS Color 4]: https://www.w3.org/TR/css-color-4/#tagged-images
@@ -131,3 +147,6 @@ Read in November and December 2026.
 [Tauri app directories]: https://github.com/tauri-apps/tauri/blob/17a527316d3aee46f7185c178d3b3122d8ebfd7b/crates/tauri-utils/src/config.rs#L3617-L3637
 [Clip Studio Paint user data]: https://support.clip-studio.com/en-us/faq/articles/20210039
 [Paint.NET driver profile]: https://gist.github.com/rickbrew/10e5c0fa3593ceb6f03766914f43a0c6
+[Layered windows]: https://learn.microsoft.com/en-us/windows/win32/winmsg/window-features#layered-windows
+[EWMH]: https://specifications.freedesktop.org/wm-spec/latest/
+[NSPanel style]: https://developer.apple.com/documentation/appkit/nswindow/stylemask-swift.struct/nonactivatingpanel

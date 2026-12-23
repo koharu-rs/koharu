@@ -459,6 +459,15 @@
       "description": "调整工作区外观，而不改变图稿的渲染方式。",
       "interface": "界面",
       "language": "语言",
+      "pets": {
+        "character": "角色",
+        "deepseek": "DeepSeek",
+        "description": "住在桌面上，会跟着 Koharu 的工作做动作，也可以拎起来换个地方。",
+        "enabled": "显示",
+        "koharu": "下江小春",
+        "size": "大小",
+        "title": "桌面宠物"
+      },
       "theme": "主题",
       "themeDescription": "“系统”会跟随操作系统设置。",
       "themes": {

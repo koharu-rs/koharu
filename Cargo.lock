@@ -5799,6 +5799,7 @@ dependencies = [
  "bytemuck",
  "cef",
  "dirs 7.0.0",
+ "dispatch2",
  "fs-err",
  "futures",
  "globset",
@@ -5812,6 +5813,7 @@ dependencies = [
  "koharu-config",
  "koharu-extensions",
  "koharu-llm",
+ "koharu-pets",
  "koharu-pipeline",
  "koharu-psd",
  "koharu-renderer",
@@ -5824,6 +5826,10 @@ dependencies = [
  "nvidia-profile",
  "objc2 0.6.5",
  "objc2-app-kit 0.3.2",
+ "objc2-core-foundation",
+ "objc2-core-graphics",
+ "objc2-foundation 0.3.2",
+ "objc2-quartz-core 0.3.2",
  "parking_lot 0.13.0",
  "rars",
  "rayon",
@@ -6008,6 +6014,26 @@ dependencies = [
  "tokenizers",
  "tokio",
  "tracing-subscriber",
+]
+
+[[package]]
+name = "koharu-pets"
+version = "0.127.3"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "fast_image_resize",
+ "fastrand",
+ "fs-err",
+ "image",
+ "koharu-config",
+ "koharu-renderer",
+ "kurbo",
+ "serde",
+ "serde_json",
+ "specta",
+ "spine2d",
+ "wgpu",
 ]
 
 [[package]]
@@ -10837,6 +10863,16 @@ name = "spin"
 version = "0.10.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "023a211cb3138dbc438680b32560ad89f699977624c9f8dbb95a47d5b4c07dd3"
+
+[[package]]
+name = "spine2d"
+version = "0.6.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a374a230bcdde99d2e25d1a3b6a7b8d9a21a73d4eb075fde67c3536c735a61db"
+dependencies = [
+ "indexmap 2.14.2",
+ "thiserror 2.0.21",
+]
 
 [[package]]
 name = "spirv"

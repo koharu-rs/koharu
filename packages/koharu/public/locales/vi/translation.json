@@ -459,6 +459,15 @@
       "description": "Chọn giao diện sáng hoặc tối cho dễ nhìn. Màu sắc của trang truyện vẫn giữ nguyên.",
       "interface": "Giao diện",
       "language": "Ngôn ngữ",
+      "pets": {
+        "character": "Nhân vật",
+        "deepseek": "DeepSeek",
+        "description": "Sống trên màn hình nền, diễn lại việc Koharu đang làm, và có thể nhấc lên để chuyển chỗ.",
+        "enabled": "Hiện",
+        "koharu": "Shimoe Koharu",
+        "size": "Kích thước",
+        "title": "Thú cưng trên màn hình"
+      },
       "theme": "Chế độ màu",
       "themeDescription": "“Theo hệ thống” dùng cùng chế độ sáng hoặc tối với máy.",
       "themes": {

@@ -6,6 +6,7 @@ mod archive;
 mod cuda;
 mod ggml;
 mod host;
+pub mod pets;
 mod release;
 #[cfg(all(
     target_arch = "x86_64",

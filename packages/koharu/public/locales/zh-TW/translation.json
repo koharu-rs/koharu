@@ -459,6 +459,15 @@
       "description": "調整工作區外觀，而不改變圖稿的算繪方式。",
       "interface": "介面",
       "language": "語言",
+      "pets": {
+        "character": "角色",
+        "deepseek": "DeepSeek",
+        "description": "住在桌面上，會跟著 Koharu 的工作做動作，也可以拎起來換個地方。",
+        "enabled": "顯示",
+        "koharu": "下江小春",
+        "size": "大小",
+        "title": "桌面寵物"
+      },
       "theme": "主題",
       "themeDescription": "「系統」會跟隨作業系統設定。",
       "themes": {

@@ -459,6 +459,15 @@
       "description": "Adapta el espacio de trabajo a tu entorno sin cambiar cómo se renderiza la ilustración.",
       "interface": "Interfaz",
       "language": "Idioma",
+      "pets": {
+        "character": "Personaje",
+        "deepseek": "DeepSeek",
+        "description": "Vive en tu escritorio, representa lo que hace Koharu y puedes cogerla y moverla.",
+        "enabled": "Mostrar",
+        "koharu": "Shimoe Koharu",
+        "size": "Tamaño",
+        "title": "Mascota de escritorio"
+      },
       "theme": "Tema",
       "themeDescription": "Sistema sigue el ajuste del sistema operativo.",
       "themes": {

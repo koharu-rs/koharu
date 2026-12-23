@@ -7,6 +7,7 @@ mod decoders;
 mod events;
 mod gallery;
 mod library;
+mod pets;
 mod profile;
 mod screen;
 mod strip;
@@ -178,7 +179,11 @@ pub fn run(context: tauri::Context<CefRuntime>, files: Vec<PathBuf>) -> Result<(
                 RunEvent::Opened { urls } => tauri
                     .state::<Arc<App>>()
                     .opened(urls.iter().filter_map(|url| url.to_file_path().ok())),
-                RunEvent::Exit => tauri.state::<Arc<App>>().let_go_of_clipboard(),
+                RunEvent::Exit => {
+                    let app = tauri.state::<Arc<App>>();
+                    app.pets.leave();
+                    app.let_go_of_clipboard();
+                }
                 _ => {}
             }
         });

@@ -43,8 +43,11 @@ import {
   usePreferences,
 } from '@/lib/queries'
 import { useKoharuStore, type CanvasColor } from '@/lib/store'
+import type { PetsConfig } from '@koharu/ipc/protocol'
 import { Button } from '@koharu/ui/components/button'
 import { ScrollArea } from '@koharu/ui/components/scroll-area'
+import { Slider } from '@koharu/ui/components/slider'
+import { Switch } from '@koharu/ui/components/switch'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@koharu/ui/components/tabs'
 import { ToggleGroup, ToggleGroupItem } from '@koharu/ui/components/toggle-group'
 
@@ -113,7 +116,14 @@ export function SettingsPage() {
         <ScrollArea className='min-h-0 flex-1'>
           <div className='mx-auto w-full max-w-4xl px-10 py-10'>
             <TabsContent value='appearance'>
-              <AppearancePreferences />
+              <AppearancePreferences>
+                {preferences && (
+                  <PetPreferences
+                    value={preferences.pets}
+                    onChange={(pets) => edit({ ...preferences, pets })}
+                  />
+                )}
+              </AppearancePreferences>
             </TabsContent>
             <TabsContent value='canvas'>
               <CanvasPreferences />
@@ -165,7 +175,7 @@ export function SettingsPage() {
   )
 }
 
-function AppearancePreferences() {
+function AppearancePreferences({ children }: { children: React.ReactNode }) {
   const { theme, setTheme } = useTheme()
   const { t, i18n } = useTranslation()
   const themes = [
@@ -210,7 +220,60 @@ function AppearancePreferences() {
           />
         </PreferenceRow>
       </PreferenceSection>
+      {children}
     </PreferencePage>
+  )
+}
+
+/** The pet on the desktop: whether she's out, which one, and how tall she stands. */
+function PetPreferences({
+  value,
+  onChange,
+}: {
+  value: PetsConfig
+  onChange: (value: PetsConfig) => void
+}) {
+  const { t } = useTranslation()
+  const { enabled = true, pet = 'koharu', size } = value
+  return (
+    <PreferenceSection
+      title={t('settings.appearance.pets.title')}
+      description={t('settings.appearance.pets.description')}
+    >
+      <PreferenceRow title={t('settings.appearance.pets.enabled')}>
+        <Switch
+          aria-label={t('settings.appearance.pets.enabled')}
+          checked={enabled}
+          onCheckedChange={(enabled) => onChange({ ...value, enabled })}
+        />
+      </PreferenceRow>
+      <PreferenceRow title={t('settings.appearance.pets.character')}>
+        <Choice
+          value={pet}
+          choices={{
+            koharu: t('settings.appearance.pets.koharu'),
+            deepseek: t('settings.appearance.pets.deepseek'),
+          }}
+          label={t('settings.appearance.pets.character')}
+          disabled={!enabled}
+          onChange={(pet) => onChange({ ...value, pet })}
+        />
+      </PreferenceRow>
+      <PreferenceRow title={t('settings.appearance.pets.size')}>
+        <div className='flex items-center gap-3'>
+          <Slider
+            aria-label={t('settings.appearance.pets.size')}
+            min={120}
+            max={400}
+            step={10}
+            value={size}
+            disabled={!enabled}
+            onValueChange={(size) => onChange({ ...value, size })}
+          />
+          <span className='w-6 shrink-0 text-right text-[11px] tabular-nums'>{size}</span>
+        </div>
+      </PreferenceRow>
+    </PreferenceSection>
   )
 }
 

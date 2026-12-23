@@ -459,6 +459,15 @@
       "description": "Match your workspace to the room without changing how artwork is rendered.",
       "interface": "Interface",
       "language": "Language",
+      "pets": {
+        "character": "Character",
+        "deepseek": "DeepSeek",
+        "description": "Lives on your desktop, acts out what Koharu is doing, and can be picked up and moved.",
+        "enabled": "Show",
+        "koharu": "Shimoe Koharu",
+        "size": "Size",
+        "title": "Desktop pet"
+      },
       "theme": "Theme",
       "themeDescription": "System follows the operating-system setting.",
       "themes": {

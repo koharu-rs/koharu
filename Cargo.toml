@@ -30,6 +30,7 @@ koharu-ml = { path = "crates/koharu-ml" }
 koharu-agent = { path = "crates/koharu-agent" }
 koharu-canvas = { path = "crates/koharu-canvas" }
 koharu-desktop = { path = "crates/koharu-desktop" }
+koharu-pets = { path = "crates/koharu-pets" }
 koharu-pipeline = { path = "crates/koharu-pipeline" }
 koharu-psd = { path = "crates/koharu-psd" }
 koharu-renderer = { path = "crates/koharu-renderer" }
@@ -69,9 +70,15 @@ criterion = { version = "0.8.2", features = ["html_reports"] }
 cursor-icon = "1.2.0"
 derive_more = { version = "2.1.1", features = ["display", "from", "from_str"] }
 dirs = "7.0.0"
+dispatch2 = { version = "0.3.1", default-features = false, features = [
+    "std",
+    "block2",
+    "objc2",
+] }
 encoding_rs = "0.8.44"
 enumflags2 = "0.7.12"
 fast_image_resize = { version = "6.1.0", features = ["image", "rayon"] }
+fastrand = "2.5.0"
 flate2 = { version = "1.1.11", features = ["zlib-rs"] }
 fontique = "0.14.0"
 fs-err = { version = "3.3.2", features = ["tokio"] }
@@ -125,10 +132,40 @@ objc2 = "0.6.5"
 objc2-app-kit = { version = "0.3.2", default-features = false, features = [
     "std",
     "block2",
+    "objc2-core-foundation",
+    "objc2-quartz-core",
+    "NSColor",
     "NSEvent",
+    "NSGraphics",
     "NSPanel",
     "NSResponder",
+    "NSScreen",
+    "NSView",
     "NSWindow",
+] }
+objc2-core-foundation = { version = "0.3.2", default-features = false, features = [
+    "std",
+    "CFData",
+] }
+objc2-core-graphics = { version = "0.3.2", default-features = false, features = [
+    "std",
+    "objc2",
+    "CGColorSpace",
+    "CGDataProvider",
+    "CGImage",
+] }
+objc2-foundation = { version = "0.3.2", default-features = false, features = [
+    "std",
+    "objc2-core-foundation",
+    "NSArray",
+    "NSGeometry",
+    "NSString",
+] }
+objc2-quartz-core = { version = "0.3.2", default-features = false, features = [
+    "std",
+    "objc2-core-foundation",
+    "CALayer",
+    "CATransaction",
 ] }
 opencl-sys = "0.6.7"
 parking_lot = "0.13.0"
@@ -183,6 +220,8 @@ specta = { version = "=2.0.0-rc.28", features = ["derive", "serde_json", "url", 
 specta-serde = "=0.0.15"
 specta-typescript = "=0.0.15"
 specta-util = "=0.0.15"
+# Pinned: a skeleton it reads differently draws a pet wrong.
+spine2d = { version = "=0.6.0", features = ["binary"] }
 static_assertions = "1.1.0"
 strum = { version = "0.28.0", features = ["derive"] }
 syn = { version = "3.0.10", features = ["full"] }
@@ -255,6 +294,7 @@ windows = { version = "0.101.0", features = [
     "Win32_System_Com",
     "Win32_System_Console",
     "Win32_System_Environment",
+    "Win32_System_LibraryLoader",
     "Win32_System_Ole",
     "Win32_System_Threading",
     "Win32_System_Variant",

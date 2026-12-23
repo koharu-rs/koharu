@@ -459,6 +459,15 @@
       "description": "아트워크 렌더링에는 영향을 주지 않고 작업 공간의 모습을 조정합니다.",
       "interface": "인터페이스",
       "language": "언어",
+      "pets": {
+        "character": "캐릭터",
+        "deepseek": "DeepSeek",
+        "description": "바탕 화면에서 지내며 Koharu가 하는 일에 맞춰 움직이고, 집어서 옮길 수 있습니다.",
+        "enabled": "표시",
+        "koharu": "시모에 코하루",
+        "size": "크기",
+        "title": "데스크톱 펫"
+      },
       "theme": "테마",
       "themeDescription": "시스템은 운영 체제 설정을 따릅니다.",
       "themes": {
