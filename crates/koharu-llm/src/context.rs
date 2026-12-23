@@ -1,19 +1,19 @@
 //! A conversation kept inside a model's context window, with rig-memory's
 //! compaction: nothing in rig's agent runs it, so this does.
 
-use std::{slice, sync::Arc};
+use std::{borrow::Borrow, sync::Arc};
 
-use anyhow::{Context as _, Result};
+use anyhow::{Context as _, Error, Result};
 use rig_core::{
-    catalog::ModelSpec,
+    catalog::{ModelSpec, ReasoningSupport},
     completion::{Message, Usage},
     conversation::Conversation,
     driver::DynModel,
     operation::Completion,
 };
 use rig_memory::{
-    CompactionPreparation, CompactionSettings, SummaryState, apply_summary, estimate_tokens,
-    find_cut_point, prepare_compaction, summary_author, summary_request, summary_text,
+    CompactionCut, CompactionSettings, apply_summary, extract_summary, find_cut_point,
+    message_estimate, plan_compaction_at, summarized_prefix, summary_author, summary_request,
 };
 
 use crate::TRANSLATION;
@@ -25,7 +25,7 @@ use crate::TRANSLATION;
 pub struct Context {
     conversation: Conversation,
     /// The tokens a provider last reported, and how many messages they cover.
-    /// rig's estimate of 4 characters a token undercounts Japanese and Chinese,
+    /// rig's estimate of 4 bytes a token undercounts Japanese and Chinese,
     /// so it only stands in for what comes after them.
     count: Option<(u64, usize)>,
 }
@@ -59,7 +59,7 @@ impl Context {
         let Some(spec) = model.spec() else {
             return;
         };
-        let tokens = self.tokens() + estimate_tokens(slice::from_ref(next));
+        let tokens = self.tokens() + estimate_tokens(&[next]);
         let over = spec
             .input_limit()
             .is_some_and(|limit| compaction(spec).should_compact(tokens, limit.into()));
@@ -86,10 +86,18 @@ impl Context {
     ) -> Result<()> {
         let keep = self.keep(spec, refused);
         if spec.details.kind.as_deref() == Some(TRANSLATION) {
-            self.drop_turns(keep, refused);
+            self.drop_turns(keep);
             return Ok(());
         }
-        let Some(plan) = prepare_compaction(&self.conversation, keep, refused) else {
+        let messages = self.conversation.messages();
+        let end = messages.len();
+        let range = (summarized_prefix(&self.conversation), end);
+        let mut cut = find_cut_point(messages, range, keep);
+        // A last message that fills what's kept would be refused again.
+        if refused && cut + 1 == end {
+            cut = end;
+        }
+        let Some(plan) = plan_compaction_at(&self.conversation, cut) else {
             return Ok(());
         };
         let summary = summarize(&plan, model, spec)
@@ -102,9 +110,9 @@ impl Context {
     }
 
     /// Drops the oldest turns, keeping about `keep` tokens of the newest.
-    fn drop_turns(&mut self, keep: u64, refused: bool) {
+    fn drop_turns(&mut self, keep: u64) {
         let messages = self.conversation.messages();
-        let cut = find_cut_point(messages, (0, messages.len()), keep, refused);
+        let cut = find_cut_point(messages, (0, messages.len()), keep);
         // The cut may be at a reply, but a reply stays with the turn it answers.
         let turn = messages
             .iter()
@@ -118,8 +126,8 @@ impl Context {
     }
 
     /// How many tokens of the newest messages a compaction keeps, as rig
-    /// estimates them, which can make a quarter as many of Japanese and Chinese
-    /// as the provider counted.
+    /// estimates them, which can make fewer of Japanese and Chinese than the
+    /// provider counted.
     fn keep(&self, spec: &ModelSpec, refused: bool) -> u64 {
         let estimate = estimate_tokens(self.messages());
         let keep = compaction(spec).keep_recent_tokens;
@@ -157,26 +165,30 @@ pub fn compaction(spec: &ModelSpec) -> CompactionSettings {
     settings
 }
 
-/// What `plan` summarizes, in one call, the earlier part of a turn it splits
-/// included.
+/// rig's estimate of `messages`' tokens, as a [`compaction`] counts what it
+/// keeps: without the 4 rig otherwise adds to each message.
+pub fn estimate_tokens(messages: &[impl Borrow<Message>]) -> u64 {
+    messages
+        .iter()
+        .map(|message| message_estimate(message.borrow()).saturating_sub(4) as u64)
+        .sum()
+}
+
+/// What `plan` summarizes, in one call.
 async fn summarize(
-    plan: &CompactionPreparation,
+    plan: &CompactionCut,
     model: &DynModel<Completion>,
     spec: &ModelSpec,
-) -> Result<SummaryState> {
-    let older: Vec<_> = plan
-        .to_summarize
-        .iter()
-        .chain(&plan.turn_prefix)
-        .cloned()
-        .collect();
-    let previous = plan.previous.as_ref();
-    let request = summary_request(&older, (previous, ""), spec, None, None)?;
+) -> Result<String> {
+    let previous = plan.previous.as_deref();
+    let mut request = summary_request(&plan.messages, (previous, ""), spec, None, None)?;
+    // rig asks a model whose reasoning levels it doesn't know for a low one,
+    // which a local model would think at and a hosted one may refuse.
+    if matches!(spec.reasoning, ReasoningSupport::Unknown { .. }) {
+        request.options.reasoning = None;
+    }
     let response = model.stream(request)?.finish().await?;
-    Ok(SummaryState {
-        summary: summary_text(&response, "the summary")?,
-        ..SummaryState::default()
-    })
+    extract_summary(&response).map_err(Error::msg)
 }
 
 #[cfg(test)]
@@ -242,8 +254,8 @@ mod tests {
         assert!(context.tokens() < 3000);
     }
 
-    /// rig's estimate of these messages is a quarter of what they take, and
-    /// within it nothing would be cut.
+    /// rig's estimate of these messages is three quarters of what they take,
+    /// and by it 37 of them would be kept.
     #[tokio::test]
     async fn japanese_is_kept_by_what_the_provider_counted() {
         let script = scripted(Some(&FUNCTION_TAGS), 32_768, vec![Ok("これまでの話。")]);
@@ -251,7 +263,7 @@ mod tests {
         context.record([(turns(42, &"あ".repeat(300)), usage(25_200))]);
         context.fit(&script.model, &Message::user("次。")).await;
         assert!(
-            context.messages().len() < 40,
+            context.messages().len() < 32,
             "{}",
             context.messages().len()
         );

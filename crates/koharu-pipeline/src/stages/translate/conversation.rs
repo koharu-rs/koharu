@@ -10,7 +10,6 @@ use koharu_llm::rig::{
     operation::Completion,
 };
 use koharu_scene::{PageId, Project, ProjectId};
-use rig_memory::estimate_tokens;
 use tokio::sync::{Mutex, OwnedMutexGuard};
 
 use super::{TranslatorConfig, model, turn};
@@ -68,7 +67,7 @@ pub(super) fn history(
             ];
             Some(Exchange {
                 page: before,
-                tokens: estimate_tokens(&messages),
+                tokens: koharu_llm::estimate_tokens(&messages),
                 texts,
                 translations,
                 messages,

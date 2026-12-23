@@ -15,7 +15,6 @@ use koharu_llm::{
         structured_output::json_in_text,
     },
 };
-use rig_memory::estimate_message_tokens;
 use serde::Serialize as _;
 use serde_json::{Map, Value, json};
 
@@ -67,7 +66,7 @@ impl<'a> Turn<'a> {
         let system = Message::System {
             content: self.system.clone(),
         };
-        let asked = estimate_message_tokens(&system) + estimate_message_tokens(&message);
+        let asked = koharu_llm::estimate_tokens(&[&system, &message]);
         let window = conversation.window(history, asked, model);
         let mut answer = self.ask(model, &message, window).await?;
         // A small model can answer a page with its answer to the page
@@ -408,16 +407,14 @@ mod tests {
     use indoc::indoc;
     use koharu_llm::rig::completion::FinishReason;
     use rig_core::{
-        catalog::ModelSpec,
-        providers::registry::ProviderId,
-        test_utils::{MockCompletionModel, MockTurn},
+        catalog::ModelSpec, driver::Model, providers::registry::ProviderId, test_utils::MockTurn,
     };
 
     use super::*;
 
     #[tokio::test]
     async fn a_local_answer_cut_off_is_asked_for_again_sampled() -> Result<()> {
-        let mock = MockCompletionModel::from_turns([
+        let mock = Model::from_turns([
             MockTurn::text(r#"{"01": "Aaaaaa"#).with_finish_reason(FinishReason::Length),
             MockTurn::text(r#"{"01": "Argh!"}"#),
         ])
@@ -435,7 +432,7 @@ mod tests {
 
     #[tokio::test]
     async fn an_answer_with_a_blank_text_is_asked_for_again() -> Result<()> {
-        let mock = MockCompletionModel::from_turns([
+        let mock = Model::from_turns([
             MockTurn::text(r#"{"01": "I found your umbrella.", "02": ""}"#),
             MockTurn::text(r#"{"01": "Your umbrella?", "02": "I found it."}"#),
         ]);

@@ -594,7 +594,7 @@ dependencies = [
  "objc2-foundation 0.3.2",
  "parking_lot 0.12.5",
  "percent-encoding",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
  "x11rb 0.13.2",
 ]
 
@@ -1897,7 +1897,7 @@ version = "3.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "faf9468729b8cbcea668e36183cb69d317348c2e08e994829fb56ebfdfbaac34"
 dependencies = [
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -2974,7 +2974,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "39cab71617ae0d63f51a36d69f866391735b51691dbda63cf6f96d042b63efeb"
 dependencies = [
  "libc",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -3767,7 +3767,7 @@ dependencies = [
  "gobject-sys",
  "libc",
  "system-deps",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -6064,7 +6064,6 @@ dependencies = [
  "petgraph 0.8.3",
  "rayon",
  "rig-core",
- "rig-memory",
  "schemars 1.2.3",
  "serde",
  "serde_json",
@@ -8892,7 +8891,7 @@ dependencies = [
  "once_cell",
  "socket2",
  "tracing",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -9467,9 +9466,9 @@ dependencies = [
 
 [[package]]
 name = "rig-agent"
-version = "0.48.0-rc.1"
+version = "0.48.0-rc.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e8a5248f5a55272c691fee3c66b4837b32a4205b1be504be7c4a4cbf14663e96"
+checksum = "e11295ab449cdb1cc5a3120316f55687039cf00780091ebc1b5b0e366c87aa46"
 dependencies = [
  "async-stream",
  "futures",
@@ -9487,11 +9486,10 @@ dependencies = [
 
 [[package]]
 name = "rig-core"
-version = "0.48.0-rc.2"
+version = "0.48.0-rc.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6942220d763060259c4fc26d35b7e84f77283a66675c168d61b7c0735912eec5"
+checksum = "728c50f3b84eb79a759e523b9cce7f541dcdfa9d6e8af6484c1cdf508283293b"
 dependencies = [
- "async-stream",
  "base64 0.23.1",
  "bytes",
  "fastrand",
@@ -9519,9 +9517,9 @@ dependencies = [
 
 [[package]]
 name = "rig-http"
-version = "0.48.0-rc.2"
+version = "0.48.0-rc.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "38f257117475164a6273d631ec96943d17c81857470a6d050fbafc197b13c2e7"
+checksum = "4eb3d0cc85511080b64d38187dda743b8a19e831062934a55e277fe739589172"
 dependencies = [
  "bytes",
  "futures",
@@ -9536,9 +9534,9 @@ dependencies = [
 
 [[package]]
 name = "rig-memory"
-version = "0.48.0-rc.1"
+version = "0.48.0-rc.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b0834d8e76a65f4c5065e4bbb7826af89c3683263d6978c25a7fc57beb02b961"
+checksum = "a7acbd1cc5868db6693196502eac5bf9bd1b44777fe8c5b6cefbf23067d662d7"
 dependencies = [
  "base64 0.23.1",
  "memchr",
@@ -9550,9 +9548,9 @@ dependencies = [
 
 [[package]]
 name = "rig-reqwest"
-version = "0.48.0-rc.2"
+version = "0.48.0-rc.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d9c53d441d3fc1bd747179c068830efceb67b09c9eb48855e077449ed7b349ba"
+checksum = "d4b2eb000b6cec722718f6daac668b4110c25308e486ca1603aa99f300a4095b"
 dependencies = [
  "bytes",
  "futures",
@@ -9759,7 +9757,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys 0.12.1",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -9818,7 +9816,7 @@ dependencies = [
  "security-framework",
  "security-framework-sys",
  "webpki-root-certs",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -11550,10 +11548,10 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
 dependencies = [
  "fastrand",
- "getrandom 0.3.4",
+ "getrandom 0.4.3",
  "once_cell",
  "rustix 1.1.6",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -13166,7 +13164,7 @@ version = "0.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c2a7b1c03c876122aa43f3020e6c3c3ee5c05081c9a00739faf7503aeba10d22"
 dependencies = [
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -14453,7 +14451,7 @@ dependencies = [
  "libc",
  "lzma-rust2",
  "memchr",
- "nix 0.30.1",
+ "nix 0.31.3",
  "pbkdf2",
  "ppmd-rust",
  "sha1",

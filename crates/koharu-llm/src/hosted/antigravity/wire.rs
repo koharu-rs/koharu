@@ -47,7 +47,6 @@ impl Wire for Acp {
     type Op = Completion;
     type Payload = Ask;
     type Frame = Part;
-    type Event = Part;
     type Decoder = Reply;
     type Reassembler = Document;
 

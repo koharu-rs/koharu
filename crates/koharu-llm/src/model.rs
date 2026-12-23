@@ -2,8 +2,8 @@
 //! doesn't say.
 
 use rig_agent::agent::{
-    AgentBuilder, AgentHook, HookContext, ModelTurnAction, ModelTurnFinished, OutcomeAction,
-    OutcomeEvent, OutputMode,
+    AgentBuilder, AgentHook, HookAction, HookContext, ModelTurnFinished, OutcomeAction,
+    OutcomeEvent, OutputMode, RetryRequest,
 };
 use rig_core::{
     completion::{AssistantContent, FinishReason},
@@ -22,13 +22,12 @@ use crate::hosted::openai_compatible;
 /// rig's agent builder on `model`, asking for answers `schema` describes in
 /// the way its vendor keeps to one. An answer that doesn't fit it is asked for
 /// once more, and fails the run if that one doesn't either.
-#[must_use]
 pub fn answers(model: &DynModel<Completion>, schema: schemars::Schema) -> AgentBuilder {
     let vendor = model.spec().map_or("", |spec| spec.provider.vendor());
     let builder = AgentBuilder::new(model.clone())
         .output_schema_raw(schema)
         .output_mode(output_mode(vendor))
-        .default_max_turns(2)
+        .max_turns(2)
         .add_hook(Whole);
     match params(vendor) {
         Some(params) => builder.additional_params(params),
@@ -61,14 +60,14 @@ impl AgentHook for Whole {
         &self,
         _ctx: &HookContext,
         event: ModelTurnFinished<'_>,
-    ) -> ModelTurnAction {
-        let answer = AssistantContent::concat_text(event.content);
+    ) -> HookAction<RetryRequest> {
         if event.finish_reason == Some(&FinishReason::Length)
-            && json_in_text::<IgnoredAny>(&answer).is_err()
+            && json_in_text::<IgnoredAny>(&AssistantContent::concat_text(event.content)).is_err()
         {
-            return ModelTurnAction::stop("the model's answer ran on too long and was cut off");
+            HookAction::stop("the model's answer ran on too long and was cut off")
+        } else {
+            HookAction::Continue
         }
-        ModelTurnAction::Continue
     }
 }
 

@@ -13,11 +13,11 @@ use std::{
 
 use anyhow::{Context, Result};
 use backon::{ExponentialBuilder, Retryable};
-use futures::{future::BoxFuture, stream};
+use futures::future::BoxFuture;
 use http::{Method, request::Parts};
 use rig_core::{
     error::{ErrorReport, ProviderError, RateLimits},
-    http_client::{self, BoxedStream, Bytes, HttpClientExt, RequestBody},
+    http_client::{self, HttpClientExt, RequestBody, ResponseBody},
 };
 use rig_reqwest::ReqwestClient;
 
@@ -125,7 +125,7 @@ impl Http {
     }
 
     /// `parts` as the sign-in authorizes them.
-    async fn authorized(&self, mut parts: Parts) -> http_client::Result<Parts> {
+    async fn authorized(&self, mut parts: Parts) -> Result<Parts, http_client::Error> {
         if let Some(sign_in) = &self.sign_in {
             sign_in
                 .authorize(&mut parts)
@@ -143,7 +143,7 @@ impl HttpClientExt for Http {
     fn send(
         &self,
         request: http::Request<RequestBody>,
-    ) -> impl Future<Output = http_client::Result<http::Response<BoxedStream>>> + Send + 'static
+    ) -> impl Future<Output = Result<http::Response<ResponseBody>, http_client::Error>> + Send + 'static
     {
         let http = self.clone();
         let (parts, body) = request.into_parts();
@@ -170,8 +170,7 @@ impl HttpClientExt for Http {
             else {
                 return sent;
             };
-            let body: BoxedStream = Box::pin(stream::iter([Ok(Bytes::from(body))]));
-            let mut response = http::Response::new(body);
+            let mut response = http::Response::new(ResponseBody::Complete(body.into()));
             *response.status_mut() = status;
             *response.headers_mut() = headers;
             Ok(response)

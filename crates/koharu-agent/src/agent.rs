@@ -14,9 +14,9 @@ use futures::StreamExt;
 use indoc::indoc;
 use rig_agent::{
     agent::{
-        AgentBuilder, AgentHook, CompletionCallAction, CompletionCallEvent, DispatchAction,
-        DispatchEvent, HookContext, InvalidToolCallAction, InvalidToolCallContext,
-        InvalidToolCallReason, MultiTurnStreamItem, OutcomeAction, OutcomeEvent, RequestPatch,
+        AgentBuilder, AgentHook, CompletionCallEvent, DispatchAction, DispatchEvent, HookAction,
+        HookContext, InvalidToolCallAction, InvalidToolCallContext, InvalidToolCallReason,
+        MultiTurnStreamItem, OutcomeAction, OutcomeEvent, RequestPatch,
     },
     completion::PromptError,
     tool::{ToolSet, server::ToolServer},
@@ -185,15 +185,10 @@ impl Agent {
             // would penalize repeated call markers.
             agent = agent.additional_params(json!({"repeat_penalty": 1.0}));
         }
-        let history = self
-            .context
-            .messages()
-            .iter()
-            .map(|message| Message::clone(message));
         let mut stream = agent
             .build()
             .prompt(Message::user(prompt))
-            .history(history)
+            .shared_history(self.context.messages())
             // rig sends the document ahead of the history with each of the
             // run's requests and keeps it out of the history, so the model
             // sees only the project's latest state.
@@ -353,7 +348,7 @@ impl AgentHook for Window {
         &self,
         _ctx: &HookContext,
         event: CompletionCallEvent<'_>,
-    ) -> CompletionCallAction {
+    ) -> HookAction<RequestPatch> {
         let mut run = self.run.lock().await;
         let gained = event.history.get(run.seen..).unwrap_or_default();
         run.record(
@@ -363,9 +358,10 @@ impl AgentHook for Window {
                 .collect(),
         );
         run.context.fit(&self.model, event.prompt).await;
-        let mut patch = RequestPatch::new();
-        patch.history = Some(run.context.messages().to_vec());
-        CompletionCallAction::patch(patch)
+        HookAction::Apply(RequestPatch {
+            history: Some(run.context.messages().to_vec()),
+            ..RequestPatch::default()
+        })
     }
 }
 
@@ -375,8 +371,9 @@ mod tests {
 
     use rig_core::{
         catalog::ModelSpec,
+        driver::Model,
         providers::registry::ProviderId,
-        test_utils::{MockCompletionModel, MockError, MockStreamEvent},
+        test_utils::{MockError, MockRuntime, MockScript, MockStreamEvent},
     };
 
     use super::*;
@@ -408,12 +405,12 @@ mod tests {
     }
 
     /// A model that takes tools, streaming `turns` in order.
-    fn model(turns: Vec<Vec<MockStreamEvent>>) -> MockCompletionModel {
+    fn model(turns: Vec<Vec<MockStreamEvent>>) -> Model<MockScript, MockRuntime> {
         let vendor = ProviderId::declare("mock").expect("a vendor");
         let spec = ModelSpec::new(vendor, "mock")
             .with_tools(true)
             .with_context_window(16_384);
-        MockCompletionModel::from_stream_turns(turns).priced_as(spec)
+        Model::from_stream_turns(turns).priced_as(spec)
     }
 
     fn reply(text: &str) -> Vec<MockStreamEvent> {

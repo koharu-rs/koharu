@@ -74,8 +74,7 @@ its provider filtered.
 
 ## 4. Context
 
-A conversation keeps inside its model's window with rig's compaction, the pi
-coding agent's [pi compaction]:
+A conversation keeps inside its model's window with rig's compaction [rig]:
 
 - **Fitting** summarizes older messages before a request that wouldn't leave the
   model's reserve free; a summary that fails leaves the conversation as it was.
@@ -84,9 +83,9 @@ coding agent's [pi compaction]:
 - **A translation model** can't summarize, so its oldest turns are dropped,
   each reply with its turn.
 - **Counting** starts from the tokens a provider last reported, because rig's
-  estimate of four characters a token undercounts Japanese and Chinese. What a
-  compaction keeps is scaled by them too, or it would keep all of a Japanese
-  conversation.
+  estimate of four bytes a token undercounts Japanese and Chinese. What a
+  compaction keeps is scaled by them too, or it would keep too much of a
+  Japanese conversation.
 - **Summaries** are written by rig's prompts, and the room they keep is capped
   at a quarter of the model's window, which rig's defaults, made for large
   windows, would overrun. Translation, whose history is its project's pages,
@@ -100,7 +99,6 @@ Read in November 2026.
 - Hosted requests: [Gemini CLI retries], [OpenAI retries], [OpenAI data controls], [xAI Responses]
 - xAI's sign-in: [Hermes xAI], [OpenClaw xAI]
 - Antigravity, in December 2026: [Antigravity ACP], [rig bridge]
-- Context: [pi compaction]
 - llama.cpp: [llama.cpp fit], [llama.cpp parallel], [llama.cpp MTP], [llama.cpp SWA], [llama.cpp checkpoints], [llama.cpp Gemma 4]; in December 2026: [llama.cpp Muse Glimmer], [llama.cpp Inkling]
 - Repetition: [vLLM repetition]
 
@@ -120,7 +118,6 @@ Read in November 2026.
 [OpenClaw xAI]: https://github.com/openclaw/openclaw/blob/main/extensions/xai/xai-oauth.ts
 [Antigravity ACP]: https://antigravity.google/docs/ide/extensions/acp
 [rig bridge]: https://github.com/0xPlaygrounds/rig/blob/4b4e4ead1c/plugins/rig-bridge/src/antigravity.rs
-[pi compaction]: https://github.com/badlogic/pi-mono/blob/main/packages/coding-agent/docs/compaction.md
 [llama.cpp fit]: https://github.com/ggml-org/llama.cpp/blob/785322d17f2d/common/fit.h
 [llama.cpp parallel]: https://github.com/ggml-org/llama.cpp/blob/7aca0d2ea8d92b56911233b822db01f9fbb1ae50/examples/parallel/parallel.cpp#L264-L476
 [llama.cpp MTP]: https://github.com/ggml-org/llama.cpp/blob/b12914/common/speculative.cpp#L3233-L3301

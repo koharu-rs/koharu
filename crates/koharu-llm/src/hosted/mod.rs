@@ -16,12 +16,11 @@ use koharu_config::secrets;
 use rig_core::{
     catalog::{Catalog, ModelFacts, ModelSpec, ReasoningSupport},
     driver::{DynModel, Model, Transport},
-    error::BoxError,
     http_client::DynHttpClient,
     operation::Completion,
     providers::{
         anthropic,
-        auth::TokenStore,
+        auth::{StoreError, TokenStore},
         cohere, deepseek, doubleword, gemini, groq, huggingface, minimax, mistral, moonshot,
         ollama,
         openai::{self, wire::OpenAiWire},
@@ -121,24 +120,27 @@ pub async fn sign_out(vendor: &str) -> Result<()> {
 struct Secrets;
 
 impl TokenStore for Secrets {
-    fn load<'a>(&'a self, key: &'a str) -> WasmBoxedFuture<'a, Result<Option<String>, BoxError>> {
-        Box::pin(async move {
-            Ok(secrets::get(key)
-                .await?
-                .map(|record| record.expose_secret().to_owned()))
-        })
+    fn load<'a>(
+        &'a self,
+        vendor: &'a str,
+    ) -> WasmBoxedFuture<'a, Result<Option<String>, StoreError>> {
+        Box::pin(async move { key(vendor).await.map_err(StoreError::new) })
     }
 
     fn save<'a>(
         &'a self,
-        key: &'a str,
+        vendor: &'a str,
         record: &'a str,
-    ) -> WasmBoxedFuture<'a, Result<(), BoxError>> {
-        Box::pin(async move { Ok(secrets::set(key, SecretString::from(record)).await?) })
+    ) -> WasmBoxedFuture<'a, Result<(), StoreError>> {
+        Box::pin(async move {
+            secrets::set(vendor, SecretString::from(record))
+                .await
+                .map_err(StoreError::new)
+        })
     }
 
-    fn delete<'a>(&'a self, key: &'a str) -> WasmBoxedFuture<'a, Result<(), BoxError>> {
-        Box::pin(async move { Ok(secrets::delete(key).await?) })
+    fn delete<'a>(&'a self, vendor: &'a str) -> WasmBoxedFuture<'a, Result<(), StoreError>> {
+        Box::pin(async move { secrets::delete(vendor).await.map_err(StoreError::new) })
     }
 }
 
@@ -190,7 +192,7 @@ fn context_window(vendor: &str) -> Result<Option<u32>> {
         .map(NonZeroU32::get))
 }
 
-/// The vendor's API key, stored under its rig name.
+/// The vendor's API key, or its sign-in's record, stored under its rig name.
 async fn key(vendor: &str) -> Result<Option<String>> {
     Ok(secrets::get(vendor)
         .await?

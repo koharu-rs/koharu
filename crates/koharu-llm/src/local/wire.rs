@@ -55,7 +55,6 @@ impl Wire for Gguf {
     type Op = Completion;
     type Payload = Prompt;
     type Frame = Part;
-    type Event = Part;
     type Decoder = Reply;
     type Reassembler = Document;
 
