@@ -13,10 +13,18 @@ use rig_core::{
 };
 use rig_memory::{
     CompactionCut, CompactionSettings, apply_summary, extract_summary, find_cut_point,
-    message_estimate, plan_compaction_at, summarized_prefix, summary_author, summary_request,
+    may_keep_from, message_estimate, plan_compaction_at, summarized_prefix, summary_author,
+    summary_request,
 };
 
 use crate::TRANSLATION;
+
+/// The smallest window a summary is asked for in. rig leaves 4,096 tokens of it
+/// for the reply and 4,096 for an estimate that falls short, so in 8,192 the
+/// request holds none of the conversation (`summary_request`,
+/// crates/rig-memory/src/compaction.rs at d9e6da6c). This leaves the messages
+/// as much as the reply.
+const SUMMARY_WINDOW: u32 = 3 * 4_096;
 
 /// A conversation that fits the model it's sent to.
 ///
@@ -76,8 +84,8 @@ impl Context {
         self.compact_with(model, spec, true).await
     }
 
-    /// Summarizes older messages, or, for a model whose spec says it only
-    /// translates, which can't summarize, drops them, keeping the newest.
+    /// Summarizes older messages, or drops them for a model that can't, keeping
+    /// the newest.
     async fn compact_with(
         &mut self,
         model: &DynModel<Completion>,
@@ -85,7 +93,7 @@ impl Context {
         refused: bool,
     ) -> Result<()> {
         let keep = self.keep(spec, refused);
-        if spec.details.kind.as_deref() == Some(TRANSLATION) {
+        if !summarizes(spec) {
             self.drop_turns(keep);
             return Ok(());
         }
@@ -109,16 +117,19 @@ impl Context {
         Ok(())
     }
 
-    /// Drops the oldest turns, keeping about `keep` tokens of the newest.
+    /// Drops the oldest turns, keeping about `keep` tokens of the newest and at
+    /// least the last turn.
     fn drop_turns(&mut self, keep: u64) {
         let messages = self.conversation.messages();
         let cut = find_cut_point(messages, (0, messages.len()), keep);
-        // The cut may be at a reply, but a reply stays with the turn it answers.
-        let turn = messages
-            .iter()
-            .take(cut + 1)
-            .rposition(|message| matches!(**message, Message::User { .. }));
-        if let Some(turn @ 1..) = turn {
+        // The cut may be at a reply, but a reply stays with the turn it answers,
+        // and so do its tool calls' results, which are user messages too.
+        let turn = (1..messages.len()).rfind(|&at| {
+            at <= cut
+                && matches!(*messages[at], Message::User { .. })
+                && may_keep_from(messages, at)
+        });
+        if let Some(turn) = turn {
             self.conversation
                 .splice(..turn, std::iter::empty(), summary_author());
             self.count = None;
@@ -165,6 +176,16 @@ pub fn compaction(spec: &ModelSpec) -> CompactionSettings {
     settings
 }
 
+/// Whether the model `spec` describes can summarize a conversation: one that
+/// only translates can't, nor one with too small a window.
+fn summarizes(spec: &ModelSpec) -> bool {
+    spec.details.kind.as_deref() != Some(TRANSLATION)
+        && spec
+            .context_window
+            .or(spec.input_limit())
+            .is_none_or(|window| window >= SUMMARY_WINDOW)
+}
+
 /// rig's estimate of `messages`' tokens, as a [`compaction`] counts what it
 /// keeps: without the 4 rig otherwise adds to each message.
 pub fn estimate_tokens(messages: &[impl Borrow<Message>]) -> u64 {
@@ -193,6 +214,12 @@ async fn summarize(
 
 #[cfg(test)]
 mod tests {
+    use rig_core::{
+        completion::AssistantContent,
+        message::{CallId, LocalCallId, ToolName},
+    };
+    use serde_json::json;
+
     use super::*;
     use crate::local::{
         markup::FUNCTION_TAGS,
@@ -242,7 +269,11 @@ mod tests {
 
     #[tokio::test]
     async fn older_messages_are_summarized() {
-        let script = scripted(Some(&FUNCTION_TAGS), 4000, vec![Ok("The story so far.")]);
+        let script = scripted(
+            Some(&FUNCTION_TAGS),
+            SUMMARY_WINDOW,
+            vec![Ok("The story so far.")],
+        );
         let mut context = Context::default();
         context.record([(turns(40, &"x".repeat(1000)), Usage::default())]);
         context.fit(&script.model, &Message::user("Go on.")).await;
@@ -251,7 +282,9 @@ mod tests {
             panic!("a summary");
         };
         assert!(format!("{content:?}").contains("The story so far."));
-        assert!(context.tokens() < 3000);
+        assert!(context.tokens() < 4000);
+        let prompts = script.prompts.lock().unwrap();
+        assert!(prompts[0].contains("[User]: xxx"));
     }
 
     /// rig's estimate of these messages is three quarters of what they take,
@@ -271,7 +304,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_summary_that_fails_leaves_the_conversation_as_it_was() {
-        let script = scripted(Some(&FUNCTION_TAGS), 4000, vec![Ok(" ")]);
+        let script = scripted(Some(&FUNCTION_TAGS), SUMMARY_WINDOW, vec![Ok(" ")]);
         let mut context = Context::default();
         context.record([(turns(40, &"x".repeat(1000)), Usage::default())]);
         context.fit(&script.model, &Message::user("Go on.")).await;
@@ -290,6 +323,28 @@ mod tests {
         assert!(kept.len() < 80 && kept.len() % 2 == 0, "{}", kept.len());
         assert!(matches!(*kept[0], Message::User { .. }));
         assert!(context.tokens() < 3000);
+    }
+
+    /// A tool's result is a user message, but starts no turn.
+    #[tokio::test]
+    async fn a_window_too_small_to_summarize_in_drops_whole_turns() {
+        // An empty script: asking the model for a summary panics its thread.
+        let script = scripted(Some(&FUNCTION_TAGS), 8192, Vec::new());
+        let name = ToolName::new("get_page").unwrap();
+        let call = AssistantContent::tool_call("1", name.clone(), json!({}));
+        let id = CallId::Local(LocalCallId::new());
+        let mut messages = turns(20, &"x".repeat(1000));
+        messages.extend([
+            Message::user("Read the page."),
+            Message::from(call),
+            Message::tool_result(id, name, "A page."),
+            Message::assistant("x".repeat(10_000)),
+        ]);
+        let mut context = Context::default();
+        context.record([(messages, Usage::default())]);
+        context.fit(&script.model, &Message::user("Go on.")).await;
+        assert_eq!(context.messages().len(), 4);
+        assert_eq!(*context.messages()[0], Message::user("Read the page."));
     }
 
     #[tokio::test]

@@ -80,8 +80,10 @@ A conversation keeps inside its model's window with rig's compaction [rig]:
   model's reserve free; a summary that fails leaves the conversation as it was.
   **Compacting** summarizes now, because the model refused a request as too
   long.
-- **A translation model** can't summarize, so its oldest turns are dropped,
-  each reply with its turn.
+- **A model that can't summarize**, as one that only translates or one with a
+  window under 12,288 tokens, where rig's summary request has little or no room
+  for the conversation, has its oldest turns dropped, each reply and tool
+  result with its turn.
 - **Counting** starts from the tokens a provider last reported, because rig's
   estimate of four bytes a token undercounts Japanese and Chinese. What a
   compaction keeps is scaled by them too, or it would keep too much of a
