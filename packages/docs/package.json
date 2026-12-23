@@ -5,7 +5,7 @@
     "dev": "mint dev --port 3001 --no-open"
   },
   "devDependencies": {
-    "mint": "4.3.202"
+    "mint": "4.3.203"
   },
   "engines": {
     "node": "^24.0.0"
