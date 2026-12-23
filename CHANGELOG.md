@@ -1,3 +1,9 @@
+## [0.128.0](https://github.com/koharu-rs/koharu/compare/0.127.3..0.128.0) - 2026-12-23
+
+### ⛰️  Features
+
+- *(desktop)* Add a desktop pet that acts out what Koharu is doing - ([81281e9](https://github.com/koharu-rs/koharu/commit/81281e9b4f4be43f2357f1a50e78132dad19d4ae))
+
 ## [0.127.3](https://github.com/koharu-rs/koharu/compare/0.127.2..0.127.3) - 2026-12-21
 
 ### 🐛 Bug Fixes
