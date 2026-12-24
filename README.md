@@ -121,7 +121,7 @@ Translation can use a local language model or a remote API.
 
 #### Uncensored Local Models
 
-[HauhauCS](https://huggingface.co/HauhauCS)'s uncensored Gemma 4 (E2B, E4B, 12B, 26B-A4B, 31B), Qwen 3.5 (2B, 4B, 9B), Qwen 3.6 (27B, 35B-A3B), Qwen 3.8 (27B), and Qwen 4 (35B-A3B), and [AtomicChat](https://huggingface.co/AtomicChat/Muse-Glimmer-1.5-30B-Uncensored-GGUF)'s uncensored Muse Glimmer 1.5 (30B).
+[HauhauCS](https://huggingface.co/HauhauCS)'s uncensored Gemma 4 (E2B, E4B, 12B, 26B-A4B, 31B), Qwen 3.5 (2B, 4B, 9B), Qwen 3.6 (27B, 35B-A3B), Qwen 3.8 (27B), Qwen 4 (35B-A3B), and Muse Glimmer 1.5 (30B).
 
 #### Cloud Providers (BYOK)
 
