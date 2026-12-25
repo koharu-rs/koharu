@@ -40,7 +40,7 @@
     "react-i18next": "^18.0.4",
     "react-markdown": "^10.1.0",
     "remark-gfm": "^4.0.1",
-    "use-debounce": "^10.1.1",
+    "use-debounce": "^10.1.2",
     "zustand": "^5.1.0"
   },
   "devDependencies": {
