@@ -1,13 +1,14 @@
 'use client'
 
 import { useQuery } from '@tanstack/react-query'
-import { ArrowLeftRight, BookOpen, GalleryVertical } from 'lucide-react'
+import { ArrowLeftRight, BookOpen, GalleryVertical, Waves, type LucideIcon } from 'lucide-react'
 import {
   useEffect,
   useLayoutEffect,
   useRef,
   useState,
   type PointerEvent,
+  type RefObject,
   type WheelEvent,
 } from 'react'
 import { useHotkeys } from 'react-hotkeys-hook'
@@ -36,6 +37,10 @@ const directionKey = 'koharu.reader.direction'
 type Turning = 'rtl' | 'ltr'
 /** Whether pages that don't say they're a webtoon's read as one strip, a viewer's own choice. */
 const stripKey = 'koharu.reader.strip'
+/** Whether a strip glides to where it's scrolled, a viewer's own choice. */
+const smoothKey = 'koharu.reader.smooth'
+/** How long a glide takes to cover most of what's left, in milliseconds. */
+const glideTime = 90
 
 /** A spread: the indexes of the pages it shows side by side, in reading order. */
 type Spread = number[]
@@ -66,12 +71,91 @@ function storedDirection(): Turning {
   }
 }
 
-function storedStrip(): boolean {
-  try {
-    return window.localStorage.getItem(stripKey) === 'true'
-  } catch {
-    return false
+/** A viewer's own choice, kept on the device under `key`; off until it's made. */
+function useChoice(key: string): [boolean, (chosen: boolean) => void] {
+  const [chosen, setChosen] = useState(() => {
+    try {
+      return window.localStorage.getItem(key) === 'true'
+    } catch {
+      return false
+    }
+  })
+  const choose = (next: boolean) => {
+    setChosen(next)
+    try {
+      window.localStorage.setItem(key, String(next))
+    } catch {
+      // A viewer without storage keeps it for now only.
+    }
   }
+  return [chosen, choose]
+}
+
+/** Has the wheel and the scrolling keys glide `list` to where they'd jump it, while `smooth`. */
+function useGlide(list: RefObject<HTMLDivElement | null>, smooth: boolean) {
+  useEffect(() => {
+    const element = list.current
+    if (!element || !smooth) return
+    let target: number | null = null
+    let frame = 0
+    const stop = () => {
+      cancelAnimationFrame(frame)
+      target = null
+    }
+    const glide = (to: number) => {
+      const gliding = target !== null
+      target = Math.min(Math.max(to, 0), element.scrollHeight - element.clientHeight)
+      if (gliding) return
+      let at = element.scrollTop
+      let last: number | null = null
+      const step = (now: number) => {
+        if (target === null) return
+        at += (target - at) * (1 - Math.exp(-(now - (last ?? now)) / glideTime))
+        last = now
+        if (Math.abs(target - at) < 0.5) {
+          element.scrollTop = target
+          return stop()
+        }
+        element.scrollTop = at
+        frame = requestAnimationFrame(step)
+      }
+      frame = requestAnimationFrame(step)
+    }
+    const by = (distance: number) => glide((target ?? element.scrollTop) + distance)
+    const wheel = (event: globalThis.WheelEvent) => {
+      if (event.ctrlKey) return
+      event.preventDefault()
+      by(event.deltaY)
+    }
+    const key = (event: KeyboardEvent) => {
+      if (event.ctrlKey || event.metaKey || event.altKey) return
+      const page = element.clientHeight * 0.875
+      const moves: Record<string, () => void> = {
+        ArrowDown: () => by(40),
+        ArrowUp: () => by(-40),
+        PageDown: () => by(page),
+        PageUp: () => by(-page),
+        Space: () => by(event.shiftKey ? -page : page),
+        Home: () => glide(0),
+        End: () => glide(element.scrollHeight),
+      }
+      const move = moves[event.code]
+      if (!move) return
+      event.preventDefault()
+      move()
+    }
+    // React's own wheel listener is passive, and couldn't keep the jump from happening.
+    element.addEventListener('wheel', wheel, { passive: false })
+    element.addEventListener('keydown', key)
+    // A press, as on the scroll bar, takes over from a glide.
+    element.addEventListener('pointerdown', stop)
+    return () => {
+      stop()
+      element.removeEventListener('wheel', wheel)
+      element.removeEventListener('keydown', key)
+      element.removeEventListener('pointerdown', stop)
+    }
+  }, [list, smooth])
 }
 
 /** The reader, with no editing: a webtoon's pages, or any the viewer asks to, as one strip, and
@@ -84,15 +168,7 @@ export function Reader() {
   const webtoon =
     reading?.direction === 'vertical' ||
     (project?.pages.some((page) => page.background?.region) ?? false)
-  const [preferred, setPreferred] = useState(storedStrip)
-  const prefer = (strip: boolean) => {
-    setPreferred(strip)
-    try {
-      window.localStorage.setItem(stripKey, String(strip))
-    } catch {
-      // A viewer without storage keeps it for now only.
-    }
-  }
+  const [preferred, prefer] = useChoice(stripKey)
   if (webtoon) return <Strip />
   return preferred ? (
     <Strip onLeave={() => prefer(false)} />
@@ -149,6 +225,8 @@ function Strip({ onLeave }: { onLeave?: () => void }) {
   const pages = project?.pages ?? []
   const shown = project?.page
   const list = useRef<HTMLDivElement>(null)
+  const [smooth, setSmooth] = useChoice(smoothKey)
+  useGlide(list, smooth)
   const [at, setAt] = useState(() =>
     Math.max(
       0,
@@ -182,7 +260,19 @@ function Strip({ onLeave }: { onLeave?: () => void }) {
           <span className='tabular-nums'>
             {pages.length === 0 ? t('reader.noPages') : `${at + 1} / ${pages.length}`}
           </span>
-          {onLeave && <StripToggle pressed onClick={onLeave} />}
+          {onLeave && (
+            <Toggle icon={GalleryVertical} label={t('reader.strip')} pressed onClick={onLeave} />
+          )}
+          <Toggle
+            icon={Waves}
+            label={t('reader.smooth')}
+            pressed={smooth}
+            onClick={() => {
+              setSmooth(!smooth)
+              // The keys go on scrolling.
+              list.current?.focus({ preventScroll: true })
+            }}
+          />
         </>
       }
     >
@@ -266,9 +356,18 @@ function StripPage({
   )
 }
 
-/** Joins the pages in a strip, or goes back to turning them. */
-function StripToggle({ pressed, onClick }: { pressed: boolean; onClick: () => void }) {
-  const { t } = useTranslation()
+/** A choice in the page indicator that's on or off. */
+function Toggle({
+  icon: Icon,
+  label,
+  pressed,
+  onClick,
+}: {
+  icon: LucideIcon
+  label: string
+  pressed: boolean
+  onClick: () => void
+}) {
   return (
     <Button
       size='sm'
@@ -277,8 +376,8 @@ function StripToggle({ pressed, onClick }: { pressed: boolean; onClick: () => vo
       aria-pressed={pressed}
       onClick={onClick}
     >
-      <GalleryVertical className='size-3' />
-      {t('reader.strip')}
+      <Icon className='size-3' />
+      {label}
     </Button>
   )
 }
@@ -414,7 +513,12 @@ function Pages({ onStrip }: { onStrip: () => void }) {
               {preferred === 'rtl' ? t('reader.rtl') : t('reader.ltr')}
             </Button>
           )}
-          <StripToggle pressed={false} onClick={onStrip} />
+          <Toggle
+            icon={GalleryVertical}
+            label={t('reader.strip')}
+            pressed={false}
+            onClick={onStrip}
+          />
         </>
       }
     >

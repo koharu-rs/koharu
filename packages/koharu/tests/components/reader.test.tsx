@@ -30,6 +30,7 @@ function renderReader(region: object | null) {
 
 beforeEach(() => {
   window.localStorage.removeItem('koharu.reader.strip')
+  window.localStorage.removeItem('koharu.reader.smooth')
   // jsdom lays nothing out: the first page observed is near the window, and no other.
   let near = true
   vi.stubGlobal(
@@ -57,6 +58,19 @@ it('joins separate pages once asked, drawing only those near the window', async 
   expect(image).toHaveBeenCalledTimes(1)
   fireEvent.click(screen.getByRole('button', { name: 'Long strip' }))
   expect(screen.queryByRole('region')).toBeNull()
+})
+
+it('leaves scrolling to the webview until smooth scrolling is turned on', () => {
+  vi.spyOn(commands, 'getPageImage').mockResolvedValue(new ArrayBuffer(1))
+  renderReader({ x: 0, y: 0, width: 800, height: 1200 })
+  const strip = screen.getByRole('region', { name: 'Long strip' })
+  // An event nothing cancels returns true, and the webview scrolls.
+  expect(fireEvent.wheel(strip, { deltaY: 100 })).toBe(true)
+  fireEvent.click(screen.getByRole('button', { name: 'Smooth scrolling' }))
+  expect(fireEvent.wheel(strip, { deltaY: 100 })).toBe(false)
+  expect(fireEvent.keyDown(strip, { code: 'Space' })).toBe(false)
+  fireEvent.click(screen.getByRole('button', { name: 'Smooth scrolling' }))
+  expect(fireEvent.wheel(strip, { deltaY: 100 })).toBe(true)
 })
 
 it('reads a long image cut into pages as a strip from the start', () => {
