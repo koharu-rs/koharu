@@ -1,0 +1,159 @@
+---
+title: 'Settings'
+description: 'Find the controls for appearance, the canvas, keyboard shortcuts, models, providers, translation, fonts, and site sign-ins.'
+---
+
+Open **File → Settings**, the settings button in the page list, or the one on the start screen. Changes save automatically after a short delay; choose **Back to editor** to return.
+
+## Appearance
+
+Choose **Light**, **Dark**, or **System**, and the interface language. These settings do not change page rendering or the translation target language.
+
+**Desktop pet** keeps a small character on your desktop, over your other windows: Shimoe Koharu, or DeepSeek if you pick her under **Character**. She acts out what Koharu is doing: translating, cleaning a page, or waiting for a download, and how a long run ended. Click her, rub her head, or pick her up and put her down on any screen; a click beside her goes to the window behind. **Size** sets how tall she stands. Turn off **Show** to send her away. Koharu downloads both characters, about 10 MB, the first time one comes out. They are fan art for non-commercial use: Koharu of Blue Archive, and DeepSeek redrawn after 上善无形 and ZipZipPipe under CC BY-NC-SA 4.0.
+
+## Canvas
+
+**Background** picks the color around the page, as Photoshop's canvas color does: **Theme**, the theme's own, **Black**, **Dark gray**, **Medium gray**, **Light gray**, or a **Custom** color. Pick one that sets a dark or a light page's edges apart. **Grid** places the grid's lines from the page's top-left corner: one every **Gridline every (px)** pixels, 100 unless you change it, with the space between two split into **Subdivisions**, 4 unless you change it, drawn fainter. Snapping takes the finer lines too. Show the grid and snap to it from the **View** menu; see [the canvas](/guides/canvas). These settings are saved on this device, not in `config.toml`.
+
+## Keyboard
+
+Lists every tool's and command's key, grouped as the menus group them, with a search by name or key. Click a key and press another to change it. A key another command has moves after Koharu asks, and **Reset all** brings back Photoshop's keys. See [keyboard shortcuts](/reference/shortcuts#changing-keys). Your keys are saved on this device, not in `config.toml`.
+
+## Pipeline
+
+Choose a model for each stage: the detector, recognizer, inpainter, and translator. The detector has **Onomatopoeia**, **Style detection**, and, under **Advanced**, **Mask dilation** and text and onomatopoeia thresholds; the inpainter has the prompt the generative models follow; the translator has **Vision**, **Reasoning**, the target language, and **Additional instructions**. The processing selector also sets the translation model and target language. See [vision and inpainting models](/models/vision) and [translation settings](/models/translation).
+
+## Providers
+
+Add API keys, sign in to subscriptions, and set base URLs for the connections listed in [translation providers](/models/providers). Keys and sign-ins are stored encrypted on this device; base URLs are saved in `config.toml`.
+
+## Renderer
+
+Set the styles each new project starts with, a script at a time, related styles listed under a heading, such as Mincho styles: Mincho, Fangsong, Regular script, and Textbook. Each style has a font menu, whose first entry, **Default**, takes Antique's font, a weight menu, and an italic toggle. Unless you change them, Latin takes the fonts scanlation groups' font guides use for each kind of line: CCWildWords for Antique, CCVictorySpeechLower for Mincho's narration, CreativeBlock BB for Gothic's shouts, Anime Ace 3 BB italic for Rounded's thoughts, Ashcan BB for Handwriting, Ninjutsu BB for Brush, Voice Activated BB for Design, Komika Slick for Pop, and ManEater BB for Kointai and Decorative. Cyrillic and Greek, which those fonts lack, take CCWildWords, italic or bold italic, and Chinese and Japanese a bundled font of each style. A blank value takes Antique's. **Restore defaults** brings every script's styles back to Koharu's own. A project keeps its own styles after that: **File → Use Default Styles** gives it these again, and a text's own font, weight, and italic still win.
+
+## Gallery
+
+Lists the sites the [gallery](/guides/gallery) reads. **Sign in** opens a site's own sign-in page in a window of its own; when you close it, the row shows the account the site reports, and **Sign out** clears that site's sign-in. A site without accounts says **No account needed**.
+
+## Configuration file
+
+Settings live in `~/.koharu/config.toml`, a table per component. Edit it by hand for options the app has no screen for, such as a local model's quantization. A key you leave out uses its default, and the app writes only the keys you change. A value that doesn't read, such as one of the wrong type or a model that no longer exists, falls back to its default; a file that isn't valid TOML is an error. Credentials never go here: save them in **Settings → Providers**.
+
+```toml
+[pipeline.translator]
+model = "koharu/index-translate-9b:Q8_0"
+target = "ja"
+instructions = "Keep honorifics such as -san and -senpai."
+
+[providers.openai-compatible]
+base_url = "https://example.com/v1"
+context_window = 32768
+```
+
+### `[pipeline.detector]`
+
+<ResponseField name='model' type='string' default='koharu-layout-highres'>
+  The detector.
+</ResponseField>
+<ResponseField name='onomatopoeia' type='boolean' default={false}>
+  Whether sound effects get text blocks.
+</ResponseField>
+<ResponseField name='style' type='boolean' default={false}>
+  Whether YuzuMarker.FontDetection reads each text's style, which translation letters it in. Off,
+  every text takes Antique.
+</ResponseField>
+<ResponseField name='dilation' type='integer'>
+  How many pixels, from 0 to 255, each text's mask reaches past its glyphs. Left out, 3.
+</ResponseField>
+<ResponseField name='thresholds' type='table'>
+  `text` and `onomatopoeia`, each kind's lowest confidence a detection keeps, from 0 to 1, such as
+  `thresholds.text = 0.5`. Left out, the model's own, which balloons and panels always use.
+</ResponseField>
+
+### `[pipeline.recognizer]`
+
+<ResponseField name='model' type='string' default='hayai-ocr'>
+  The recognizer: `hayai-ocr`, `manga-ocr-ar`, `baberu-ocr`, or `paddle-ocr-vl`.
+</ResponseField>
+
+### `[pipeline.inpainter]`
+
+<ResponseField name='model' type='string' default='lama'>
+  What cleans pages and **Remove** strokes: `lama`, `flux3-klein`, `qwen-image`,
+  `qwen-image-uncensored`, or `ideogram-4.6`.
+</ResponseField>
+<ResponseField name='fill' type='string' default='flux3-klein'>
+  The model **Generative Fill** last used, which it picks next time.
+</ResponseField>
+<ResponseField name='prompt' type='string'>
+  What `flux3-klein`, `qwen-image`, `qwen-image-uncensored`, and `ideogram-4.6` are asked when a run
+  brings no prompt of its own. By default, to remove all the text, including dialogue, sound
+  effects, and handwritten notes, leave speech bubbles empty, and keep everything else the same.
+</ResponseField>
+
+### `[pipeline.translator]`
+
+<ResponseField name='model' type='string' default='koharu/index-translate-9b'>
+  A `provider/model` reference, as the model picker names it. A local model takes a quantization
+  after a colon, such as `koharu/index-translate-9b:Q8_0`.
+</ResponseField>
+<ResponseField name='target' type='string' default='en'>
+  The target language as a BCP 47 tag, such as `ja`, `pt-BR`, or `zh-Hant`.
+</ResponseField>
+<ResponseField name='instructions' type='string'>
+  **Additional instructions**, added after Koharu's own prompt as written.
+</ResponseField>
+<ResponseField name='vision' type='boolean' default={false}>
+  Whether each page's image goes to the model with its texts.
+</ResponseField>
+<ResponseField name='reasoning' type='string'>
+  `off`, or a level: `minimal`, `low`, `medium`, `high`, `xhigh`, or `max`. Left out, the model's
+  own.
+</ResponseField>
+
+### `[providers.<provider>]`
+
+One table per provider that has a server address: `ollama`, `lmstudio`, and `openai-compatible`.
+
+<ResponseField name='base_url' type='string'>
+  The server's address. Left out, Ollama's and LM Studio's usual local address. An OpenAI-compatible
+  server's ends where OpenAI's `/v1` does.
+</ResponseField>
+<ResponseField name='context_window' type='integer'>
+  The context, in tokens, an OpenAI-compatible server runs its model with, such as llama.cpp's
+  `--ctx-size`. Left out, the one the server's model list gives, if any. See
+  [translation](/how-it-works/translation#what-the-history-keeps).
+</ResponseField>
+
+### `[renderer]`
+
+<ResponseField name='styles' type='table'>
+  The styles a new project starts with, each style's face in each script, under `styles.<style>.<script>`, with `family`,
+  `weight`, and `italic`, such as `styles.rounded.Latn.italic = true`. The styles are
+  `antique`, `mincho`, `fangsong`, `kaisho`, `textbook`, `gothic`, `rounded`, `handwriting`, `brush`, `gyosho`, `gyokai`, `sosho`, `reisho`, `tensho`, `kointai`, `weibei`, `design`, `pop`, and `decorative`; the scripts are ISO 15924 codes such as
+  `Latn`, `Hans`, `Hant`, and `Jpan`. Once you change one, the
+  whole table is written.
+</ResponseField>
+
+### `[agent]`
+
+<ResponseField name='model' type='string'>
+  The Agent's model, a `provider/model` reference. Left out until you choose one.
+</ResponseField>
+<ResponseField name='reasoning' type='string'>
+  As translation's `reasoning`, for the Agent.
+</ResponseField>
+
+### `[pets]`
+
+<ResponseField name='enabled' type='boolean' default='true'>
+  Whether the desktop pet is out.
+</ResponseField>
+<ResponseField name='pet' type='string' default='koharu'>
+  Which one: `koharu` or `deepseek`.
+</ResponseField>
+<ResponseField name='size' type='number' default='230'>
+  Her height, in the screen's logical pixels.
+</ResponseField>
+
+See [data locations](/reference/data) for project and download storage.

@@ -8,19 +8,24 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 env:
   CARGO_TERM_COLOR: always
 
 jobs:
-  rust:
+  # rust-cache keys a cache by job id, so this id must differ from Lint's
+  # `rust`, whose check-only cache would otherwise be the one restored here.
+  test:
     name: Rust
     runs-on: ubuntu-latest
     steps:
-      # refer: https://v2.tauri.app/start/prerequisites/#linux
       - run: |
           sudo apt update
           sudo apt install --no-install-recommends \
-            libgtk-3-dev \
+            libgtk-4-dev \
             build-essential \
             curl \
             wget \
@@ -29,11 +34,14 @@ jobs:
             libssl-dev \
             libayatana-appindicator3-dev \
             librsvg2-dev \
+            nasm \
             fonts-noto-cjk \
             dbus-x11 \
             gnome-keyring
       - uses: actions/checkout@v7
       - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Run headless Rust tests
         run: |
           cargo test --workspace --tests
@@ -44,10 +52,6 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: oven-sh/setup-bun@v2
-      - uses: actions/cache@v6
-        with:
-          path: ~/.bun/install/cache
-          key: ${{ runner.os }}-bun-${{ hashFiles('**/bun.lock') }}
       - run: bun install --frozen-lockfile --ignore-scripts
       - name: Run headless Vitest suite
         run: bun run --filter @koharu/app test

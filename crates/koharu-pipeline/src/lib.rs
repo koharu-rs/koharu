@@ -1,26 +1,19 @@
-//! In-process, scene-native model orchestration for Koharu.
+//! Koharu's models run over a project's pages: every stage on every page in
+//! one click, or one stage by hand on a page, a block, or a painted area. The
+//! README is the design.
 
-mod accelerator;
 mod config;
 mod error;
-mod execution;
-mod images;
-mod model_cell;
+mod event;
+mod gpu;
 mod pipeline;
-mod progress;
-mod report;
 mod request;
-mod resources;
 mod scheduler;
-mod scope;
-mod stage;
-mod stage_runner;
 mod stages;
 
-pub use config::{
-    DetectionModel, InpaintingModel, OcrModel, PipelineConfig, ProcessorConfig, TranslationConfig,
-};
-pub use error::{ErrorKind, PipelineError};
+pub use config::PipelineConfig;
+pub use error::{Error, Result};
+pub use event::{Event, Outcome, RunId};
 pub use pipeline::Pipeline;
 pub use progress::{Progress, ProgressSink};
 pub use report::{Committer, Report, RunStatus, StageOutput};

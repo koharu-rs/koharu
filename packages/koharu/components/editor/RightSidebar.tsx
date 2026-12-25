@@ -1,43 +1,71 @@
 'use client'
 
-import { Bot, SlidersHorizontal } from 'lucide-react'
-import { useState } from 'react'
+import { BookOpenText, Bot, Layers3 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { AgentPanel } from '@/components/editor/AgentPanel'
-import { Inspector } from '@/components/editor/Inspector'
-import { Button } from '@koharu/ui/components/button'
+import { LayersPanel } from '@/components/editor/LayersPanel'
+import { StoryPanel } from '@/components/editor/StoryPanel'
+import { openFind } from '@/lib/find'
+import { useKeyboard, useShortcut } from '@/lib/shortcuts'
+import { useKoharuStore, type Panel } from '@/lib/store'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@koharu/ui/components/tabs'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@koharu/ui/components/tooltip'
 
+const tabs = [
+  ['layers', Layers3],
+  ['story', BookOpenText],
+  ['agent', Bot],
+] as const satisfies ReadonlyArray<readonly [Panel, typeof Layers3]>
+
+/** The right pane: Layers, Story, and Agent as tabs, each its full height, as Photoshop groups its
+ * panels. The agent's tab stays mounted, so a switch leaves its transcript where it was. */
 export function RightSidebar() {
   const { t } = useTranslation()
-  const [panel, setPanel] = useState<'agent' | 'properties'>('properties')
-
+  const panel = useKoharuStore((state) => state.panel)
+  const showPanel = useKoharuStore((state) => state.showPanel)
+  // Photoshop's key for Layers, which shows Story in its place when it's in front. It works from a
+  // field too, where it types nothing: an input method's own F7 doesn't come as that key.
+  const next = panel === 'layers' ? 'story' : 'layers'
+  useShortcut('layers', () => showPanel(next), { preventDefault: true, enableOnFormTags: true })
+  useShortcut('find', openFind, { preventDefault: true, enableOnFormTags: true })
+  const keyboard = useKeyboard()
+  // The shown tab in the accent colour, hovered or not, its underline too.
+  const tab =
+    'h-7 flex-none gap-1 px-1.5 text-[10px] font-semibold after:bg-primary data-active:text-primary data-active:hover:text-primary [&_svg]:size-3'
   return (
     <aside className='flex h-full min-h-0 flex-col bg-[var(--surface-panel)]'>
-      <div className='flex h-10 shrink-0 items-center gap-1 border-b border-border/80 px-2.5'>
-        <Button
-          variant={panel === 'properties' ? 'secondary' : 'ghost'}
-          size='sm'
-          className='h-7 flex-1 text-[10px]'
-          onClick={() => setPanel('properties')}
+      <Tabs
+        value={panel}
+        onValueChange={(next) => showPanel(next as Panel)}
+        className='min-h-0 flex-1 gap-0'
+      >
+        <TabsList
+          variant='line'
+          className='h-10 w-full shrink-0 justify-start rounded-none border-b border-border/80 px-1'
         >
-          <SlidersHorizontal className='size-3' /> {t('agent.properties')}
-        </Button>
-        <Button
-          variant={panel === 'agent' ? 'secondary' : 'ghost'}
-          size='sm'
-          className='h-7 flex-1 text-[10px]'
-          onClick={() => setPanel('agent')}
-        >
-          <Bot className='size-3' /> {t('agent.title')}
-        </Button>
-      </div>
-      <div className={panel === 'agent' ? 'flex min-h-0 flex-1 flex-col' : 'hidden'}>
-        <AgentPanel />
-      </div>
-      <div className={panel === 'properties' ? 'min-h-0 flex-1' : 'hidden'}>
-        <Inspector />
-      </div>
+          {tabs.map(([value, Icon]) => (
+            <Tooltip key={value} disabled={value !== next}>
+              <TooltipTrigger render={<TabsTrigger value={value} className={tab} />}>
+                <Icon /> {t(`${value}.title`)}
+              </TooltipTrigger>
+              <TooltipContent side='bottom'>
+                {t(`${value}.title`)}
+                <span className='ml-2 opacity-60'>{keyboard.label('layers')}</span>
+              </TooltipContent>
+            </Tooltip>
+          ))}
+        </TabsList>
+        <TabsContent value='layers' className='flex min-h-0 flex-col'>
+          <LayersPanel />
+        </TabsContent>
+        <TabsContent value='story' className='flex min-h-0 flex-col'>
+          <StoryPanel />
+        </TabsContent>
+        <TabsContent value='agent' keepMounted className='flex min-h-0 flex-col'>
+          <AgentPanel />
+        </TabsContent>
+      </Tabs>
     </aside>
   )
 }

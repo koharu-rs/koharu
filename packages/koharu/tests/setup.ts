@@ -2,7 +2,7 @@ import '@testing-library/jest-dom/vitest'
 import { afterEach, beforeEach, vi } from 'vitest'
 
 import { queryClient } from '@/lib/queries'
-import { defaultShortcuts, useKoharuStore } from '@/lib/store'
+import { useKoharuStore } from '@/lib/store'
 
 vi.mock('react-i18next', async (importOriginal) => {
   const actual = await importOriginal<typeof import('react-i18next')>()
@@ -71,19 +71,14 @@ beforeEach(() => {
   useKoharuStore.setState({
     ...initial,
     initialized: false,
-    preferences: null,
-    translationModels: [],
-    resources: null,
     jobs: {},
     downloads: {},
-    camera: { zoom: 1, translation: [0, 0], fitted: true },
-    canvasPage: null,
-    canvasRevision: null,
-    canvasGeneration: 0,
-    canvasSize: [0, 0],
-    fitCanvasRequest: 0,
-    layerFrames: {},
+    camera: { zoom: 1, x: 0, y: 0, turn: 0, about_x: 0, about_y: 0 },
+    selectionBounds: null,
+    typing: null,
+    picked: null,
     selectedLayers: [],
+    canvasSelection: [],
     selectedPages: [],
     tool: 'select',
     brush: { diameter: 48, color: '#111111' },
@@ -91,7 +86,7 @@ beforeEach(() => {
     processingScope: 'page',
     processingStages: ['detection', 'ocr', 'scene', 'translation', 'inpainting'],
     settingsOpen: false,
-    shortcuts: defaultShortcuts,
+    historyOpen: false,
   })
 })
 

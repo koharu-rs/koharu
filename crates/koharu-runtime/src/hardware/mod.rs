@@ -1,144 +1,156 @@
+#[cfg(any(target_os = "linux", target_os = "windows"))]
 mod cuda;
+#[cfg(all(
+    target_arch = "x86_64",
+    any(target_os = "linux", target_os = "windows")
+))]
 mod hip;
+#[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+mod metal;
+#[cfg(any(target_os = "linux", target_os = "windows"))]
 mod vulkan;
 
-use std::{cmp::Reverse, sync::OnceLock};
+use std::{cmp::Reverse, sync::LazyLock};
 
-use crate::{Backend, Device, DeviceType};
+use serde::Serialize;
 
-/// Accelerator capabilities and their process-wide selection priority.
-#[derive(Clone, Debug, Default, Eq, PartialEq)]
-pub struct Hardware {
-    pub(crate) devices: Vec<Device>,
-    pub(crate) candidates: Vec<usize>,
-    pub(crate) selected: Option<usize>,
+#[cfg(any(target_os = "linux", target_os = "windows"))]
+pub(crate) use cuda::hold_primary_context;
+
+use crate::{Backend, Device, Memory};
+
+/// A GPU a probe found, and what the runtime makes of it.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, specta::Type)]
+pub struct Gpu {
+    /// The device as its probe found it, or as the runtime's packages see it
+    /// once the runtime started on it.
+    pub device: Device,
+    pub status: Status,
 }
 
-impl Hardware {
-    #[must_use]
-    pub fn discover() -> Self {
-        static HARDWARE: OnceLock<Hardware> = OnceLock::new();
-        HARDWARE.get_or_init(Self::probe).clone()
-    }
+/// What the runtime makes of a GPU.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, specta::Type)]
+#[serde(tag = "kind", rename_all = "lowercase")]
+pub enum Status {
+    /// The runtime started on it, and every model runs on it; it has
+    /// `memory` now.
+    Running { memory: Memory },
+    /// The runtime couldn't start on it, for `error` and its causes.
+    Failed { error: String },
+    /// The bundled runtimes can run models on it, but the runtime takes a
+    /// better GPU.
+    Usable,
+    /// The bundled runtimes can't run models on it.
+    Unusable { reason: Reason },
+}
 
-    fn probe() -> Self {
-        let mut devices = Vec::new();
-        if cfg!(all(target_os = "macos", target_arch = "aarch64")) {
-            devices.push(Device {
-                description: "Metal".to_owned(),
-                device_type: DeviceType::IntegratedGpu,
-                ..Device::metal(0)
-            });
-        } else if cfg!(any(target_os = "linux", target_os = "windows")) {
-            if let Some((driver, cuda)) = cuda::probe() {
-                if driver >= 13000 {
-                    devices.extend(cuda);
-                } else {
-                    tracing::warn!(driver, required = 13000, "CUDA driver is too old");
-                }
-            }
-            devices.extend(hip::probe());
-            if vulkan::probe() {
-                devices.push(Device {
-                    description: "Vulkan".to_owned(),
-                    ..Device::vulkan(0)
-                });
-            }
-        }
+/// Why the bundled runtimes can't run models on a GPU.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, specta::Type)]
+#[serde(tag = "kind", rename_all = "lowercase")]
+pub enum Reason {
+    /// Its driver supports an older CUDA than the runtimes run on, as
+    /// `cuDriverGetVersion` counts versions: 13010 for 13.1.
+    Driver { version: u32, required: u32 },
+    /// Its compute capability is older than the runtimes build kernels for,
+    /// such as 61 for 6.1.
+    Architecture {
+        compute_capability: u32,
+        required: u32,
+    },
+}
 
-        let mut candidates = devices
-            .iter()
-            .enumerate()
-            .filter_map(|(position, device)| {
-                // Lower categories are preferred: Metal or discrete CUDA, discrete
-                // ROCm, integrated CUDA, integrated ROCm, then Vulkan.
-                let category = match (&device.backend, device.is_integrated()) {
-                    (Backend::Metal, _) => 0,
-                    (Backend::Cuda, false) if device.compute_capability >= 75 => 0,
-                    (Backend::Rocm, false) => 1,
-                    (Backend::Cuda, true) if device.compute_capability >= 75 => 2,
-                    (Backend::Rocm, true) => 3,
-                    (Backend::Vulkan, _) => 4,
-                    _ => return None,
-                };
-                Some((position, category))
-            })
-            .collect::<Vec<_>>();
-        candidates.sort_by_key(|(position, category)| {
-            let device = &devices[*position];
-            (
-                *category,
-                Reverse(device.memory_total),
-                Reverse(device.compute_capability),
-                device.index,
-                *position,
-            )
-        });
-        let candidates = candidates
-            .into_iter()
-            .map(|(position, _)| position)
-            .collect::<Vec<_>>();
-        let selected = candidates.first().copied();
+/// A GPU as its probe found it.
+struct Candidate {
+    device: Device,
+    /// Its total memory where the probe reads it, which ranks it.
+    memory: u64,
+    /// Why the bundled runtimes can't run models on it, if they can't.
+    reason: Option<Reason>,
+}
+
+impl From<Device> for Candidate {
+    /// A GPU the bundled runtimes can run models on, whose probe reads only the
+    /// device.
+    fn from(device: Device) -> Self {
         Self {
-            devices,
-            candidates,
-            selected,
+            device,
+            memory: 0,
+            reason: None,
         }
     }
+}
 
-    #[must_use]
-    pub fn devices(&self) -> &[Device] {
-        &self.devices
-    }
+/// Every GPU the probes found, best first, those the bundled runtimes can't
+/// run models on last. Probed once: the runtime starts on one GPU for the
+/// life of the process.
+pub(crate) fn gpus() -> &'static [Gpu] {
+    static GPUS: LazyLock<Vec<Gpu>> = LazyLock::new(|| {
+        let mut candidates = probe();
+        candidates.sort_by_key(rank);
+        candidates.into_iter().map(judge).collect()
+    });
+    &GPUS
+}
 
-    #[must_use]
-    pub fn device(&self) -> Option<&Device> {
-        self.selected.and_then(|index| self.devices.get(index))
-    }
+/// The GPU the runtime starts on: the first, when the bundled runtimes can
+/// run models on it.
+pub(crate) fn best() -> Option<&'static Gpu> {
+    gpus().first().filter(|gpu| gpu.status == Status::Usable)
+}
 
-    pub(crate) fn candidates(&self) -> impl Iterator<Item = Self> + '_ {
-        self.candidates
-            .iter()
-            .copied()
-            .map(Some)
-            .chain(std::iter::once(None))
-            .map(|selected| Self {
-                selected,
-                ..self.clone()
-            })
+/// Every GPU each probe finds.
+fn probe() -> Vec<Candidate> {
+    let mut candidates = Vec::new();
+    #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+    candidates.push(Candidate::from(metal::probe()));
+    #[cfg(any(target_os = "linux", target_os = "windows"))]
+    {
+        candidates.extend(cuda::probe());
+        #[cfg(target_arch = "x86_64")]
+        candidates.extend(hip::probe().into_iter().map(Candidate::from));
+        candidates.extend(vulkan::probe().map(Candidate::from));
     }
+    candidates
+}
 
-    #[must_use]
-    pub fn supports_cuda(&self) -> bool {
-        matches!(self.device(), Some(device) if device.backend == Backend::Cuda)
+/// The GPU `candidate` is, usable or not.
+fn judge(candidate: Candidate) -> Gpu {
+    let status = match candidate.reason {
+        Some(reason) => {
+            tracing::warn!(
+                gpu = %candidate.device.description,
+                ?reason,
+                "can't run models on this GPU"
+            );
+            Status::Unusable { reason }
+        }
+        None => Status::Usable,
+    };
+    Gpu {
+        device: candidate.device,
+        status,
     }
+}
 
-    #[must_use]
-    pub fn cuda_compute_capability(&self) -> u32 {
-        self.device()
-            .filter(|device| device.backend == Backend::Cuda)
-            .map_or(0, Device::compute_capability)
-    }
-
-    #[must_use]
-    pub fn supports_rocm(&self) -> bool {
-        matches!(self.device(), Some(device) if device.backend == Backend::Rocm)
-    }
-
-    #[must_use]
-    pub fn rocm_target(&self) -> Option<&str> {
-        self.device()
-            .filter(|device| device.backend == Backend::Rocm)
-            .and_then(Device::target)
-    }
-
-    #[must_use]
-    pub fn supports_vulkan(&self) -> bool {
-        matches!(self.device(), Some(device) if device.backend == Backend::Vulkan)
-    }
-
-    #[must_use]
-    pub fn supports_metal(&self) -> bool {
-        matches!(self.device(), Some(device) if device.backend == Backend::Metal)
-    }
+/// Where `candidate` ranks, lowest first: Metal or a discrete NVIDIA GPU, a
+/// discrete AMD GPU, integrated GPUs, then Vulkan, and after them all the GPUs
+/// the bundled runtimes can't use. Within a rank, more memory and then a newer
+/// CUDA architecture come first.
+fn rank(candidate: &Candidate) -> (bool, u8, Reverse<u64>, Reverse<u32>, usize) {
+    let device = &candidate.device;
+    let (rank, compute_capability) = match (device.backend, device.integrated) {
+        (Backend::Metal, _) => (0, 0),
+        (Backend::Cuda { compute_capability }, false) => (0, compute_capability),
+        (Backend::Rocm { .. }, false) => (1, 0),
+        (Backend::Cuda { compute_capability }, true) => (2, compute_capability),
+        (Backend::Rocm { .. }, true) => (3, 0),
+        (Backend::Vulkan | Backend::Cpu, _) => (4, 0),
+    };
+    (
+        candidate.reason.is_some(),
+        rank,
+        Reverse(candidate.memory),
+        Reverse(compute_capability),
+        device.index,
+    )
 }

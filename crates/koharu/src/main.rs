@@ -1,13 +1,17 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+#[cfg(target_os = "windows")]
+mod elevation;
 #[cfg(all(target_os = "linux", target_env = "gnu"))]
 mod mallinfo;
 
+use std::{io::IsTerminal as _, path::PathBuf};
+
+use ::sentry::integrations::tracing::{BreadcrumbLayer, ErrorLayer, LogLayer, SpanLayer};
 use clap::Parser as _;
 use koharu::panic;
 use koharu::sentry;
-use koharu_app as app;
-use tracing_subscriber::{Layer as _, filter::filter_fn, layer::SubscriberExt as _};
+use tracing_subscriber::{Layer as _, filter::LevelFilter, layer::SubscriberExt as _};
 
 #[derive(clap::Parser)]
 #[command(version, about)]
@@ -39,9 +43,8 @@ enum Command {
     },
 }
 
-#[tokio::main]
-#[tauri::cef_entry_point]
-async fn main() {
+#[tauri_runtime_cef::cef_entry_point]
+fn main() {
     #[cfg(target_os = "windows")]
     {
         // SAFETY: This only requests the existing parent console. It does not allocate one.
@@ -54,18 +57,41 @@ async fn main() {
 
     let cli = Cli::parse();
     let _guard = sentry::initialize();
+    let cli = Cli::parse();
+    #[cfg(target_os = "windows")]
+    if elevation::hand_off(cli.de_elevated) {
+        return;
+    }
     panic::install();
-    let filter = filter_fn(|metadata| metadata.target() != "koharu_metrics");
     tracing::subscriber::set_global_default(
         tracing_subscriber::registry()
             .with(
                 tracing_subscriber::filter::EnvFilter::builder()
                     .with_default_directive(tracing::Level::INFO.into())
-                    .from_env_lossy(),
+                    .from_env_lossy()
+                    // Tauri runs an async command inside its own DEBUG span,
+                    // made where the commands are dispatched; it carries the
+                    // command's span, and with it the interface's trace, into
+                    // the command's task.
+                    .add_directive(
+                        "koharu_desktop::commands=debug"
+                            .parse()
+                            .expect("the directive parses"),
+                    )
+                    // The `cef` crate's texture importer logs every frame.
+                    .add_directive("cef=warn".parse().expect("the directive parses")),
             )
-            .with(sentry::tracing_layer().with_filter(filter.clone()))
-            .with(koharu_metrics::layer())
-            .with(koharu::tracing::TimingLayer::new().with_filter(filter)),
+            // INFO and up as spans, logs, and breadcrumbs, since a crash report
+            // carries breadcrumbs and not logs; errors as issues.
+            .with(SpanLayer::new().with_filter(LevelFilter::INFO))
+            .with(LogLayer::new().with_filter(LevelFilter::INFO))
+            .with(BreadcrumbLayer::new().with_filter(LevelFilter::INFO))
+            .with(ErrorLayer::new().with_filter(LevelFilter::ERROR))
+            .with(
+                tracing_subscriber::fmt::layer()
+                    .with_writer(std::io::stderr)
+                    .with_ansi(std::io::stderr().is_terminal()),
+            ),
     )
     .expect("failed to set the global tracing subscriber");
     match cli.command {

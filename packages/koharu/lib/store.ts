@@ -1,28 +1,36 @@
 'use client'
 
 import { create } from 'zustand'
+import { persist } from 'zustand/middleware'
 
+import type { Keys } from '@/lib/shortcuts'
 import type {
-  CanvasState,
-  Download,
-  EntityId,
-  Job,
-  Model,
-  Frame,
-  Preferences,
+  Bounds,
+  Grid,
+  LayerId,
+  Loading,
+  PageId,
+  PipelineEvent,
+  RunId,
+  Size,
   Stage,
-  StartupState,
-  ModelResources,
-} from '@koharu/bridge/protocol'
-import { toast } from '@koharu/ui/components/toast'
+  Stamp,
+  Tool,
+  Transfer,
+  Typed,
+  Wand,
+} from '@koharu/ipc/protocol'
 
-export type CanvasTool = 'select' | 'text' | 'draw' | 'eraser' | 'color_picker' | 'remove' | 'pan'
+export type CanvasTool = Tool
 export const MIN_BRUSH_DIAMETER = 1
-export const MAX_BRUSH_DIAMETER = 128
-
-export function isBrushTool(tool: CanvasTool): boolean {
-  return tool === 'draw' || tool === 'eraser' || tool === 'remove'
+export function maxBrushDiameter(size: Size): number {
+  // Assume that for all sizes below 2048 width, 128 is sufficient.
+  // For anything above, scale by percentage greater than 2048 width.
+  return Math.round(Math.max(size.width / 2048, 1.0) * 128)
 }
+
+/** The color around the page, as Photoshop's canvas color: the theme's, a gray, or a custom one. */
+export type CanvasColor = 'default' | 'black' | 'darkGray' | 'mediumGray' | 'lightGray' | 'custom'
 
 export interface CanvasBrush {
   diameter: number
@@ -42,37 +50,82 @@ export const pipelineStages: readonly Stage[] = [
 
 interface KoharuStore {
   initialized: boolean
-  preferences: Preferences | null
-  translationModels: Model[]
-  resources: ModelResources | null
   jobs: Record<string, Job>
-  downloads: Record<string, Download>
-  camera: { zoom: number; translation: [number, number]; fitted: boolean }
-  canvasPage: EntityId | null
-  canvasRevision: number | null
-  canvasGeneration: number
-  canvasSize: [number, number]
-  fitCanvasRequest: number
-  layerFrames: Record<EntityId, Frame>
-  selectedLayers: EntityId[]
-  selectedPages: EntityId[]
+  downloads: Record<string, Transfer>
+  /** None while the canvas element is new, until the native canvas places the page in it. */
+  camera: Camera | null
+  /** Where the canvas's selection lies on the page as it's laid out, a point text's lines
+   * included. */
+  selectionBounds: Bounds | null
+  /** The scale the canvas fits the selection's text at, 1 at its set size; none while the
+   * selection shares none. */
+  fitScale: number | null
+  /** Where the area the canvas's marquee, lasso, and magic wand marked lies on the page. */
+  area: Bounds | null
+  /** The text the canvas is typing into, and its selected characters' style. */
+  typing: Typed | null
+  /** The colour the canvas's picker picked last, numbered so a repeat counts. */
+  picked: { color: string; serial: number } | null
+  selectedLayers: LayerId[]
+  /** The selection the canvas has, so one it published isn't sent back to it. */
+  canvasSelection: LayerId[]
+  selectedPages: PageId[]
   tool: CanvasTool
   brush: CanvasBrush
-  inspector: InspectorSection
+  wand: Wand
+  stamp: Stamp
+  /** The right pane's tab, which the canvas numbers the texts for while it's Story. */
+  panel: Panel
+  /** The text whose Story entry the pointer is over, outlined on the canvas. */
+  storyHover: LayerId | null
   processingScope: PipelineScope
   processingStages: Stage[]
   settingsOpen: boolean
-  shortcuts: Shortcuts
-  selectPages: (pages: EntityId[]) => void
-  showInspector: (section: InspectorSection) => void
+  /** The tab Settings opens on. */
+  settingsTab: string
+  /** Whether the canvas shows the page's scan alone. */
+  original: boolean
+  /** Whether the canvas shows its rulers, as Photoshop's View → Rulers. */
+  rulers: boolean
+  /** The grid over the page, and whether a drag snaps to it. */
+  grid: Grid
+  canvasColor: CanvasColor
+  /** The custom color, kept while another is picked, as Photoshop keeps its last one. */
+  customCanvasColor: string
+  /** The keys the user gave commands and tools, as Settings → Keyboard sets them. */
+  shortcuts: Keys
+  /** Where the bars beside a selection are pinned, in CSS pixels from the canvas element's corner;
+   * none while they follow it. */
+  barPlace: { x: number; y: number } | null
+  /** Whether the History window shows over the canvas. */
+  historyOpen: boolean
+  /** Whether the start view shows the gallery, not the projects. */
+  galleryOpen: boolean
+  /** Whether the main window reads the open project, not edits it. */
+  reading: boolean
+  /** How far an extension's chapter loading into the open project went. */
+  loading: Loading | null
+  selectPages: (pages: PageId[]) => void
+  showPanel: (panel: Panel) => void
+  setStoryHover: (layer: LayerId | null) => void
   setProcessingScope: (scope: PipelineScope) => void
   setProcessingStages: (stages: Stage[]) => void
-  setSettingsOpen: (open: boolean) => void
-  selectLayers: (layers: EntityId[]) => void
+  setSettingsOpen: (open: boolean, tab?: string) => void
+  setOriginal: (original: boolean) => void
+  setRulers: (rulers: boolean) => void
+  setGrid: (grid: Partial<Grid>) => void
+  setCanvasColor: (color: CanvasColor) => void
+  setCustomCanvasColor: (color: string) => void
+  setShortcuts: (shortcuts: Keys) => void
+  setBarPlace: (place: { x: number; y: number } | null) => void
+  setHistoryOpen: (open: boolean) => void
+  setGalleryOpen: (open: boolean) => void
+  setReading: (reading: boolean) => void
+  selectLayers: (layers: LayerId[]) => void
   setTool: (tool: CanvasTool) => void
   setBrush: (brush: CanvasBrush) => void
-  setShortcut: (action: ShortcutAction, key: string) => void
-  requestCanvasFit: () => void
+  setWand: (wand: Partial<Wand>) => void
+  setStamp: (stamp: Partial<Stamp>) => void
   dismissJob: (id: string) => void
   dismissDownload: (id: number) => void
 }
@@ -130,68 +183,106 @@ export const useKoharuStore = create<KoharuStore>()((set) => ({
       delete jobs[id]
       return { jobs }
     }),
-  dismissDownload: (id) =>
-    set((state) => {
-      const downloads = { ...state.downloads }
-      delete downloads[String(id)]
-      return { downloads }
-    }),
-}))
+    {
+      name: 'koharu.workspace',
+      // The choices a user makes once and expects again next time, as Photoshop keeps its tool,
+      // brush, tool options, rulers, grid, canvas color, keys, and where a bar is pinned; what's
+      // selected, running, or open starts afresh.
+      partialize: ({
+        tool,
+        brush,
+        wand,
+        stamp,
+        rulers,
+        grid,
+        canvasColor,
+        customCanvasColor,
+        shortcuts,
+        barPlace,
+        processingScope,
+        processingStages,
+        galleryOpen,
+      }) => ({
+        tool,
+        brush,
+        wand,
+        stamp,
+        rulers,
+        grid,
+        canvasColor,
+        customCanvasColor,
+        shortcuts,
+        barPlace,
+        processingScope,
+        processingStages,
+        galleryOpen,
+      }),
+    },
+  ),
+)
 
-export function receiveStartupState(state: StartupState): void {
-  useKoharuStore.setState({
-    initialized: true,
-    preferences: state.preferences,
-    jobs: byId(state.jobs),
-    ...canvasSnapshot(state.canvas),
-  })
+/** Every run's events so far, as the editor loads. */
+export function receiveRuns(events: PipelineEvent[]): void {
+  const jobs: Record<string, Job> = {}
+  for (const event of events) jobs[String(event.run)] = fold(jobs[String(event.run)], event)
+  useKoharuStore.setState({ initialized: true, jobs })
 }
 
-export function receiveCanvas(canvas: CanvasState): void {
-  useKoharuStore.setState(canvasSnapshot(canvas))
+export function receivePipeline(event: PipelineEvent): void {
+  useKoharuStore.setState((state) => ({
+    jobs: { ...state.jobs, [String(event.run)]: fold(state.jobs[String(event.run)], event) },
+  }))
 }
 
-export function receiveJob(job: Job): void {
-  useKoharuStore.setState((state) => ({ jobs: { ...state.jobs, [job.id]: job } }))
+/** `job` with a page a stage failed on, which shows once the run ends. */
+function failed(job: Job, { page, reason }: { page: PageId; reason: string }): Job {
+  return { ...job, error: reason, failed: [...job.failed, page] }
 }
 
-export function receiveDownload(download: Download): void {
+function fold(job: Job | undefined, event: PipelineEvent): Job {
+  const current: Job = job ?? {
+    id: event.run,
+    state: 'running',
+    completed: 0,
+    total: 0,
+    stage: null,
+    page: null,
+    error: null,
+    failed: [],
+  }
+  switch (event.kind) {
+    case 'queued':
+      return { ...current, total: event.steps }
+    case 'started':
+      return { ...current, stage: event.stage, page: event.page }
+    case 'finished':
+      return { ...current, completed: current.completed + 1 }
+    case 'failed':
+      return { ...failed(current, event), completed: current.completed + 1 }
+    case 'ended': {
+      const { outcome } = event
+      const ended = outcome.kind === 'failed' ? failed(current, outcome) : current
+      return { ...ended, state: ended.failed.length > 0 ? 'failed' : outcome.kind }
+    }
+  }
+}
+
+export function receiveDownload(download: Transfer): void {
   useKoharuStore.setState((state) => {
     const downloads = { ...state.downloads }
-    if (download.state === 'finished') delete downloads[String(download.id)]
+    if (download.state === 'Finished') delete downloads[String(download.id)]
     else downloads[String(download.id)] = download
     return { downloads }
   })
 }
 
-export function receivePreferences(preferences: Preferences): void {
-  useKoharuStore.setState({ preferences })
+/** A selection the canvas made. */
+export function receiveCanvasSelection(layers: LayerId[]): void {
+  useKoharuStore.setState({ selectedLayers: [...new Set(layers)], canvasSelection: layers })
 }
 
-export function receiveTranslationModels(translationModels: Model[]): void {
-  useKoharuStore.setState({ translationModels })
-}
-
-export function receiveResources(resources: ModelResources): void {
-  useKoharuStore.setState({ resources })
-}
-
-export function receiveError(message: string): void {
-  toast.add({ type: 'error', title: 'Could not complete that action', description: message })
-}
-
-function canvasSnapshot(canvas: CanvasState) {
-  return {
-    canvasPage: canvas.page,
-    canvasRevision: canvas.revision,
-    canvasGeneration: canvas.generation,
-    canvasSize: canvas.size,
-    layerFrames: Object.fromEntries(
-      canvas.element_frames.map(({ element, frame }) => [element, frame]),
-    ),
-  }
-}
-
-function byId<T extends { id: string | number }>(items: T[]): Record<string, T> {
-  return Object.fromEntries(items.map((item) => [String(item.id), item]))
+export function receivePickedColor(color: string): void {
+  useKoharuStore.setState((state) => ({
+    picked: { color, serial: (state.picked?.serial ?? 0) + 1 },
+  }))
 }

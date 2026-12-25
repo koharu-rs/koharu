@@ -8,14 +8,29 @@ updates:
 - package-ecosystem: "cargo" # See documentation for possible values
   directory: "/" # Location of package manifests
   schedule:
-    interval: "weekly"
+    interval: "daily"
+  groups:
+    minijinja:
+      patterns:
+        - "minijinja"
+        - "minijinja-contrib"
+    # rig's crates call one another's API, which changes in every release.
+    rig:
+      patterns:
+        - "rig-*"
+    # vello_gpu and vello_cpu each depend on one glifo version, and the
+    # renderer hands glifo's glyphs to vello_gpu, so they bump together.
+    vello:
+      patterns:
+        - "vello_*"
+        - "glifo"
 
 - package-ecosystem: "bun"
   directory: "/"
   schedule:
-    interval: "weekly"
+    interval: "daily"
 
 - package-ecosystem: "github-actions"
   directory: "/"
   schedule:
-    interval: "weekly"
+    interval: "daily"

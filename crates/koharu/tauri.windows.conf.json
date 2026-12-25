@@ -1,9 +1,0 @@
-{
-  "$schema": "https://raw.githubusercontent.com/tauri-apps/tauri/4368b87b9424ef2f577c45921e52fe9ac9dcaf7d/crates/tauri-schema-generator/schemas/config.schema.json",
-  "identifier": "Koharu",
-  "bundle": {
-    "windows": {
-      "signCommand": "trusted-signing-cli -e https://eus.codesigning.azure.net -a Mayo -c Hawaii -d Koharu %1"
-    }
-  }
-}

@@ -5,9 +5,9 @@
   ],
   "scripts": {
     "tauri": "cargo tauri",
-    "postinstall": "cargo install --git https://github.com/tauri-apps/tauri --rev 4368b87b9424ef2f577c45921e52fe9ac9dcaf7d --locked tauri-cli",
+    "postinstall": "cargo install tauri-cli --git https://github.com/mayocream/tauri --rev cdbca35e995ceac70c0209eb0e365e29cf125c16 --locked && cargo install cargo-gc@0.2.0 --locked",
     "predev": "kill-port 3000",
-    "dev": "cargo tauri dev --features default",
+    "dev": "cargo gc tauri dev",
     "build": "cargo tauri build --no-bundle",
     "docs": "bun run --filter @koharu/docs dev",
     "lint": "bun run --filter '@koharu/*' lint",
@@ -17,11 +17,20 @@
     "check": "oxfmt --check packages tests package.json .oxfmtrc.json .vscode"
   },
   "devDependencies": {
-    "@types/node": "^26.4.0",
-    "git-cliff": "^2.13.1",
+    "@actions/artifact": "6.3.1",
+    "@types/bun": "^1.5.0",
+    "@types/node": "^26.6.12",
+    "fflate": "0.8.4",
+    "git-cliff": "^2.14.2",
     "kill-port": "^2.0.1",
-    "oxfmt": "^0.65.0",
-    "sponsorkit": "^18.0.0",
-    "typescript": "^7.0.2"
+    "oxfmt": "^0.83.0",
+    "playwright": "1.66.1",
+    "release-please": "17.13.1",
+    "sponsorkit": "^19.0.0",
+    "typescript": "^7.1.2"
+  },
+  "overrides": {
+    "react": "^19.3.1",
+    "sharp": "^0.35.5"
   }
 }

@@ -1,14 +1,14 @@
 'use client'
 
-import { openUrl } from '@tauri-apps/plugin-opener'
+import { getVersion } from '@tauri-apps/api/app'
 import { relaunch } from '@tauri-apps/plugin-process'
 import { check, type Update } from '@tauri-apps/plugin-updater'
-import { Download, RefreshCw } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { CircleCheck, Download, RefreshCw } from 'lucide-react'
+import { useEffect, useRef } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
-import ReactMarkdown from 'react-markdown'
-import remarkGfm from 'remark-gfm'
+import { create } from 'zustand'
 
+import { Markdown } from '@/components/controls/Markdown'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -20,33 +20,46 @@ import {
   AlertDialogMedia,
   AlertDialogTitle,
 } from '@koharu/ui/components/alert-dialog'
-import { Progress } from '@koharu/ui/components/progress'
+import { Progress, ProgressValue } from '@koharu/ui/components/progress'
 import { ScrollArea } from '@koharu/ui/components/scroll-area'
 
 type UpdateState =
+  | { kind: 'latest'; version: string }
   | { kind: 'available'; update: Update }
   | { kind: 'downloading'; update: Update; downloaded: number; total: number | null }
   | { kind: 'error'; update: Update; message: string }
 
-export function Updater() {
-  const { t } = useTranslation()
-  const [state, setState] = useState<UpdateState | null>(null)
+/** What the dialog shows, closed while it's null. */
+const useUpdater = create<{ state: UpdateState | null }>()(() => ({ state: null }))
 
+const setState = (state: UpdateState | null) => useUpdater.setState({ state })
+
+/** Offers a newer release when there's one; a check the user `asked` for also says when there's
+ * none, as it does when the check fails, such as while a release's files are still being built.
+ * The check at launch and Help's can both find one; the dialog keeps the one it has. */
+export async function checkForUpdates(asked: boolean): Promise<void> {
+  const update = await check().catch(() => null)
+  if (useUpdater.getState().state) void update?.close()
+  else if (update) setState({ kind: 'available', update })
+  else if (asked) setState({ kind: 'latest', version: await getVersion() })
+}
+
+export function Updater() {
+  const { t, i18n } = useTranslation()
+  const state = useUpdater((updater) => updater.state)
+  const popup = useRef<HTMLDivElement>(null)
+
+  // A dev build trails every release since its checkout, so only Help checks there.
   useEffect(() => {
-    let active = true
-    void check()
-      .then((update) => {
-        if (active && update) {
-          setState({ kind: 'available', update })
-        } else if (update) {
-          void update.close()
-        }
-      })
-      .catch(() => undefined)
-    return () => {
-      active = false
-    }
+    if (process.env.NODE_ENV !== 'development') void checkForUpdates(false)
   }, [])
+
+  const fail = (update: Update, error: unknown) =>
+    setState({
+      kind: 'error',
+      update,
+      message: error instanceof Error ? error.message : String(error),
+    })
 
   const install = (update: Update) => {
     let downloaded = 0
@@ -63,13 +76,21 @@ export function Updater() {
         setState({ kind: 'downloading', update, downloaded, total })
       })
       .then(() => relaunch())
-      .catch((error: unknown) => {
-        setState({
-          kind: 'error',
-          update,
-          message: error instanceof Error ? error.message : String(error),
-        })
+      .catch((error: unknown) => fail(update, error))
+  }
+
+  // A Windows install that can't start its installer, as when the user declines Windows'
+  // permission prompt, has already let go of every resource on its way to quitting, this update
+  // included, so Retry checks for the update again.
+  const retry = (failed: Update) => {
+    setState({ kind: 'downloading', update: failed, downloaded: 0, total: null })
+    void failed.close().catch(() => {})
+    void check()
+      .then(async (update) => {
+        if (update) install(update)
+        else setState({ kind: 'latest', version: await getVersion() })
       })
+      .catch((error: unknown) => fail(failed, error))
   }
 
   if (!state) return null
@@ -82,34 +103,39 @@ export function Updater() {
     <AlertDialog
       open
       onOpenChange={(open) => {
-        if (!open && !downloading) {
-          void state.update.close()
-          setState(null)
-        }
+        if (open || downloading) return
+        // One a failed install already let go of, as `retry` says, has nothing left to free.
+        if (state.kind !== 'latest') void state.update.close().catch(() => {})
+        setState(null)
       }}
     >
-      <AlertDialogContent className='flex max-h-[calc(100dvh-2rem)] flex-col overflow-hidden'>
+      {/* Focus starts on the dialog, not on the first link in the release notes. */}
+      <AlertDialogContent
+        ref={popup}
+        initialFocus={state.kind === 'available' ? popup : true}
+        className='flex max-h-[calc(100dvh-2rem)] flex-col overflow-hidden'
+      >
         <AlertDialogHeader className='flex shrink-0 flex-row items-start gap-4 text-left'>
           <AlertDialogMedia className='mb-0 shrink-0'>
-            {state.kind === 'error' ? (
+            {state.kind === 'latest' ? (
+              <CircleCheck className='size-5' />
+            ) : state.kind === 'error' ? (
               <RefreshCw className='size-5' />
             ) : (
               <Download className='size-5' />
             )}
           </AlertDialogMedia>
-          <div className='min-w-0 space-y-1.5'>
-            <AlertDialogTitle>
-              {state.kind === 'available'
-                ? t('updater.available.title')
-                : state.kind === 'downloading'
-                  ? t('updater.downloading.title')
-                  : t('updater.error.title')}
+          <div className='min-w-0 space-y-0.5'>
+            <AlertDialogTitle className='text-sm'>
+              {t(`updater.${state.kind}.title`)}
             </AlertDialogTitle>
-            <AlertDialogDescription>
-              {state.kind === 'available' ? (
+            <AlertDialogDescription className='text-xs'>
+              {state.kind === 'latest' || state.kind === 'available' ? (
                 <Trans
-                  i18nKey='updater.available.description'
-                  values={{ version: state.update.version }}
+                  i18nKey={`updater.${state.kind}.description`}
+                  values={{
+                    version: state.kind === 'latest' ? state.version : state.update.version,
+                  }}
                   components={{ strong: <strong className='font-medium text-foreground' /> }}
                 />
               ) : state.kind === 'downloading' ? (
@@ -127,39 +153,19 @@ export function Updater() {
             viewportClassName='p-3'
           >
             {state.update.body ? (
-              <div className='min-w-0 text-xs leading-5 break-words text-muted-foreground [&_a]:font-medium [&_a]:text-primary [&_a]:underline [&_a]:underline-offset-2 [&_blockquote]:my-2 [&_blockquote]:border-l-2 [&_blockquote]:border-border [&_blockquote]:pl-3 [&_code]:rounded [&_code]:bg-muted [&_code]:px-1 [&_code]:py-0.5 [&_code]:break-all [&_h1]:mt-4 [&_h1]:mb-2 [&_h1]:text-sm [&_h1]:font-semibold [&_h1]:text-foreground [&_h2]:mt-4 [&_h2]:mb-2 [&_h2]:text-sm [&_h2]:font-semibold [&_h2]:text-foreground [&_h3]:mt-3 [&_h3]:mb-1 [&_h3]:font-semibold [&_h3]:text-foreground [&_hr]:my-3 [&_hr]:border-border [&_img]:h-auto [&_img]:max-w-full [&_li]:my-0.5 [&_ol]:my-2 [&_ol]:list-decimal [&_ol]:pl-5 [&_p]:my-2 [&_pre]:my-2 [&_pre]:max-w-full [&_pre]:overflow-x-auto [&_pre]:rounded-md [&_pre]:bg-muted [&_pre]:p-2 [&_pre_code]:bg-transparent [&_pre_code]:p-0 [&_pre_code]:break-normal [&_table]:my-2 [&_table]:w-full [&_table]:table-fixed [&_td]:border [&_td]:border-border [&_td]:p-1.5 [&_th]:border [&_th]:border-border [&_th]:p-1.5 [&_th]:text-left [&_th]:font-medium [&_th]:text-foreground [&_ul]:my-2 [&_ul]:list-disc [&_ul]:pl-5 [&>*:first-child]:mt-0 [&>*:last-child]:mb-0'>
-                <ReactMarkdown
-                  remarkPlugins={[remarkGfm]}
-                  components={{
-                    a({ href, children }) {
-                      return (
-                        <a
-                          href={href}
-                          onClick={(event) => {
-                            if (!href || !/^https?:\/\//i.test(href)) return
-                            event.preventDefault()
-                            void openUrl(href).catch(() => undefined)
-                          }}
-                        >
-                          {children}
-                        </a>
-                      )
-                    },
-                  }}
-                >
-                  {state.update.body}
-                </ReactMarkdown>
-              </div>
+              <Markdown className='text-muted-foreground'>{state.update.body}</Markdown>
             ) : (
               <p className='text-xs leading-5 text-muted-foreground'>{t('updater.noNotes')}</p>
             )}
           </ScrollArea>
         )}
         {state.kind === 'downloading' && (
-          <Progress value={percent} aria-label={t('updater.downloading.title')}>
-            <span className='ml-auto text-xs text-muted-foreground tabular-nums'>
-              {percent === null ? '…' : `${Math.round(percent)}%`}
-            </span>
+          <Progress
+            value={percent}
+            locale={i18n.language}
+            aria-label={t('updater.downloading.title')}
+          >
+            <ProgressValue className='text-xs'>{(formatted) => formatted || '…'}</ProgressValue>
           </Progress>
         )}
         {state.kind === 'error' && (
@@ -172,13 +178,19 @@ export function Updater() {
         )}
 
         {!downloading && (
-          <AlertDialogFooter className='shrink-0'>
+          <AlertDialogFooter className='m-0 shrink-0 border-0 bg-transparent p-0'>
             <AlertDialogCancel>
               {state.kind === 'available' ? t('updater.later') : t('updater.close')}
             </AlertDialogCancel>
-            <AlertDialogAction onClick={() => install(state.update)}>
-              {state.kind === 'available' ? t('updater.update') : t('updater.retry')}
-            </AlertDialogAction>
+            {state.kind !== 'latest' && (
+              <AlertDialogAction
+                onClick={() =>
+                  state.kind === 'available' ? install(state.update) : retry(state.update)
+                }
+              >
+                {state.kind === 'available' ? t('updater.update') : t('updater.retry')}
+              </AlertDialogAction>
+            )}
           </AlertDialogFooter>
         )}
       </AlertDialogContent>

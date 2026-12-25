@@ -1,0 +1,98 @@
+---
+title: 'Koharu documentation'
+description: 'Translate manga on your own GPU, and keep every page editable, from the first scan to the final export.'
+sidebarTitle: 'Introduction'
+mode: 'frame'
+---
+
+{/* Each card names its images whole: publishing rewrites a prop named `image` into a CDN address. */}
+
+export const HeroCard = ({ light, dark, title, description, href }) => {
+  return (
+    <>
+      <Visibility for='humans'>
+        <a className='group cursor-pointer pb-8' href={href}>
+          <img
+            src={light}
+            alt=''
+            className='pointer-events-none block transition-all duration-100 group-hover:scale-105 dark:hidden'
+          />
+          <img
+            src={dark}
+            alt=''
+            className='pointer-events-none hidden transition-all duration-100 group-hover:scale-105 dark:block'
+          />
+          <h3 className='mt-5 font-medium text-gray-900 dark:text-zinc-50'>{title}</h3>
+          <span className='mt-1.5'>{description}</span>
+        </a>
+      </Visibility>
+      <Visibility for='agents'>
+        <Card title={title} href={href}>
+          {description}
+        </Card>
+      </Visibility>
+    </>
+  )
+}
+
+<div className='relative'>
+  <Visibility for='humans'>
+    <div className='absolute -top-14 left-0 right-0 opacity-80'>
+      <img
+        src='/assets/home/background.svg'
+        alt=''
+        className='pointer-events-none block h-auto w-full dark:hidden'
+      />
+      <img
+        src='/assets/home/background-dark.svg'
+        alt=''
+        className='pointer-events-none hidden h-auto w-full dark:block'
+      />
+    </div>
+  </Visibility>
+
+  <div className='relative z-10 mx-auto max-w-3xl px-4 py-16 lg:py-48 lg:pb-24'>
+    <h1 className='block text-center text-4xl font-medium tracking-tight text-gray-900 dark:text-zinc-50'>
+      Documentation
+    </h1>
+
+    <div className='mx-auto mt-4 max-w-xl px-4 text-center text-lg text-gray-500 dark:text-zinc-500'>
+      Translate manga on your own GPU, and keep every page editable, from the first scan to the final export.
+    </div>
+
+    <div className='mt-12 grid gap-x-6 gap-y-4 px-6 sm:grid-cols-2 lg:mt-24 lg:px-0'>
+      <HeroCard
+        light='/assets/home/start.svg'
+        dark='/assets/home/start-dark.svg'
+        title='Get started'
+        description='Install Koharu, translate your first page, and export it.'
+        href='/installation'
+      />
+
+      <HeroCard
+        light='/assets/home/guides.svg'
+        dark='/assets/home/guides-dark.svg'
+        title='Guides'
+        description='Import a chapter, run the pipeline, then review, clean up, and letter it.'
+        href='/guides/projects'
+      />
+
+      <HeroCard
+        light='/assets/home/how-it-works.svg'
+        dark='/assets/home/how-it-works-dark.svg'
+        title='How it works'
+        description="Why each result comes out as it does, and what to change when it doesn't."
+        href='/how-it-works'
+      />
+
+      <HeroCard
+        light='/assets/home/develop.svg'
+        dark='/assets/home/develop-dark.svg'
+        title='Develop'
+        description='Build Koharu, find your way around the code, and contribute.'
+        href='/development/contributing'
+      />
+    </div>
+
+  </div>
+</div>

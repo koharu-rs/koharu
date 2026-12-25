@@ -1,6 +1,6 @@
 {
   "$schema": "https://mintlify.com/docs.json",
-  "theme": "almond",
+  "theme": "luma",
   "name": "Koharu",
   "description": "Editable manga translation, from the first page to the final export.",
   "colors": {
@@ -15,6 +15,13 @@
     }
   },
   "favicon": "/assets/koharu-icon.png",
+  "logo": {
+    "light": "/assets/logo-light.svg",
+    "dark": "/assets/logo-dark.svg"
+  },
+  "icons": {
+    "library": "lucide"
+  },
   "appearance": {
     "default": "system"
   },
@@ -48,15 +55,15 @@
               "items": [
                 {
                   "label": "Installation",
-                  "href": "/en/installation"
+                  "href": "/installation"
                 },
                 {
                   "label": "First translation",
-                  "href": "/en/quickstart"
+                  "href": "/quickstart"
                 },
                 {
-                  "label": "Workflow",
-                  "href": "/en/guides/processing"
+                  "label": "How it works",
+                  "href": "/how-it-works"
                 }
               ]
             },
@@ -73,7 +80,11 @@
                 },
                 {
                   "label": "Contribute",
-                  "href": "/en/development/contributing"
+                  "href": "/development/contributing"
+                },
+                {
+                  "label": "Privacy",
+                  "href": "/privacy"
                 }
               ]
             },
@@ -82,7 +93,7 @@
               "items": [
                 {
                   "label": "Troubleshooting",
-                  "href": "/en/reference/troubleshooting"
+                  "href": "/reference/troubleshooting"
                 },
                 {
                   "label": "Community",
@@ -92,49 +103,65 @@
             }
           ]
         },
-        "pages": [
+        "groups": [
           {
-            "group": "Start here",
-            "pages": ["en/index", "en/installation", "en/quickstart", "en/hardware"]
+            "group": "Get started",
+            "pages": ["index", "installation", "quickstart", "hardware"]
           },
           {
-            "group": "Translate a project",
+            "group": "Translation workflow",
             "pages": [
-              "en/guides/projects",
-              "en/guides/processing",
-              "en/guides/review",
-              "en/guides/canvas",
-              "en/guides/cleanup",
-              "en/guides/typesetting",
-              "en/guides/export"
+              "guides/projects",
+              "guides/gallery",
+              "guides/processing",
+              "guides/canvas",
+              "guides/review",
+              "guides/cleanup",
+              "guides/typesetting",
+              "guides/export",
+              "guides/reader"
             ]
           },
           {
-            "group": "Models and providers",
-            "pages": ["en/models/vision", "en/models/providers", "en/models/translation"]
+            "group": "Models & providers",
+            "pages": ["models/vision", "models/providers", "models/translation"]
           },
           {
             "group": "Koharu Agent",
-            "pages": ["en/agent/setup", "en/agent/projects"]
+            "pages": ["agent/setup", "agent/projects"]
           },
           {
-            "group": "Development",
+            "group": "How it works",
             "pages": [
-              "en/development/contributing",
-              "en/development/setup",
-              "en/development/architecture",
-              "en/development/scene",
-              "en/development/rendering",
-              "en/development/documentation"
+              "how-it-works/index",
+              "how-it-works/projects",
+              "how-it-works/detection",
+              "how-it-works/cleanup",
+              "how-it-works/translation",
+              "how-it-works/lettering",
+              "how-it-works/rendering",
+              "how-it-works/runtime"
+            ]
+          },
+          {
+            "group": "Develop",
+            "pages": [
+              "development/contributing",
+              "development/setup",
+              "development/documentation",
+              "development/architecture",
+              "development/scene",
+              "development/rendering"
             ]
           },
           {
             "group": "Reference",
             "pages": [
-              "en/reference/settings",
-              "en/reference/shortcuts",
-              "en/reference/data",
-              "en/reference/troubleshooting"
+              "reference/settings",
+              "reference/shortcuts",
+              "reference/data",
+              "reference/troubleshooting",
+              "privacy"
             ]
           }
         ]
@@ -173,8 +200,8 @@
                   "href": "/ja/quickstart"
                 },
                 {
-                  "label": "ワークフロー",
-                  "href": "/ja/guides/processing"
+                  "label": "しくみ",
+                  "href": "/ja/how-it-works"
                 }
               ]
             },
@@ -192,6 +219,10 @@
                 {
                   "label": "開発に参加",
                   "href": "/ja/development/contributing"
+                },
+                {
+                  "label": "プライバシー",
+                  "href": "/ja/privacy"
                 }
               ]
             },
@@ -210,7 +241,7 @@
             }
           ]
         },
-        "pages": [
+        "groups": [
           {
             "group": "はじめに",
             "pages": ["ja/index", "ja/installation", "ja/quickstart", "ja/hardware"]
@@ -219,12 +250,14 @@
             "group": "翻訳ワークフロー",
             "pages": [
               "ja/guides/projects",
+              "ja/guides/gallery",
               "ja/guides/processing",
-              "ja/guides/review",
               "ja/guides/canvas",
+              "ja/guides/review",
               "ja/guides/cleanup",
               "ja/guides/typesetting",
-              "ja/guides/export"
+              "ja/guides/export",
+              "ja/guides/reader"
             ]
           },
           {
@@ -236,14 +269,27 @@
             "pages": ["ja/agent/setup", "ja/agent/projects"]
           },
           {
+            "group": "しくみ",
+            "pages": [
+              "ja/how-it-works/index",
+              "ja/how-it-works/projects",
+              "ja/how-it-works/detection",
+              "ja/how-it-works/cleanup",
+              "ja/how-it-works/translation",
+              "ja/how-it-works/lettering",
+              "ja/how-it-works/rendering",
+              "ja/how-it-works/runtime"
+            ]
+          },
+          {
             "group": "開発",
             "pages": [
               "ja/development/contributing",
               "ja/development/setup",
+              "ja/development/documentation",
               "ja/development/architecture",
               "ja/development/scene",
-              "ja/development/rendering",
-              "ja/development/documentation"
+              "ja/development/rendering"
             ]
           },
           {
@@ -252,7 +298,8 @@
               "ja/reference/settings",
               "ja/reference/shortcuts",
               "ja/reference/data",
-              "ja/reference/troubleshooting"
+              "ja/reference/troubleshooting",
+              "ja/privacy"
             ]
           }
         ]
@@ -291,8 +338,8 @@
                   "href": "/zh/quickstart"
                 },
                 {
-                  "label": "工作流",
-                  "href": "/zh/guides/processing"
+                  "label": "工作原理",
+                  "href": "/zh/how-it-works"
                 }
               ]
             },
@@ -310,6 +357,10 @@
                 {
                   "label": "参与贡献",
                   "href": "/zh/development/contributing"
+                },
+                {
+                  "label": "隐私",
+                  "href": "/zh/privacy"
                 }
               ]
             },
@@ -328,21 +379,23 @@
             }
           ]
         },
-        "pages": [
+        "groups": [
           {
             "group": "开始使用",
             "pages": ["zh/index", "zh/installation", "zh/quickstart", "zh/hardware"]
           },
           {
-            "group": "翻译项目",
+            "group": "翻译流程",
             "pages": [
               "zh/guides/projects",
+              "zh/guides/gallery",
               "zh/guides/processing",
-              "zh/guides/review",
               "zh/guides/canvas",
+              "zh/guides/review",
               "zh/guides/cleanup",
               "zh/guides/typesetting",
-              "zh/guides/export"
+              "zh/guides/export",
+              "zh/guides/reader"
             ]
           },
           {
@@ -354,14 +407,27 @@
             "pages": ["zh/agent/setup", "zh/agent/projects"]
           },
           {
+            "group": "工作原理",
+            "pages": [
+              "zh/how-it-works/index",
+              "zh/how-it-works/projects",
+              "zh/how-it-works/detection",
+              "zh/how-it-works/cleanup",
+              "zh/how-it-works/translation",
+              "zh/how-it-works/lettering",
+              "zh/how-it-works/rendering",
+              "zh/how-it-works/runtime"
+            ]
+          },
+          {
             "group": "开发",
             "pages": [
               "zh/development/contributing",
               "zh/development/setup",
+              "zh/development/documentation",
               "zh/development/architecture",
               "zh/development/scene",
-              "zh/development/rendering",
-              "zh/development/documentation"
+              "zh/development/rendering"
             ]
           },
           {
@@ -370,7 +436,8 @@
               "zh/reference/settings",
               "zh/reference/shortcuts",
               "zh/reference/data",
-              "zh/reference/troubleshooting"
+              "zh/reference/troubleshooting",
+              "zh/privacy"
             ]
           }
         ]
@@ -378,7 +445,7 @@
     ]
   },
   "contextual": {
-    "options": ["copy", "view"]
+    "options": ["copy", "view", "chatgpt", "claude"]
   },
   "footer": {
     "socials": {

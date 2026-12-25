@@ -176,14 +176,22 @@ function ToastList() {
 
   return toasts.map((toastItem) => (
     <Toast key={toastItem.id} toast={toastItem}>
-      <ToastContent>
+      {/* Sized, spaced and laid out as the editor's activity rows: the icon and buttons keep to
+          the title's line, and a long message runs down beside them. */}
+      <ToastContent className="items-start gap-2.5 p-3">
         <ToastIcon type={toastItem.type} />
         <div className='flex min-w-0 flex-1 flex-col gap-1'>
           <ToastTitle />
           <ToastDescription />
         </div>
-        <ToastAction />
-        <ToastClose />
+        <ToastAction
+          render={<Button variant="outline" size="xs" />}
+          className="-mt-1"
+        />
+        <ToastClose
+          render={<Button variant="ghost" size="icon-xs" />}
+          className="-mt-1"
+        />
       </ToastContent>
     </Toast>
   ))
@@ -194,7 +202,8 @@ function Toaster({ children, toastManager = toast, ...props }: ToastPrimitive.Pr
     <ToastProvider toastManager={toastManager} {...props}>
       {children}
       <ToastPortal>
-        <ToastViewport>
+        {/* As wide as the editor's activity popover. */}
+        <ToastViewport className="max-w-72">
           <ToastList />
         </ToastViewport>
       </ToastPortal>

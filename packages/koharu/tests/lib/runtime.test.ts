@@ -3,87 +3,54 @@ import { createElement, StrictMode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import Providers from '@/app/providers'
-import { call } from '@/lib/backend'
-import { useProject } from '@/lib/queries'
+import { usePageStory, useProject } from '@/lib/queries'
 import { useKoharuStore } from '@/lib/store'
-import {
-  commands,
-  type Preferences,
-  type ProjectInfo,
-  type StartupState,
-} from '@koharu/bridge/protocol'
+import { commands, events, type Change, type Page, type Preferences } from '@koharu/ipc/protocol'
 
 vi.mock('@tauri-apps/api/core', () => ({
-  Channel: class<T> {
-    onmessage: (payload: T) => void
-
-    constructor(handler: (payload: T) => void) {
-      this.onmessage = handler
-    }
-  },
+  Channel: class {},
   invoke: vi.fn(),
 }))
 
-const preferences: Preferences = {
-  pipeline: {
-    detection: { model: 'koharu-layout-rfdetr-seg-2xl' },
-    ocr: { model: 'paddleocr-vl-1.6' },
-    translation: {
-      model: {
-        provider: 'local',
-        model: 'lfm2.5-1.2b-instruct',
-        quantization: null,
-        vision: false,
-        reasoning: false,
-      },
-      generation: { vision: true, reasoning: true },
-      target_language: 'en-US',
-      instructions: null,
-    },
-    inpainting: { model: 'lama' },
-    processor: {},
-  },
-  providers: {
-    entries: [],
-  },
-  typesetting: {
-    font_families: ['CCWildWords', 'Adobe 黑体 Std'],
-  },
-  languages: [],
+/** Each event's handlers, as the interface listened. */
+const handlers = new Map<string, ((payload: unknown) => void)[]>()
+
+/** Tells `payload` as the desktop would. */
+function tell(name: keyof typeof events, payload: unknown): void {
+  for (const handler of handlers.get(name) ?? []) handler(payload)
 }
 
-const project: ProjectInfo = {
-  name: 'Book',
-  revision: 3,
-  active_page: null,
-  can_undo: true,
-  can_redo: false,
+const preferences: Preferences = {
+  pipeline: {},
+  renderer: { styles: { antique: { Latn: { family: 'CCWildWords' } } } },
+  agent: {},
+  providers: {},
+  pets: {},
+}
+
+/** The desktop with `open` as its open project, empty. */
+function desktop(open: () => string | null) {
+  vi.spyOn(commands, 'getOpenProject').mockImplementation(async () => open())
+  vi.spyOn(commands, 'getShownPage').mockResolvedValue(null)
+  vi.spyOn(commands, 'query').mockImplementation(async (query) =>
+    query.query === 'get_project'
+      ? { id: 'project', version: '1', pages: [], meta: {} }
+      : { steps: [], current: 0 },
+  )
 }
 
 beforeEach(() => {
-  vi.spyOn(commands, 'getTranslationModels').mockResolvedValue([])
+  handlers.clear()
+  for (const name of Object.keys(events) as (keyof typeof events)[]) {
+    vi.spyOn(events, name).mockImplementation(async (handler: (payload: never) => void) => {
+      handlers.set(name, [...(handlers.get(name) ?? []), handler as (payload: unknown) => void])
+      return () => undefined
+    })
+  }
+  vi.spyOn(commands, 'listModels').mockResolvedValue([])
+  vi.spyOn(commands, 'getPreferences').mockResolvedValue(preferences)
+  vi.spyOn(commands, 'getPipelineEvents').mockResolvedValue([])
 })
-
-const startupState = (): StartupState => ({
-  preferences,
-  jobs: [],
-  canvas: {
-    page: null,
-    revision: null,
-    generation: 0,
-    size: [0, 0],
-    element_frames: [],
-  },
-})
-
-async function start() {
-  const pending = deferred<StartupState>()
-  const binding = vi.spyOn(commands, 'subscribe').mockReturnValue(pending.promise)
-  const view = render(createElement(Providers, null, createElement('div')))
-  pending.resolve(startupState())
-  await waitFor(() => expect(useKoharuStore.getState().preferences).toBe(preferences))
-  return { binding, dispose: view.unmount }
-}
 
 function ProjectProbe() {
   const project = useProject().data
@@ -95,114 +62,100 @@ function ProjectProbe() {
 }
 
 describe('Tauri runtime', () => {
-  it('keeps the project unresolved until its backend query returns', async () => {
-    const projectPending = deferred<ProjectInfo | null>()
-    vi.spyOn(commands, 'getProject').mockReturnValue(projectPending.promise)
-    vi.spyOn(commands, 'subscribe').mockResolvedValue(startupState())
+  it('reads the project that was open before the interface loaded', async () => {
+    desktop(() => 'Book')
     const view = render(createElement(Providers, null, createElement(ProjectProbe)))
-
-    expect(await screen.findByText('Loading')).toBeInTheDocument()
-    projectPending.resolve(null)
-    expect(await screen.findByText('Closed')).toBeInTheDocument()
-    view.unmount()
-  })
-
-  it('keeps one live job channel through Strict Mode effect replay', async () => {
-    const binding = vi.spyOn(commands, 'subscribe').mockResolvedValue(startupState())
-    const view = render(
-      createElement(StrictMode, null, createElement(Providers, null, createElement('div'))),
-    )
-
-    await waitFor(() => expect(binding).toHaveBeenCalledTimes(1))
-    const [, jobChannel] = binding.mock.calls[0]
-    act(() => {
-      jobChannel.onmessage({
-        id: 'job',
-        state: 'running',
-        completed: 0,
-        total: 4,
-        page: 'page',
-        stage: 'detection',
-        model: 'model',
-        error: null,
-      })
-    })
-
-    expect(useKoharuStore.getState().jobs.job).toMatchObject({ state: 'running', total: 4 })
-    view.unmount()
-  })
-
-  it('passes only domain arguments to mutation commands', async () => {
-    const rename = vi.spyOn(commands, 'renamePage').mockResolvedValue(null)
-
-    await expect(call(commands.renamePage, 'page', 'Chapter 1')).resolves.toBeNull()
-    expect(rename).toHaveBeenCalledWith('page', 'Chapter 1')
-  })
-
-  it('passes the managed project name to open', async () => {
-    const open = vi.spyOn(commands, 'openProject').mockResolvedValue(null)
-    await expect(call(commands.openProject, 'Volume 1')).resolves.toBeNull()
-    expect(open).toHaveBeenCalledWith('Volume 1')
-  })
-
-  it('applies independent channel updates directly to the store', async () => {
-    useKoharuStore.setState({ downloads: {}, resources: null })
-    const { binding, dispose } = await start()
-    const [, , downloadChannel, resourcesChannel] = binding.mock.calls[0]
-
-    downloadChannel.onmessage({
-      id: 7,
-      state: 'running',
-      name: 'model.bin',
-      completed: 25,
-      total: 100,
-      error: null,
-    })
-    resourcesChannel.onmessage({
-      process_memory: 1024,
-      system_memory: 8192,
-      process_cpu: 5,
-      devices: [
-        { name: 'GPU', selected: true, memory_budget: 8192, memory_used: 4096, utilization: 40 },
-      ],
-    })
-    expect(useKoharuStore.getState().downloads[7]).toMatchObject({ completed: 25, total: 100 })
-    expect(useKoharuStore.getState().resources).toMatchObject({
-      process_cpu: 5,
-      devices: [{ memory_used: 4096 }],
-    })
-    dispose()
-  })
-
-  it('refreshes project queries when an autonomous job commits work', async () => {
-    vi.spyOn(commands, 'getProject').mockResolvedValueOnce(null).mockResolvedValue(project)
-    const binding = vi.spyOn(commands, 'subscribe').mockResolvedValue(startupState())
-    const view = render(createElement(Providers, null, createElement(ProjectProbe)))
-    expect(await screen.findByText('Closed')).toBeInTheDocument()
-
-    const [, jobChannel] = binding.mock.calls[0]
-    jobChannel.onmessage({
-      id: 'job',
-      state: 'running',
-      completed: 1,
-      total: 2,
-      page: 'page',
-      stage: 'ocr',
-      model: 'model',
-      error: null,
-    })
 
     expect(await screen.findByText('Book')).toBeInTheDocument()
     view.unmount()
   })
-})
 
-function deferred<T>() {
-  let resolve!: (value: T) => void
-  let reject!: (error: unknown) => void
-  const promise = new Promise<T>((resolvePromise, rejectPromise) => {
-    resolve = resolvePromise
-    reject = rejectPromise
+  it('listens once through Strict Mode effect replay', async () => {
+    const runs = vi.spyOn(commands, 'getPipelineEvents').mockResolvedValue([])
+    const view = render(
+      createElement(StrictMode, null, createElement(Providers, null, createElement('div'))),
+    )
+
+    await waitFor(() => expect(runs).toHaveBeenCalledTimes(1))
+    expect(handlers.get('pipeline')).toHaveLength(1)
+    act(() => {
+      tell('pipeline', { kind: 'queued', run: 1, steps: 4 })
+      tell('pipeline', { kind: 'started', run: 1, page: 'page', stage: 'detect' })
+    })
+
+    expect(useKoharuStore.getState().jobs[1]).toMatchObject({
+      state: 'running',
+      total: 4,
+      stage: 'detect',
+    })
+    view.unmount()
   })
-  return { promise, resolve, reject }
-}
+
+  it('applies the canvas and download events directly to the store', async () => {
+    useKoharuStore.setState({ downloads: {} })
+    const view = render(createElement(Providers, null, createElement('div')))
+    await waitFor(() => expect(commands.getPipelineEvents).toHaveBeenCalledTimes(1))
+
+    act(() => {
+      tell('download', { id: 7, state: 'Running', name: 'model.bin', completed: 25, total: 100 })
+      tell('camera', { zoom: 0.5, x: 12, y: 34 })
+      tell('selection', ['layer'])
+    })
+    expect(useKoharuStore.getState().downloads[7]).toMatchObject({ completed: 25, total: 100 })
+    expect(useKoharuStore.getState().camera).toEqual({ zoom: 0.5, x: 12, y: 34 })
+    expect(useKoharuStore.getState().selectedLayers).toEqual(['layer'])
+    view.unmount()
+  })
+
+  it('shows a project the desktop tells it opened', async () => {
+    let open: string | null = null
+    desktop(() => open)
+    const view = render(createElement(Providers, null, createElement(ProjectProbe)))
+    expect(await screen.findByText('Closed')).toBeInTheDocument()
+
+    open = 'Book'
+    act(() => tell('project', 'Book'))
+
+    expect(await screen.findByText('Book')).toBeInTheDocument()
+    view.unmount()
+  })
+
+  it("drops a page's first Story read that started before a change named the page", async () => {
+    desktop(() => 'Book')
+    const page = (width: number): Page => ({
+      id: 'a',
+      size: { width, height: 100 },
+      background: null,
+      layers: [],
+    })
+    const stale = Promise.withResolvers<Page>()
+    let reads = 0
+    vi.mocked(commands.query).mockImplementation(async (request) => {
+      if (request.query === 'get_page') return ++reads === 1 ? stale.promise : page(150)
+      if (request.query === 'get_story') return []
+      if (request.query === 'get_project') return { id: 'book', version: '1', meta: {}, pages: [] }
+      return { current: 0, steps: [] }
+    })
+    function Probe() {
+      return createElement('span', null, usePageStory('a').data?.page.size.width ?? 'Loading')
+    }
+    const view = render(createElement(Providers, null, createElement(Probe)))
+    await waitFor(() => expect(reads).toBe(1))
+
+    act(() =>
+      tell('change', {
+        revision: '2',
+        created: [],
+        layers: [],
+        history: { current: 1, steps: ['resize'] },
+        pages: { added: [], changed: ['a'], removed: [], reordered: false },
+      } satisfies Change),
+    )
+    expect(await screen.findByText('150')).toBeInTheDocument()
+    await act(async () => stale.resolve(page(100)))
+
+    expect(screen.getByText('150')).toBeInTheDocument()
+    expect(reads).toBe(2)
+    view.unmount()
+  })
+})

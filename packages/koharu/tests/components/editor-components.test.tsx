@@ -1,39 +1,12 @@
 import { QueryClientProvider } from '@tanstack/react-query'
-import { act, fireEvent, render as testingRender, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render as testingRender, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { ThemeProvider } from 'next-themes'
 import { StrictMode, type ReactNode } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 
 import { TitleBar } from '@/components/app/TitleBar'
 import { WindowControls } from '@/components/app/WindowChrome'
-import { ActivityCenter } from '@/components/editor/ActivityCenter'
-import { CanvasCommandBar } from '@/components/editor/CanvasCommandBar'
-import { Inspector } from '@/components/editor/Inspector'
-import { PageRail } from '@/components/editor/PageRail'
-import { ResourceMonitor } from '@/components/editor/ResourceMonitor'
-import { StatusBar } from '@/components/editor/StatusBar'
-import { ToolBar } from '@/components/editor/ToolBar'
-import { ProviderPreferences } from '@/components/preferences/ProviderPreferences'
-import { SettingsPage } from '@/components/preferences/SettingsPage'
-import {
-  fontsKey,
-  pageKey,
-  pagesKey,
-  preparedPageKey,
-  projectKey,
-  queryClient,
-} from '@/lib/queries'
-import { useKoharuStore } from '@/lib/store'
-import * as canvasRuntime from '@koharu/bridge/canvas'
-import {
-  commands,
-  type Layer,
-  type PageSummary,
-  type Preferences,
-  type ProjectInfo,
-} from '@koharu/bridge/protocol'
-import { TooltipProvider } from '@koharu/ui/components/tooltip'
+import { queryClient } from '@/lib/queries'
 
 const nativeWindow = vi.hoisted(() => ({
   close: vi.fn(async () => undefined),
@@ -50,160 +23,11 @@ vi.mock('@tauri-apps/api/window', () => ({ getCurrentWindow: () => nativeWindow 
 vi.mock('@tauri-apps/api/app', () => ({ getVersion: nativeGetVersion }))
 vi.mock('@tauri-apps/plugin-opener', () => ({ openUrl: nativeOpenUrl }))
 
-const emptyCredential = () => ({ configured: false, value: null, clear: false })
-
-const textLayer: Layer = {
-  type: 'text',
-  id: 'element',
-  parent: 'page',
-  geometry: {
-    points: [
-      { x: 10, y: 20 },
-      { x: 110, y: 20 },
-      { x: 110, y: 70 },
-      { x: 10, y: 70 },
-    ],
-  },
-  visibility: { visible: true, opacity: 1 },
-  content: {
-    id: 'content',
-    source: { text: 'こんにちは', language: 'ja' },
-    translation: { text: 'Hello', language: null },
-    role: null,
-    source_region: null,
-  },
-  typography: {
-    preferred_font: 'Noto Sans',
-    font_weight: 400,
-    font_style: 'normal',
-    size: null,
-    auto_fit: true,
-    color: [0, 0, 0, 255],
-    stroke_color: [255, 255, 255, 255],
-    stroke_width: 0,
-    alignment: 'Center',
-    writing_mode: null,
-  },
-  layout: 'paragraph',
-  automatic_region: null,
-}
-
-const preferences: Preferences = {
-  pipeline: {
-    detection: { model: 'koharu-layout-rfdetr-seg-2xl' },
-    ocr: { model: 'paddleocr-vl-1.6' },
-    translation: {
-      model: {
-        provider: 'local',
-        model: 'gemma4-e2b-it',
-        quantization: null,
-        vision: true,
-        reasoning: true,
-      },
-      generation: { vision: true, reasoning: false },
-      target_language: 'en-US',
-      instructions: null,
-    },
-    inpainting: { model: 'lama' },
-    processor: {},
-  },
-  providers: {
-    entries: [
-      {
-        name: 'Local',
-        config: { provider: 'local', settings: {} },
-        credential: null,
-      },
-      {
-        name: 'OpenAI-compatible',
-        config: {
-          provider: 'openai-compatible',
-          settings: { base_url: 'http://localhost:11434/v1' },
-        },
-        credential: emptyCredential(),
-      },
-      {
-        name: 'LM Studio',
-        config: { provider: 'lm-studio', settings: { base_url: 'http://localhost:1234' } },
-        credential: emptyCredential(),
-      },
-      {
-        name: 'DeepL',
-        config: { provider: 'deepl', settings: { base_url: null } },
-        credential: emptyCredential(),
-      },
-    ],
-  },
-  typesetting: {
-    font_families: ['Noto Sans'],
-  },
-  languages: [
-    { tag: 'en-US', name: 'English' },
-    { tag: 'ja-JP', name: 'Japanese' },
-  ],
-}
-
-function installProject() {
-  const page = {
-    id: 'page',
-    label: 'Page 1',
-    size: { width: 1000, height: 1500 },
-    layers: [textLayer],
-    regions: [],
-  }
-  queryClient.setQueryData(projectKey, {
-    name: 'Book',
-    revision: 1,
-    active_page: 'page',
-    can_undo: true,
-    can_redo: false,
-  })
-  queryClient.setQueryData(pagesKey, [
-    {
-      id: 'page',
-      label: 'Page 1',
-      size: { width: 1000, height: 1500 },
-      source_asset: 'source',
-      layer_count: 1,
-    },
-  ])
-  queryClient.setQueryData(pageKey, page)
-  useKoharuStore.setState({
-    preferences,
-    translationModels: [
-      {
-        provider: 'local',
-        model: 'gemma4-e2b-it',
-        name: 'Gemma 4 E2B Instruct',
-        quantizations: [],
-        vision: true,
-        reasoning: true,
-      },
-    ],
-    selectedPages: ['page'],
-    selectedLayers: ['element'],
-    layerFrames: {
-      element: { x: 10, y: 20, width: 100, height: 50, angle_degrees: 0 },
-    },
-  })
-  vi.spyOn(commands, 'getPreferences').mockImplementation(
-    async () => useKoharuStore.getState().preferences!,
-  )
-  vi.spyOn(commands, 'getTranslationModels').mockImplementation(async () => [
-    ...useKoharuStore.getState().translationModels,
-  ])
-}
-
 function render(ui: ReactNode) {
   return testingRender(<QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>)
 }
 
-function SettingsNavigationHarness() {
-  const settingsOpen = useKoharuStore((state) => state.settingsOpen)
-  return settingsOpen ? <SettingsPage /> : <CanvasCommandBar />
-}
-
-describe('greenfield editor', () => {
+describe('window chrome', () => {
   it('registers one native resize listener in React strict mode', async () => {
     const unlisten = vi.fn()
     nativeWindow.onResized.mockClear()

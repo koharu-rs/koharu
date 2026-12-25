@@ -1,51 +1,19 @@
 use std::ffi::c_int;
 
-#[repr(C)]
-pub struct MallInfo {
-    arena: c_int,
-    ordblks: c_int,
-    smblks: c_int,
-    hblks: c_int,
-    hblkhd: c_int,
-    usmblks: c_int,
-    fsmblks: c_int,
-    uordblks: c_int,
-    fordblks: c_int,
-    keepcost: c_int,
-}
-
-#[repr(C)]
-struct MallInfo2 {
-    arena: usize,
-    ordblks: usize,
-    smblks: usize,
-    hblks: usize,
-    hblkhd: usize,
-    usmblks: usize,
-    fsmblks: usize,
-    uordblks: usize,
-    fordblks: usize,
-    keepcost: usize,
-}
-
-unsafe extern "C" {
-    fn mallinfo2() -> MallInfo2;
-}
-
-const FIELD_LIMIT: usize = (c_int::MAX / 4) as usize;
-
+/// `value`, or a quarter of the field's limit if that's less, which leaves room
+/// for CEF to add fields up.
 fn clamp(value: usize) -> c_int {
-    value.min(FIELD_LIMIT) as c_int
+    value.min((c_int::MAX / 4) as usize) as c_int
 }
 
 // Official CEF Linux builds call glibc's legacy 32-bit mallinfo(). Exporting
 // the symbol from the executable keeps CEF's diagnostic field arithmetic from
 // overflowing once Koharu's in-process ML heap grows beyond 2 GiB.
 #[unsafe(no_mangle)]
-pub extern "C" fn mallinfo() -> MallInfo {
+pub extern "C" fn mallinfo() -> libc::mallinfo {
     // SAFETY: mallinfo2 takes no arguments and returns its statistics by value.
-    let info = unsafe { mallinfo2() };
-    MallInfo {
+    let info = unsafe { libc::mallinfo2() };
+    libc::mallinfo {
         arena: clamp(info.arena),
         ordblks: clamp(info.ordblks),
         smblks: clamp(info.smblks),

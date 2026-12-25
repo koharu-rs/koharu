@@ -1,40 +1,156 @@
 ---
 title: '设置'
-description: '查找外观、处理器、连接、翻译和字体控制项。'
-icon: 'gear'
+description: '查找外观、画布、键盘快捷键、模型、提供商、翻译、字体和网站登录设置。'
 ---
 
-通过**文件 → 设置**或项目界面的设置按钮打开。流水线、服务商、翻译和排字更改会在短暂延迟后自动保存。
+通过**文件 → 设置**、页面列表中的设置按钮或开始界面的设置按钮打开。修改会在短暂延迟后自动保存；选择**返回编辑器**即可回到编辑。
 
 ## 外观
 
-选择浅色、深色、跟随系统，以及界面语言。这些设置不会改变页面渲染或翻译目标语言。
+选择**浅色**、**深色**或**系统**主题，以及界面语言。这些设置不会改变页面渲染或翻译目标语言。
+
+**桌面宠物**是住在桌面上的小角色，显示在其他窗口之上：默认是下江小春，也可以在**角色**中换成 DeepSeek。她会跟着 Koharu 的工作做动作：翻译、清理页面、等待下载，以及长时间处理的结果。可以点击、摸头，也可以拎起来放到任意屏幕上；点在她旁边则会点到后面的窗口。**大小**设置她的身高。不想看到她时，关闭**显示**。宠物第一次出现时，Koharu 会一起下载两个角色，约 10 MB。她们是仅限非商业用途的同人作品：小春出自《蔚蓝档案》，DeepSeek 根据上善无形和 ZipZipPipe 的作品重新绘制，采用 CC BY-NC-SA 4.0。
+
+## 画布
+
+**背景**选择页面周围的颜色，与 Photoshop 的画布颜色相同：跟随主题的**主题**、**黑色**、**深灰色**、**中灰色**、**浅灰色**或**自定义**颜色。选择能让深色或浅色页面边缘清晰可见的颜色。**网格**决定网格线从页面左上角起的位置：每隔**网格线间隔（像素）**一条线，未更改时为 100 像素；两条线之间按**子网格**数等分，未更改时为 4，以较淡的线绘制。对齐到网格时也会对齐到这些细线。在**视图**菜单中显示网格并对齐到网格；参见[使用画布](/zh/guides/canvas)。这些设置保存在本设备上，不写入 `config.toml`。
+
+## 键盘
+
+按菜单的分组列出每个工具和命令的键，可以按名称或按键搜索。点击一个键并按下另一个键即可更改；其他命令已在使用的键会在询问后移过来，**全部重置**恢复 Photoshop 的按键。参见[键盘快捷键](/zh/reference/shortcuts)。按键保存在本设备上，不写入 `config.toml`。
 
 ## 流水线
 
-选择检测、OCR 和修复模型。所选模型显示自身的阈值或生成提示词等选项，模型配置分别保留。保存流水线设置会卸载所有已加载的模型。
+为每个阶段选择模型：检测器、识别器、修补器和翻译器。检测器有**拟声词**、**书体识别**，以及**高级**中的**蒙版扩张**和文本、拟声词阈值；修补器有生成式模型遵循的提示词；翻译器有**视觉**、**推理**、目标语言和**附加指示**。处理选择器也可以设置翻译模型和目标语言。参见[视觉与图像修复模型](/zh/models/vision)和[翻译设置](/zh/models/translation)。
 
-## 服务商
+## 提供商
 
-配置[翻译服务商](/zh/models/providers)中的连接。凭据使用系统凭据服务，URL 等非秘密字段使用共享配置。更改服务商会刷新模型发现。
+为[翻译服务商](/zh/models/providers)中列出的连接填写 API 密钥、登录订阅并设置基础 URL。密钥和登录信息加密保存在此设备上，基础 URL 保存在 `config.toml` 中。
 
-## 翻译
+## 渲染器
 
-选择服务商、模型、本地量化、目标语言与指令。生成控制包括采样、重复惩罚、最大 token、推理和图像输入。
+按书写系统设置新项目开始时使用的书体。相近的书体列在同一标题下（如宋体类：宋体、仿宋、楷体、教科书体）。每种书体有字体菜单、字重菜单和斜体开关，菜单第一项**默认**使用日漫黑体的字体。未修改时，拉丁文字使用汉化组字体指南为各类台词选用的字体：日漫黑体为 CCWildWords，宋体的旁白为 CCVictorySpeechLower，黑体的喊叫为 CreativeBlock BB，圆体的独白为 Anime Ace 3 BB 斜体，手写体为 Ashcan BB，书法体为 Ninjutsu BB，美术体为 Voice Activated BB，POP体为 Komika Slick，古印体和装饰体为 ManEater BB。这些字体不含的西里尔字母和希腊字母使用 CCWildWords 的斜体或粗斜体；中文和日文使用各书体的内置字体。留空的值使用日漫黑体的值。**恢复默认**会把所有书写系统的书体恢复为 Koharu 的默认值。之后项目保留自己的书体，**文件 → 使用默认书体**可再次套用这些；文本自己的字体、字重和斜体仍然优先。
 
-常用模型与输出选项也显示在画布处理选择器中。详见[翻译配置](/zh/models/translation)。
+## 图库
 
-## 排字
+[图库](/zh/guides/gallery)读取的网站列表。**登录**会在单独的窗口中打开网站自己的登录页面；关闭窗口后，该行会显示网站报告的账号，**退出登录**会清除该网站的登录。没有账号的网站显示**无需账号**。
 
-设置默认字体家族优先顺序。首选字体不能提供所需字形时，Koharu 依次尝试此列表，最后使用系统回退。各文字图层仍保留自己的排字属性。
+## 配置文件
 
-## 快捷键
+设置保存在 `~/.koharu/config.toml` 中，每个组件一张表。应用没有界面的选项（例如本地模型的量化）可以直接编辑此文件设置。省略的键使用默认值，应用只写入你更改过的键。无法读取的值（例如类型错误的值或已不存在的模型）会回退为默认值；不是有效 TOML 的文件会报错。凭据不要写在这里，请在**设置 → 提供商**中保存。
 
-为选择、文本、画笔、橡皮擦、取色器、移除、平移和适应窗口分配单字符。自定义工具键只在当前会话生效，不会保存，Koharu 重启后会恢复默认值。
+```toml
+[pipeline.translator]
+model = "koharu/index-translate-9b:Q8_0"
+target = "ja"
+instructions = "保留 -san、-senpai 等敬称。"
 
-<Note>
-  流水线、服务商、排字、Agent 与 HTTP 超时配置位于
-  `~/.koharu/config.toml`，翻译设置属于流水线部分。凭据应分开保存，请使用设置界面，不要手动写入秘密值。
-</Note>
+[providers.openai-compatible]
+base_url = "https://example.com/v1"
+context_window = 32768
+```
 
-项目和缓存位置见[数据位置](/zh/reference/data)。
+### `[pipeline.detector]`
+
+<ResponseField name='model' type='string' default='koharu-layout-highres'>
+  检测模型。
+</ResponseField>
+<ResponseField name='onomatopoeia' type='boolean' default={false}>
+  是否为拟声词创建文本块。
+</ResponseField>
+<ResponseField name='style' type='boolean' default={false}>
+  是否用 YuzuMarker.FontDetection
+  识别每段文字的书体，并以该书体排入译文。关闭时，所有文字都使用日漫黑体。
+</ResponseField>
+<ResponseField name='dilation' type='integer'>
+  每段文字的蒙版向字形外扩展的像素数，取值 0 到 255。省略时为 3。
+</ResponseField>
+<ResponseField name='thresholds' type='table'>
+  `text` 和 `onomatopoeia`，每类检测保留的最低置信度，取值 0 到 1，例如 `thresholds.text =
+  0.5`。省略时使用模型自己的值，气泡和分格始终使用模型自己的值。
+</ResponseField>
+
+### `[pipeline.recognizer]`
+
+<ResponseField name='model' type='string' default='hayai-ocr'>
+  识别模型：`hayai-ocr`、`manga-ocr-ar`、`baberu-ocr` 或 `paddle-ocr-vl`。
+</ResponseField>
+
+### `[pipeline.inpainter]`
+
+<ResponseField name='model' type='string' default='lama'>
+  清理页面和**移除**笔画所用的模型：`lama`、`flux3-klein`、`qwen-image`、`qwen-image-uncensored` 或
+  `ideogram-4.6`。
+</ResponseField>
+<ResponseField name='fill' type='string' default='flux3-klein'>
+  **创成式填充**上次使用的模型，下次会默认选中它。
+</ResponseField>
+<ResponseField name='prompt' type='string'>
+  当任务没有自带提示词时，发给 `flux3-klein`、`qwen-image`、`qwen-image-uncensored` 和
+  `ideogram-4.6`
+  的指示。默认要求模型移除所有文字（包括对白、拟声词和手写注释），让对白框保持空白，其余一切保持不变。
+</ResponseField>
+
+### `[pipeline.translator]`
+
+<ResponseField name='model' type='string' default='koharu/index-translate-9b'>
+  与模型选择器相同的 `provider/model` 引用。本地模型可在冒号后指定量化，例如
+  `koharu/index-translate-9b:Q8_0`。
+</ResponseField>
+<ResponseField name='target' type='string' default='en'>
+  目标语言的 BCP 47 标签，例如 `ja`、`pt-BR` 或 `zh-Hant`。
+</ResponseField>
+<ResponseField name='instructions' type='string'>
+  **附加指示**，按原样附加在 Koharu 自己的提示词之后。
+</ResponseField>
+<ResponseField name='vision' type='boolean' default={false}>
+  是否把每页图像连同文字一起发给模型。
+</ResponseField>
+<ResponseField name='reasoning' type='string'>
+  `off`，或推理等级：`minimal`、`low`、`medium`、`high`、`xhigh` 或
+  `max`。省略时使用模型自己的设置。
+</ResponseField>
+
+### `[providers.<provider>]`
+
+每个有服务器地址的提供商一张表：`ollama`、`lmstudio` 和 `openai-compatible`。
+
+<ResponseField name='base_url' type='string'>
+  服务器地址。省略时为 Ollama 和 LM Studio 常用的本地地址。OpenAI 兼容服务器的地址应结束于 OpenAI 的
+  `/v1` 所在的位置。
+</ResponseField>
+<ResponseField name='context_window' type='integer'>
+  OpenAI 兼容服务器运行模型时的上下文长度（token 数），例如 llama.cpp 的
+  `--ctx-size`。省略时使用服务器模型列表给出的值（如有）。参见[翻译的工作原理](/zh/how-it-works/translation#历史保留的内容)。
+</ResponseField>
+
+### `[renderer]`
+
+<ResponseField name='styles' type='table'>
+  新项目开始时每种书体在每种书写系统中的字体，写在 `styles.<书体>.<书写系统>` 下，包含 `family`、
+  `weight` 和 `italic`，例如 `styles.rounded.Latn.italic = true`。书体为 `antique`、`mincho`、`fangsong`、`kaisho`、`textbook`、`gothic`、`rounded`、`handwriting`、`brush`、`gyosho`、`gyokai`、`sosho`、`reisho`、`tensho`、`kointai`、`weibei`、`design`、`pop`
+  和 `decorative`；书写系统为 `Latn`、`Hans`、`Hant`、`Jpan` 等 ISO 15924 代码。只要修改一项，整个表都会写入。
+</ResponseField>
+
+### `[agent]`
+
+<ResponseField name='model' type='string'>
+  Agent 的模型，`provider/model` 引用。选择之前不会写入。
+</ResponseField>
+<ResponseField name='reasoning' type='string'>
+  与翻译的 `reasoning` 相同，用于 Agent。
+</ResponseField>
+
+### `[pets]`
+
+<ResponseField name='enabled' type='boolean' default='true'>
+  是否显示桌面宠物。
+</ResponseField>
+<ResponseField name='pet' type='string' default='koharu'>
+  显示哪一个：`koharu` 或 `deepseek`。
+</ResponseField>
+<ResponseField name='size' type='number' default='230'>
+  她的身高，以屏幕的逻辑像素计。
+</ResponseField>
+
+项目和下载内容的存储位置参见[数据位置](/zh/reference/data)。

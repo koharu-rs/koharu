@@ -8,6 +8,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 env:
   CARGO_TERM_COLOR: always
 
@@ -16,7 +20,9 @@ jobs:
     name: ${{ matrix.os }}
     strategy:
       matrix:
-        os: [macos-latest, windows-latest, ubuntu-latest, ubuntu-24.04-arm]
+        # Linux builds on the oldest Ubuntu Koharu supports, since a binary
+        # needs the glibc it was linked against or a newer one.
+        os: [macos-latest, windows-latest, ubuntu-24.04, ubuntu-24.04-arm]
       fail-fast: false
     runs-on: ${{ matrix.os }}
     steps:
@@ -25,7 +31,7 @@ jobs:
         run: |
           sudo apt update
           sudo apt install --no-install-recommends \
-            libgtk-3-dev \
+            libgtk-4-dev \
             build-essential \
             curl \
             wget \
@@ -33,7 +39,8 @@ jobs:
             libxdo-dev \
             libssl-dev \
             libayatana-appindicator3-dev \
-            librsvg2-dev
+            librsvg2-dev \
+            nasm
       - uses: actions/checkout@v7
       - uses: oven-sh/setup-bun@v2
       - uses: Swatinem/rust-cache@v2
@@ -43,10 +50,19 @@ jobs:
       - name: Install macOS CEF helper targets
         if: startsWith(matrix.os, 'macos')
         run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
-      - uses: actions/cache@v6
+      # bindgen parses MSVC's standard library, which rejects a Clang older
+      # than its Visual Studio's; the runner's own LLVM can lag behind it. As in
+      # rust-bindgen's CI, a fork until KyleMayes/install-llvm-action#103 merges.
+      - name: Install LLVM
+        if: startsWith(matrix.os, 'windows')
+        uses: momo5502/install-llvm-action@7372aab026498959cff47c82953ba378477d4b00
         with:
-          path: ~/.bun/install/cache
-          key: ${{ matrix.os }}-bun-${{ hashFiles('**/bun.lock') }}
+          version: '22.1.8'
+      # rav1d and rav1e, which decode and encode AVIF, assemble their x86 code
+      # with NASM; rav1e's CI installs it this way.
+      - name: Install NASM
+        if: startsWith(matrix.os, 'windows')
+        uses: ilammy/setup-nasm@v1
       - run: bun install
       - run: bun run build
       - name: Upload Artifact

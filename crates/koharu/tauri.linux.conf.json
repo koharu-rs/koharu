@@ -1,7 +1,17 @@
 {
-  "$schema": "https://raw.githubusercontent.com/tauri-apps/tauri/4368b87b9424ef2f577c45921e52fe9ac9dcaf7d/crates/tauri-schema-generator/schemas/config.schema.json",
+  "$schema": "https://raw.githubusercontent.com/tauri-apps/tauri/17a527316d3aee46f7185c178d3b3122d8ebfd7b/crates/tauri-schema-generator/schemas/config.schema.json",
   "identifier": "Koharu",
   "bundle": {
-    "targets": ["deb", "rpm", "appimage"]
+    "targets": ["deb", "rpm", "appimage"],
+    "linux": {
+      "deb": {
+        "depends": ["libgtk-4-1"],
+        "files": { "/usr/share/mime/packages/koharu.xml": "mime.xml" }
+      },
+      "rpm": {
+        "depends": ["libgtk-4.so.1()(64bit)"],
+        "files": { "/usr/share/mime/packages/koharu.xml": "mime.xml" }
+      }
+    }
   }
 }

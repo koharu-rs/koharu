@@ -1,14 +1,14 @@
 {
-  "$schema": "https://raw.githubusercontent.com/tauri-apps/tauri/4368b87b9424ef2f577c45921e52fe9ac9dcaf7d/crates/tauri-schema-generator/schemas/config.schema.json",
+  "$schema": "https://raw.githubusercontent.com/tauri-apps/tauri/17a527316d3aee46f7185c178d3b3122d8ebfd7b/crates/tauri-schema-generator/schemas/config.schema.json",
+  "productName": "Koharu",
   "identifier": "Koharu",
   "build": {
     "devUrl": "http://localhost:3000",
     "frontendDist": "../../packages/koharu/out",
-    "beforeDevCommand": "bun run --filter @koharu/bridge build && bun run --parallel --filter @koharu/bridge --filter @koharu/app dev",
-    "beforeBuildCommand": "bun run --filter @koharu/bridge build && bun run --filter @koharu/app build"
+    "beforeDevCommand": "bun run --filter @koharu/app dev",
+    "beforeBuildCommand": "bun run --filter @koharu/app build"
   },
   "app": {
-    "macOSPrivateApi": true,
     "security": {
       "csp": null
     },
@@ -39,15 +39,38 @@
       "icons/icon.ico"
     ],
     "createUpdaterArtifacts": true,
+    "fileAssociations": [
+      {
+        "ext": ["khr"],
+        "description": "Koharu Project",
+        "rank": "Owner",
+        "mimeType": "application/x-koharu-project",
+        "exportedType": { "identifier": "koharu.project", "conformsTo": ["public.data"] }
+      },
+      { "ext": ["png"], "rank": "Alternate", "mimeType": "image/png" },
+      { "ext": ["jpg", "jpeg"], "rank": "Alternate", "mimeType": "image/jpeg" },
+      { "ext": ["webp"], "rank": "Alternate", "mimeType": "image/webp" },
+      { "ext": ["avif"], "rank": "Alternate", "mimeType": "image/avif" },
+      { "ext": ["jxl"], "rank": "Alternate", "mimeType": "image/jxl" },
+      { "ext": ["cbz"], "rank": "Alternate", "mimeType": "application/vnd.comicbook+zip" },
+      { "ext": ["cbr"], "rank": "Alternate", "mimeType": "application/vnd.comicbook-rar" },
+      { "ext": ["pdf"], "rank": "Alternate", "mimeType": "application/pdf" }
+    ],
     "license": "MIT OR Apache-2.0",
-    "resources": ["../../LICENSE-MIT", "../../LICENSE-APACHE"]
+    "resources": {
+      "../../LICENSE-MIT": "LICENSE-MIT",
+      "../../LICENSE-APACHE": "LICENSE-APACHE"
+    },
+    "windows": {
+      "wix": { "upgradeCode": "9edb2399-2bd5-5b0c-a8fa-279971dbd365" }
+    }
   },
   "plugins": {
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEQ1QjAxQjRENzYxOTE1MDYKUldRR0ZSbDJUUnV3MWFXN09pNjhoRmNMSTV2Ylh3Wm9CZHhiRE01RVZtYXFLWVd4Vi9SbkE4QnUK",
       "endpoints": ["https://github.com/koharu-rs/koharu/releases/latest/download/latest.json"],
       "windows": {
-        "installMode": "quiet"
+        "installMode": "passive"
       }
     }
   }

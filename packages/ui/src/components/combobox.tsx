@@ -247,6 +247,14 @@ function ComboboxChipsInput({ className, ...props }: ComboboxPrimitive.Input.Pro
   )
 }
 
+/** The items the input's query leaves, for a list that renders them itself, as a virtualized
+ * one does. */
+const useComboboxFilteredItems = ComboboxPrimitive.useFilteredItems
+
+/** The combobox's matching, through `Intl.Collator`, ignoring case, accents, and punctuation; a
+ * list with a search line of its own matches its items with it too. */
+const useComboboxFilter = ComboboxPrimitive.useFilter
+
 function useComboboxAnchor() {
   return React.useRef<HTMLDivElement | null>(null)
 }
@@ -268,4 +276,6 @@ export {
   ComboboxTrigger,
   ComboboxValue,
   useComboboxAnchor,
+  useComboboxFilter,
+  useComboboxFilteredItems,
 }
