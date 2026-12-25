@@ -1,7 +1,7 @@
 'use client'
 
 import { useQuery } from '@tanstack/react-query'
-import { ArrowLeftRight, BookOpen, GalleryVertical, Waves, type LucideIcon } from 'lucide-react'
+import { ArrowLeftRight, BookOpen, GalleryVertical, Waves } from 'lucide-react'
 import {
   useEffect,
   useLayoutEffect,
@@ -17,6 +17,7 @@ import { useDebounce } from 'use-debounce'
 
 import { useCanvasViewport } from '@/components/editor/CanvasWorkspace'
 import { useGallery } from '@/lib/gallery'
+import { usePicture } from '@/lib/picture'
 import { send, thumbnailKey, useProject } from '@/lib/queries'
 import { pressesSpace } from '@/lib/shortcuts'
 import {
@@ -35,10 +36,6 @@ const indicatorReach = 80
 /** The way pages turn when the chapter doesn't say, a viewer's own choice. */
 const directionKey = 'koharu.reader.direction'
 type Turning = 'rtl' | 'ltr'
-/** Whether pages that don't say they're a webtoon's read as one strip, a viewer's own choice. */
-const stripKey = 'koharu.reader.strip'
-/** Whether a strip glides to where it's scrolled, a viewer's own choice. */
-const smoothKey = 'koharu.reader.smooth'
 /** How long a glide takes to cover most of what's left, in milliseconds. */
 const glideTime = 90
 
@@ -72,7 +69,7 @@ function storedDirection(): Turning {
 }
 
 /** A viewer's own choice, kept on the device under `key`; off until it's made. */
-function useChoice(key: string): [boolean, (chosen: boolean) => void] {
+function useChoice(key: string): [boolean, () => void] {
   const [chosen, setChosen] = useState(() => {
     try {
       return window.localStorage.getItem(key) === 'true'
@@ -80,7 +77,8 @@ function useChoice(key: string): [boolean, (chosen: boolean) => void] {
       return false
     }
   })
-  const choose = (next: boolean) => {
+  const toggle = () => {
+    const next = !chosen
     setChosen(next)
     try {
       window.localStorage.setItem(key, String(next))
@@ -88,7 +86,7 @@ function useChoice(key: string): [boolean, (chosen: boolean) => void] {
       // A viewer without storage keeps it for now only.
     }
   }
-  return [chosen, choose]
+  return [chosen, toggle]
 }
 
 /** Has the wheel and the scrolling keys glide `list` to where they'd jump it, while `smooth`. */
@@ -158,9 +156,17 @@ function useGlide(list: RefObject<HTMLDivElement | null>, smooth: boolean) {
   }, [list, smooth])
 }
 
+const toggleProps = {
+  size: 'sm',
+  variant: 'ghost',
+  className:
+    'h-6 gap-1 px-2 text-[10px] aria-pressed:bg-foreground/[0.07] aria-pressed:text-foreground',
+} as const
+
 /** The reader, with no editing: a webtoon's pages, or any the viewer asks to, as one strip, and
  * others a page or a spread at a time. */
 export function Reader() {
+  const { t } = useTranslation()
   const project = useProject().data
   const reading = useGallery((state) => (project ? state.readings[project.name] : undefined))
   // A webtoon's strip: a chapter its site calls vertical, or an imported image cut into pages,
@@ -168,12 +174,37 @@ export function Reader() {
   const webtoon =
     reading?.direction === 'vertical' ||
     (project?.pages.some((page) => page.background?.region) ?? false)
-  const [preferred, prefer] = useChoice(stripKey)
-  if (webtoon) return <Strip />
-  return preferred ? (
-    <Strip onLeave={() => prefer(false)} />
+  const [preferred, toggleStrip] = useChoice('koharu.reader.strip')
+  const [smooth, toggleSmooth] = useChoice('koharu.reader.smooth')
+  const joined = webtoon || preferred
+  const list = useRef<HTMLDivElement>(null)
+  const controls = (
+    <>
+      {!webtoon && (
+        <Button {...toggleProps} aria-pressed={joined} onClick={toggleStrip}>
+          <GalleryVertical className='size-3' />
+          {t('reader.strip')}
+        </Button>
+      )}
+      <Button
+        {...toggleProps}
+        aria-pressed={smooth}
+        onClick={() => {
+          toggleSmooth()
+          // Keep scrolling keys on the strip.
+          list.current?.focus({ preventScroll: true })
+        }}
+      >
+        <Waves className='size-3' />
+        {t('reader.smooth')}
+      </Button>
+    </>
+  )
+  // Pages that turn have nothing to scroll, so smooth scrolling lays them out to scroll through.
+  return joined || smooth ? (
+    <Strip key={String(joined)} list={list} joined={joined} smooth={smooth} controls={controls} />
   ) : (
-    <Pages onStrip={() => prefer(true)} />
+    <Pages controls={controls} />
   )
 }
 
@@ -182,10 +213,7 @@ export function Reader() {
 function Indicated({
   indicator,
   children,
-}: {
-  indicator: React.ReactNode
-  children: React.ReactNode
-}) {
+}: React.PropsWithChildren<{ indicator: React.ReactNode }>) {
   const [indicating, setIndicating] = useState(false)
   const point = (event: PointerEvent) => {
     const bottom = event.currentTarget.getBoundingClientRect().bottom
@@ -217,20 +245,27 @@ function Indicated({
   )
 }
 
-/** The pages joined top to bottom with no gap, scrolled through, so what a page's edge cuts, such as
- * a balloon, reads whole. `onLeave` goes back to turning pages. */
-function Strip({ onLeave }: { onLeave?: () => void }) {
+/** The pages top to bottom, scrolled through: `joined` with no gap, so what a page's edge cuts, such
+ * as a balloon, reads whole, or each fit to the window. */
+function Strip({
+  list,
+  joined,
+  smooth,
+  controls,
+}: {
+  list: RefObject<HTMLDivElement | null>
+  joined: boolean
+  smooth: boolean
+  controls: React.ReactNode
+}) {
   const { t } = useTranslation()
   const project = useProject().data
   const pages = project?.pages ?? []
-  const shown = project?.page
-  const list = useRef<HTMLDivElement>(null)
-  const [smooth, setSmooth] = useChoice(smoothKey)
   useGlide(list, smooth)
   const [at, setAt] = useState(() =>
     Math.max(
       0,
-      pages.findIndex((page) => page.id === shown),
+      pages.findIndex((page) => page.id === project?.page),
     ),
   )
   // Opens on the page shown, and takes the keys that scroll.
@@ -244,9 +279,7 @@ function Strip({ onLeave }: { onLeave?: () => void }) {
   useEffect(() => {
     if (rested) send(commands.show, rested, null)
   }, [rested])
-  const scroll = () => {
-    const element = list.current
-    if (!element) return
+  const scroll = ({ currentTarget: element }: React.UIEvent<HTMLDivElement>) => {
     const middle = element.scrollTop + element.clientHeight / 2
     const index = Array.from(element.children).findIndex(
       (page) => page instanceof HTMLElement && page.offsetTop + page.offsetHeight > middle,
@@ -260,34 +293,23 @@ function Strip({ onLeave }: { onLeave?: () => void }) {
           <span className='tabular-nums'>
             {pages.length === 0 ? t('reader.noPages') : `${at + 1} / ${pages.length}`}
           </span>
-          {onLeave && (
-            <Toggle icon={GalleryVertical} label={t('reader.strip')} pressed onClick={onLeave} />
-          )}
-          <Toggle
-            icon={Waves}
-            label={t('reader.smooth')}
-            pressed={smooth}
-            onClick={() => {
-              setSmooth(!smooth)
-              // The keys go on scrolling.
-              list.current?.focus({ preventScroll: true })
-            }}
-          />
+          {controls}
         </>
       }
     >
       <div
         ref={list}
         role='region'
-        aria-label={t('reader.strip')}
+        aria-label={joined ? t('reader.strip') : t('reader.read')}
         tabIndex={0}
-        className='absolute inset-0 overflow-y-auto bg-[var(--surface-canvas)] outline-none'
+        className='[container-type:size] absolute inset-0 overflow-y-auto bg-[var(--surface-canvas)] outline-none'
         onScroll={scroll}
       >
         {pages.map((page, index) => (
           <StripPage
             key={page.id}
             page={page}
+            joined={joined}
             version={project?.revisions[page.id] ?? ''}
             label={String(index + 1)}
           />
@@ -300,14 +322,16 @@ function Strip({ onLeave }: { onLeave?: () => void }) {
 /** The widest a strip's page shows, in CSS pixels, so a panel fits the window. */
 const stripWidth = 640
 
-/** A page of the strip, never stretched past its own width, which keeps its place and draws only
- * near the window. */
+/** A page of the strip, never stretched past its own width while `joined` and fit to the window
+ * otherwise, which keeps its place and draws only near the window. */
 function StripPage({
   page,
+  joined,
   version,
   label,
 }: {
   page: PageSummary
+  joined: boolean
   version: string
   label: string
 }) {
@@ -329,22 +353,15 @@ function StripPage({
     staleTime: Number.POSITIVE_INFINITY,
     gcTime: 60 * 1000,
   }).data
-  const [source, setSource] = useState<string | null>(null)
-  useEffect(() => {
-    if (!image || !near) return
-    const url = URL.createObjectURL(new Blob([image.buffer], { type: 'image/webp' }))
-    setSource(url)
-    return () => {
-      setSource(null)
-      URL.revokeObjectURL(url)
-    }
-  }, [image, near])
+  const source = usePicture(near ? image : null)
   return (
     <div
       ref={place}
-      className='mx-auto w-full'
+      className={cn('mx-auto w-full', !joined && 'mb-2 last:mb-0')}
       style={{
-        maxWidth: Math.min(page.size.width, stripWidth),
+        maxWidth: joined
+          ? Math.min(page.size.width, stripWidth)
+          : `calc(100cqh * ${page.size.width / page.size.height})`,
         aspectRatio: `${page.size.width} / ${page.size.height}`,
       }}
     >
@@ -356,36 +373,10 @@ function StripPage({
   )
 }
 
-/** A choice in the page indicator that's on or off. */
-function Toggle({
-  icon: Icon,
-  label,
-  pressed,
-  onClick,
-}: {
-  icon: LucideIcon
-  label: string
-  pressed: boolean
-  onClick: () => void
-}) {
-  return (
-    <Button
-      size='sm'
-      variant='ghost'
-      className='h-6 gap-1 px-2 text-[10px] aria-pressed:bg-foreground/[0.07] aria-pressed:text-foreground'
-      aria-pressed={pressed}
-      onClick={onClick}
-    >
-      <Icon className='size-3' />
-      {label}
-    </Button>
-  )
-}
-
 /** The open project's pages fit to the window, two at a time as a book's spread while
  * the window is wider than tall, with no editing. Keys, clicks on either half, and the wheel turn
  * pages, in the chapter's direction. */
-function Pages({ onStrip }: { onStrip: () => void }) {
+function Pages({ controls }: { controls: React.ReactNode }) {
   const { t } = useTranslation()
   const surface = useRef<HTMLDivElement>(null)
   useCanvasViewport(surface)
@@ -513,12 +504,7 @@ function Pages({ onStrip }: { onStrip: () => void }) {
               {preferred === 'rtl' ? t('reader.rtl') : t('reader.ltr')}
             </Button>
           )}
-          <Toggle
-            icon={GalleryVertical}
-            label={t('reader.strip')}
-            pressed={false}
-            onClick={onStrip}
-          />
+          {controls}
         </>
       }
     >

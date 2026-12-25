@@ -73,6 +73,18 @@ it('leaves scrolling to the webview until smooth scrolling is turned on', () => 
   expect(fireEvent.wheel(strip, { deltaY: 100 })).toBe(true)
 })
 
+it('scrolls through whole pages, rather than turning them, once asked to scroll smoothly', () => {
+  vi.spyOn(commands, 'getPageImage').mockResolvedValue(new ArrayBuffer(1))
+  renderReader(null)
+  expect(screen.getByRole('button', { name: 'Next page' })).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Smooth scrolling' }))
+  const pages = screen.getByRole('region', { name: 'Read' })
+  expect(screen.queryByRole('button', { name: 'Next page' })).toBeNull()
+  expect(fireEvent.wheel(pages, { deltaY: 100 })).toBe(false)
+  fireEvent.click(screen.getByRole('button', { name: 'Long strip' }))
+  expect(screen.getByRole('region', { name: 'Long strip' })).toBeInTheDocument()
+})
+
 it('reads a long image cut into pages as a strip from the start', () => {
   vi.spyOn(commands, 'getPageImage').mockResolvedValue(new ArrayBuffer(1))
   renderReader({ x: 0, y: 0, width: 800, height: 1200 })
