@@ -111,6 +111,13 @@ pub fn set_zoom(app: State<'_, Arc<App>>, zoom: f64) {
     app.screen.zoom_to(zoom);
 }
 
+/// Zooms the whole interface, 1 its own size.
+#[tauri::command]
+#[specta::specta]
+pub fn set_ui_zoom(app: State<'_, Arc<App>>, zoom: f64) {
+    app.screen.set_ui_zoom(zoom);
+}
+
 /// Puts the view upright, as Photoshop's Reset View and a double click on its
 /// Rotate View tool do.
 #[tauri::command]

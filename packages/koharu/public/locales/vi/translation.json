@@ -475,7 +475,8 @@
         "light": "Sáng",
         "system": "Theo hệ thống"
       },
-      "title": "Giao diện"
+      "title": "Giao diện",
+      "uiZoom": "Thu phóng giao diện"
     },
     "backToEditor": "Về trình biên tập",
     "canvas": {
@@ -542,7 +543,9 @@
       "tighterLeading": "Giảm khoảng cách dòng",
       "tighterTracking": "Giảm giãn chữ",
       "title": "Bàn phím",
-      "tools": "Công cụ"
+      "tools": "Công cụ",
+      "uiZoomIn": "Phóng to giao diện",
+      "uiZoomOut": "Thu nhỏ giao diện"
     },
     "loading": "Đang tải cài đặt…",
     "pipeline": {

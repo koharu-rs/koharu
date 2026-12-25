@@ -475,7 +475,8 @@
         "light": "Light",
         "system": "System"
       },
-      "title": "Appearance"
+      "title": "Appearance",
+      "uiZoom": "Interface zoom"
     },
     "backToEditor": "Back to editor",
     "canvas": {
@@ -542,7 +543,9 @@
       "tighterLeading": "Decrease leading",
       "tighterTracking": "Decrease tracking",
       "title": "Keyboard",
-      "tools": "Tools"
+      "tools": "Tools",
+      "uiZoomIn": "Zoom interface in",
+      "uiZoomOut": "Zoom interface out"
     },
     "loading": "Loading preferences…",
     "pipeline": {

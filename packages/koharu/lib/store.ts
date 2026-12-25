@@ -29,6 +29,9 @@ export function maxBrushDiameter(size: Size): number {
   return Math.round(Math.max(size.width / 2048, 1.0) * 128)
 }
 
+/** The interface's zoom, in percent: its bounds, and what a shortcut steps it by. */
+export const uiZoomRange = { min: 50, max: 200, step: 10 } as const
+
 /** The color around the page, as Photoshop's canvas color: the theme's, a gray, or a custom one. */
 export type CanvasColor = 'default' | 'black' | 'darkGray' | 'mediumGray' | 'lightGray' | 'custom'
 
@@ -104,6 +107,8 @@ interface KoharuStore {
   settingsOpen: boolean
   /** The tab Settings opens on. */
   settingsTab: string
+  /** How large the whole interface shows, in percent. */
+  uiZoom: number
   /** Whether the canvas shows the page's scan alone. */
   original: boolean
   /** Whether the canvas shows its rulers, as Photoshop's View → Rulers. */
@@ -132,6 +137,7 @@ interface KoharuStore {
   setProcessingScope: (scope: PipelineScope) => void
   setProcessingStages: (stages: Stage[]) => void
   setSettingsOpen: (open: boolean, tab?: string) => void
+  setUiZoom: (zoom: number) => void
   setOriginal: (original: boolean) => void
   setRulers: (rulers: boolean) => void
   setGrid: (grid: Partial<Grid>) => void
@@ -177,6 +183,7 @@ export const useKoharuStore = create<KoharuStore>()(
       processingStages: [...pipelineStages],
       settingsOpen: false,
       settingsTab: 'appearance',
+      uiZoom: 100,
       original: false,
       rulers: false,
       grid: { shown: false, snap: true, every: 100, subdivisions: 4 },
@@ -195,6 +202,8 @@ export const useKoharuStore = create<KoharuStore>()(
       setProcessingStages: (processingStages) => set({ processingStages }),
       setSettingsOpen: (settingsOpen, settingsTab = 'appearance') =>
         set({ settingsOpen, settingsTab }),
+      setUiZoom: (zoom) =>
+        set({ uiZoom: Math.min(Math.max(zoom, uiZoomRange.min), uiZoomRange.max) }),
       setOriginal: (original) => set({ original }),
       setRulers: (rulers) => set({ rulers }),
       setGrid: (grid) => set((state) => ({ grid: { ...state.grid, ...grid } })),
@@ -229,6 +238,7 @@ export const useKoharuStore = create<KoharuStore>()(
       // brush, tool options, rulers, grid, canvas color, keys, and where a bar is pinned; what's
       // selected, running, or open starts afresh.
       partialize: ({
+        uiZoom,
         tool,
         brush,
         wand,
@@ -243,6 +253,7 @@ export const useKoharuStore = create<KoharuStore>()(
         processingStages,
         galleryOpen,
       }) => ({
+        uiZoom,
         tool,
         brush,
         wand,

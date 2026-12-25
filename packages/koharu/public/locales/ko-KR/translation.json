@@ -475,7 +475,8 @@
         "light": "라이트",
         "system": "시스템"
       },
-      "title": "모양"
+      "title": "모양",
+      "uiZoom": "인터페이스 확대/축소"
     },
     "backToEditor": "편집기로 돌아가기",
     "canvas": {
@@ -542,7 +543,9 @@
       "tighterLeading": "행간 줄이기",
       "tighterTracking": "자간 줄이기",
       "title": "키보드",
-      "tools": "도구"
+      "tools": "도구",
+      "uiZoomIn": "인터페이스 확대",
+      "uiZoomOut": "인터페이스 축소"
     },
     "loading": "환경 설정 불러오는 중…",
     "pipeline": {

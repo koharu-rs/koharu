@@ -188,6 +188,16 @@ impl Screen {
         });
     }
 
+    /// Zooms the interface, which then lays out the canvas element anew.
+    pub fn set_ui_zoom(&self, zoom: f64) {
+        self.change(move |main| main.ui_zoom = zoom);
+        if let Some(webview) = self.0.get().and_then(|handle| handle.get_webview(MAIN))
+            && let Err(error) = webview.set_zoom(zoom)
+        {
+            tracing::error!("failed to zoom the interface: {error}");
+        }
+    }
+
     /// Like `change`, for a change that answers canvas effects, which `app`
     /// carries out once the window is free again.
     fn answer(&self, app: Arc<App>, act: impl FnOnce(&mut Main) -> Vec<Effect> + Send + 'static) {
@@ -478,6 +488,8 @@ struct Main {
     canvas: Option<Canvas>,
     /// The canvas element's rectangle, in CSS pixels.
     viewport: Rect,
+    /// The interface's zoom, 1 its own size.
+    ui_zoom: f64,
     /// Keeps the canvas in step with the interface's frames.
     lockstep: Lockstep,
     /// What the interface set, for a canvas made later.
@@ -560,9 +572,9 @@ impl Main {
         self.view.as_ref().and_then(OffscreenView::window)
     }
 
-    /// Physical pixels to a device-independent one.
+    /// Physical pixels to one of the page's CSS pixels.
     fn scale(&self) -> f64 {
-        self.window().map_or(1.0, |window| window.scale_factor())
+        self.window().map_or(1.0, |window| window.scale_factor()) * self.ui_zoom
     }
 
     /// The canvas's place in the window, in whole physical pixels.
@@ -1032,6 +1044,7 @@ pub fn open(
         captures: Vec::new(),
         canvas: None,
         viewport: Rect::ZERO,
+        ui_zoom: 1.0,
         lockstep: Lockstep::default(),
         settings: Settings::default(),
         camera: None,
@@ -1106,9 +1119,10 @@ fn add_webview(window: &tauri::Window<CefRuntime>, url: WebviewUrl, shared: bool
         .on_page_load(|webview, payload| match payload.event() {
             PageLoadEvent::Started => focus_page(),
             // The canvas places itself by the page's CSS pixels at the window's
-            // scale, so a zoom Chromium kept in the profile would shrink it.
+            // scale and `ui_zoom`, so another zoom Chromium kept in the profile
+            // would misplace it.
             PageLoadEvent::Finished => {
-                let _ = webview.set_zoom(1.0);
+                let _ = webview.set_zoom(with(|main| main.ui_zoom).unwrap_or(1.0));
             }
         })
         // The runtime makes the render handler, which gives the window its

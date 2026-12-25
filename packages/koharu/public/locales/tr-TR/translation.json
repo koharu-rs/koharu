@@ -475,7 +475,8 @@
         "light": "Açık",
         "system": "Sistem"
       },
-      "title": "Görünüm"
+      "title": "Görünüm",
+      "uiZoom": "Arayüz yakınlaştırması"
     },
     "backToEditor": "Düzenleyiciye dön",
     "canvas": {
@@ -542,7 +543,9 @@
       "tighterLeading": "Satır aralığını azalt",
       "tighterTracking": "Harf aralığını azalt",
       "title": "Klavye",
-      "tools": "Araçlar"
+      "tools": "Araçlar",
+      "uiZoomIn": "Arayüzü yakınlaştır",
+      "uiZoomOut": "Arayüzü uzaklaştır"
     },
     "loading": "Tercihler yükleniyor…",
     "pipeline": {

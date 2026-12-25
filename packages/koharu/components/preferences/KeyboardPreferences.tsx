@@ -39,6 +39,8 @@ const names: Record<Shortcut, ParseKeys> = {
   delete: 'menu.delete',
   zoomIn: 'menu.zoomIn',
   zoomOut: 'menu.zoomOut',
+  uiZoomIn: 'settings.keyboard.uiZoomIn',
+  uiZoomOut: 'settings.keyboard.uiZoomOut',
   fit: 'menu.fit',
   actualSize: 'menu.actualSize',
   original: 'menu.original',
@@ -67,7 +69,19 @@ const groups: [ParseKeys, Shortcut[]][] = [
   ['menu.edit', ['undo', 'redo', 'paste', 'selectAll', 'find', 'deselect', 'delete']],
   [
     'menu.view',
-    ['zoomIn', 'zoomOut', 'fit', 'actualSize', 'original', 'rulers', 'grid', 'snap', 'layers'],
+    [
+      'zoomIn',
+      'zoomOut',
+      'fit',
+      'actualSize',
+      'original',
+      'rulers',
+      'grid',
+      'snap',
+      'layers',
+      'uiZoomIn',
+      'uiZoomOut',
+    ],
   ],
   [
     'settings.keyboard.text',
@@ -138,11 +152,11 @@ export function KeyboardPreferences() {
       title={t('settings.keyboard.title')}
       description={t('settings.keyboard.description')}
     >
-      <div className='flex items-center gap-2'>
+      <div className='flex min-w-0 flex-wrap items-center gap-2'>
         <ListSearch
           query={query}
           label={t('settings.keyboard.search')}
-          className='w-64'
+          className='w-64 max-w-full'
           onChange={setQuery}
         />
         <Button

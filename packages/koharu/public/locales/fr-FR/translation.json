@@ -475,7 +475,8 @@
         "light": "Clair",
         "system": "Système"
       },
-      "title": "Apparence"
+      "title": "Apparence",
+      "uiZoom": "Zoom de l’interface"
     },
     "backToEditor": "Retour à l’éditeur",
     "canvas": {
@@ -542,7 +543,9 @@
       "tighterLeading": "Réduire l’interlignage",
       "tighterTracking": "Réduire l’approche",
       "title": "Clavier",
-      "tools": "Outils"
+      "tools": "Outils",
+      "uiZoomIn": "Agrandir l’interface",
+      "uiZoomOut": "Réduire l’interface"
     },
     "loading": "Chargement des préférences…",
     "pipeline": {

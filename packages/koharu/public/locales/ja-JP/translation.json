@@ -475,7 +475,8 @@
         "light": "ライト",
         "system": "システム"
       },
-      "title": "外観"
+      "title": "外観",
+      "uiZoom": "インターフェースのズーム"
     },
     "backToEditor": "エディターに戻る",
     "canvas": {
@@ -542,7 +543,9 @@
       "tighterLeading": "行送りを狭く",
       "tighterTracking": "トラッキングを狭く",
       "title": "キーボード",
-      "tools": "ツール"
+      "tools": "ツール",
+      "uiZoomIn": "インターフェースを拡大",
+      "uiZoomOut": "インターフェースを縮小"
     },
     "loading": "設定を読み込み中…",
     "pipeline": {

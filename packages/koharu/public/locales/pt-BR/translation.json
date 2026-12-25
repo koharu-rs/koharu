@@ -475,7 +475,8 @@
         "light": "Claro",
         "system": "Sistema"
       },
-      "title": "Aparência"
+      "title": "Aparência",
+      "uiZoom": "Zoom da interface"
     },
     "backToEditor": "Voltar ao editor",
     "canvas": {
@@ -542,7 +543,9 @@
       "tighterLeading": "Diminuir entrelinha",
       "tighterTracking": "Diminuir tracking",
       "title": "Teclado",
-      "tools": "Ferramentas"
+      "tools": "Ferramentas",
+      "uiZoomIn": "Aumentar zoom da interface",
+      "uiZoomOut": "Diminuir zoom da interface"
     },
     "loading": "Carregando preferências…",
     "pipeline": {

@@ -475,7 +475,8 @@
         "light": "淺色",
         "system": "系統"
       },
-      "title": "外觀"
+      "title": "外觀",
+      "uiZoom": "介面縮放"
     },
     "backToEditor": "返回編輯器",
     "canvas": {
@@ -542,7 +543,9 @@
       "tighterLeading": "縮小行距",
       "tighterTracking": "縮小字距",
       "title": "鍵盤",
-      "tools": "工具"
+      "tools": "工具",
+      "uiZoomIn": "放大介面",
+      "uiZoomOut": "縮小介面"
     },
     "loading": "正在載入偏好設定…",
     "pipeline": {

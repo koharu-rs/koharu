@@ -15,7 +15,7 @@ import {
   Type,
 } from 'lucide-react'
 import { useTheme } from 'next-themes'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Choice } from '@/components/controls/Choice'
@@ -42,7 +42,7 @@ import {
   useModels,
   usePreferences,
 } from '@/lib/queries'
-import { useKoharuStore, type CanvasColor } from '@/lib/store'
+import { uiZoomRange, useKoharuStore, type CanvasColor } from '@/lib/store'
 import type { PetsConfig } from '@koharu/ipc/protocol'
 import { Button } from '@koharu/ui/components/button'
 import { ScrollArea } from '@koharu/ui/components/scroll-area'
@@ -219,9 +219,36 @@ function AppearancePreferences({ children }: { children: React.ReactNode }) {
             onChange={(language) => void i18n.changeLanguage(language)}
           />
         </PreferenceRow>
+        <UiZoomPreference />
       </PreferenceSection>
       {children}
     </PreferencePage>
+  )
+}
+
+/** The interface's zoom, set once the slider is let go: zooming moves the slider itself. */
+function UiZoomPreference() {
+  const { t } = useTranslation()
+  const uiZoom = useKoharuStore((state) => state.uiZoom)
+  const setUiZoom = useKoharuStore((state) => state.setUiZoom)
+  const [dragged, setDragged] = useState<number | null>(null)
+  const shown = dragged ?? uiZoom
+  return (
+    <PreferenceRow title={t('settings.appearance.uiZoom')}>
+      <div className='flex items-center gap-3'>
+        <Slider
+          aria-label={t('settings.appearance.uiZoom')}
+          {...uiZoomRange}
+          value={shown}
+          onValueChange={setDragged}
+          onValueCommitted={(zoom) => {
+            setDragged(null)
+            setUiZoom(zoom)
+          }}
+        />
+        <span className='w-8 shrink-0 text-right text-[11px] tabular-nums'>{shown}%</span>
+      </div>
+    </PreferenceRow>
   )
 }
 

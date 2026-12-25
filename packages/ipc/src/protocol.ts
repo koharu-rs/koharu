@@ -1752,6 +1752,9 @@ export const commands = {
   /** Zooms about the canvas's centre, `zoom` CSS pixels to a page pixel, as the status bar's slider sets it. */
   setZoom: (zoom: number) =>
     runner('set_zoom', (options) => invoke<null>('set_zoom', { zoom }, options)),
+  /** Zooms the whole interface, 1 its own size. */
+  setUiZoom: (zoom: number) =>
+    runner('set_ui_zoom', (options) => invoke<null>('set_ui_zoom', { zoom }, options)),
   /** Puts the view upright, as Photoshop's Reset View and a double click on its Rotate View tool do. */
   resetView: () => runner('reset_view', (options) => invoke<null>('reset_view', {}, options)),
   /** The selection the Layers panel made. */

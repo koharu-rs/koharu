@@ -475,7 +475,8 @@
         "light": "浅色",
         "system": "系统"
       },
-      "title": "外观"
+      "title": "外观",
+      "uiZoom": "界面缩放"
     },
     "backToEditor": "返回编辑器",
     "canvas": {
@@ -542,7 +543,9 @@
       "tighterLeading": "减小行距",
       "tighterTracking": "减小字距",
       "title": "键盘",
-      "tools": "工具"
+      "tools": "工具",
+      "uiZoomIn": "放大界面",
+      "uiZoomOut": "缩小界面"
     },
     "loading": "正在加载偏好设置…",
     "pipeline": {

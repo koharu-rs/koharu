@@ -25,9 +25,12 @@ export const commandKeys = {
   fit: 'mod+Digit0',
   /** Photoshop's View → 100%. */
   actualSize: 'mod+Digit1',
-  /** Photoshop's Zoom In and Zoom Out. */
-  zoomIn: 'mod+Equal',
-  zoomOut: 'mod+Minus',
+  /** Photoshop's Zoom In and Zoom Out, with Shift: the interface's zoom has its keys. */
+  zoomIn: 'mod+shift+Equal',
+  zoomOut: 'mod+shift+Minus',
+  /** The whole interface's zoom, on a browser's keys. */
+  uiZoomIn: 'mod+Equal',
+  uiZoomOut: 'mod+Minus',
   /** Lightroom's Before and After. */
   original: 'Backslash',
   /** Photoshop's View → Rulers. */

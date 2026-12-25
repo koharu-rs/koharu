@@ -62,9 +62,10 @@ export function PreferenceRow({
   children: React.ReactNode
   align?: 'center' | 'start'
 }) {
+  // A zoomed interface may leave a row no room for two columns.
   return (
     <div
-      className={`grid grid-cols-[minmax(150px,0.9fr)_minmax(220px,1.1fr)] gap-6 py-3.5 ${align === 'start' ? 'items-start' : 'items-center'}`}
+      className={`grid gap-2 py-3.5 min-[800px]:grid-cols-[minmax(150px,0.9fr)_minmax(220px,1.1fr)] min-[800px]:gap-6 ${align === 'start' ? 'items-start' : 'items-center'}`}
     >
       <div>
         <p className='text-[12px] font-medium'>{title}</p>
