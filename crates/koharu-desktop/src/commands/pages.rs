@@ -51,6 +51,30 @@ pub async fn get_page_thumbnail(app: State<'_, Arc<App>>, page: PageId) -> Resul
     .await??)
 }
 
+/// The page as it renders at its own size, as WebP, shrunk only past what libwebp
+/// can encode: what the reader's strip shows.
+#[tauri::command]
+#[specta::specta]
+pub async fn get_page_image(app: State<'_, Arc<App>>, page: PageId) -> Result<Bytes> {
+    let app = Arc::clone(&app);
+    Ok(tokio::task::spawn_blocking(move || {
+        let session = app.session()?;
+        let frame = app.renderer.passing().render(&session.lock(), page)?;
+        let area = frame.area();
+        ensure!(!area.is_zero_area(), "the page is empty");
+        let shrink = (f64::from(WEBP_WIDEST) / area.width().max(area.height())).min(1.0);
+        let image = frame.rasterize_scaled(
+            (area.width() * shrink).max(1.0) as u32,
+            (area.height() * shrink).max(1.0) as u32,
+        )?;
+        let encoded = webp::Encoder::from_rgba(image.as_raw(), image.width(), image.height())
+            .encode_simple(false, 90.0)
+            .map_err(|error| anyhow!("libwebp failed with {error:?}"))?;
+        Ok(Bytes(encoded.to_vec()))
+    })
+    .await??)
+}
+
 /// The page the canvas shows.
 #[tauri::command]
 #[specta::specta]

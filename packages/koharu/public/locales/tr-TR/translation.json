@@ -443,7 +443,8 @@
     "noPages": "Henüz sayfa yok",
     "previous": "Önceki sayfa",
     "read": "Oku",
-    "rtl": "Sağdan sola"
+    "rtl": "Sağdan sola",
+    "strip": "Uzun şerit"
   },
   "reasoning": {
     "high": "Yüksek",

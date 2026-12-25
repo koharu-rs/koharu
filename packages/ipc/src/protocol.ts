@@ -1613,6 +1613,9 @@ export const commands = {
     runner('get_page_thumbnail', (options) =>
       invoke<ArrayBuffer>('get_page_thumbnail', { page }, options),
     ),
+  /** The page as it renders at its own size, as WebP, shrunk only past what libwebp can encode: what the reader's strip shows. */
+  getPageImage: (page: PageId) =>
+    runner('get_page_image', (options) => invoke<ArrayBuffer>('get_page_image', { page }, options)),
   /** Runs `stages` on `target`; each run's events go out as `pipeline`. */
   runPipeline: (target: Target, stages: Stage[]) =>
     runner('run_pipeline', (options) => invoke<RunId>('run_pipeline', { target, stages }, options)),

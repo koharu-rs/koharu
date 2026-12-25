@@ -443,7 +443,8 @@
     "noPages": "まだページがありません",
     "previous": "前のページ",
     "read": "閲覧",
-    "rtl": "右から左"
+    "rtl": "右から左",
+    "strip": "縦スクロール"
   },
   "reasoning": {
     "high": "高",

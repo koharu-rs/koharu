@@ -443,7 +443,8 @@
     "noPages": "Ainda não há páginas",
     "previous": "Página anterior",
     "read": "Ler",
-    "rtl": "Da direita para a esquerda"
+    "rtl": "Da direita para a esquerda",
+    "strip": "Tira contínua"
   },
   "reasoning": {
     "high": "Alto",
