@@ -490,7 +490,6 @@ impl VisionEmbeddings {
                 path / "position_embedding",
                 siglip2::POSITION_EMBEDDING_SIZE * siglip2::POSITION_EMBEDDING_SIZE,
                 siglip2::HIDDEN_SIZE,
-                Default::default(),
             )?,
         })
     }
@@ -727,7 +726,6 @@ impl Decoder {
                 path / "token_embeddings",
                 config.vocab_size,
                 config.d_model,
-                Default::default(),
             )?,
             layers: (0..config.n_layers)
                 .map(|index| {

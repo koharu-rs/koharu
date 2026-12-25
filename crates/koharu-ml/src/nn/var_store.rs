@@ -161,14 +161,9 @@ impl<'a> Path<'a> {
     /// Declares the weight `name` of shape `dims` in the store's kind. It
     /// holds nothing meaningful until `VarStore::load` fills it.
     pub fn var(&self, name: &str, dims: &[i64]) -> Result<Tensor> {
-        self.var_with_kind(name, dims, self.kind())
-    }
-
-    /// Declares a weight of its own kind, such as an integer buffer.
-    pub fn var_with_kind(&self, name: &str, dims: &[i64], kind: Kind) -> Result<Tensor> {
         self.declare(
             name,
-            Tensor::empty_memory_format(dims, (kind, self.device()), None)?,
+            Tensor::empty_memory_format(dims, (self.kind(), self.device()), None)?,
         )
     }
 

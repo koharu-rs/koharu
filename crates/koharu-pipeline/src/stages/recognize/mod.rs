@@ -60,15 +60,15 @@ pub(crate) async fn recognize(task: &Task, config: &PipelineConfig) -> anyhow::R
     let model = config.recognizer.model;
     let reading = task
         .inference(&members.iter().collect::<Vec<_>>(), move |models| {
-            let recognizer = match models.get(&key, |device| model::load(model, device))? {
-                Model::Torch(recognizer) => recognizer,
+            let ocr = match models.get(&key, |device| model::load(model, device))? {
+                Model::HayaiOcr(ocr) => ocr,
                 Model::PaddleOcrVl(ocr) => return Ok(Reading::ToDo(ocr.clone(), crops)),
             };
             let counts: Vec<usize> = crops.iter().map(Vec::len).collect();
             let (blocks, images): (Vec<LayerId>, Vec<DynamicImage>) =
                 crops.into_iter().flatten().unzip();
             let _span = info_span!("ocr", crops = images.len()).entered();
-            let texts = recognizer.inference(&images)?;
+            let texts = ocr.inference(&images)?;
             anyhow::ensure!(
                 texts.len() == images.len(),
                 "{} texts for {} blocks",
@@ -119,7 +119,9 @@ async fn write(member: &Member, model: Recognizer, texts: Texts) -> anyhow::Resu
                 }
                 ops.push(Op::UpdateLayer {
                     layer: block.into(),
-                    patch: json!({"source": {"content": text, "language": model.language()}}),
+                    // Each recognizer reads several languages and doesn't say
+                    // which.
+                    patch: json!({"source": {"content": text, "language": "und"}}),
                 });
                 ops.push(Op::SetAttribute {
                     layer: block.into(),

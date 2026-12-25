@@ -55,18 +55,8 @@ impl Model {
             Default::default(),
         )?;
         let bbox_embed = Mlp::new(&(&root / "bbox_embed"), HIDDEN_DIM, HIDDEN_DIM, 4, 3)?;
-        let refpoint_embed = nn::embedding(
-            &root / "refpoint_embed",
-            NUM_QUERIES * GROUP_DETR,
-            4,
-            Default::default(),
-        )?;
-        let query_feat = nn::embedding(
-            &root / "query_feat",
-            NUM_QUERIES * GROUP_DETR,
-            HIDDEN_DIM,
-            Default::default(),
-        )?;
+        let refpoint_embed = nn::embedding(&root / "refpoint_embed", NUM_QUERIES * GROUP_DETR, 4)?;
+        let query_feat = nn::embedding(&root / "query_feat", NUM_QUERIES * GROUP_DETR, HIDDEN_DIM)?;
         Ok(Self {
             var_store,
             backbone,

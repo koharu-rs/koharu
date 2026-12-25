@@ -53,7 +53,7 @@ more. Only a stage knows its models.
 | Stage | Default model | Reads | Writes |
 |---|---|---|---|
 | detect | Koharu Layout HighRes, and YuzuMarker.FontDetection with `detector.style` | the scan | panels, balloons with outlines, and blocks in reading order, in place of the ones there and over the page's bottom raster, where repairs to the scan lie; each block's source frame, tilt, direction, and mask, and with `detector.style`, the kind of face its text is lettered in |
-| recognize | Manga OCR AR | the scan inside each block's source frame, with other blocks' glyphs blanked | the source's wording and its language |
+| recognize | Hayai OCR | the scan inside each block's source frame, with other blocks' glyphs blanked | the source's wording |
 | inpaint | LaMa | the scan, each block's mask, its balloon, and its panel; for an area, the page as drawn without its lettering | the block's clean-up under its mask; for an area, that part of the raster or the clean-up it names, whose mask opens there, or a new raster limited to it by a layer mask |
 | translate | Index-Translate 9B | the page's sources in reading order, and with vision the scan | each block's translation: wording, language, and placement |
 
@@ -323,7 +323,7 @@ doesn't name in English.
 | `detector.style` | `false`, which loads no font model and letters every text in antique |
 | `detector.dilation` | 3 pixels |
 | `detector.thresholds.text`, `onomatopoeia` | the model's own; balloons and panels always take the model's |
-| `recognizer.model` | `hayai-ocr`, or `manga-ocr-ar`, `baberu-ocr` or `paddle-ocr-vl` |
+| `recognizer.model` | `hayai-ocr`, or `paddle-ocr-vl` |
 | `inpainter.model` | `lama`, or `flux3-klein`, `qwen-image`, `qwen-image-uncensored` or `ideogram-4.6` |
 | `inpainter.fill` | `flux3-klein`, or another inpainter, the one Generative Fill's bar picks and keeps, as Photoshop's Generative Fill keeps its own model [Photoshop Generative Fill] |
 | `inpainter.prompt` | asks the model to remove all text and keep everything else, for a run that brings none |
@@ -333,11 +333,10 @@ doesn't name in English.
 | `translator.vision` | `false` |
 | `translator.reasoning` | the model's own, or `off` or an effort level, one word |
 
-Manga OCR AR is CC BY-NC-SA 4.0, so a user who picks it is held to
-non-commercial use. Ideogram 4.6 dev is under Ideogram's Non-Commercial Model
-Agreement, which allows commercial use only below 1 million US dollars in
-annual revenue. Telea's port keeps OpenCV's BSD-style license, so this
-crate's license is `MIT OR Apache-2.0 AND BSD-3-Clause`.
+Ideogram 4.6 dev is under Ideogram's Non-Commercial Model Agreement, which
+allows commercial use only below 1 million US dollars in annual revenue.
+Telea's port keeps OpenCV's BSD-style license, so this crate's license is
+`MIT OR Apache-2.0 AND BSD-3-Clause`.
 
 ## Sources
 
