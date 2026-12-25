@@ -207,7 +207,11 @@ function Strip({ onLeave }: { onLeave?: () => void }) {
   )
 }
 
-/** A page of the strip, which keeps its place and draws only near the window. */
+/** The widest a strip's page shows, in CSS pixels, so a panel fits the window. */
+const stripWidth = 640
+
+/** A page of the strip, never stretched past its own width, which keeps its place and draws only
+ * near the window. */
 function StripPage({
   page,
   version,
@@ -248,8 +252,11 @@ function StripPage({
   return (
     <div
       ref={place}
-      className='mx-auto w-full max-w-4xl'
-      style={{ aspectRatio: `${page.size.width} / ${page.size.height}` }}
+      className='mx-auto w-full'
+      style={{
+        maxWidth: Math.min(page.size.width, stripWidth),
+        aspectRatio: `${page.size.width} / ${page.size.height}`,
+      }}
     >
       {source && (
         // eslint-disable-next-line @next/next/no-img-element
