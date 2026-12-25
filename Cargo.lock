@@ -4722,6 +4722,7 @@ dependencies = [
  "console",
  "koharu-app",
  "koharu-metrics",
+ "koharu-pipeline",
  "log",
  "rfd",
  "sentry",

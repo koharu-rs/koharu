@@ -917,6 +917,41 @@ impl Project {
         Ok(Some(self.commit(patch).await?))
     }
 
+    /// Appends imported pages in order as one undoable commit.
+    pub(crate) async fn add_pages(&mut self, pages: Vec<super::import::Page>) -> Result<Commit> {
+        let source = AssetRole::new("source")?;
+        let patch = self.snapshot().patch(|edit| {
+            for imported in pages {
+                let page = edit.add_page(
+                    PageDraft::new(
+                        imported.name,
+                        f64::from(imported.width),
+                        f64::from(imported.height),
+                    ),
+                    At::End,
+                )?;
+                edit.set_asset(
+                    page,
+                    &source,
+                    AssetInput::new(
+                        imported.bytes,
+                        imported.format.to_mime_type(),
+                        AssetMetadata {
+                            width: Some(imported.width),
+                            height: Some(imported.height),
+                            attributes: Default::default(),
+                        },
+                    ),
+                )?;
+            }
+            Ok(())
+        })?;
+        let commit = self.session.commit(patch).await?;
+        self.record(vec![commit.revision]);
+        self.reconcile_page();
+        Ok(commit)
+    }
+
     async fn commit(&mut self, patch: koharu_scene::Patch) -> Result<Commit> {
         Ok(self.session.commit(patch).await?)
     }

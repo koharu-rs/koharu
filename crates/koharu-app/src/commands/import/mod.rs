@@ -38,7 +38,7 @@ pub(super) struct EncodedPage {
     pub(super) bytes: Vec<u8>,
 }
 
-pub(super) struct Page {
+pub(crate) struct Page {
     pub(super) name: String,
     pub(super) bytes: Arc<[u8]>,
     pub(super) format: ImageFormat,
@@ -71,7 +71,28 @@ fn decode(path: &Path, source: EncodedPage) -> Result<Page> {
     })
 }
 
-pub(super) fn import(mut paths: Vec<PathBuf>) -> Result<Vec<Page>> {
+/// Lists every importable file under `folder`, recursively and without following links.
+pub(crate) fn folder_files(folder: &Path) -> Vec<PathBuf> {
+    walkdir::WalkDir::new(folder)
+        .follow_links(false)
+        .into_iter()
+        .filter_map(|entry| match entry {
+            Ok(entry) if entry.file_type().is_file() => Some(entry.into_path()),
+            Ok(_) => None,
+            Err(error) => {
+                tracing::warn!(%error, "could not inspect an import directory entry");
+                None
+            }
+        })
+        .filter(|path| {
+            path.extension()
+                .and_then(|extension| extension.to_str())
+                .is_some_and(|extension| extension.parse::<Format>().is_ok())
+        })
+        .collect()
+}
+
+pub(crate) fn import(mut paths: Vec<PathBuf>) -> Result<Vec<Page>> {
     alphanumeric_sort::sort_slice_by_os_str_key(&mut paths, |path| {
         path.file_name().unwrap_or_else(|| path.as_os_str())
     });
