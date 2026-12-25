@@ -1,3 +1,18 @@
+## [0.129.0](https://github.com/koharu-rs/koharu/compare/0.128.0..0.129.0) - 2026-12-25
+
+### ⛰️  Features
+
+- *(llm)* Switch uncensored Muse Glimmer 1.5 30B to HauhauCS's build - ([4bbb6bf](https://github.com/koharu-rs/koharu/commit/4bbb6bfd301d9530254b50d688126bf9126f574f))
+
+### 🐛 Bug Fixes
+
+- *(llm)* Drop the oldest turns in a window too small for a summary, which held none of the conversation - ([d18e8db](https://github.com/koharu-rs/koharu/commit/d18e8dbe6d49e7155724a6b21daad625231276de))
+
+### ⚙️ Miscellaneous Tasks
+
+- Remove Baberu OCR and manga-ocr-ar-experimental - ([7e5dff3](https://github.com/koharu-rs/koharu/commit/7e5dff356f83a34f2cefa3a71dcf6877dec5d827))
+- Update sponsors [skip ci] - ([f624822](https://github.com/koharu-rs/koharu/commit/f624822e24b6200c04c2b78ad994f9d91dee8735))
+
 ## [0.128.0](https://github.com/koharu-rs/koharu/compare/0.127.3..0.128.0) - 2026-12-23
 
 ### ⛰️  Features
