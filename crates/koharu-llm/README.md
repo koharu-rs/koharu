@@ -67,6 +67,7 @@ its provider filtered.
 | drafting | a model whose file holds multi-token-prediction layers drafts with them, three tokens at a time, when it decodes one sequence; its own picks verify the draft in one batch, keeping the drafted tokens they agree with, so the reply is the one decoding a token at a time picks, give or take how batched logits round | llama-server's MTP drafting [llama.cpp MTP] |
 | repetition | a reply that ends in one pattern over and over, for 128 tokens and four times, is cut off as at its token limit | vLLM's repetition detection, whose sizes the caller sets [vLLM repetition] |
 | sliding windows | a layer that attends to a sliding window keeps that window, not the whole context | llama.cpp's own tools, where its library keeps the whole context by default [llama.cpp SWA] |
+| outputs | a context reserves memory for the tokens a decode outputs, one a sequence and a draft's with it, not a micro-batch of them | llama-server's output limits, where the library reserves a micro-batch's by default [llama.cpp outputs] |
 | reuse | a request reuses the longest prefix any sequence holds, at least 64 tokens; a recurrent model keeps a checkpoint of its state short of each prompt's end to go back to, with the same answer as decoding the whole prompt again, and one with a sliding window keeps the window there, for a prompt the window has moved past | llama-server's context checkpoints [llama.cpp checkpoints] |
 | reasoning and tool calls | read from the reply as it streams, by markers its template writes; a reply held to a schema may reason first, where its prompt left reasoning open or by opening it at its start, and the grammar holds the rest, so markers in the answer are text; a call the token limit cut off never runs | llama.cpp's Gemma 4 grammar: an optional thought, then the schema [llama.cpp Gemma 4] |
 | addressed replies | a template can have the model write its reply as messages, each headed by whom it's to: itself to reason, the user, or a tool; the model heads them, but for a reply held to a schema or one with no reasoning and no tools, whose prompt already says whom it's to | llama.cpp's Muse Glimmer and Inkling parsers [llama.cpp Muse Glimmer] [llama.cpp Inkling] |
@@ -101,7 +102,7 @@ Read in November 2026.
 - Hosted requests: [Gemini CLI retries], [OpenAI retries], [OpenAI data controls], [xAI Responses]
 - xAI's sign-in: [Hermes xAI], [OpenClaw xAI]
 - Antigravity, in December 2026: [Antigravity ACP], [rig bridge]
-- llama.cpp: [llama.cpp fit], [llama.cpp parallel], [llama.cpp MTP], [llama.cpp SWA], [llama.cpp checkpoints], [llama.cpp Gemma 4]; in December 2026: [llama.cpp Muse Glimmer], [llama.cpp Inkling]
+- llama.cpp: [llama.cpp fit], [llama.cpp parallel], [llama.cpp MTP], [llama.cpp SWA], [llama.cpp checkpoints], [llama.cpp Gemma 4]; in December 2026: [llama.cpp Muse Glimmer], [llama.cpp Inkling], [llama.cpp outputs]
 - Repetition: [vLLM repetition]
 
 [rig]: https://github.com/0xPlaygrounds/rig
@@ -125,6 +126,7 @@ Read in November 2026.
 [llama.cpp MTP]: https://github.com/ggml-org/llama.cpp/blob/b12914/common/speculative.cpp#L3233-L3301
 [llama.cpp SWA]: https://github.com/ggml-org/llama.cpp/pull/13194
 [llama.cpp checkpoints]: https://github.com/ggml-org/llama.cpp/pull/15293
+[llama.cpp outputs]: https://github.com/ggml-org/llama.cpp/blob/b13569/tools/server/server-context.cpp#L50-L70
 [vLLM repetition]: https://github.com/vllm-project/vllm/blob/85a084c38c2c714c6fbdf0bdcd195b7f0301dece/vllm/v1/core/sched/utils.py#L28-L62
 [llama.cpp Gemma 4]: https://github.com/ggml-org/llama.cpp/blob/d7d1b632da766f1247456b4f42406a96a0609d93/common/parsers/gemma4.cpp#L344-L351
 [llama.cpp Muse Glimmer]: https://github.com/ggml-org/llama.cpp/blob/b13494/common/parsers/muse-glimmer.cpp

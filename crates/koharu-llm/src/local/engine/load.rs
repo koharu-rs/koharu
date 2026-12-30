@@ -146,7 +146,9 @@ pub(super) fn context<'m>(
 /// b12914): a context of the MTP type that shares the target's memory, holds
 /// as many tokens, and outputs one token a step; the target keeps as many
 /// recurrent-state snapshots as a draft holds tokens, to roll back the ones
-/// rejected (`need_n_rs_seq`, common/common.h).
+/// rejected (`need_n_rs_seq`, common/common.h), and outputs a draft's tokens
+/// with its own, to verify them (`common_speculative_get_output_limits`,
+/// common/speculative.cpp).
 fn decoder<'m>(
     model: &'m LlamaModel,
     files: &Files,
@@ -170,7 +172,10 @@ fn decoder<'m>(
     let target = model
         .new_context(
             backend()?,
-            params.clone().with_n_rs_seq(drafts.n_max as u32),
+            params
+                .clone()
+                .with_n_rs_seq(drafts.n_max as u32)
+                .with_n_outputs_max(1 + drafts.n_max as u32),
         )
         .context("couldn't create the llama.cpp context")?;
     let draft = params
@@ -218,6 +223,10 @@ pub(super) fn batch_size(size: Size) -> usize {
 /// tokens; a whole context of `None` is for fit to choose. A layer that attends
 /// to a sliding window keeps that window, as llama.cpp's own tools have it
 /// (common/common.h), where its library keeps the whole context by default.
+/// A decode outputs a token a sequence, and the context reserves memory for as
+/// many, as llama-server does (`server_output_limits`,
+/// tools/server/server-context.cpp), where the library reserves a micro-batch
+/// of outputs by default, each the vocabulary's logits.
 /// The CPU's share of a model runs on a thread per physical core, as those
 /// tools pick (`cpu_get_num_math`, common/common.cpp), where the library leaves
 /// a placeholder 4 (`GGML_DEFAULT_N_THREADS`). Prompts and replies alike stop
@@ -235,6 +244,7 @@ fn context_params(size: Size, context: Option<u32>, n_ubatch: Option<usize>) -> 
         .with_swa_full(false)
         .with_n_batch(n_batch as u32)
         .with_n_ubatch(n_ubatch.unwrap_or_else(|| n_batch.min(512)) as u32)
+        .with_n_outputs_max(size.sequences)
         .with_n_threads(threads)
         .with_n_threads_batch(threads)
 }
