@@ -164,6 +164,21 @@
     "searchPlaceholder": "シリーズを検索、またはアドレスを貼り付け",
     "searching": "検索中…",
     "seeAll": "すべて表示",
+    "sites": {
+      "comic-action": "webアクション",
+      "comic-days": "コミックDAYS",
+      "comic-earthstar": "コミック アース・スター",
+      "comic-gardo": "コミックガルド",
+      "comic-trail": "コミックトレイル",
+      "comic-walker": "カドコミ",
+      "comic-zenon": "ゼノンプラス",
+      "kuragebunch": "くらげバンチ",
+      "magcomi": "マグコミ",
+      "naver-webtoon": "NAVER WEBTOON",
+      "shonen-jump-plus": "少年ジャンプ＋",
+      "sunday-webry": "サンデーうぇぶり",
+      "tonarinoyj": "となりのヤングジャンプ"
+    },
     "title": "ギャラリー",
     "yourSeries": "あなたのシリーズ"
   },

@@ -164,6 +164,21 @@
     "searchPlaceholder": "搜索系列，或粘贴地址",
     "searching": "正在搜索…",
     "seeAll": "查看全部",
+    "sites": {
+      "comic-action": "Web Action",
+      "comic-days": "Comic Days",
+      "comic-earthstar": "Comic Earth Star",
+      "comic-gardo": "Comic Gardo",
+      "comic-trail": "Comic Trail",
+      "comic-walker": "KadoComi",
+      "comic-zenon": "Zenon Plus",
+      "kuragebunch": "Kurage Bunch",
+      "magcomi": "MAGCOMI",
+      "naver-webtoon": "Naver Webtoon",
+      "shonen-jump-plus": "少年Jump+",
+      "sunday-webry": "Sunday Webry",
+      "tonarinoyj": "Tonari no Young Jump"
+    },
     "title": "图库",
     "yourSeries": "你的系列"
   },

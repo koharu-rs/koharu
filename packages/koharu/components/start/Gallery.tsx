@@ -273,7 +273,7 @@ function Rows({
       {rows.map(({ each, page }) => (
         <Row
           key={`${each.site.id}/${each.catalog ?? 'search'}`}
-          title={each.site.name}
+          title={t(`gallery.sites.${each.site.id}`, { defaultValue: each.site.name })}
           detail={each.catalog ? t(`gallery.${each.catalog}`) : undefined}
           onSeeAll={page.next ? () => onSeeAll(each) : undefined}
         >
@@ -385,6 +385,7 @@ function FullList({
     return () => observer.disconnect()
   }, [hasNextPage, isFetchingNextPage, fetchNextPage])
   const series = pages.data ?? []
+  const name = t(`gallery.sites.${shown.site.id}`, { defaultValue: shown.site.name })
   return (
     <>
       <header className='flex shrink-0 items-center gap-2 px-5 pt-4 pb-2'>
@@ -397,14 +398,14 @@ function FullList({
         >
           <ArrowLeft className='size-3.5' />
         </Button>
-        <h2 className='truncate text-[13px] font-semibold'>{shown.site.name}</h2>
+        <h2 className='truncate text-[13px] font-semibold'>{name}</h2>
         <span className='truncate text-[10px] text-muted-foreground'>
           {shown.catalog ? t(`gallery.${shown.catalog}`) : query}
         </span>
       </header>
       <ScrollArea className='min-h-0 flex-1' viewportClassName='px-5 pb-4'>
         <ul
-          aria-label={shown.site.name}
+          aria-label={name}
           className='grid grid-cols-[repeat(auto-fill,minmax(104px,1fr))] gap-x-3 gap-y-4'
         >
           {series.map((each) => (

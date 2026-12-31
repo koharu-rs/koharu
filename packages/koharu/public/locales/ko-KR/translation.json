@@ -164,6 +164,21 @@
     "searchPlaceholder": "시리즈를 검색하거나 주소를 붙여 넣으세요",
     "searching": "검색 중…",
     "seeAll": "모두 보기",
+    "sites": {
+      "comic-action": "Web Action",
+      "comic-days": "Comic Days",
+      "comic-earthstar": "Comic Earth Star",
+      "comic-gardo": "Comic Gardo",
+      "comic-trail": "Comic Trail",
+      "comic-walker": "KadoComi",
+      "comic-zenon": "Zenon Plus",
+      "kuragebunch": "Kurage Bunch",
+      "magcomi": "MAGCOMI",
+      "naver-webtoon": "네이버 웹툰",
+      "shonen-jump-plus": "소년 점프+",
+      "sunday-webry": "Sunday Webry",
+      "tonarinoyj": "Tonari no Young Jump"
+    },
     "title": "갤러리",
     "yourSeries": "내 시리즈"
   },

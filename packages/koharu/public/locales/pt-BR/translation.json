@@ -164,6 +164,21 @@
     "searchPlaceholder": "Pesquise uma série ou cole um endereço",
     "searching": "Pesquisando…",
     "seeAll": "Ver tudo",
+    "sites": {
+      "comic-action": "Web Action",
+      "comic-days": "Comic Days",
+      "comic-earthstar": "Comic Earth Star",
+      "comic-gardo": "Comic Gardo",
+      "comic-trail": "Comic Trail",
+      "comic-walker": "KadoComi",
+      "comic-zenon": "Zenon Plus",
+      "kuragebunch": "Kurage Bunch",
+      "magcomi": "MAGCOMI",
+      "naver-webtoon": "Naver Webtoon",
+      "shonen-jump-plus": "Shonen Jump+",
+      "sunday-webry": "Sunday Webry",
+      "tonarinoyj": "Tonari no Young Jump"
+    },
     "title": "Galeria",
     "yourSeries": "Suas séries"
   },
