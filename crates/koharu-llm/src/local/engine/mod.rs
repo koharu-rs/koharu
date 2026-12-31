@@ -493,10 +493,10 @@ impl<'m> Engine<'m> {
     fn take(&self, sequence: &mut Sequence, token: LlamaToken) -> Result<bool> {
         let vocab = self.model.vocab();
         if vocab.is_eog(token) {
-            ensure!(
-                sequence.pending.is_empty(),
-                "the answer ends inside a UTF-8 character"
-            );
+            if !sequence.pending.is_empty() {
+                let text = String::from_utf8_lossy(&sequence.pending).into_owned();
+                let _ = sequence.frames.send(Ok(Step::Text(text)));
+            }
             let _ = sequence.frames.send(Ok(sequence.end(false)));
             return Ok(false);
         }
@@ -504,17 +504,9 @@ impl<'m> Engine<'m> {
         sequence
             .pending
             .extend(vocab.token_to_piece(token, true, None));
-        let valid = match std::str::from_utf8(&sequence.pending) {
-            Ok(text) => text.len(),
-            Err(error) if error.error_len().is_none() => error.valid_up_to(),
-            Err(_) => bail!("the model wrote bytes that aren't UTF-8"),
-        };
-        if valid > 0 {
-            let text = String::from_utf8_lossy(&sequence.pending[..valid]).into_owned();
-            sequence.pending.drain(..valid);
-            if sequence.frames.send(Ok(Step::Text(text))).is_err() {
-                return Ok(false);
-            }
+        let text = written(&mut sequence.pending);
+        if !text.is_empty() && sequence.frames.send(Ok(Step::Text(text))).is_err() {
+            return Ok(false);
         }
         if sequence.cut_off(self.size.context) {
             let _ = sequence.frames.send(Ok(sequence.end(true)));
@@ -639,6 +631,23 @@ fn repeats(reply: &[LlamaToken]) -> bool {
     })
 }
 
+/// Takes the text off `pending`, up to a character still missing bytes. Bytes
+/// no character has read as U+FFFD: a model that writes characters a byte at a
+/// time, as PaddleOCR-VL does phonetic ones, can get one wrong, which would
+/// otherwise lose the whole answer.
+fn written(pending: &mut Vec<u8>) -> String {
+    let unfinished =
+        pending
+            .utf8_chunks()
+            .last()
+            .map_or(0, |last| match std::str::from_utf8(last.invalid()) {
+                Err(error) if error.error_len().is_none() => last.invalid().len(),
+                _ => 0,
+            });
+    let rest = pending.split_off(pending.len() - unfinished);
+    String::from_utf8_lossy(&std::mem::replace(pending, rest)).into_owned()
+}
+
 fn text_tokens(chunks: &MtmdInputChunks) -> Vec<LlamaToken> {
     (0..chunks.len())
         .filter_map(|index| chunks.get(index))
@@ -656,4 +665,20 @@ fn failure(error: &anyhow::Error) -> ProviderError {
         return ProviderError::Relayed(Box::new(report));
     }
     ProviderError::Provider(message)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::written;
+
+    #[test]
+    fn a_broken_character_is_replaced_and_an_unfinished_one_waits() {
+        let mut pending = b"a\xc3".to_vec();
+        assert_eq!(written(&mut pending), "a");
+        pending.push(0xa9);
+        assert_eq!(written(&mut pending), "é");
+        pending.extend(b"\xc3b\xffc\xe3\x81");
+        assert_eq!(written(&mut pending), "\u{fffd}b\u{fffd}c");
+        assert_eq!(pending, b"\xe3\x81");
+    }
 }
