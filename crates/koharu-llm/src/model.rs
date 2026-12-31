@@ -1,15 +1,17 @@
 //! How each vendor's models keep to a JSON schema, which rig's catalog
 //! doesn't say.
 
+use std::time::Duration;
+
 use rig_agent::agent::{
     AgentBuilder, AgentHook, HookAction, HookContext, ModelTurnFinished, OutcomeAction,
     OutcomeEvent, OutputMode, RetryRequest,
 };
 use rig_core::{
     completion::{AssistantContent, FinishReason},
-    driver::DynModel,
+    driver::{Backoff, DynModel, RetryPolicy},
     effect::Answered,
-    error::{ErrorKind, ErrorReport},
+    error::{ErrorKind, ErrorReport, FailureClass},
     operation::Completion,
     providers::{chatgpt, copilot, deepseek, huggingface, minimax, moonshot, openrouter, together},
     structured_output::json_in_text,
@@ -21,13 +23,23 @@ use crate::hosted::openai_compatible;
 
 /// rig's agent builder on `model`, asking for answers `schema` describes in
 /// the way its vendor keeps to one. An answer that doesn't fit it is asked for
-/// once more, and fails the run if that one doesn't either.
+/// once more, and fails the run if that one doesn't either. One an overloaded
+/// provider breaks off is asked for again for about ten minutes: ChatGPT says so
+/// inside a reply it began with a 200, which `hosted/http.rs` can't see.
 pub fn answers(model: &DynModel<Completion>, schema: schemars::Schema) -> AgentBuilder {
     let vendor = model.spec().map_or("", |spec| spec.provider.vendor());
     let builder = AgentBuilder::new(model.clone())
         .output_schema_raw(schema)
         .output_mode(output_mode(vendor))
         .max_turns(2)
+        .turn_retry(
+            RetryPolicy::new(7)
+                .on([FailureClass::Overloaded])
+                .with_backoff(Backoff::exponential(
+                    Duration::from_secs(5),
+                    Duration::from_secs(300),
+                )),
+        )
         .add_hook(Whole);
     match params(vendor) {
         Some(params) => builder.additional_params(params),
