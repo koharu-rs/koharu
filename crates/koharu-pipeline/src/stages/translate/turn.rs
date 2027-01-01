@@ -444,6 +444,25 @@ mod tests {
         Ok(())
     }
 
+    /// It takes the first wait, 5 seconds.
+    #[tokio::test]
+    async fn an_answer_an_overloaded_provider_broke_off_is_asked_for_again() -> Result<()> {
+        let mock = Model::from_turns([
+            MockTurn::provider_response_error(
+                200u16.try_into()?,
+                r#"{"type":"error","error":{"type":"service_unavailable_error","code":"server_is_overloaded","message":"Our servers are currently overloaded."}}"#,
+                "request",
+            ),
+            MockTurn::text(r#"{"01": "Hi."}"#),
+        ]);
+        let texts = ["やあ".to_owned()];
+        let answer = Turn::new("Translate.".to_owned(), "en".to_owned(), &texts, None, None)
+            .take(&mut Conversation::default(), &[], &mock.erase())
+            .await?;
+        assert_eq!(answer, ["Hi."]);
+        Ok(())
+    }
+
     #[test]
     fn keys_sort_in_reading_order_and_none_is_a_whole_number() {
         let mut sorted = keys(12);
