@@ -226,16 +226,15 @@ impl Library {
 
     /// `family`'s regular face, when it's installed.
     pub(crate) fn family(&mut self, family: &str) -> Result<Font> {
-        self.chain(Request {
-            families: &[family.to_owned()],
-            symbols: &[],
-            attributes: Attributes::default(),
-            text: family,
-            language: None,
-        })?
-        .into_iter()
-        .find(|font| font.family_name.eq_ignore_ascii_case(family))
-        .with_context(|| format!("no font found for family {family:?}"))
+        // DirectWrite lists localized aliases such as 맑은 고딕 alongside
+        // Malgun Gothic. Let fontique resolve the name without adding fallbacks.
+        let mut query = self.collection.query(&mut self.sources);
+        query.set_families([QueryFamily::Named(family)]);
+        let found = query
+            .first_available_font()
+            .with_context(|| format!("no font found for family {family:?}"))?;
+        drop(query);
+        self.font(found, Attributes::default().weight)
     }
 
     /// Adds the faces `data` holds as `family`, the catalog's name for them:
@@ -308,6 +307,20 @@ fn weights(face: &FontInfo) -> Option<RangeInclusive<u16>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn preview_resolves_localized_family_names() {
+        let mut library = Library::new();
+        let Some(id) = library.collection.family_id("맑은 고딕") else {
+            return;
+        };
+        if library.collection.family_id("Malgun Gothic") != Some(id) {
+            return;
+        }
+        let korean = library.family("맑은 고딕").expect("localized name");
+        let english = library.family("Malgun Gothic").expect("English name");
+        assert_eq!(korean.post_script_name, english.post_script_name);
+    }
 
     fn covers_simplified(library: &mut Library, language: &str) -> bool {
         library
