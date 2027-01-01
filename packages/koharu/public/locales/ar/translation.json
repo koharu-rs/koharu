@@ -164,6 +164,21 @@
     "searchPlaceholder": "ابحث عن سلسلة، أو الصق عنوانًا",
     "searching": "جارٍ البحث…",
     "seeAll": "عرض الكل",
+    "sites": {
+      "comic-action": "webアクション (Web Action)",
+      "comic-days": "كوميك دايز",
+      "comic-earthstar": "Comic Earth Star",
+      "comic-gardo": "كوميك غاردو",
+      "comic-trail": "Comic Trail",
+      "comic-walker": "KadoComi",
+      "comic-zenon": "Zenon Plus",
+      "kuragebunch": "Kurage Bunch",
+      "magcomi": "ماغ كومي",
+      "naver-webtoon": "نافير ويبتون",
+      "shonen-jump-plus": "شونن جمب+\u200f",
+      "sunday-webry": "Sunday Webry",
+      "tonarinoyj": "توناري نو يونغ جمب"
+    },
     "title": "المعرض",
     "yourSeries": "سلاسلك"
   },

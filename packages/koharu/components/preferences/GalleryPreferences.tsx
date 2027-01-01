@@ -35,6 +35,7 @@ export function GalleryPreferences() {
 
 function SiteRow({ site }: { site: Site }) {
   const { t } = useTranslation()
+  const name = t(`gallery.sites.${site.id}`, { defaultValue: site.name })
   const accountKey = ['account', site.id]
   const account = useQuery({
     queryKey: accountKey,
@@ -58,7 +59,7 @@ function SiteRow({ site }: { site: Site }) {
     },
   })
   return (
-    <PreferenceRow title={site.name}>
+    <PreferenceRow title={name}>
       <div className='flex min-w-0 items-center justify-end gap-3'>
         {!site.signIn ? (
           <span className='text-[11px] text-muted-foreground'>
@@ -83,7 +84,7 @@ function SiteRow({ site }: { site: Site }) {
               disabled={session.isPending}
               aria-busy={session.isPending}
               aria-label={
-                account.data ? t('settings.gallery.signOutLabel', { site: site.name }) : undefined
+                account.data ? t('settings.gallery.signOutLabel', { site: name }) : undefined
               }
               onClick={() => session.mutate(!account.data)}
             >
