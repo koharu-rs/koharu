@@ -46,6 +46,16 @@ description: 'Download a release, complete the first run, and keep the app up to
 
 Release builds check a signed GitHub release feed once at startup. To check at any other time, choose **Help → Check for Updates**; the update dialog answers either way, with the new version's notes or that you're up to date. When an update is offered, choose **Update** and let the download finish; Koharu installs it and relaunches. **Later** keeps the current version until the next start.
 
+## Uninstall
+
+Remove Koharu the same way you installed it:
+
+- **Windows:** uninstall Koharu from Windows **Settings → Apps**, or run `winget uninstall --id mayocream.koharu`.
+- **macOS:** run `brew uninstall --cask koharu`, or move Koharu from Applications to the Trash.
+- **Linux:** remove the `.deb` or `.rpm` package with your package manager, or delete the `.AppImage`.
+
+Uninstalling leaves your projects, settings, and downloaded runtimes and models on disk. To remove them too, delete them from the locations in [formats and data](/reference/data). On Windows, the uninstaller's option to delete app data removes `%LOCALAPPDATA%\Koharu`, which can hold your projects, so back them up first.
+
 <Tip>
   Use a release build for translation work. Use the [development setup](/development/setup) when you
   want to change Koharu's code.
