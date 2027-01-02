@@ -18,6 +18,7 @@ import { allLayers, removableLayers } from '@/lib/document'
 import { openFind } from '@/lib/find'
 import {
   send,
+  showPage,
   useCommand,
   useImportPages,
   usePage,
@@ -48,6 +49,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@koharu/ui/components/dialog'
+import { Input } from '@koharu/ui/components/input'
 import {
   Menubar,
   MenubarCheckboxItem,
@@ -89,6 +91,15 @@ export function TitleBar() {
   const pages = project?.pages ?? []
   const page = project ? (pageQuery.data ?? null) : null
   const pageNumber = page ? pages.findIndex((candidate) => candidate.id === page.id) + 1 : 0
+  // The number typed into the page box while it's open, as Acrobat's.
+  const [pageDraft, setPageDraft] = useState<string | null>(null)
+  const goToPage = () => {
+    const number = Number.parseInt(pageDraft ?? '', 10)
+    setPageDraft(null)
+    if (Number.isNaN(number)) return
+    const target = pages[Math.min(Math.max(number, 1), pages.length) - 1]
+    if (target && target.id !== page?.id) void showPage(target.id).catch(() => undefined)
+  }
   const history = project?.history
   const original = useKoharuStore((state) => state.original)
   const setOriginal = useKoharuStore((state) => state.setOriginal)
@@ -425,7 +436,34 @@ export function TitleBar() {
               {page && (
                 <>
                   <span className='mx-2'>/</span>
-                  <span>{t('navigator.pageNumber', { number: pageNumber })}</span>
+                  {pageDraft === null ? (
+                    <button
+                      type='button'
+                      className='pointer-events-auto rounded px-1 hover:bg-accent hover:text-foreground'
+                      aria-label={t('navigator.goToPage')}
+                      onClick={() => setPageDraft(String(pageNumber))}
+                    >
+                      {t('navigator.pageOfCount', { number: pageNumber, count: pages.length })}
+                    </button>
+                  ) : (
+                    <span className='pointer-events-auto inline-flex items-center gap-1'>
+                      <Input
+                        autoFocus
+                        inputMode='numeric'
+                        aria-label={t('navigator.goToPage')}
+                        className='h-6 w-12 px-1.5 text-center text-[11px]'
+                        value={pageDraft}
+                        onChange={(event) => setPageDraft(event.target.value.replace(/\D/g, ''))}
+                        onFocus={(event) => event.target.select()}
+                        onBlur={() => setPageDraft(null)}
+                        onKeyDown={(event) => {
+                          if (event.key === 'Enter') goToPage()
+                          else if (event.key === 'Escape') setPageDraft(null)
+                        }}
+                      />
+                      <span>/ {pages.length}</span>
+                    </span>
+                  )}
                 </>
               )}
             </span>
