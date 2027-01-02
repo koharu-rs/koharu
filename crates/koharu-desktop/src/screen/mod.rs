@@ -264,11 +264,11 @@ impl Screen {
         });
     }
 
-    /// Types `text` into what's being typed, as a paste does.
-    pub fn insert(&self, text: String) {
+    /// Pastes `text` into what's being typed.
+    pub fn paste(&self, text: String) {
         self.change(move |main| {
             if let Some(canvas) = &mut main.canvas
-                && let Err(error) = canvas.insert(&text)
+                && let Err(error) = canvas.paste(&text)
             {
                 tracing::error!("the canvas failed to paste: {error:#}");
             }

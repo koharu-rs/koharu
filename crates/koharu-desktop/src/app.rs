@@ -533,7 +533,7 @@ impl App {
                 // lines with LF.
                 Effect::Paste => self
                     .clipboard(|clipboard| clipboard.get_text())
-                    .map(|text| self.screen.insert(text.replace("\r\n", "\n")))
+                    .map(|text| self.screen.paste(text.replace("\r\n", "\n")))
                     .context("the clipboard has no text"),
                 Effect::Inpaint {
                     page,

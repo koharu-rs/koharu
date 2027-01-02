@@ -454,6 +454,15 @@ impl Typing {
         Ok(())
     }
 
+    /// Pastes `text` over the selection as its own Undo step, apart from
+    /// the typing before and after it.
+    pub fn paste(&mut self, text: &str) -> anyhow::Result<()> {
+        self.run = None;
+        self.insert(text)?;
+        self.run = None;
+        Ok(())
+    }
+
     /// Deletes the selection, or with none, the `unit` beside the caret.
     pub fn delete(&mut self, way: Way, unit: Unit) -> anyhow::Result<()> {
         let selection = self.selected();
