@@ -9,6 +9,7 @@ import { send, useProject } from '@/lib/queries'
 import { useKoharuStore } from '@/lib/store'
 import { commands, type History as Steps } from '@koharu/ipc/protocol'
 import { ScrollArea } from '@koharu/ui/components/scroll-area'
+import { clamp } from '@koharu/ui/lib/utils'
 
 /** The project's undo history in a small window over the canvas, as Photoshop's History panel
  * floats over the document: the project as it opened, then each step, oldest first, the current
@@ -57,16 +58,23 @@ function Window({ history, offset }: { history: Steps; offset: { x: number; y: n
     event.currentTarget.setPointerCapture(event.pointerId)
     const from = { x: event.clientX, y: event.clientY }
     const start = { width: panel.offsetWidth, height: list.current.offsetHeight }
+    const before = size
     const move = (moved: globalThis.PointerEvent) =>
       setSize({
-        width: Math.min(Math.max(start.width - (moved.clientX - from.x), 176), 448),
-        height: Math.min(Math.max(start.height + (moved.clientY - from.y), 64), 640),
+        width: clamp(start.width - (moved.clientX - from.x), 176, 448),
+        height: clamp(start.height + (moved.clientY - from.y), 64, 640),
       })
+    // A canceled drag leaves the size it started with.
+    const cancel = () => setSize(before)
     const target = event.currentTarget
     target.addEventListener('pointermove', move)
+    target.addEventListener('pointercancel', cancel, { once: true })
     target.addEventListener(
       'lostpointercapture',
-      () => target.removeEventListener('pointermove', move),
+      () => {
+        target.removeEventListener('pointermove', move)
+        target.removeEventListener('pointercancel', cancel)
+      },
       { once: true },
     )
   }
