@@ -169,6 +169,8 @@
   },
   "history": {
     "close": "Fermer l’historique",
+    "collapse": "Réduire l’historique",
+    "expand": "Développer l’historique",
     "opened": "À l’ouverture",
     "steps": {
       "add_layer": "Nouveau calque",

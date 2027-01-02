@@ -169,6 +169,8 @@
   },
   "history": {
     "close": "关脱历史记录",
+    "collapse": "收起历史记录",
+    "expand": "展开历史记录",
     "opened": "打开辰光",
     "steps": {
       "add_layer": "新建图层",

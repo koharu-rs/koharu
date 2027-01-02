@@ -169,6 +169,8 @@
   },
   "history": {
     "close": "إغلاق السجل",
+    "collapse": "طي السجل",
+    "expand": "توسيع السجل",
     "opened": "عند الفتح",
     "steps": {
       "add_layer": "طبقة جديدة",

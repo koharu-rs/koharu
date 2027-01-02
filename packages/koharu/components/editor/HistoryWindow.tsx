@@ -1,20 +1,22 @@
 'use client'
 
 import { DndContext, PointerSensor, useDraggable, useSensor, useSensors } from '@dnd-kit/core'
-import { History, X } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { ChevronDown, History, X } from 'lucide-react'
+import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { send, useProject } from '@/lib/queries'
 import { useKoharuStore } from '@/lib/store'
 import { commands, type History as Steps } from '@koharu/ipc/protocol'
 import { ScrollArea } from '@koharu/ui/components/scroll-area'
+import { clamp } from '@koharu/ui/lib/utils'
 
 /** The project's undo history in a small window over the canvas, as Photoshop's History panel
  * floats over the document: the project as it opened, then each step, oldest first, the current
  * one highlighted and the ones redo would make again dimmed; a click goes to that step. It's moved
- * by its title, from the canvas's top right, and closed by its button or View > History; it opens
- * at its place again. */
+ * by its title, from the canvas's top right, rolled up to its title by its chevron, resized from its
+ * bottom left corner, as a panel docked right widens leftward, and closed by its button or
+ * View > History; it opens at its place and size again. */
 export function HistoryWindow() {
   const open = useKoharuStore((state) => state.historyOpen)
   const history = useProject().data?.history
@@ -45,6 +47,37 @@ function Window({ history, offset }: { history: Steps; offset: { x: number; y: n
   const rulers = useKoharuStore((state) => state.rulers)
   const { attributes, listeners, setNodeRef, transform } = useDraggable({ id: 'history' })
   const current = useRef<HTMLButtonElement>(null)
+  const [collapsed, setCollapsed] = useState(false)
+  // Its width and the list's height once resized; until then it's 14rem wide and fits its steps.
+  const [size, setSize] = useState<{ width: number; height: number } | null>(null)
+  const list = useRef<HTMLDivElement>(null)
+
+  const resize = (event: PointerEvent<HTMLDivElement>) => {
+    const panel = event.currentTarget.parentElement
+    if (!panel || !list.current) return
+    event.currentTarget.setPointerCapture(event.pointerId)
+    const from = { x: event.clientX, y: event.clientY }
+    const start = { width: panel.offsetWidth, height: list.current.offsetHeight }
+    const before = size
+    const move = (moved: globalThis.PointerEvent) =>
+      setSize({
+        width: clamp(start.width - (moved.clientX - from.x), 176, 448),
+        height: clamp(start.height + (moved.clientY - from.y), 64, 640),
+      })
+    // A canceled drag leaves the size it started with.
+    const cancel = () => setSize(before)
+    const target = event.currentTarget
+    target.addEventListener('pointermove', move)
+    target.addEventListener('pointercancel', cancel, { once: true })
+    target.addEventListener(
+      'lostpointercapture',
+      () => {
+        target.removeEventListener('pointermove', move)
+        target.removeEventListener('pointercancel', cancel)
+      },
+      { once: true },
+    )
+  }
 
   useEffect(() => {
     current.current?.scrollIntoView({ block: 'nearest' })
@@ -60,9 +93,11 @@ function Window({ history, offset }: { history: Steps; offset: { x: number; y: n
       aria-label={t('history.title')}
       data-testid='history-window'
       className={`absolute right-3 z-20 flex w-56 flex-col overflow-hidden rounded-xl border border-border bg-[var(--surface-floating)] shadow-[var(--shadow-toolrail)] ${rulers ? 'top-7' : 'top-3'}`}
-      style={{ transform: `translate(${x}px, ${y}px)` }}
+      style={{ transform: `translate(${x}px, ${y}px)`, width: size?.width }}
     >
-      <header className='flex h-8 shrink-0 items-center gap-1.5 border-b border-border/80 pr-1 pl-2'>
+      <header
+        className={`flex h-8 shrink-0 items-center gap-1.5 pr-1 pl-2 ${collapsed ? '' : 'border-b border-border/80'}`}
+      >
         <div
           {...attributes}
           {...listeners}
@@ -73,6 +108,17 @@ function Window({ history, offset }: { history: Steps; offset: { x: number; y: n
         </div>
         <button
           type='button'
+          aria-label={t(collapsed ? 'history.expand' : 'history.collapse')}
+          aria-expanded={!collapsed}
+          className='grid size-6 place-items-center rounded-md text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground'
+          onClick={() => setCollapsed(!collapsed)}
+        >
+          <ChevronDown
+            className={`size-3.5 transition-transform ${collapsed ? '' : 'rotate-180'}`}
+          />
+        </button>
+        <button
+          type='button'
           aria-label={t('history.close')}
           className='grid size-6 place-items-center rounded-md text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground'
           onClick={() => setOpen(false)}
@@ -80,7 +126,12 @@ function Window({ history, offset }: { history: Steps; offset: { x: number; y: n
           <X className='size-3.5' />
         </button>
       </header>
-      <ScrollArea viewportClassName='max-h-72'>
+      <ScrollArea
+        className={collapsed ? 'hidden' : undefined}
+        viewportRef={list}
+        viewportClassName={size ? undefined : 'max-h-72'}
+        style={size ? { height: size.height } : undefined}
+      >
         <ol className='grid gap-px p-1'>
           {states.map((label, step) => (
             <li key={step}>
@@ -100,6 +151,13 @@ function Window({ history, offset }: { history: Steps; offset: { x: number; y: n
           ))}
         </ol>
       </ScrollArea>
+      {!collapsed && (
+        <div
+          aria-hidden='true'
+          className='absolute bottom-0 left-0 size-3 cursor-nesw-resize touch-none'
+          onPointerDown={resize}
+        />
+      )}
     </section>
   )
 }

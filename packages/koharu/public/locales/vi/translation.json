@@ -169,6 +169,8 @@
   },
   "history": {
     "close": "Đóng lịch sử",
+    "collapse": "Thu gọn lịch sử",
+    "expand": "Mở rộng lịch sử",
     "opened": "Đã mở",
     "steps": {
       "add_layer": "Tạo lớp",

@@ -169,6 +169,8 @@
   },
   "history": {
     "close": "작업 내역 닫기",
+    "collapse": "작업 내역 접기",
+    "expand": "작업 내역 펼치기",
     "opened": "열었을 때",
     "steps": {
       "add_layer": "새 레이어",
