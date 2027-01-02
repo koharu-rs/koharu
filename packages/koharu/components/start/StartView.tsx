@@ -2,7 +2,7 @@
 
 import { useMutation } from '@tanstack/react-query'
 import { useVirtualizer } from '@tanstack/react-virtual'
-import { Folder, FolderPlus, Library, Plus, Settings, Trash2 } from 'lucide-react'
+import { Folder, FolderPlus, Library, Pencil, Plus, Settings, Trash2 } from 'lucide-react'
 import { useRef, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -24,6 +24,13 @@ import {
 } from '@koharu/ui/components/alert-dialog'
 import { Button } from '@koharu/ui/components/button'
 import { useComboboxFilter } from '@koharu/ui/components/combobox'
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@koharu/ui/components/dialog'
 import { Input } from '@koharu/ui/components/input'
 import { ScrollArea } from '@koharu/ui/components/scroll-area'
 import { ToggleGroup, ToggleGroupItem } from '@koharu/ui/components/toggle-group'
@@ -42,6 +49,8 @@ export function StartView() {
   const matches = projects.filter((project) => filter.contains(project, query))
   const [name, setName] = useState('')
   const [projectToDelete, setProjectToDelete] = useState<string | null>(null)
+  const [projectToRename, setProjectToRename] = useState<string | null>(null)
+  const [newName, setNewName] = useState('')
   const creation = useMutation({
     mutationFn: (projectName: string) => commands.create(projectName),
     onMutate: () => setReading(false),
@@ -62,7 +71,27 @@ export function StartView() {
       setProjectToDelete(null)
     },
   })
-  const busy = list.isFetching || creation.isPending || opening.isPending || deletion.isPending
+  const renaming = useMutation({
+    mutationFn: ([projectName, to]: [string, string]) => commands.renameProject(projectName, to),
+    onSuccess: async () => {
+      await refresh(projectsKey)
+      setProjectToRename(null)
+    },
+  })
+  const busy =
+    list.isFetching ||
+    creation.isPending ||
+    opening.isPending ||
+    deletion.isPending ||
+    renaming.isPending
+
+  const renameProject = (event: FormEvent) => {
+    event.preventDefault()
+    const to = newName.trim()
+    if (projectToRename === null || busy || !to) return
+    if (to === projectToRename) setProjectToRename(null)
+    else renaming.mutate([projectToRename, to])
+  }
 
   const createProject = (event: FormEvent) => {
     event.preventDefault()
@@ -238,12 +267,53 @@ export function StartView() {
                   busy={busy}
                   onOpen={(project) => !busy && opening.mutate(project)}
                   onDelete={setProjectToDelete}
+                  onRename={(project) => {
+                    setNewName(project)
+                    setProjectToRename(project)
+                  }}
                 />
               )}
             </section>
           </div>
         </section>
       </main>
+
+      <Dialog
+        open={projectToRename !== null}
+        onOpenChange={(open) => {
+          if (open || busy) return
+          setProjectToRename(null)
+        }}
+      >
+        <DialogContent className='sm:max-w-xs'>
+          <form onSubmit={renameProject} className='grid gap-4'>
+            <DialogHeader>
+              <DialogTitle>{t('start.renameTitle')}</DialogTitle>
+            </DialogHeader>
+            <Input
+              autoFocus
+              aria-label={t('start.projectName')}
+              value={newName}
+              onChange={(event) => setNewName(event.target.value)}
+              onFocus={(event) => event.target.select()}
+              disabled={busy}
+            />
+            <DialogFooter>
+              <Button
+                type='button'
+                variant='outline'
+                disabled={busy}
+                onClick={() => setProjectToRename(null)}
+              >
+                {t('common.cancel')}
+              </Button>
+              <Button type='submit' disabled={busy || !newName.trim()} aria-busy={busy}>
+                {renaming.isPending ? t('start.renaming') : t('start.renameAction')}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
 
       <AlertDialog
         open={projectToDelete !== null}
@@ -289,12 +359,14 @@ function ProjectList({
   busy,
   onOpen,
   onDelete,
+  onRename,
 }: {
   projects: string[]
   fetching: boolean
   busy: boolean
   onOpen: (project: string) => void
   onDelete: (project: string) => void
+  onRename: (project: string) => void
 }) {
   const { t } = useTranslation()
   const viewport = useRef<HTMLDivElement>(null)
@@ -348,6 +420,17 @@ function ProjectList({
                   </span>
                 </span>
               </button>
+              <Button
+                type='button'
+                size='icon-sm'
+                variant='ghost'
+                className='size-7 shrink-0 text-muted-foreground opacity-0 group-hover:opacity-100 hover:text-foreground focus-visible:opacity-100'
+                aria-label={t('start.renameLabel', { name: project })}
+                onClick={() => onRename(project)}
+                disabled={busy}
+              >
+                <Pencil strokeWidth={1.5} className='size-3.5' />
+              </Button>
               <Button
                 type='button'
                 size='icon-sm'

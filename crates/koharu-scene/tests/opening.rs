@@ -380,3 +380,31 @@ fn files_go_at_reopening_when_nothing_names_them() {
     assert!(session.file(&hscan).is_ok(), "a background names its file");
     assert_eq!(session.history(), History::default());
 }
+
+#[test]
+fn a_rename_moves_the_project_and_its_journal_and_refuses_another_file() {
+    let (dir, path) = path();
+    drop(Session::create(&path, Meta::default()).expect("a project"));
+    let journal = |path: &Path| {
+        let mut journal = path.as_os_str().to_owned();
+        journal.push("-wal");
+        std::path::PathBuf::from(journal)
+    };
+    fs_err::write(journal(&path), b"left over").expect("a journal");
+    let renamed = dir.path().join("renamed.khr");
+    Session::rename(&path, &renamed).expect("renamed");
+    assert!(!path.exists() && !journal(&path).exists());
+    assert_eq!(
+        fs_err::read(journal(&renamed)).expect("its journal"),
+        b"left over"
+    );
+
+    fs_err::remove_file(journal(&renamed)).expect("removed");
+    let other = dir.path().join("other.khr");
+    drop(Session::create(&other, Meta::default()).expect("another project"));
+    let kept = fs_err::read(&other).expect("its bytes");
+    assert!(Session::rename(&renamed, &other).is_err());
+    assert!(renamed.exists());
+    assert_eq!(fs_err::read(&other).expect("its bytes"), kept);
+    Session::open(&renamed, Meta::default()).expect("it opens");
+}

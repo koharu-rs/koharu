@@ -147,6 +147,33 @@ impl Store {
         Ok(())
     }
 
+    /// Moves a project file that no session holds to `to`, with the journals
+    /// beside it, and refuses to replace another file there. A change of case
+    /// alone names the same file on Windows and macOS, so it renames.
+    pub(crate) fn rename(from: &Path, to: &Path) -> Result<()> {
+        if to.try_exists()? && fs_err::canonicalize(to)? != fs_err::canonicalize(from)? {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::AlreadyExists,
+                format!("{} already exists", to.display()),
+            )
+            .into());
+        }
+        fs_err::rename(from, to)?;
+        for suffix in JOURNALS {
+            let mut journal = from.as_os_str().to_owned();
+            journal.push(suffix);
+            let mut moved = to.as_os_str().to_owned();
+            moved.push(suffix);
+            match fs_err::rename(journal, moved) {
+                Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
+                    return Err(error.into());
+                }
+                _ => {}
+            }
+        }
+        Ok(())
+    }
+
     fn initialize(path: &Path, meta: Meta) -> Result<(Self, Project)> {
         let conn = Connection::open_with_flags(path, flags())?;
         configure(&conn)?;

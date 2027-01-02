@@ -63,6 +63,12 @@ impl Session {
         Store::remove(path.as_ref())
     }
 
+    /// Moves the project file at `from`, which no session may hold, to `to`,
+    /// with the journals SQLite left beside it.
+    pub fn rename(from: impl AsRef<Path>, to: impl AsRef<Path>) -> Result<()> {
+        Store::rename(from.as_ref(), to.as_ref())
+    }
+
     fn assemble(store: Store, path: &Path, project: Project) -> Self {
         Self {
             store,
