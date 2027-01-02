@@ -158,17 +158,26 @@ impl Store {
             )
             .into());
         }
-        fs_err::rename(from, to)?;
+        let beside = |path: &Path, suffix: &str| {
+            let mut path = path.as_os_str().to_owned();
+            path.push(suffix);
+            std::path::PathBuf::from(path)
+        };
+        let mut moves = vec![(from.to_path_buf(), to.to_path_buf())];
         for suffix in JOURNALS {
-            let mut journal = from.as_os_str().to_owned();
-            journal.push(suffix);
-            let mut moved = to.as_os_str().to_owned();
-            moved.push(suffix);
-            match fs_err::rename(journal, moved) {
-                Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
-                    return Err(error.into());
+            let journal = beside(from, suffix);
+            if journal.try_exists()? {
+                moves.push((journal, beside(to, suffix)));
+            }
+        }
+        // All or nothing: a failed move puts back the ones before it, so the
+        // project stays whole under its old name.
+        for (done, (source, target)) in moves.iter().enumerate() {
+            if let Err(error) = fs_err::rename(source, target) {
+                for (source, target) in moves[..done].iter().rev() {
+                    let _ = fs_err::rename(target, source);
                 }
-                _ => {}
+                return Err(error.into());
             }
         }
         Ok(())

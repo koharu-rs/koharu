@@ -408,3 +408,24 @@ fn a_rename_moves_the_project_and_its_journal_and_refuses_another_file() {
     assert_eq!(fs_err::read(&other).expect("its bytes"), kept);
     Session::open(&renamed, Meta::default()).expect("it opens");
 }
+
+#[test]
+fn a_rename_that_fails_partway_leaves_the_project_where_it_was() {
+    let (dir, path) = path();
+    drop(Session::create(&path, Meta::default()).expect("a project"));
+    let beside = |path: &Path| {
+        let mut journal = path.as_os_str().to_owned();
+        journal.push("-wal");
+        std::path::PathBuf::from(journal)
+    };
+    fs_err::write(beside(&path), b"left over").expect("a journal");
+    let renamed = dir.path().join("renamed.khr");
+    // A folder where the journal would go makes its move fail after the project's.
+    fs_err::create_dir_all(beside(&renamed).join("blocked")).expect("a folder");
+    assert!(Session::rename(&path, &renamed).is_err());
+    assert!(path.exists() && !renamed.exists());
+    assert_eq!(
+        fs_err::read(beside(&path)).expect("its journal"),
+        b"left over"
+    );
+}

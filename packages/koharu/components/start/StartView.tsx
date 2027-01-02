@@ -89,7 +89,7 @@ export function StartView() {
     event.preventDefault()
     const to = newName.trim()
     if (projectToRename === null || busy || !to) return
-    if (to === projectToRename) setProjectToRename(null)
+    if (newName === projectToRename || to === projectToRename) setProjectToRename(null)
     else renaming.mutate([projectToRename, to])
   }
 
