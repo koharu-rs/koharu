@@ -83,6 +83,12 @@ impl Library {
         Session::remove(&path).with_context(|| format!("failed to delete {}", path.display()))
     }
 
+    pub fn rename(&self, name: &str, to: &str) -> Result<()> {
+        let (from, to) = (self.path(name)?, self.path(to)?);
+        Session::rename(&from, &to)
+            .with_context(|| format!("failed to rename {} to {}", from.display(), to.display()))
+    }
+
     /// A project's file, for a name that is a file name on every platform.
     fn path(&self, name: &str) -> Result<PathBuf> {
         ensure!(!name.trim().is_empty(), "a project name can't be empty");

@@ -147,6 +147,42 @@ impl Store {
         Ok(())
     }
 
+    /// Moves a project file that no session holds to `to`, with the journals
+    /// beside it, and refuses to replace another file there. A change of case
+    /// alone names the same file on Windows and macOS, so it renames.
+    pub(crate) fn rename(from: &Path, to: &Path) -> Result<()> {
+        if to.try_exists()? && fs_err::canonicalize(to)? != fs_err::canonicalize(from)? {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::AlreadyExists,
+                format!("{} already exists", to.display()),
+            )
+            .into());
+        }
+        let beside = |path: &Path, suffix: &str| {
+            let mut path = path.as_os_str().to_owned();
+            path.push(suffix);
+            std::path::PathBuf::from(path)
+        };
+        let mut moves = vec![(from.to_path_buf(), to.to_path_buf())];
+        for suffix in JOURNALS {
+            let journal = beside(from, suffix);
+            if journal.try_exists()? {
+                moves.push((journal, beside(to, suffix)));
+            }
+        }
+        // All or nothing: a failed move puts back the ones before it, so the
+        // project stays whole under its old name.
+        for (done, (source, target)) in moves.iter().enumerate() {
+            if let Err(error) = fs_err::rename(source, target) {
+                for (source, target) in moves[..done].iter().rev() {
+                    let _ = fs_err::rename(target, source);
+                }
+                return Err(error.into());
+            }
+        }
+        Ok(())
+    }
+
     fn initialize(path: &Path, meta: Meta) -> Result<(Self, Project)> {
         let conn = Connection::open_with_flags(path, flags())?;
         configure(&conn)?;

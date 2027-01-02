@@ -1588,6 +1588,9 @@ export const commands = {
   /** Deletes a project, closing it first if it's the open one. */
   deleteProject: (name: string) =>
     runner('delete_project', (options) => invoke<null>('delete_project', { name }, options)),
+  /** Renames a project, closing it first if it's the open one. */
+  renameProject: (name: string, to: string) =>
+    runner('rename_project', (options) => invoke<null>('rename_project', { name, to }, options)),
   close: () => runner('close', (options) => invoke<null>('close', {}, options)),
   /** The open project's name, for an interface that loaded after it opened. */
   getOpenProject: () =>

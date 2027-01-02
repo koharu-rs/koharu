@@ -51,6 +51,21 @@ pub fn delete_project(app: State<'_, Arc<App>>, name: String) -> Result<()> {
     Ok(app.library.delete(&name)?)
 }
 
+/// Renames a project, closing it first if it's the open one.
+#[tauri::command]
+#[specta::specta]
+pub fn rename_project(app: State<'_, Arc<App>>, name: String, to: String) -> Result<()> {
+    if app
+        .project
+        .lock()
+        .as_ref()
+        .is_some_and(|project| project.name == name)
+    {
+        app.close();
+    }
+    Ok(app.library.rename(&name, &to)?)
+}
+
 #[tauri::command]
 #[specta::specta]
 pub fn close(app: State<'_, Arc<App>>) {
