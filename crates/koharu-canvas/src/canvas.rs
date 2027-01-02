@@ -503,11 +503,18 @@ impl Canvas {
         }
     }
 
-    /// Types `text` while typing, as the input method commits it or a paste
-    /// does.
+    /// Types `text` while typing, as the input method commits it.
     pub fn insert(&mut self, text: &str) -> anyhow::Result<()> {
         match &mut self.typing {
             Some(typing) => typing.insert(text),
+            None => Ok(()),
+        }
+    }
+
+    /// Pastes `text` while typing, as its own Undo step.
+    pub fn paste(&mut self, text: &str) -> anyhow::Result<()> {
+        match &mut self.typing {
+            Some(typing) => typing.paste(text),
             None => Ok(()),
         }
     }

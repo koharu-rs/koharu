@@ -2425,6 +2425,29 @@ fn undo_and_redo_while_typing_take_a_run_of_typing_back_and_on() {
     assert_eq!(layer(&fixture, text)["content"], json!([{"insert": "xyz"}]));
 }
 
+/// A paste undoes on its own, apart from the typing before and after it.
+#[test]
+fn a_paste_while_typing_is_its_own_undo_step() {
+    let Some(mut fixture) = unscaled(Vec::new()) else {
+        return;
+    };
+    let undo = |canvas: &mut Canvas| {
+        let pressed = key_down(Key::Character("z".into()), Code::KeyZ, CONTROL);
+        canvas.key(&pressed).expect("a key");
+    };
+    fixture.canvas.set_tool(Tool::Text);
+    gesture(&mut fixture.canvas, (30.0, 40.0), (30.0, 40.0));
+    type_text(&mut fixture.canvas, "ab ");
+    fixture.canvas.paste("cd").expect("a paste");
+    type_text(&mut fixture.canvas, "e");
+    undo(&mut fixture.canvas);
+    undo(&mut fixture.canvas);
+    let effects = press_key(&mut fixture.canvas, NamedKey::Enter, Code::Enter, CONTROL);
+    assert_eq!(apply(&mut fixture, effects), ["add_text"]);
+    let text = layers(&fixture)[0];
+    assert_eq!(layer(&fixture, text)["content"], json!([{"insert": "ab "}]));
+}
+
 #[test]
 fn typing_into_a_text_edits_it_at_the_click_in_one_step() {
     let Some(mut fixture) = unscaled(typed_text(json!("Hello"))) else {
