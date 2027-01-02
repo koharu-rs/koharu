@@ -169,6 +169,8 @@
   },
   "history": {
     "close": "Cerrar historia",
+    "collapse": "Contraer historial",
+    "expand": "Expandir historial",
     "opened": "Al abrir",
     "steps": {
       "add_layer": "Nueva capa",

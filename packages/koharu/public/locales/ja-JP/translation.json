@@ -169,6 +169,8 @@
   },
   "history": {
     "close": "ヒストリーを閉じる",
+    "collapse": "履歴を折りたたむ",
+    "expand": "履歴を展開",
     "opened": "開いた状態",
     "steps": {
       "add_layer": "新規レイヤー",

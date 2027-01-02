@@ -169,6 +169,8 @@
   },
   "history": {
     "close": "Geçmişi kapat",
+    "collapse": "Geçmişi daralt",
+    "expand": "Geçmişi genişlet",
     "opened": "Açıldığında",
     "steps": {
       "add_layer": "Yeni katman",

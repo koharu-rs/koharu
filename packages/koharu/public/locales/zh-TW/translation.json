@@ -169,6 +169,8 @@
   },
   "history": {
     "close": "關閉步驟記錄",
+    "collapse": "收合步驟記錄",
+    "expand": "展開步驟記錄",
     "opened": "開啟時",
     "steps": {
       "add_layer": "新增圖層",

@@ -169,6 +169,8 @@
   },
   "history": {
     "close": "Close history",
+    "collapse": "Collapse history",
+    "expand": "Expand history",
     "opened": "Opened",
     "steps": {
       "add_layer": "New layer",
