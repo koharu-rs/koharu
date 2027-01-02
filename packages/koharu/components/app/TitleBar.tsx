@@ -94,9 +94,13 @@ export function TitleBar() {
   // The number typed into the page box while it's open, as Acrobat's.
   const [pageDraft, setPageDraft] = useState<string | null>(null)
   const goToPage = () => {
-    const number = Number.parseInt(pageDraft ?? '', 10)
+    // Arabic-Indic and Persian digits start at code points divisible by 16.
+    const text = (pageDraft ?? '')
+      .trim()
+      .replace(/[\u0660-\u0669\u06f0-\u06f9]/g, (digit) => String(digit.charCodeAt(0) % 16))
+    const number = Number(text)
     setPageDraft(null)
-    if (Number.isNaN(number)) return
+    if (!text || !Number.isInteger(number)) return
     const target = pages[Math.min(Math.max(number, 1), pages.length) - 1]
     if (target && target.id !== page?.id) void showPage(target.id).catch(() => undefined)
   }
@@ -440,7 +444,7 @@ export function TitleBar() {
                     <button
                       type='button'
                       className='pointer-events-auto rounded px-1 hover:bg-accent hover:text-foreground'
-                      aria-label={t('navigator.goToPage')}
+                      title={t('navigator.goToPage')}
                       onClick={() => setPageDraft(String(pageNumber))}
                     >
                       {t('navigator.pageOfCount', { number: pageNumber, count: pages.length })}
@@ -453,7 +457,7 @@ export function TitleBar() {
                         aria-label={t('navigator.goToPage')}
                         className='h-6 w-12 px-1.5 text-center text-[11px]'
                         value={pageDraft}
-                        onChange={(event) => setPageDraft(event.target.value.replace(/\D/g, ''))}
+                        onChange={(event) => setPageDraft(event.target.value)}
                         onFocus={(event) => event.target.select()}
                         onBlur={() => setPageDraft(null)}
                         onKeyDown={(event) => {
