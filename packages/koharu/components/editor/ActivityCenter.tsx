@@ -61,7 +61,7 @@ export function ActivityCenter() {
       render={<aside />}
       aria-label={t('activity.title')}
       className={cn(
-        'absolute right-3 bottom-9 z-30 flex max-w-[calc(100%-1.5rem)] flex-col rounded-2xl border border-border/50 bg-popover shadow-md',
+        'absolute right-3 bottom-9 z-30 flex max-h-[calc(100%-3rem)] max-w-[calc(100%-1.5rem)] flex-col rounded-2xl border border-border/50 bg-popover shadow-md',
         open && 'w-72',
       )}
     >
@@ -82,7 +82,7 @@ export function ActivityCenter() {
         />
       </CollapsibleTrigger>
       {/* Kept mounted while collapsed, so a download's speed keeps its readings. */}
-      <CollapsibleContent keepMounted className='border-t'>
+      <CollapsibleContent keepMounted className='min-h-0 overflow-y-auto border-t'>
         {activities.map((activity) => (
           <div
             key={activity.id}
